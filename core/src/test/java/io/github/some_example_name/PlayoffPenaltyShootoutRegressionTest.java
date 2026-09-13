@@ -22,6 +22,8 @@ public final class PlayoffPenaltyShootoutRegressionTest {
                 "Disputa de pênaltis terminou empatada"
             );
             require(tiedPlayoff.getWinningClub() != null, "Playoff ficou sem vencedor");
+            require(tiedPlayoff.getPenaltyShootoutRounds() >= 5,
+                "Quantidade de rodadas da disputa não foi registrada");
         }
 
         Match regular = new Match(team("Regular A"), team("Regular B"));

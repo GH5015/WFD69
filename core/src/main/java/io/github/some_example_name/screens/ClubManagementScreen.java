@@ -158,6 +158,7 @@ public class ClubManagementScreen implements Screen {
         };
 
         dialog.setModal(true);
+        dialog.setName(injury ? "post-match-medical-dialog" : "post-match-suspension-dialog");
         dialog.setMovable(false);
         dialog.setResizable(false);
 
@@ -169,12 +170,12 @@ public class ClubManagementScreen implements Screen {
         content.clear();
         content.background(
             StyleFactory.createMetallicBoard(
-                730,
-                350,
+                840,
+                430,
                 Color.valueOf("151A17")
             )
         );
-        content.pad(21f, 30f, 16f, 30f);
+        content.pad(28f, 36f, 24f, 36f);
 
         Label title = new Label(
             injury
@@ -192,7 +193,7 @@ public class ClubManagementScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        minute.setFontScale(0.45f);
+        minute.setFontScale(0.53f);
         minute.setColor(StyleFactory.SOFT_YELLOW);
         minute.setAlignment(Align.center);
 
@@ -211,7 +212,7 @@ public class ClubManagementScreen implements Screen {
             diagnosis,
             game.skin
         );
-        description.setFontScale(0.55f);
+        description.setFontScale(0.64f);
         description.setColor(Color.WHITE);
         description.setAlignment(Align.center);
         description.setWrap(true);
@@ -222,45 +223,48 @@ public class ClubManagementScreen implements Screen {
                 : "O jogador cumprirá suspensão; revise sua escalação antes da próxima partida.",
             game.skin
         );
-        nextStep.setFontScale(0.48f);
+        nextStep.setFontScale(0.56f);
         nextStep.setColor(ScreenUI.MUTED_TEXT);
         nextStep.setAlignment(Align.center);
         nextStep.setWrap(true);
 
         content.add(title)
-            .width(650f)
+            .width(760f)
             .center()
             .padBottom(9f)
             .row();
 
         content.add(minute)
-            .width(650f)
+            .width(760f)
             .center()
             .padBottom(13f)
             .row();
 
         content.add(description)
-            .width(620f)
+            .width(730f)
             .center()
             .padBottom(13f)
             .row();
 
         content.add(nextStep)
-            .width(620f)
+            .width(730f)
             .center();
 
         TextButton continueButton = ScreenUI.createInteractiveButton(
             "CONTINUAR NO ELENCO",
             game.skin
         );
-        continueButton.getLabel().setFontScale(0.54f);
+        continueButton.setName("medical-continue-button");
+        continueButton.getLabel().setFontScale(0.62f);
 
         TextButton lineupButton = ScreenUI.createPrimaryButton(
             game.skin,
             "AJUSTAR ESCALAÇÃO"
         );
-        lineupButton.getLabel().setFontScale(0.55f);
+        lineupButton.setName("medical-lineup-button");
+        lineupButton.getLabel().setFontScale(0.62f);
 
+        dialog.getButtonTable().defaults().minWidth(245f).height(54f).pad(10f, 8f, 10f, 8f);
         dialog.button(continueButton, false);
         dialog.button(lineupButton, true);
         dialog.show(stage);
@@ -1297,18 +1301,21 @@ public class ClubManagementScreen implements Screen {
                 ? ScreenUI.WARNING
                 : ScreenUI.DANGER;
 
-        row
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    String.valueOf(
-                        morale
-                    ),
-                    moraleColor,
-                    Align.center
-                )
-            )
-            .width(62f);
+        Label moraleLabel = ScreenUI.createBoldValue(
+            game.skin,
+            morale + " " + player.getMoraleTrendSymbol(),
+            moraleColor,
+            Align.center
+        );
+        Label.LabelStyle tooltipLabel = new Label.LabelStyle(game.skin.get(Label.LabelStyle.class));
+        tooltipLabel.fontColor = Color.WHITE;
+        TextTooltip.TextTooltipStyle tooltipStyle = new TextTooltip.TextTooltipStyle(
+            tooltipLabel,
+            StyleFactory.createRoundedPanel(Color.valueOf("102019"), StyleFactory.DARK_GOLD)
+        );
+        tooltipStyle.wrapWidth = 360f;
+        moraleLabel.addListener(new TextTooltip(moraleTooltip(player), tooltipStyle));
+        row.add(moraleLabel).width(62f);
 
         // =====================================================
         // STATS
@@ -1415,7 +1422,7 @@ public class ClubManagementScreen implements Screen {
             .center().padBottom(12f).row();
 
         Table overview = new Table();
-        overview.add(ScreenUI.createStatusBox(game.skin, "CAMISA / POSIÇÃO", "#" + player.getSquadNumber() + "  •  " + player.getPosition(), StyleFactory.getPositionColor(player.getPosition())))
+        overview.add(ScreenUI.createStatusBox(game.skin, "CAMISA / PAPEL", "#" + player.getSquadNumber() + "  •  " + player.getSquadRole().getLabel(), StyleFactory.getPositionColor(player.getPosition())))
             .width(220f).height(62f).padRight(7f);
         overview.add(ScreenUI.createStatusBox(game.skin, "OVERALL", String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW))
             .width(220f).height(62f).padRight(7f);
@@ -1567,7 +1574,7 @@ public class ClubManagementScreen implements Screen {
 
         Table condition = ScreenUI.createSubtlePanel();
         condition.add(ScreenUI.createSectionTitle(game.skin, "CONDIÇÃO ATUAL")).colspan(2).left().padBottom(7f).row();
-        addProfileDataRow(condition, "MORAL", player.getMorale() + "/100", player.getMorale() >= 75 ? ScreenUI.SUCCESS : player.getMorale() >= 45 ? ScreenUI.WARNING : ScreenUI.DANGER);
+        addProfileDataRow(condition, "PAPEL / MORAL", player.getSquadRole().getLabel() + " • " + player.getMoraleStatus() + " " + player.getMorale() + " " + player.getMoraleTrendSymbol(), player.getMorale() >= 60 ? ScreenUI.SUCCESS : player.getMorale() >= 40 ? ScreenUI.WARNING : ScreenUI.DANGER);
         addProfileDataRow(condition, "FADIGA", player.getFatigue() + "%", player.getFatigue() >= 80 ? ScreenUI.SUCCESS : player.getFatigue() >= 50 ? ScreenUI.WARNING : ScreenUI.DANGER);
         addProfileDataRow(condition, "STATUS", getPlayerStatus(player), player.canPlay() ? ScreenUI.SUCCESS : ScreenUI.DANGER);
         column.add(condition).growX().height(112f);
@@ -1590,6 +1597,23 @@ public class ClubManagementScreen implements Screen {
     private void addProfileDataRow(Table table, String label, String value, Color color) {
         table.add(ScreenUI.createSubtitle(game.skin, label)).left().expandX().padBottom(5f);
         table.add(ScreenUI.createBoldValue(game.skin, value, color, Align.right)).right().padBottom(5f).row();
+    }
+
+    private String moraleTooltip(Player player) {
+        StringBuilder text = new StringBuilder();
+        text.append(player.getSquadRole().getLabel())
+            .append(" • moral pessoal ").append(player.getPersonalMorale());
+        int collective = club.getSquadMoraleModifier();
+        text.append("\nAmbiente do elenco: ").append(collective >= 0 ? "+" : "").append(collective);
+        List<Player.MoraleEvent> events = player.getRecentMoraleEvents();
+        if (!events.isEmpty()) text.append("\n\nÚLTIMOS EVENTOS");
+        for (int i = 0; i < Math.min(5, events.size()); i++) {
+            Player.MoraleEvent event = events.get(i);
+            text.append("\n").append(event.getDelta() > 0 ? "+" : "")
+                .append(event.getDelta()).append("  ").append(event.getReason());
+        }
+        if (events.isEmpty()) text.append("\nSem alterações recentes.");
+        return text.toString();
     }
 
     private String formatAverageRating(Player player) {
@@ -1827,6 +1851,8 @@ public class ClubManagementScreen implements Screen {
         name.setAlignment(
             Align.center
         );
+
+        name.setEllipsis(true);
 
         card
             .add(name)

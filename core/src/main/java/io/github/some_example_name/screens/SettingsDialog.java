@@ -106,7 +106,7 @@ final class SettingsDialog {
         apply.setName("settings-apply");
         apply.addListener(action(() -> {
             ResolutionOption selectedResolution = resolution.getSelected();
-            GameSettings.saveAndApply(
+            boolean applied = GameSettings.saveAndApply(
                 FULLSCREEN.equals(displayMode.getSelected()),
                 ENABLED.equals(vsync.getSelected()),
                 selectedResolution.width,
@@ -114,12 +114,19 @@ final class SettingsDialog {
                 fps.getSelected().value,
                 volume.getSelected().value
             );
-            dialog.hide();
+            if (applied) dialog.hide();
+            else {
+                Dialog error = new Dialog("CONFIGURAÇÃO NÃO APLICADA", game.skin);
+                error.text("O modo de vídeo solicitado não está disponível.\nEscolha outra resolução ou use o modo janela.");
+                error.button("VOLTAR");
+                error.show(stage);
+            }
         }));
 
         dialog.getButtonTable().add(defaults).width(235f).height(48f).pad(10f, 8f, 12f, 8f);
         dialog.getButtonTable().add(cancel).width(165f).height(48f).pad(10f, 8f, 12f, 8f);
         dialog.getButtonTable().add(apply).width(185f).height(48f).pad(10f, 8f, 12f, 8f);
+        dialog.key(com.badlogic.gdx.Input.Keys.ESCAPE, false);
         dialog.show(stage);
         dialog.setSize(760f, 610f);
         dialog.setPosition((stage.getWidth() - dialog.getWidth()) / 2f, (stage.getHeight() - dialog.getHeight()) / 2f);

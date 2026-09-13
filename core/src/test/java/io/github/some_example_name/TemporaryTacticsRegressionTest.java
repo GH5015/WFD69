@@ -18,6 +18,9 @@ public final class TemporaryTacticsRegressionTest {
         home.getTacticsMap().put(1, in);
         home.setStartingXI(new ArrayList<>(home.getTacticsMap().values()));
         match.registerSubstitution(out, in, 60, home);
+        // O desgaste ocorre durante os minutos simulados, não no apito final.
+        in.applyInMatchFatigue(12d);
+        int fatigueBeforeRestoring = in.getFatigue();
         home.setFormation(Formation.F_532);
         home.setTempo(95); home.setMentalityValue(94); home.setPassing(83);
         home.setWidth(86); home.setPressure(98);
@@ -33,7 +36,7 @@ public final class TemporaryTacticsRegressionTest {
             && home.getWidth() == 50 && home.getPressure() == 45 && away.getTempo() == 38, "Sliders not restored");
         require(match.getParticipantsForClub(home).contains(in), "Substitute erased from match history");
         require(match.getFinalTacticalReport(home) != null, "Actual tactical report missing");
-        require(in.getFatigue() < 100, "Restoration erased fatigue");
+        require(in.getFatigue() == fatigueBeforeRestoring, "Restoration changed fatigue");
         home.setTempo(71);
         match.restorePrematchTactics();
         require(home.getTempo() == 71, "Repeated restoration overwrote next plan");

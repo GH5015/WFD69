@@ -8,8 +8,8 @@ import java.util.*;
 public final class DraftClass1987RegressionTest {
     public static void main(String[] args) {
         require(DraftClassRepository.hasHistoricalClass(1987), "1987 not registered as historical");
-        List<Player> players = DraftClassRepository.getClassForYear(1987);
-        require(players.size() >= 56, "1987 needs at least 56 prospects for 28 clubs");
+        List<Player> players = io.github.some_example_name.database.DraftClass1987.getPlayers();
+        require(players.size() == 52, "1987 has 52 source prospects before procedural supplementation");
         Map<String, Player> byName = new HashMap<>();
         for (Player player : players) {
             require(byName.put(player.getName(), player) == null, "Duplicated prospect " + player.getName());
@@ -24,7 +24,7 @@ public final class DraftClass1987RegressionTest {
         require(byName.get("Dennis Bergkamp").getSecondaryPosition() == Position.CAM, "Bergkamp secondary position");
         require(byName.get("Dion Dublin").getSecondaryPosition() == Position.CB, "Dublin secondary position");
         require(byName.get("Viola").getSecondaryPosition() == null, "Viola should have no secondary position");
-        require(DraftClassRepository.getClassForYear(1989).size() >= 56 && !DraftClassRepository.hasHistoricalClass(1989),
+        require(DraftClassRepository.getClassForYear(2090).size() >= 56 && !DraftClassRepository.hasHistoricalClass(2090),
             "Future procedural fallback broken");
         System.out.println("Draft class 1987: 52 historical prospects, attributes, positions, registration and procedural supplementation OK.");
     }

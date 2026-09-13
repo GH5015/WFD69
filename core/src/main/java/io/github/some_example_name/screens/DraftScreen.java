@@ -124,7 +124,7 @@ public class DraftScreen implements Screen {
         panel.add(filters).colspan(8).growX().padBottom(8f).row();
         Table headers = new Table();
         String[] labels = {"#", "JOGADOR", "POS", "IDADE", "OVR", "POT", "SCOUT", "PROJEÇÃO"};
-        float[] widths = {38, 210, 52, 48, 52, 52, 62, 84};
+        float[] widths = {38, 205, 52, 48, 52, 52, 62, 105};
         for (int i = 0; i < labels.length; i++) headers.add(ScreenUI.createTableHeaderLabel(game.skin, labels[i], Align.center)).width(widths[i]);
         panel.add(headers).colspan(8).growX().height(32f).row();
         Table list = new Table(); list.top();
@@ -185,7 +185,9 @@ public class DraftScreen implements Screen {
         Table party = new Table(); party.left();
         Label clubName = ScreenUI.createBoldValue(game.skin, partner, Color.WHITE, Align.left); clubName.setFontScale(.48f); clubName.setEllipsis(true);
         party.add(clubName).width(125f).left().row();
-        party.add(ScreenUI.createSubtitle(game.skin, receives)).width(125f).left();
+        Label receivedAssets = ScreenUI.createSubtitle(game.skin, receives); receivedAssets.setWrap(true);
+        receivedAssets.setFontScale(.46f);
+        party.add(receivedAssets).width(125f).left();
         row.add(party).width(130f).left();
         Label arrow = ScreenUI.createBoldValue(game.skin, "⇄", StyleFactory.SOFT_YELLOW, Align.center); arrow.setFontScale(.68f);
         row.add(arrow).width(38f);
@@ -256,7 +258,7 @@ public class DraftScreen implements Screen {
         analysis.add(ScreenUI.createBoldValue(game.skin, stars(positionNeed(club, selected.getPrimaryPosition())), StyleFactory.SOFT_YELLOW, Align.left)).left().padTop(8f).row();
         analysis.add(ScreenUI.createSubtitle(game.skin, "CONTRATO ROOKIE")).left().padTop(8f);
         analysis.add(ScreenUI.createBoldValue(game.skin, "4 anos  •  " + String.format(java.util.Locale.US, "WFL$ %.1fM/ano", selected.getAnnualSalary() / 1_000_000d), ScreenUI.SUCCESS, Align.left)).left().padTop(8f).row();
-        panel.add(analysis).growX().height(132f).padTop(10f).row();
+        panel.add(analysis).growX().minHeight(162f).padTop(10f).row();
         Player tip = recommended();
         Label rationale = ScreenUI.createSubtitle(game.skin, "SCOUT: " + tip.getName() + "  •  " + recommendationText(tip));
         rationale.setWrap(true); rationale.setAlignment(Align.center);

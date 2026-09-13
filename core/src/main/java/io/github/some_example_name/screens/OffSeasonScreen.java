@@ -20,6 +20,7 @@ import com.badlogic.gdx.utils.Align;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.LeagueExpansionService;
+import io.github.some_example_name.model.FinalHostCityCatalog;
 import io.github.some_example_name.model.ClubFinance;
 import io.github.some_example_name.model.PlayoffSeries;
 import io.github.some_example_name.model.Player;
@@ -43,7 +44,8 @@ public class OffSeasonScreen implements Screen {
         LOTTERY("1 DEZ", "LOTERIA DO DRAFT", "Acompanhe a revelação da ordem oficial das escolhas."),
         WORKOUTS("2 - 19 DEZ", "WORKOUTS", "Finalize relatórios e organize seu Big Board."),
         DRAFT("20 DEZ", "WFL DRAFT", "Selecione os futuros jogadores da franquia."),
-        FREE_AGENCY("21 - 25 DEZ", "FREE AGENCY", "Contrate jogadores livres e acompanhe propostas."),
+        FINAL_HOST("21 DEZ", "SORTEIO DA FINAL", "Defina a cidade que receberá a grande final da próxima temporada."),
+        FREE_AGENCY("22 - 25 DEZ", "FREE AGENCY", "Contrate jogadores livres e acompanhe propostas."),
         TRADES("26 - 31 DEZ", "TROCAS", "Negocie jogadores e escolhas após o Draft."),
         NEW_SEASON("1 JAN", "NOVA TEMPORADA", "A nova temporada está pronta para começar.");
         final String date, title, description;
@@ -381,7 +383,12 @@ public class OffSeasonScreen implements Screen {
         panel.add(createOperationCard(lotteryDone ? "LOTERIA CONCLUÍDA" : "LOTERIA DO DRAFT", lotteryDone ? "A ordem oficial está definida; o Draft foi desbloqueado." : "Acompanhe a revelação da ordem oficial das escolhas.", lotteryDone ? "CONCLUÍDA" : "INICIAR", lotteryPhase && !lotteryDone, () ->
             game.setScreen(new DraftLotteryScreen(game, club))
         )).grow().uniformX().padRight(8f);
-        panel.add(createOperationCard("SORTEIO DA SEDE", "Defina a cidade que receberá a próxima final da WFL.", "SORTEAR", draftPhase, () ->
+        boolean finalHostReady = game.league.isDraftFinalized();
+        boolean finalHostDrawn = game.league.getFinalHostCity() != null;
+        panel.add(createOperationCard(finalHostDrawn ? "SEDE DA FINAL DEFINIDA" : "SORTEIO DA SEDE",
+            finalHostDrawn ? "A próxima final será em " + FinalHostCityCatalog.displayName(game.league.getFinalHostCity()) + "."
+                : "Disponível imediatamente após a conclusão do Draft.",
+            finalHostDrawn ? "VER RESULTADO" : "SORTEAR", finalHostReady, () ->
             game.setScreen(new FinalHostDrawScreen(game, club))
         )).grow().uniformX();
         return panel;
@@ -549,7 +556,11 @@ public class OffSeasonScreen implements Screen {
         if (date == null) return OffseasonPhase.STAFF;
         Calendar c = Calendar.getInstance(); c.setTime(date); int month=c.get(Calendar.MONTH), day=c.get(Calendar.DAY_OF_MONTH);
         if (month == Calendar.NOVEMBER) return day <= 5 ? OffseasonPhase.STAFF : OffseasonPhase.SCOUTING;
-        if (month == Calendar.DECEMBER) return day == 1 ? OffseasonPhase.LOTTERY : day <= 19 ? OffseasonPhase.WORKOUTS : day == 20 ? OffseasonPhase.DRAFT : day <= 25 ? OffseasonPhase.FREE_AGENCY : OffseasonPhase.TRADES;
+        if (month == Calendar.DECEMBER) return day == 1 ? OffseasonPhase.LOTTERY
+            : day <= 19 ? OffseasonPhase.WORKOUTS
+            : day == 20 ? OffseasonPhase.DRAFT
+            : day == 21 ? OffseasonPhase.FINAL_HOST
+            : day <= 25 ? OffseasonPhase.FREE_AGENCY : OffseasonPhase.TRADES;
         return OffseasonPhase.NEW_SEASON;
     }
 
@@ -569,6 +580,7 @@ public class OffSeasonScreen implements Screen {
             case SCOUTING: return "IR PARA SCOUTING";
             case WORKOUTS: return "IR PARA WORKOUTS";
             case DRAFT: return "IR PARA O DRAFT";
+            case FINAL_HOST: return game.league.getFinalHostCity() == null ? "REALIZAR SORTEIO" : "VER RESULTADO";
             default: return "CONCLUÍDO";
         }
     }
@@ -586,6 +598,7 @@ public class OffSeasonScreen implements Screen {
             case SCOUTING: return "• Finalize observações e prepare sua lista de favoritos.";
             case WORKOUTS: return "• Compare os prospectos e defina sua estratégia para o Draft.";
             case DRAFT: return "• Contratos rookie são automáticos após cada escolha.";
+            case FINAL_HOST: return "• Seis cidades credenciadas participam do sorteio.\n• A sede escolhida recebe a final da próxima temporada.\n• O resultado fica salvo com a carreira.";
             default: return "• A agenda da Off Season foi concluída.";
         }
     }
@@ -593,6 +606,7 @@ public class OffSeasonScreen implements Screen {
     private boolean phaseAvailable(OffseasonPhase phase) {
         if (phase == OffseasonPhase.LOTTERY) return !game.league.isDraftLotteryCompleted();
         if (phase == OffseasonPhase.DRAFT) return game.league.isDraftLotteryCompleted() && !game.league.isDraftFinalized();
+        if (phase == OffseasonPhase.FINAL_HOST) return game.league.isDraftFinalized();
         return true;
     }
 
@@ -606,6 +620,7 @@ public class OffSeasonScreen implements Screen {
             case SCOUTING: game.setScreen(new DraftScoutingScreen(game, club, game.draftScoutManager)); break;
             case WORKOUTS: game.setScreen(new DraftScoutingScreen(game, club, game.draftScoutManager)); break;
             case DRAFT: game.setScreen(new DraftScreen(game, club, game.draftScoutManager)); break;
+            case FINAL_HOST: game.setScreen(new FinalHostDrawScreen(game, club)); break;
             default: break;
         }
     }
@@ -627,6 +642,21 @@ public class OffSeasonScreen implements Screen {
             dialog.show(stage);
             return;
         }
+        if (phase == OffseasonPhase.DRAFT && !game.league.isDraftFinalized()) {
+            Dialog dialog = new Dialog("DRAFT OBRIGATÓRIO", game.skin) {
+                @Override protected void result(Object object) {
+                    if (Boolean.TRUE.equals(object)) game.setScreen(new DraftScreen(game, club, game.draftScoutManager));
+                }
+            };
+            dialog.text("Conclua o WFL Draft antes do sorteio da cidade da final.");
+            dialog.button("IR PARA O DRAFT", true); dialog.button("VOLTAR", false);
+            dialog.show(stage);
+            return;
+        }
+        if (phase == OffseasonPhase.FINAL_HOST && game.league.getFinalHostCity() == null) {
+            game.setScreen(new FinalHostDrawScreen(game, club));
+            return;
+        }
         Calendar target = Calendar.getInstance(); target.clear();
         int year = game.league.getCurrentSeason();
         switch (phase) {
@@ -635,6 +665,7 @@ public class OffSeasonScreen implements Screen {
             case LOTTERY: target.set(year, Calendar.DECEMBER, 2, 12, 0, 0); break;
             case WORKOUTS: target.set(year, Calendar.DECEMBER, 20, 12, 0, 0); break;
             case DRAFT: target.set(year, Calendar.DECEMBER, 21, 12, 0, 0); break;
+            case FINAL_HOST: target.set(year, Calendar.DECEMBER, 22, 12, 0, 0); break;
             case FREE_AGENCY: target.set(year, Calendar.DECEMBER, 26, 12, 0, 0); break;
             case TRADES: target.set(year + 1, Calendar.JANUARY, 1, 12, 0, 0); break;
             default: target.set(year + 1, Calendar.JANUARY, 1, 12, 0, 0); break;

@@ -85,5 +85,5 @@ public final class BenchSelectionLayoutRegression extends ApplicationAdapter {
         }
         return null;
     }
-    @Override public void dispose() { screen.dispose(); game.skin.dispose(); }
+    @Override public void dispose() { screen.dispose(); game.dispose(); }
 }

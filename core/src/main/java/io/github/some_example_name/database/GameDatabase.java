@@ -72,26 +72,26 @@ public class GameDatabase implements java.io.Serializable {
          * representa no início de 1969. Clubes de enorme tradição podem ter
          * casas compactas, enquanto grandes estádios nacionais chegam perto
          * do limite de 100 mil lugares estabelecido pela WFL. */
-        addClub("Santos Atlântico", "Brasil", "Ocidental", 95, "santos.png", 52_500_000L, 32_000, 84);
-        addClub("Rio Imperial", "Brasil", "Ocidental", 92, "rio.png", 46_000_000L, 100_000, 78);
-        addClub("Milano Calcio", "Itália", "Ocidental", 93, "milano.png", 55_000_000L, 85_000, 88);
-        addClub("Bavaria München", "Alemanha", "Ocidental", 94, "bavaria.png", 58_500_000L, 44_000, 72);
-        addClub("Manchester Albion", "Inglaterra", "Ocidental", 93, "manchester.png", 49_500_000L, 63_000, 86);
-        addClub("London Royals", "Inglaterra", "Ocidental", 91, "london.png", 31_000_000L, 60_000, 80);
-        addClub("Amsterdã Total", "Holanda", "Ocidental", 93, "amsterdam_total.png", 36_500_000L, 29_500, 74);
-        addClub("Madrid Castilla", "Espanha", "Ocidental", 92, "madrid.png", 68_000_000L, 100_000, 90);
-        addClub("Barcelona Mediterrâneo", "Espanha", "Ocidental", 91, "barcelona.png", 41_500_000L, 93_000, 87);
-        addClub("Budapest Danube", "Hungria", "Ocidental", 90, "budapest.png", 13_500_000L, 100_000, 76);
-        addClub("Lisboa Atlântica", "Portugal", "Ocidental", 93, "lisboa.png", 27_500_000L, 70_000, 83);
-        addClub("Buenos Aires Plata", "Argentina", "Ocidental", 91, "buenosaires.png", 22_000_000L, 70_000, 79);
-        addClub("Montevideo Oriental", "Uruguai", "Ocidental", 91, "montevideo.png", 9_500_000L, 65_000, 68);
-        addClub("Paris Lumière", "França", "Ocidental", 90, "paris.png", 44_500_000L, 40_000, 81);
-        addClub("Belfast Northern Stars", "Irlanda do Norte", "Ocidental", 88, "belfast.png", -1_800_000L, 60_000, 65);
-        addClub("Tokyo Rising Sun", "Japão", "Oriental", 85, "tokyo.png", 63_000_000L, 48_000, 92);
-        addClub("Seoul Tigers", "Coreia do Sul", "Oriental", 85, "seoul.png", 17_500_000L, 30_000, 73);
-        addClub("Tehran Lions", "Irã", "Oriental", 80, "tehran.png", 5_000_000L, 30_000, 82);
-        addClub("Baghdad Mesopotamia", "Iraque", "Oriental", 80, "baghdad.png", -4_600_000L, 34_000, 70);
-        addClub("Tel Aviv Stars", "Israel", "Oriental", 85, "telaviv.png", 19_500_000L, 41_000, 77);
+        addClub("Santos Atlântico", "Brasil", "Ocidental", 95, "santos.png", 52_500_000L, 32_000, 84, 28_500);
+        addClub("Rio Imperial", "Brasil", "Ocidental", 92, "rio.png", 46_000_000L, 100_000, 78, 62_000);
+        addClub("Milano Calcio", "Itália", "Ocidental", 93, "milano.png", 55_000_000L, 85_000, 88, 54_000);
+        addClub("Bavaria München", "Alemanha", "Ocidental", 94, "bavaria.png", 58_500_000L, 44_000, 72, 39_500);
+        addClub("Manchester Albion", "Inglaterra", "Ocidental", 93, "manchester.png", 49_500_000L, 63_000, 86, 52_000);
+        addClub("London Royals", "Inglaterra", "Ocidental", 91, "london.png", 31_000_000L, 60_000, 80, 39_000);
+        addClub("Amsterdã Total", "Holanda", "Ocidental", 93, "amsterdam_total.png", 36_500_000L, 29_500, 74, 27_500);
+        addClub("Madrid Castilla", "Espanha", "Ocidental", 92, "madrid.png", 68_000_000L, 100_000, 90, 68_000);
+        addClub("Barcelona Mediterrâneo", "Espanha", "Ocidental", 91, "barcelona.png", 41_500_000L, 93_000, 87, 61_000);
+        addClub("Budapest Danube", "Hungria", "Ocidental", 90, "budapest.png", 13_500_000L, 100_000, 76, 48_000);
+        addClub("Lisboa Atlântica", "Portugal", "Ocidental", 93, "lisboa.png", 27_500_000L, 70_000, 83, 47_000);
+        addClub("Buenos Aires Plata", "Argentina", "Ocidental", 91, "buenosaires.png", 22_000_000L, 70_000, 79, 51_000);
+        addClub("Montevideo Oriental", "Uruguai", "Ocidental", 91, "montevideo.png", 9_500_000L, 65_000, 68, 38_000);
+        addClub("Paris Lumière", "França", "Ocidental", 90, "paris.png", 44_500_000L, 40_000, 81, 29_000);
+        addClub("Belfast Northern Stars", "Irlanda do Norte", "Ocidental", 88, "belfast.png", -1_800_000L, 60_000, 65, 24_000);
+        addClub("Tokyo Rising Sun", "Japão", "Oriental", 85, "tokyo.png", 63_000_000L, 48_000, 92, 31_000);
+        addClub("Seoul Tigers", "Coreia do Sul", "Oriental", 85, "seoul.png", 17_500_000L, 30_000, 73, 22_000);
+        addClub("Tehran Lions", "Irã", "Oriental", 80, "tehran.png", 5_000_000L, 30_000, 82, 27_000);
+        addClub("Baghdad Mesopotamia", "Iraque", "Oriental", 80, "baghdad.png", -4_600_000L, 34_000, 70, 23_000);
+        addClub("Tel Aviv Stars", "Israel", "Oriental", 85, "telaviv.png", 19_500_000L, 41_000, 77, 29_000);
     }
 
     private void addClub(
@@ -102,7 +102,8 @@ public class GameDatabase implements java.io.Serializable {
         String logo,
         long initialBalance,
         int stadiumCapacity,
-        int stadiumCondition
+        int stadiumCondition,
+        int initialAverageAttendance
     ) {
         Club club = new Club(
             name,
@@ -115,6 +116,7 @@ public class GameDatabase implements java.io.Serializable {
         );
         club.setStadiumCapacity(stadiumCapacity);
         club.setStadiumCondition(stadiumCondition);
+        club.setInitialAverageAttendance(initialAverageAttendance);
         club.getFinance().setBalance(initialBalance);
         clubs.add(club);
     }
@@ -588,9 +590,27 @@ public class GameDatabase implements java.io.Serializable {
             for (int i = 0; i < 23 - currentSize; i++) {
                 String pos = positions[i % positions.length];
                 int base = 45 + random.nextInt(20);
-                club.addPlayerToSquad(createPlayer(NameGenerator.generateName(), club.getCountry(), pos, 17 + random.nextInt(18), base + random.nextInt(10), base + random.nextInt(10), base + random.nextInt(10), base + 15 + random.nextInt(16), base + 10 + random.nextInt(18), base + 10 + random.nextInt(15), 500 + random.nextInt(2000)));
+                String name = generateUniqueInitialPlayerName(club);
+                club.addPlayerToSquad(createPlayer(name, club.getCountry(), pos, 17 + random.nextInt(18), base + random.nextInt(10), base + random.nextInt(10), base + random.nextInt(10), base + 15 + random.nextInt(16), base + 10 + random.nextInt(18), base + 10 + random.nextInt(15), 500 + random.nextInt(2000)));
             }
         }
+    }
+
+    private String generateUniqueInitialPlayerName(Club club) {
+        for (int attempt = 0; attempt < 200; attempt++) {
+            String candidate = NameGenerator.generateName(club.getCountry(), random);
+            boolean alreadyUsed = false;
+            for (Player player : club.getSquad()) {
+                if (player.getName().equalsIgnoreCase(candidate)) {
+                    alreadyUsed = true;
+                    break;
+                }
+            }
+            if (!alreadyUsed) {
+                return candidate;
+            }
+        }
+        return NameGenerator.generateName(club.getCountry(), random);
     }
 
     public List<Club> getClubs() { return clubs; }

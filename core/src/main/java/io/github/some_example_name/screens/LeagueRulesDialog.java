@@ -35,6 +35,7 @@ public final class LeagueRulesDialog {
         if (stage == null || game == null) return;
 
         final Dialog dialog = new Dialog("", game.skin);
+        dialog.setName("league-rules-dialog");
         dialog.setModal(true);
         dialog.setMovable(false);
         dialog.setResizable(false);
@@ -148,10 +149,11 @@ public final class LeagueRulesDialog {
         footer.add(
             ScreenUI.createSubtitle(
                 game.skin,
-                "As regras também podem ser consultadas na tela de elenco."
+                "As regras também podem ser consultadas na Ajuda e na seleção de clube."
             )
         ).left().expandX();
         TextButton close = ScreenUI.createPrimaryButton(game.skin, "FECHAR REGULAMENTO");
+        close.setName("league-rules-close");
         close.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -263,6 +265,7 @@ public final class LeagueRulesDialog {
                     "• Realizado uma vez por temporada.\n" +
                     "• Duas rodadas, com uma escolha por clube em cada uma (até 60 escolhas em 1990).\n" +
                     "• Times fora dos playoffs participam da Draft Lottery.\n" +
+                    "• As quatro primeiras escolhas são sorteadas; campanhas idênticas dividem as mesmas chances.\n" +
                     "• Times dos playoffs escolhem depois.\n" +
                     "• A pior campanha recebe chances melhores, mas nunca garantia da Pick #1.");
                 addRule(content, game, "WFL EXPANSION",

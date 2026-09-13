@@ -33,6 +33,7 @@ public final class AiContractRenewalService {
                     demand.desiredAnnualSalary, demand.preferredYears);
                 if (decision.outcome != ContractRenewalService.Outcome.ACCEPTED) continue;
                 player.renewContract(demand.desiredAnnualSalary, demand.preferredYears, year);
+                player.recordSuccessfulRenewal();
                 renewed++;
             }
         }

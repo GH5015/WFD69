@@ -1,0 +1,57 @@
+package io.github.some_example_name.screens;
+
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import io.github.some_example_name.Main;
+import io.github.some_example_name.utils.ScreenUI;
+
+/** Ajuda disponível antes e durante a carreira. */
+public final class GameHelpDialog {
+    private GameHelpDialog() { }
+
+    public static void show(Main game, Stage stage) {
+        Dialog dialog = new Dialog("COMO JOGAR • WFL", game.skin);
+        dialog.setName("game-help-dialog");
+        dialog.setModal(true);
+        dialog.setMovable(false);
+        Table content = new Table();
+        content.top().pad(18);
+        section(game, content, "1. ASSUMA SEU CLUBE", "Escolha uma franquia e acompanhe os objetivos da diretoria na visão geral. Elenco, táticas, finanças e mercado ficam no menu lateral.");
+        section(game, content, "2. PREPARE A PARTIDA", "Escolha formação, titulares e banco. A condição física, a moral e a adequação à posição influenciam o rendimento. Atletas lesionados ou suspensos ficam indisponíveis.");
+        section(game, content, "3. AVANCE O CALENDÁRIO", "Use Avançar dia para recuperar o elenco e chegar aos compromissos. Na data do jogo, revise o pré-jogo e acompanhe a partida. Nos playoffs, empates são decididos nos pênaltis.");
+        section(game, content, "4. COMANDE DURANTE O JOGO", "Pause para ajustar táticas e substituições. O modo AUTO acelera os momentos tranquilos e destaca lances importantes. Simular restante conclui a partida rapidamente.");
+        section(game, content, "5. CONSTRUA O FUTURO", "Observe prospectos no scouting, escolha focos de desenvolvimento e dê minutos aos jovens. Negocie trocas, agentes livres e renovações dentro do orçamento; jogadores podem recusar renovar.");
+        section(game, content, "6. COMPLETE A TEMPORADA", "Dispute a classificação para os playoffs e siga as etapas da offseason: mercado, staff, loteria e draft. Resolva as pendências para começar o próximo ano.");
+        section(game, content, "SALVAMENTO E CONTINUIDADE", "Use Salvar jogo no menu lateral e escolha um dos seis slots. Ao concluir sua partida, o jogo salva automaticamente no slot associado àquela carreira. Carregar partida permite escolher outra carreira; Continuar carreira retoma a sessão atual. Cada slot mantém sua própria cópia de segurança.");
+        ScrollPane scroll = new ScrollPane(content, game.skin);
+        scroll.setScrollingDisabled(true, false);
+        scroll.setFadeScrollBars(false);
+        dialog.getContentTable().add(scroll).width(820).height(640).pad(12);
+        TextButton rules = ScreenUI.createPrimaryButton(game.skin, "REGRAS COMPLETAS DA WFL");
+        rules.setName("help-rules-button");
+        rules.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) {
+                LeagueRulesDialog.show(stage, game);
+            }
+        });
+        dialog.getButtonTable().add(rules).width(300f).height(48f).padRight(12f);
+        dialog.button("ENTENDI");
+        dialog.key(Input.Keys.ESCAPE, true);
+        dialog.show(stage);
+    }
+
+    private static void section(Main game, Table content, String title, String text) {
+        content.add(ScreenUI.createSectionTitle(game.skin, title)).growX().left().padBottom(7).row();
+        Label body = ScreenUI.createSubtitle(game.skin, text);
+        body.setWrap(true);
+        body.setFontScale(.67f);
+        content.add(body).growX().padBottom(22).row();
+    }
+}

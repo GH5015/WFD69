@@ -17,6 +17,7 @@ import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.SaveGameService;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.ScreenUI;
 
 public class MenuScreen implements Screen {
     private final Main game;
@@ -58,7 +59,17 @@ public class MenuScreen implements Screen {
         startButton.getLabel().setFontScale(0.68f);
         startButton.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                game.setScreen(new CareerIntroScreen(game, () -> new ClubSelectionScreen(game)));
+                if (!game.hasActiveCareer()) { startNewCareer(); return; }
+                Dialog confirm = new Dialog("NOVA CARREIRA", game.skin) {
+                    @Override protected void result(Object choice) {
+                        if (Boolean.TRUE.equals(choice)) startNewCareer();
+                    }
+                };
+                confirm.text("Iniciar uma nova carreira em 1969?\nO progresso atual não salvo será descartado.");
+                confirm.button("CANCELAR", false);
+                confirm.button("INICIAR NOVA", true);
+                confirm.key(com.badlogic.gdx.Input.Keys.ESCAPE, false);
+                confirm.show(stage);
             }
         });
 
@@ -70,22 +81,18 @@ public class MenuScreen implements Screen {
         loadButton.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 if (loadButton.isDisabled()) return;
-                try {
-                    SaveGameService.load(game);
-                    if (game.managerCareer.isUnemployed()) {
-                        game.setScreen(new UnemployedScreen(game));
-                    } else if ("OFFSEASON".equals(game.league.getCurrentStage())) {
-                        game.setScreen(new OffSeasonScreen(game, game.playerClub));
+                SaveSlotDialog.showLoad(game, stage, recovered -> {
+                    if (recovered) {
+                        Dialog recoveredDialog = new Dialog("CARREIRA RECUPERADA", game.skin) {
+                            @Override protected void result(Object choice) { continueCareer(); }
+                        };
+                        recoveredDialog.text("Foi carregada a última cópia de segurança válida.\nO arquivo original foi preservado.");
+                        recoveredDialog.button("CONTINUAR");
+                        recoveredDialog.show(stage);
                     } else {
-                        game.setScreen(new ClubManagementScreen(game, game.playerClub));
+                        continueCareer();
                     }
-                } catch (Exception failure) {
-                    Gdx.app.error("WFL-SAVE", "Não foi possível carregar a partida.", failure);
-                    Dialog dialog = new Dialog("ERRO AO CARREGAR", game.skin);
-                    dialog.text(failure.getMessage() == null ? "O save não pôde ser carregado." : failure.getMessage());
-                    dialog.button("FECHAR");
-                    dialog.show(stage);
-                }
+                });
             }
         });
 
@@ -102,16 +109,63 @@ public class MenuScreen implements Screen {
         exitButton.setName("menu-exit-button");
         exitButton.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                Gdx.app.exit();
+                if (!game.hasActiveCareer()) { Gdx.app.exit(); return; }
+                Dialog confirm = new Dialog("SAIR DO JOGO", game.skin) {
+                    @Override protected void result(Object choice) {
+                        if ("save".equals(choice)) {
+                            try { SaveGameService.save(game); Gdx.app.exit(); }
+                            catch (Exception failure) {
+                                Dialog error = new Dialog("ERRO AO SALVAR", game.skin);
+                                error.text("Não foi possível salvar. A carreira continua aberta.");
+                                error.button("VOLTAR"); error.show(stage);
+                                Gdx.app.error("WFL-SAVE", "Falha ao salvar antes de sair.", failure);
+                            }
+                        } else if ("exit".equals(choice)) Gdx.app.exit();
+                    }
+                };
+                confirm.text("Deseja salvar o progresso antes de sair?");
+                confirm.button("CANCELAR", "cancel");
+                confirm.button("SAIR SEM SALVAR", "exit");
+                confirm.button("SALVAR E SAIR", "save");
+                confirm.key(com.badlogic.gdx.Input.Keys.ESCAPE, "cancel");
+                confirm.show(stage);
             }
         });
 
         Table actions = new Table();
+        if (game.hasActiveCareer()) {
+            com.badlogic.gdx.scenes.scene2d.ui.TextButton resume = ScreenUI.createPrimaryButton(game.skin, "CONTINUAR CARREIRA");
+            resume.setName("menu-continue-button");
+            resume.addListener(new ClickListener() {
+                @Override public void clicked(InputEvent event, float x, float y) { continueCareer(); }
+            });
+            uiTable.add(resume).width(350).height(62).padBottom(12).row();
+        }
         actions.add(startButton).width(330).height(68).padRight(12);
         actions.add(loadButton).width(275).height(58).padRight(12);
         actions.add(settingsButton).width(245).height(58).padRight(12);
         actions.add(exitButton).width(135).height(54);
-        uiTable.add(actions);
+        uiTable.add(actions).row();
+        Table information = new Table();
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton help = ScreenUI.createInteractiveButton("COMO JOGAR", game.skin);
+        help.setName("menu-help-button");
+        help.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { GameHelpDialog.show(game, stage); }
+        });
+        information.add(help).width(190).height(38).padRight(18);
+        information.add(ScreenUI.createSubtitle(game.skin, "WFL  •  GERENCIE UM CLUBE. CONSTRUA UMA HISTÓRIA."));
+        uiTable.add(information).padTop(16);
+    }
+
+    private void startNewCareer() {
+        game.initializeNewCareer();
+        game.setScreen(new CareerIntroScreen(game, () -> new ClubSelectionScreen(game)));
+    }
+
+    private void continueCareer() {
+        if (game.managerCareer.isUnemployed()) game.setScreen(new UnemployedScreen(game));
+        else if ("OFFSEASON".equals(game.league.getCurrentStage())) game.setScreen(new OffSeasonScreen(game, game.playerClub));
+        else game.setScreen(new ClubManagementScreen(game, game.playerClub));
     }
 
     @Override public void render(float delta) {

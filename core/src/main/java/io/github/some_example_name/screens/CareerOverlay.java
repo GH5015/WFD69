@@ -1012,6 +1012,12 @@ public final class CareerOverlay
             applyMedicalRecovery(game);
         }
         if (changedWeek(previousDate, newDate)) {
+            for (Club team : game.league.getClubs()) {
+                int staffQuality = team.getStaffLevel(StaffRole.COACH);
+                for (Player player : team.getSquad()) {
+                    player.applyWeeklyMoraleMaintenance(game.league.getCurrentSeason(), staffQuality);
+                }
+            }
             AiTradeService.processWeeklyTrade(game.league, club);
             IncomingTradeOfferService.processWeeklyOffer(game.league, club);
             game.league.generateWeeklyNewsIfNeeded();

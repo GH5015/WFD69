@@ -11,6 +11,7 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.utils.Timer;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.FieldSector;
@@ -25,6 +26,14 @@ public class MiniTacticalField extends Actor {
         CARRIED,
         IN_PASS,
         IN_SHOT
+    }
+
+    private enum PenaltyPhase {
+        NONE,
+        SETUP,
+        RUN_UP,
+        SHOT,
+        RESULT
     }
 
     private final ShapeRenderer shapeRenderer;
@@ -76,6 +85,7 @@ public class MiniTacticalField extends Actor {
     private Runnable onShotCompletedCallback = null;
     private boolean releaseActionLocksWhenPassCompletes = false;
     private boolean eventSequenceRunning = false;
+    private boolean animationPaused = false;
     private int actionSequenceId = 0;
     private float sequenceTempoMultiplier = 1.0f;
     private float sequencePhaseSpeedMultiplier = 1.0f;
@@ -84,6 +94,16 @@ public class MiniTacticalField extends Actor {
 
     private float dangerFocusAmount = 0f;
     private float dangerFocusTarget = 0f;
+
+    private PenaltyPhase penaltyPhase = PenaltyPhase.NONE;
+    private boolean penaltyHomeKicker;
+    private boolean penaltyScored;
+    private float penaltyPhaseTimer;
+    private final Vector2 penaltyKickerStart = new Vector2();
+    private final Vector2 penaltyKickerContact = new Vector2();
+    private final Vector2 penaltyKeeperStart = new Vector2();
+    private final Vector2 penaltyKeeperTarget = new Vector2();
+    private Runnable onPenaltyCompletedCallback;
 
     private boolean isGoalFrozen = false;
     private float goalAnimationTimer = 0f;
@@ -270,8 +290,147 @@ public class MiniTacticalField extends Actor {
         snapToTargets();
     }
 
+    /**
+     * Apresenta uma cobrança completa no radar: posicionamento, corrida,
+     * batida, salto do goleiro e a reação visual do resultado.
+     */
+    public void animatePenaltyKick(boolean homeKicker, boolean scored, Runnable onComplete) {
+        cancelCurrentActionSequence();
+        isGoalFrozen = false;
+        shakeIntensity = 0f;
+        penaltyHomeKicker = homeKicker;
+        penaltyScored = scored;
+        penaltyPhase = PenaltyPhase.SETUP;
+        penaltyPhaseTimer = 0f;
+        onPenaltyCompletedCallback = onComplete;
+        isHomeBallPossession = homeKicker;
+        currentCarrierIndex = 9;
+        eventSequenceRunning = true;
+        ballState = BallState.CARRIED;
+        showActionVector = false;
+        setDangerFocus(true);
+        arrangePenaltyFormation();
+    }
+
+    public boolean isPenaltyAnimationRunning() {
+        return penaltyPhase != PenaltyPhase.NONE;
+    }
+
+    private void arrangePenaltyFormation() {
+        float direction = penaltyHomeKicker ? 1f : -1f;
+        float kickerX = penaltyHomeKicker ? .79f : .21f;
+        float contactX = penaltyHomeKicker ? .865f : .135f;
+        float spotX = penaltyHomeKicker ? .89f : .11f;
+        float keeperX = penaltyHomeKicker ? .965f : .035f;
+
+        for (int slot = 0; slot < 11; slot++) {
+            float row = slot % 5;
+            float offsetY = .28f + row * .11f;
+            float homeX = slot <= 5 ? .43f : .48f;
+            float awayX = slot <= 5 ? .57f : .52f;
+            homePlayers[slot].set(homeX, offsetY);
+            awayPlayers[slot].set(awayX, offsetY + (slot >= 6 ? .025f : 0f));
+            homeTargets[slot].set(homePlayers[slot]);
+            awayTargets[slot].set(awayPlayers[slot]);
+        }
+
+        homePlayers[0].set(.035f, .50f);
+        awayPlayers[0].set(.965f, .50f);
+        homeTargets[0].set(homePlayers[0]);
+        awayTargets[0].set(awayPlayers[0]);
+
+        Vector2[] attacking = penaltyHomeKicker ? homePlayers : awayPlayers;
+        Vector2[] attackingTargets = penaltyHomeKicker ? homeTargets : awayTargets;
+        Vector2[] defending = penaltyHomeKicker ? awayPlayers : homePlayers;
+        Vector2[] defendingTargets = penaltyHomeKicker ? awayTargets : homeTargets;
+
+        penaltyKickerStart.set(kickerX, .50f);
+        penaltyKickerContact.set(contactX, .50f);
+        attacking[9].set(penaltyKickerStart);
+        attackingTargets[9].set(penaltyKickerStart);
+
+        penaltyKeeperStart.set(keeperX, .50f);
+        float targetY = MathUtils.randomBoolean() ? MathUtils.random(.34f, .43f) : MathUtils.random(.57f, .66f);
+        penaltyKeeperTarget.set(keeperX - direction * .006f, targetY);
+        defending[0].set(penaltyKeeperStart);
+        defendingTargets[0].set(penaltyKeeperStart);
+
+        passStartPos.set(spotX, .50f);
+        float targetX = penaltyScored
+            ? (penaltyHomeKicker ? 1.018f : -.018f)
+            : penaltyKeeperTarget.x;
+        passTargetPos.set(targetX, targetY);
+        configureTrajectory(penaltyScored ? .035f : .018f, true);
+        passProgress = 0f;
+        ballPos.set(passStartPos);
+    }
+
+    private void actPenalty(float delta) {
+        penaltyPhaseTimer += delta * animationSpeed;
+        Vector2[] attacking = penaltyHomeKicker ? homePlayers : awayPlayers;
+        Vector2[] defending = penaltyHomeKicker ? awayPlayers : homePlayers;
+
+        if (penaltyPhase == PenaltyPhase.SETUP) {
+            ballPos.set(passStartPos);
+            if (penaltyPhaseTimer >= .55f) {
+                penaltyPhase = PenaltyPhase.RUN_UP;
+                penaltyPhaseTimer = 0f;
+            }
+            return;
+        }
+
+        if (penaltyPhase == PenaltyPhase.RUN_UP) {
+            float progress = MathUtils.clamp(penaltyPhaseTimer / .72f, 0f, 1f);
+            attacking[9].set(penaltyKickerStart).lerp(penaltyKickerContact, Interpolation.sine.apply(progress));
+            ballPos.set(passStartPos);
+            if (progress >= 1f) {
+                penaltyPhase = PenaltyPhase.SHOT;
+                penaltyPhaseTimer = 0f;
+                passProgress = 0f;
+                ballState = BallState.IN_SHOT;
+                showActionVector = true;
+                lockActionPlayer(penaltyHomeKicker, 9, attacking[9]);
+            }
+            return;
+        }
+
+        if (penaltyPhase == PenaltyPhase.SHOT) {
+            float progress = MathUtils.clamp(penaltyPhaseTimer / .68f, 0f, 1f);
+            passProgress = progress;
+            evaluateTrajectory(Interpolation.pow2Out.apply(progress), ballPos);
+            float diveProgress = MathUtils.clamp((progress - .10f) / .76f, 0f, 1f);
+            defending[0].set(penaltyKeeperStart).lerp(
+                penaltyKeeperTarget,
+                Interpolation.pow2Out.apply(diveProgress)
+            );
+            if (progress >= 1f) {
+                ballPos.set(passTargetPos);
+                ballState = BallState.CARRIED;
+                showActionVector = false;
+                penaltyPhase = PenaltyPhase.RESULT;
+                penaltyPhaseTimer = 0f;
+                if (penaltyScored) shakeIntensity = 3.5f;
+            }
+            return;
+        }
+
+        if (penaltyPhase == PenaltyPhase.RESULT
+            && penaltyPhaseTimer >= (penaltyScored ? .90f : 1.05f)) {
+            penaltyPhase = PenaltyPhase.NONE;
+            eventSequenceRunning = false;
+            shakeIntensity = 0f;
+            setDangerFocus(false);
+            releaseActionLocks();
+            Runnable callback = onPenaltyCompletedCallback;
+            onPenaltyCompletedCallback = null;
+            if (callback != null) callback.run();
+        }
+    }
+
     @Override
     public void act(float delta) {
+        if (animationPaused) return;
+
         super.act(delta);
 
         if (isGoalFrozen) {
@@ -295,6 +454,11 @@ public class MiniTacticalField extends Actor {
             targetHomePossessionPercent,
             Math.min(1.0f, delta * 1.2f * animationSpeed)
         );
+
+        if (penaltyPhase != PenaltyPhase.NONE) {
+            actPenalty(delta);
+            return;
+        }
 
         float lerpFactor = Math.min(1.0f, delta * 1.8f * animationSpeed);
 
@@ -793,6 +957,7 @@ public class MiniTacticalField extends Actor {
     public float getHomePossessionPercent() { return currentDisplayedPossession; }
     public void setPossessionPercent(float homePercent) { this.targetHomePossessionPercent = MathUtils.clamp(homePercent, 10.0f, 90.0f); }
     public void setAnimationSpeed(float speed) { this.animationSpeed = speed; }
+    public void setAnimationPaused(boolean paused) { this.animationPaused = paused; }
 
     /** Ativa o pequeno zoom usado somente no trecho decisivo da jogada. */
     public void setDangerFocus(boolean active) {
@@ -1047,12 +1212,12 @@ public class MiniTacticalField extends Actor {
                 animationSpeed * sequenceTempoMultiplier * sequencePhaseSpeedMultiplier
             )
         );
-        Timer.schedule(new Timer.Task() {
-            @Override
-            public void run() {
+        addAction(Actions.sequence(
+            Actions.delay(delay),
+            Actions.run(() -> {
                 if (sequenceId == actionSequenceId && callback != null) callback.run();
-            }
-        }, delay);
+            })
+        ));
     }
 
     private float shotTargetY(
@@ -1190,6 +1355,9 @@ public class MiniTacticalField extends Actor {
         showActionVector = false;
         passProgress = 0f;
         ballState = BallState.CARRIED;
+        penaltyPhase = PenaltyPhase.NONE;
+        penaltyPhaseTimer = 0f;
+        onPenaltyCompletedCallback = null;
 
         Vector2[] team = isHomeBallPossession ? homePlayers : awayPlayers;
         currentCarrierIndex = MathUtils.clamp(currentCarrierIndex, 0, team.length - 1);
@@ -1337,6 +1505,19 @@ public class MiniTacticalField extends Actor {
             COLOR_GOAL_FLASH.a = alphaPulse;
             shapeRenderer.setColor(COLOR_GOAL_FLASH);
             shapeRenderer.circle(x + (ballPos.x * w), y + (ballPos.y * h), pulseRadius);
+            shapeRenderer.end();
+        }
+
+        // Resultado de uma cobrança: a rede pulsa no gol; numa defesa, o
+        // destaque acompanha as mãos do goleiro no ponto da intervenção.
+        if (penaltyPhase == PenaltyPhase.RESULT) {
+            shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+            float pulse = 13f + MathUtils.sin(penaltyPhaseTimer * 9f) * 4f;
+            Color resultColor = penaltyScored
+                ? new Color(1f, .82f, .12f, .62f)
+                : new Color(.28f, .72f, 1f, .62f);
+            shapeRenderer.setColor(resultColor);
+            shapeRenderer.circle(x + ballPos.x * w, y + ballPos.y * h, pulse);
             shapeRenderer.end();
         }
 

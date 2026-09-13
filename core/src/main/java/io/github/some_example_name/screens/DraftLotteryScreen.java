@@ -27,8 +27,8 @@ public class DraftLotteryScreen implements Screen {
     private final Main game;
     private final Club club;
     private final Stage stage;
-    private final Map<Club, Integer> odds = new LinkedHashMap<>();
-    private final Map<Club, Double> topThree = new LinkedHashMap<>();
+    private final Map<Club, Double> odds = new LinkedHashMap<>();
+    private final Map<Club, Double> topFour = new LinkedHashMap<>();
     private final Map<String, Texture> logos = new LinkedHashMap<>();
     private final List<Club> projected = new ArrayList<>();
     private final Drawable panelBackground, rowBackground, mineBackground;
@@ -42,7 +42,7 @@ public class DraftLotteryScreen implements Screen {
     private Table hero;
     private Table envelope;
     private ScrollPane revealScroll;
-    private double ownTopThree;
+    private double ownTopFour;
 
     public DraftLotteryScreen(Main game, Club club) {
         this.game = game; this.club = club;
@@ -50,10 +50,10 @@ public class DraftLotteryScreen implements Screen {
         odds.putAll(game.league.getDraftLotteryOdds()); projected.addAll(odds.keySet());
         List<Club> owned = new ArrayList<>();
         for (Club origin : projected) {
-            topThree.put(origin, DraftLotteryOdds.topThree(odds, Collections.singleton(origin)));
+            topFour.put(origin, DraftLotteryOdds.topFour(odds, Collections.singleton(origin)));
             if (ownsPick(origin)) owned.add(origin);
         }
-        ownTopThree = DraftLotteryOdds.topThree(odds, owned);
+        ownTopFour = DraftLotteryOdds.topFour(odds, owned);
         panelBackground = StyleFactory.createRoundedPanel(INK, BORDER);
         rowBackground = StyleFactory.createRoundedPanel(Color.valueOf("0D2119"), Color.valueOf("23362B"));
         mineBackground = StyleFactory.createRoundedPanel(Color.valueOf("393015"), GOLD);
@@ -109,7 +109,7 @@ public class DraftLotteryScreen implements Screen {
         headings.add(label("PROJ.", .34f, Color.LIGHT_GRAY)).width(42);
         headings.add(label("FRANQUIA / ORIGEM", .34f, Color.LIGHT_GRAY)).growX().left();
         headings.add(label("PICK #1", .34f, Color.LIGHT_GRAY)).width(68);
-        headings.add(label("TOP 3", .34f, Color.LIGHT_GRAY)).width(66);
+        headings.add(label("TOP 4", .34f, Color.LIGHT_GRAY)).width(66);
         panel.add(headings).growX().height(28).row();
         Table list = new Table(); list.top(); int rank = 1;
         for (Club origin : projected) {
@@ -119,8 +119,8 @@ public class DraftLotteryScreen implements Screen {
             row.add(crest(origin)).size(30).padRight(3);
             Label name = label(origin.getName(), .42f, mine ? StyleFactory.SOFT_YELLOW : Color.WHITE); name.setEllipsis(true); name.setAlignment(Align.left);
             row.add(name).growX().minWidth(0).left();
-            row.add(label(odds.get(origin) + "%", .44f, Color.WHITE)).width(66);
-            row.add(label(percent(topThree.get(origin)), .44f, GOLD)).width(64);
+            row.add(label(percent(odds.get(origin) / 100d), .44f, Color.WHITE)).width(66);
+            row.add(label(percent(topFour.get(origin)), .44f, GOLD)).width(64);
             list.add(row).growX().height(38).padBottom(2).row();
         }
         if (projected.isEmpty()) list.add(wrapped("Nenhuma franquia elegível nesta temporada.", .45f, Color.LIGHT_GRAY)).growX();
@@ -138,7 +138,7 @@ public class DraftLotteryScreen implements Screen {
         String title = phase == Phase.COMPLETE ? "ORDEM DEFINIDA" : result.isEmpty() ? "O FUTURO COMEÇA AQUI" : "PICK #" + pick;
         Label rank = label(title, result.isEmpty() || phase == Phase.COMPLETE ? .90f : 2.0f, StyleFactory.SOFT_YELLOW);
         rank.setName("lottery-pick-title"); hero.add(rank).growX().center().padTop(8).row();
-        String subtitle = waiting ? (pick <= 3 ? "TOP 3 • TODOS OS OLHARES AQUI" : "ABRINDO O ENVELOPE")
+        String subtitle = waiting ? (pick <= 4 ? "TOP 4 • ESCOLHA SORTEADA" : "ABRINDO O ENVELOPE")
             : phase == Phase.COMPLETE ? "A PRÓXIMA GERAÇÃO JÁ TEM DESTINO" : revealed == 0 ? "UMA ESCOLHA PODE MUDAR TUDO" : pick == 1 ? "A PRIMEIRA ESCOLHA DO DRAFT!" : "ESCOLHA REVELADA";
         hero.add(label(subtitle, .40f, GOLD)).padTop(3).row();
         if (waiting || revealed == 0) {
@@ -151,7 +151,7 @@ public class DraftLotteryScreen implements Screen {
             hero.add(label(waiting ? "O destino de uma franquia está neste envelope." : "Revelação da última escolha até a Pick #1.", .38f, Color.LIGHT_GRAY)).row();
         } else if (!result.isEmpty()) {
             Club origin = result.get(phase == Phase.COMPLETE ? 0 : pick - 1);
-            Table winner = new Table(); winner.add(crest(pickOwner(origin))).size(pick <= 3 ? 125 : 110).padRight(12);
+            Table winner = new Table(); winner.add(crest(pickOwner(origin))).size(pick <= 4 ? 125 : 110).padRight(12);
             winner.add(wrapped(pickOwner(origin).getName().toUpperCase(), 1.03f, ownsPick(origin) ? StyleFactory.SOFT_YELLOW : Color.WHITE)).growX().minWidth(0);
             hero.add(winner).growX().height(132).padTop(4).row();
             int actual = phase == Phase.COMPLETE ? 1 : pick;
@@ -176,7 +176,7 @@ public class DraftLotteryScreen implements Screen {
         TextButton next = button(result.isEmpty() ? "INICIAR LOTERIA" : phase == Phase.COMPLETE ? "LOTERIA CONCLUÍDA" : "REVELAR PRÓXIMA", this::revealNext, true);
         next.setName("lottery-next"); next.setDisabled(busy || phase == Phase.COMPLETE);
         controls.add(next).growX().uniformX().height(46).padRight(8);
-        TextButton auto = button(automatic ? "PAUSAR AUTOMÁTICO" : "MODO AUTOMÁTICO", () -> {
+        TextButton auto = button(automatic ? "PAUSAR SIMULAÇÃO" : "SIMULAR TODOS", () -> {
             automatic = !automatic;
             if (automatic && phase == Phase.READY) revealNext(); else refresh();
         }, false);
@@ -189,10 +189,10 @@ public class DraftLotteryScreen implements Screen {
         own.add(crest(club)).size(136).padRight(10);
         Table facts = new Table();
         facts.add(wrapped(club.getName().toUpperCase(), .58f, Color.WHITE)).growX().padBottom(8).row();
-        List<Club> origins = new ArrayList<>(); int firstChance = 0;
+        List<Club> origins = new ArrayList<>(); double firstChance = 0d;
         for (Club origin : projected) if (ownsPick(origin)) { origins.add(origin); firstChance += odds.get(origin); }
         fact(facts, "Melhor projeção", origins.isEmpty() ? "Fora da loteria" : "#" + (projected.indexOf(origins.get(0)) + 1));
-        fact(facts, "Chance Pick #1", firstChance + "%"); fact(facts, "Chance Top 3", percent(ownTopThree));
+        fact(facts, "Chance Pick #1", percent(firstChance / 100d)); fact(facts, "Chance Top 4", percent(ownTopFour));
         fact(facts, "Caixa", String.format(java.util.Locale.US, "WFL$ %.1fM", club.getFinance().getBalance() / 1_000_000d));
         own.add(facts).growX().minWidth(0).row();
         own.add(wrapped(ownedPicks(), .38f, GOLD)).colspan(2).growX().height(55).padTop(6).row();
@@ -214,7 +214,7 @@ public class DraftLotteryScreen implements Screen {
     }
     private Table rules() {
         Table table = panel(); table.top(); table.add(section("COMO FUNCIONA")).left().padBottom(9).row();
-        table.add(wrapped("• Participam as franquias fora dos playoffs.\n• O sorteio define o top 4; as demais seguem a campanha.\n• Picks trocadas mantêm seu proprietário atual.", .40f, Color.LIGHT_GRAY)).growX(); return table;
+        table.add(wrapped("• Participam todas as franquias fora dos playoffs.\n• Todas as posições desse grupo são sorteadas; classificados escolhem depois.\n• Campanhas idênticas dividem as mesmas chances. Picks trocadas mantêm seu proprietário atual.", .38f, Color.LIGHT_GRAY)).growX(); return table;
     }
     private Table orderBoard() {
         Table panel = panel(); panel.top();
@@ -267,7 +267,8 @@ public class DraftLotteryScreen implements Screen {
         List<String> known = new ArrayList<>(); int remaining = 0;
         for (Club origin : origins) { if (wasRevealed(origin)) known.add("#" + (result.indexOf(origin) + 1)); else remaining++; }
         if (remaining > 0 && result.size() - revealed <= 3 && !result.isEmpty()) return "TOP 3 GARANTIDO!\nSua franquia continua na disputa.";
-        if (remaining > 0) return (known.isEmpty() ? "SUA PICK AINDA NÃO FOI REVELADA" : "PICKS REVELADAS: " + String.join(", ", known)) + "\nTOP 3 AINDA POSSÍVEL";
+        if (remaining > 0 && result.size() - revealed <= 4 && !result.isEmpty()) return "TOP 4 GARANTIDO!\nSua franquia continua na disputa.";
+        if (remaining > 0) return (known.isEmpty() ? "SUA PICK AINDA NÃO FOI REVELADA" : "PICKS REVELADAS: " + String.join(", ", known)) + "\nTOP 4 AINDA POSSÍVEL";
         return "SUAS ESCOLHAS: " + String.join(", ", known) + "\nDestino definido para o próximo Draft.";
     }
     private String ownedPicks() {
@@ -327,15 +328,15 @@ public class DraftLotteryScreen implements Screen {
     @Override public void render(float delta) {
         float dt = Math.min(.1f, delta); clock += dt; elapsed += dt;
         if (phase == Phase.ANTICIPATION) {
-            int pick = currentPick(); float duration = pick == 1 ? 5.2f : pick <= 3 ? 3.8f : 1.55f;
-            if (countdown != null) countdown.setText(pick <= 3 ? String.valueOf(Math.max(1, (int) Math.ceil((duration - elapsed) / (duration / 3)))) : "WFL");
+            int pick = currentPick(); float duration = pick == 1 ? 5.2f : pick <= 4 ? 3.8f : 1.55f;
+            if (countdown != null) countdown.setText(pick <= 4 ? String.valueOf(Math.max(1, (int) Math.ceil((duration - elapsed) / (duration / 3)))) : "WFL");
             if (envelope != null) {
-                envelope.setOrigin(Align.center); envelope.setRotation(MathUtils.sin(elapsed * 10) * (pick <= 3 ? 2.5f : 1.2f));
+                envelope.setOrigin(Align.center); envelope.setRotation(MathUtils.sin(elapsed * 10) * (pick <= 4 ? 2.5f : 1.2f));
                 envelope.setScale(1 + .035f * MathUtils.sin(elapsed * 5));
             }
             if (elapsed >= duration) { revealed++; phase = Phase.CELEBRATION; elapsed = 0; refresh(); }
         } else if (phase == Phase.CELEBRATION) {
-            float duration = currentPick() == 1 ? 3.8f : currentPick() <= 3 ? 2.7f : 1.2f;
+            float duration = currentPick() == 1 ? 3.8f : currentPick() <= 4 ? 2.7f : 1.2f;
             if (elapsed >= duration) {
                 phase = revealed == result.size() ? Phase.COMPLETE : Phase.READY; elapsed = 0; refresh();
                 if (automatic && phase == Phase.READY) revealNext();
@@ -347,7 +348,7 @@ public class DraftLotteryScreen implements Screen {
             hero.getColor().a = phase == Phase.CELEBRATION ? Math.min(1, .2f + elapsed * 4) : 1;
         }
         Gdx.gl.glClearColor(.015f, .04f, .025f, 1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT); stage.act(dt); stage.draw();
-        if (revealScroll != null && !result.isEmpty() && currentPick() <= 3) {
+        if (revealScroll != null && !result.isEmpty() && currentPick() <= 4) {
             revealScroll.setScrollPercentY(1); revealScroll.updateVisualScroll();
         }
     }
@@ -372,14 +373,14 @@ public class DraftLotteryScreen implements Screen {
         @Override public void draw(Batch batch, float parentAlpha) {
             Color saved = new Color(batch.getColor()); float cx = getX() + getWidth() / 2, cy = getY() + getHeight() / 2;
             boolean suspense = phase == Phase.ANTICIPATION, celebration = phase == Phase.CELEBRATION;
-            int pick = currentPick(), particles = pick <= 3 && celebration ? (pick == 1 ? 95 : 60) : 25;
+            int pick = currentPick(), particles = pick <= 4 && celebration ? (pick == 1 ? 95 : 60) : 25;
             for (int i = 0; i < particles; i++) {
                 float angle = i * 2.39996f + clock * (suspense ? 1.7f : .18f);
                 float radius = suspense ? 75 + i % 6 * 16 : 45 + i % 9 * 28;
                 float x = cx + MathUtils.cos(angle) * radius, y = cy + MathUtils.sin(angle) * radius * .40f;
                 float alpha = suspense ? .25f + .3f * MathUtils.sin(clock * 4 + i) : .14f;
                 if (celebration) {
-                    float progress = elapsed / (pick <= 3 ? 3.8f : 1.2f);
+                    float progress = elapsed / (pick <= 4 ? 3.8f : 1.2f);
                     float speed = .35f + (i * 37 % 101) / 100f;
                     x = cx + MathUtils.cos(i * 2.39996f) * (25 + progress * 290 * speed);
                     y = cy + MathUtils.sin(i * 2.39996f) * (35 + progress * 175 * speed) - progress * progress * 110;
@@ -388,7 +389,7 @@ public class DraftLotteryScreen implements Screen {
                 if (celebration && pick == 2) batch.setColor(.75f, .83f, .90f, Math.max(0, alpha) * parentAlpha);
                 else if (celebration && pick == 3) batch.setColor(.88f, .62f, .32f, Math.max(0, alpha) * parentAlpha);
                 else batch.setColor(i % 3 == 0 ? 1f : GOLD.r, i % 3 == 0 ? .90f : GOLD.g, GOLD.b, Math.max(0, alpha) * parentAlpha);
-                batch.draw(pixel, x, y, celebration && pick <= 3 ? 5 : 3, celebration && pick <= 3 ? 9 : 3);
+                batch.draw(pixel, x, y, celebration && pick <= 4 ? 5 : 3, celebration && pick <= 4 ? 9 : 3);
             }
             if (suspense) {
                 float sweep = (clock * 170) % (getWidth() + 90) - 90;

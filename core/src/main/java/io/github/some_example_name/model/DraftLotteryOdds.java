@@ -2,22 +2,28 @@ package io.github.some_example_name.model;
 
 import java.util.*;
 
-/** Exact chance of at least one target winning a top-three pick, without replacement. */
+/** Chances exatas de uma ou mais picks alcançarem as faixas sorteadas, sem reposição. */
 public final class DraftLotteryOdds {
     private DraftLotteryOdds() { }
-    public static double topThree(Map<Club, Integer> weights, Collection<Club> targets) {
+    public static double topThree(Map<Club, ? extends Number> weights, Collection<Club> targets) {
+        return topPicks(weights, targets, 3);
+    }
+    public static double topFour(Map<Club, ? extends Number> weights, Collection<Club> targets) {
+        return topPicks(weights, targets, 4);
+    }
+    private static double topPicks(Map<Club, ? extends Number> weights, Collection<Club> targets, int picks) {
         List<Club> clubs = new ArrayList<>(weights.keySet());
         double total = 0;
-        for (int weight : weights.values()) total += weight;
-        return probability(clubs, weights, new HashSet<>(targets), new HashSet<>(), total, 3);
+        for (Number weight : weights.values()) total += weight.doubleValue();
+        return probability(clubs, weights, new HashSet<>(targets), new HashSet<>(), total, picks);
     }
-    private static double probability(List<Club> clubs, Map<Club, Integer> weights, Set<Club> targets,
+    private static double probability(List<Club> clubs, Map<Club, ? extends Number> weights, Set<Club> targets,
                                       Set<Club> drawn, double total, int remaining) {
         if (remaining == 0 || total <= 0) return 0;
         double chance = 0;
         for (Club club : clubs) {
             if (drawn.contains(club)) continue;
-            int weight = weights.get(club);
+            double weight = weights.get(club).doubleValue();
             if (weight <= 0) continue;
             double branch = weight / total;
             if (targets.contains(club)) chance += branch;

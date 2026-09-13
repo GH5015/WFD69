@@ -721,7 +721,7 @@ public class ClubProfileScreen implements Screen {
         right
             .add(info)
             .growX()
-            .height(238f)
+            .minHeight(280f)
             .padBottom(12f)
             .row();
 
@@ -1898,7 +1898,9 @@ public class ClubProfileScreen implements Screen {
                 matches++;
             }
         }
-        return matches == 0 ? 0 : (int) Math.round(total / (double) matches);
+        return matches == 0
+            ? club.getInitialAverageAttendance()
+            : (int) Math.round(total / (double) matches);
     }
 
     private long averageGateRevenue() {

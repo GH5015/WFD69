@@ -19,6 +19,7 @@ import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.engine.TacticalEngine;
 import io.github.some_example_name.engine.TacticalModifiers;
+import io.github.some_example_name.engine.MatchOddsService;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubProfile;
 import io.github.some_example_name.model.AttendanceService;
@@ -513,8 +514,9 @@ public class PreMatchScreen implements Screen {
             );
 
         name.setFontScale(
-            0.70f
+            0.52f
         );
+        name.setWrap(true);
 
         name.setAlignment(
             Align.center
@@ -2047,98 +2049,7 @@ public class PreMatchScreen implements Screen {
         Club home,
         Club away
     ) {
-
-        double homePower =
-            calculateComprehensiveTeamPower(
-                home,
-                true
-            );
-
-        double awayPower =
-            calculateComprehensiveTeamPower(
-                away,
-                false
-            );
-
-        double diff =
-            homePower -
-                awayPower;
-
-        // =====================================================
-        // RAW ODDS
-        // =====================================================
-
-        double rawHomeOdds =
-            Math.max(
-                1.15,
-                2.20 -
-                    diff *
-                        0.045
-            );
-
-        double rawAwayOdds =
-            Math.max(
-                1.15,
-                2.20 +
-                    diff *
-                        0.045
-            );
-
-        double rawDrawOdds =
-            Math.max(
-                2.80,
-                3.40 -
-                    Math.abs(
-                        diff
-                    ) *
-                        0.015
-            );
-
-        // =====================================================
-        // PROBABILITIES
-        // =====================================================
-
-        double pHome =
-            1.0 /
-                rawHomeOdds;
-
-        double pAway =
-            1.0 /
-                rawAwayOdds;
-
-        double pDraw =
-            1.0 /
-                rawDrawOdds;
-
-        double total =
-            pHome +
-                pAway +
-                pDraw;
-
-        int homePercent =
-            (int) Math.round(
-                pHome /
-                    total *
-                    100
-            );
-
-        int drawPercent =
-            (int) Math.round(
-                pDraw /
-                    total *
-                    100
-            );
-
-        int awayPercent =
-            100 -
-                homePercent -
-                drawPercent;
-
-        return new int[]{
-            homePercent,
-            drawPercent,
-            awayPercent
-        };
+        return MatchOddsService.calculate(home, away).asPercentages();
     }
 
     // =========================================================

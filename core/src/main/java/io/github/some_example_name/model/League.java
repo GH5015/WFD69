@@ -22,6 +22,8 @@ public class League implements java.io.Serializable {
     private TradeOffer pendingIncomingTradeOffer;
     private Set<String> generatedDraftTradeOfferKeys = new HashSet<>();
     private final List<Club> draftLotteryOrder = new ArrayList<>();
+    /** Seed persistida: recarregar o mesmo save nunca altera o sorteio preparado. */
+    private long draftLotterySeed;
     private final List<DraftSelection> draftSelections = new ArrayList<>();
     private final List<RetirementRecord> seasonRetirements = new ArrayList<>();
     private final LeagueHistory history = new LeagueHistory();
@@ -96,12 +98,18 @@ public class League implements java.io.Serializable {
         this.pendingRoundSummaryDate = null;
         this.displayedRoundSummaryDateKeys.clear();
         this.seasonRetirements.clear();
+        this.draftLotteryOrder.clear();
+        this.draftSelections.clear();
+        this.draftFinalized = false;
+        this.draftLotterySeed = createDraftLotterySeed(currentSeason + 1);
+        ClubNeedEvaluator.refreshLeagueStrategies(this, true);
     }
     public League(String name, int initialSeason) {
         this.name = name;
         this.clubs = new ArrayList<>();
         this.schedule = new ArrayList<>();
         this.currentSeason = initialSeason;
+        this.draftLotterySeed = createDraftLotterySeed(initialSeason);
     }
 
     public void addClub(Club club) { this.clubs.add(club); }
@@ -221,13 +229,48 @@ public class League implements java.io.Serializable {
         participants.sort(Comparator.comparingInt((Club c) -> getClubRecordValues(c)[3]).thenComparingInt(c -> getClubRecordValues(c)[4]).thenComparing(Club::getName));
         return participants;
     }
-    /** Chances próximas no fundo da tabela para desestimular tanking. */
-    public Map<Club, Integer> getDraftLotteryOdds() {
-        List<Club> participants = getDraftLotteryParticipants(); int[] base = {20,17,15,14,10,7,5,4,3,2,2,1};
-        Map<Club, Integer> odds = new LinkedHashMap<>();
-        if (participants.size() == 12) for (int i=0;i<participants.size();i++) odds.put(participants.get(i), base[i]);
-        else { int remaining=100; for(int i=0;i<participants.size();i++){int chance=i==participants.size()-1?remaining:Math.max(1,(int)Math.round(100d*(participants.size()-i)/(participants.size()*(participants.size()+1)/2d)));chance=Math.min(chance,remaining-Math.max(0,participants.size()-i-1));odds.put(participants.get(i),chance);remaining-=chance;} }
+    /**
+     * Curva equilibrada e precisa. Times com a mesma campanha dividem a média
+     * das probabilidades de suas posições, eliminando o antigo desempate por nome.
+     */
+    public Map<Club, Double> getDraftLotteryOdds() {
+        List<Club> participants = getDraftLotteryParticipants();
+        Map<Club, Double> odds = new LinkedHashMap<>();
+        if (participants.isEmpty()) return odds;
+
+        double[] assigned = baseLotteryOdds(participants.size());
+        for (int index = 0; index < participants.size(); index++) {
+            odds.put(participants.get(index), assigned[index]);
+        }
+
+        Map<String, List<Club>> tiedRecords = new LinkedHashMap<>();
+        for (Club participant : participants) {
+            int[] record = getClubRecordValues(participant);
+            String key = record[0] + ":" + record[1] + ":" + record[2];
+            tiedRecords.computeIfAbsent(key, ignored -> new ArrayList<>()).add(participant);
+        }
+        for (List<Club> tied : tiedRecords.values()) {
+            if (tied.size() < 2) continue;
+            double shared = tied.stream().mapToDouble(odds::get).average().orElse(0d);
+            for (Club participant : tied) odds.put(participant, shared);
+        }
         return odds;
+    }
+
+    private double[] baseLotteryOdds(int size) {
+        double[] weights = new double[size];
+        // A liga-base usa uma curva mais plana: perder deliberadamente rende
+        // pouca vantagem e ainda mantém clara prioridade para as piores campanhas.
+        double[] standard = {16d, 15d, 14d, 13d, 11d, 9d, 7d, 5d, 4d, 3d, 2d, 1d};
+        if (size == standard.length) return standard.clone();
+
+        double total = 0d;
+        for (int index = 0; index < size; index++) {
+            weights[index] = Math.pow(size - index, .82d);
+            total += weights[index];
+        }
+        for (int index = 0; index < size; index++) weights[index] = weights[index] * 100d / total;
+        return weights;
     }
     public String getClubRecord(Club club) { int[] r=getClubRecordValues(club); return r[0]+"-"+r[1]+"-"+r[2]; }
     // vitórias, empates, derrotas, pontos e saldo da temporada regular
@@ -239,26 +282,37 @@ public class League implements java.io.Serializable {
     public List<Club> runDraftLottery() {
         if (LeagueExpansionService.isPending(this)) throw new IllegalStateException("Conclua o WFL Expansion antes da loteria.");
         if (!draftLotteryOrder.isEmpty()) return getDraftLotteryOrder();
-        Map<Club,Integer> odds=getDraftLotteryOdds(); List<Club> remaining=new ArrayList<>(odds.keySet()); Random random=new Random((long)currentSeason*31L+1971L);
-        // Apenas as quatro primeiras escolhas são sorteadas. A cada prêmio os
-        // pesos dos clubes restantes são normalizados novamente pelo sorteio
-        // ponderado; o restante preserva a ordem da campanha.
-        for (int pick = 0; pick < Math.min(4, remaining.size()); pick++) {
-            int total=0;for(Club c:remaining)total+=odds.get(c);int draw=random.nextInt(Math.max(1,total));Club winner=remaining.get(0);
+        Map<Club,Double> odds=getDraftLotteryOdds(); List<Club> remaining=new ArrayList<>(odds.keySet());
+        if (draftLotterySeed == 0L) draftLotterySeed = createDraftLotterySeed(currentSeason);
+        Random random=new Random(draftLotterySeed);
+        // Todas as franquias fora dos playoffs participam do sorteio. A cada
+        // escolha os pesos restantes são normalizados novamente, mantendo a
+        // pior campanha favorecida sem tornar nenhuma posição automática.
+        while (!remaining.isEmpty()) {
+            double total=0d;for(Club c:remaining)total+=odds.get(c);double draw=random.nextDouble()*Math.max(.000001d,total);Club winner=remaining.get(0);
             for(Club c:remaining){draw-=odds.get(c);if(draw<0){winner=c;break;}}
             draftLotteryOrder.add(winner);remaining.remove(winner);
         }
-        draftLotteryOrder.addAll(remaining);
         List<Club> playoffClubs=new ArrayList<>(clubs);playoffClubs.removeAll(draftLotteryOrder);
         playoffClubs.sort(Comparator.comparingInt((Club c)->getClubRecordValues(c)[3]).thenComparingInt(c->getClubRecordValues(c)[4]).thenComparing(Club::getName));
         draftLotteryOrder.addAll(playoffClubs);
+        DraftOrderService.refreshAllPickProjections(this);
         return getDraftLotteryOrder();
+    }
+
+    private long createDraftLotterySeed(int season) {
+        long time = System.nanoTime();
+        long identity = name != null ? name.hashCode() : 0L;
+        long seed = time ^ ((long) season * 1_000_003L) ^ (identity << 21);
+        return seed == 0L ? 1971L : seed;
     }
     public String getFinalHostCity() { return finalHostCity; }
     public void drawFinalHostCity() {
         if (finalHostCity != null) return;
-        String[] cities = {"New York", "London", "Rio de Janeiro", "München", "Paris", "Tokyo", "Milano"};
-        finalHostCity = cities[new Random((long) currentSeason * 53L + 71L).nextInt(cities.length)];
+        List<FinalHostCityCatalog.Candidate> cities = FinalHostCityCatalog.candidates();
+        finalHostCity = cities.get(
+            new Random((long) currentSeason * 53L + 71L).nextInt(cities.size())
+        ).name;
     }
 
     public void setSchedule(List<Match> schedule) {
@@ -412,6 +466,8 @@ public class League implements java.io.Serializable {
 
             if (completedMatch.isPlayed() && "REGULAR".equals(completedMatch.getStage())) {
                 queueRoundSummaryIfComplete(completedMatch.getDate());
+                ClubNeedEvaluator.refreshTeamPhase(this, completedMatch.getHomeTeam(), false);
+                ClubNeedEvaluator.refreshTeamPhase(this, completedMatch.getAwayTeam(), false);
             }
 
             if ("PLAYOFFS".equals(currentStage) && completedMatch.isPlayed()) {
@@ -445,6 +501,7 @@ public class League implements java.io.Serializable {
         List<Club> east = getQualifiedClubs("Oriental", eastPlaces);
         if (west.size() < westPlaces || east.size() < eastPlaces) return;
         this.currentStage = "PLAYOFFS";
+        ClubNeedEvaluator.refreshLeagueStrategies(this, true);
 
         playoffSeries.clear();
         playoffSeeds.clear();
@@ -500,6 +557,11 @@ public class League implements java.io.Serializable {
 
         Match match = new Match(home, away);
         match.setStage(series.getRound());
+        if ("FINAL".equalsIgnoreCase(series.getRound())) {
+            FinalHostCityCatalog.Candidate host = FinalHostCityCatalog.find(finalHostCity);
+            if (host != null) match.setVenueName(host.venue + " • " + host.displayName);
+            else if (finalHostCity != null) match.setVenueName("WFL Arena • " + finalHostCity);
+        }
         match.setPlayoffSeriesId(series.getId());
         match.setPlayoffGameNumber(gameNumber);
         match.setDate(getPlayoffGameDate(series.getRound(), gameNumber));
@@ -624,6 +686,7 @@ public class League implements java.io.Serializable {
             // contrata automaticamente uma opção básica para não quebrar sistemas.
             club.replaceExpiredStaff(this.currentSeason);
             club.getFinance().resetSeasonTicketRevenue();
+            club.resetSquadMorale();
             for (Player p : club.getSquad()) {
                 p.resetSeasonStats();
             }
@@ -639,11 +702,13 @@ public class League implements java.io.Serializable {
         this.playoffSeries.clear();
         this.playoffSeeds.clear();
         this.draftLotteryOrder.clear();
+        this.draftLotterySeed = createDraftLotterySeed(currentSeason + 1);
         this.draftSelections.clear();
         this.seasonRetirements.clear();
         this.draftFinalized = false;
         this.offseasonTransitionProcessed = false;
         DraftOrderService.initializeDraftPicks(this, currentSeason + 1);
+        ClubNeedEvaluator.refreshLeagueStrategies(this, true);
     }
 
     /** Fechamento automático: caixa, envelhecimento, aposentadorias e picks. */
@@ -671,6 +736,9 @@ public class League implements java.io.Serializable {
                 retirePlayer(club, player);
             }
         }
+        // Caixa, envelhecimento, saídas e o resultado recém-encerrado podem
+        // mudar completamente a janela de uma franquia.
+        ClubNeedEvaluator.refreshLeagueStrategies(this, true);
         AiStadiumRenovationService.processMonthly(this);
         LeagueExpansionService.prepare(this, currentSeason + 1);
     }
@@ -773,6 +841,11 @@ public class League implements java.io.Serializable {
 
     public List<PlayoffSeries> getPlayoffSeries() {
         return new ArrayList<>(playoffSeries.values());
+    }
+
+    /** Seed original do clube na chave atual; zero quando não participa. */
+    public int getPlayoffSeed(Club club) {
+        return club == null ? 0 : playoffSeeds.getOrDefault(club, 0);
     }
 
     private String getPairId(Club c1, Club c2) {

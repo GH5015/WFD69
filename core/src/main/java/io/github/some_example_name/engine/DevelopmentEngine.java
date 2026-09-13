@@ -40,7 +40,7 @@ public class DevelopmentEngine {
             if (player.getFatigue() < 55) growth *= 1.35d;
         } else {
             growth = 0.055d * (gap / 10d) * ageFactor(player.getAge());
-            growth *= minutesFactor(player);
+            growth *= playingTimeDevelopmentFactor(player);
             growth *= performanceFactor(player);
             growth *= fatigueFactor(player);
             growth *= curveFactor(player.getDevelopmentCurve(), player.getAge());
@@ -70,12 +70,38 @@ public class DevelopmentEngine {
         return 0.10d;
     }
 
-    private double minutesFactor(Player player) {
-        int minutes = player.getSeasonMinutes();
-        if (minutes >= 1_000) return 1.15d;
-        if (minutes >= 450) return 1.00d;
-        if (minutes >= 90) return 0.85d;
-        return 0.75d;
+    /**
+     * Experiência competitiva necessária para transformar potencial em
+     * atributos. Aparições contam, mas são ponderadas pelos minutos: uma
+     * entrada curta desenvolve menos que uma partida completa.
+     */
+    static double playingTimeDevelopmentFactor(Player player) {
+        int appearances = Math.max(0, player.getSeasonAppearances());
+        int minutes = Math.max(0, player.getSeasonMinutes());
+
+        if (appearances == 0) {
+            // O treino mantém algum progresso, especialmente em atletas já
+            // maduros, mas jovens sem jogos ficam bem atrás dos utilizados.
+            if (player.getAge() <= 23) return 0.30d;
+            if (player.getAge() <= 27) return 0.42d;
+            return 0.55d;
+        }
+
+        double fullMatchEquivalents = Math.min(appearances, minutes / 90d);
+        double meaningfulMatches = appearances * 0.40d + fullMatchEquivalents * 0.60d;
+        double factor;
+        if (meaningfulMatches < 2d) factor = 0.50d;
+        else if (meaningfulMatches < 5d) factor = 0.70d;
+        else if (meaningfulMatches < 9d) factor = 0.90d;
+        else if (meaningfulMatches < 14d) factor = 1.08d;
+        else if (meaningfulMatches < 20d) factor = 1.22d;
+        else factor = 1.35d;
+
+        double minutesPerAppearance = minutes / (double) appearances;
+        if (minutesPerAppearance >= 75d) factor += 0.08d;
+        else if (minutesPerAppearance >= 55d) factor += 0.04d;
+        else if (minutesPerAppearance < 25d) factor -= 0.08d;
+        return Math.max(0.30d, Math.min(1.43d, factor));
     }
 
     private double performanceFactor(Player player) {

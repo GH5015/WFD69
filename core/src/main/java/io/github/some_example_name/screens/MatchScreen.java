@@ -40,7 +40,10 @@ import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 
 public class MatchScreen implements Screen {
 
@@ -81,6 +84,12 @@ public class MatchScreen implements Screen {
 
     private boolean matchFinished =
         false;
+
+    private boolean penaltyShootoutAnimationRunning = false;
+    private final List<PenaltyKickVisual> penaltyKickVisuals = new ArrayList<>();
+    private int penaltyKickVisualIndex = 0;
+    private int displayedHomePenaltyGoals = 0;
+    private int displayedAwayPenaltyGoals = 0;
 
     private boolean halftimeHandled =
         false;
@@ -146,11 +155,21 @@ public class MatchScreen implements Screen {
         new ArrayList<>();
 
     private Table goalOverlay;
+    private Stack championCelebrationOverlay;
+    private ChampionCelebrationActor championCelebrationActor;
+    private boolean championCelebrationVisible = false;
+    private boolean championAutosaveCompleted = true;
     private Table tacticalFeedbackHost;
     private Group dangerFocusLayer;
     private final Image[] dangerFocusShades = new Image[4];
     private Table dangerFocusBanner;
+    private Table dangerFocusNarration;
+    private Label dangerFocusClubLabel;
+    private Label dangerFocusPhaseLabel;
+    private Label dangerFocusHeadlineLabel;
+    private Label dangerFocusCommentaryLabel;
     private boolean dangerFocusVisible = false;
+    private Club dangerFocusAttackingClub;
 
     private int lastTacticalFeedbackMinute = -20;
     private int playerHighRegains = 0;
@@ -161,6 +180,7 @@ public class MatchScreen implements Screen {
     private String lastTacticalFeedbackText = "";
 
     private TextButton pauseButton;
+    private TextButton goalPauseButton;
     private TextButton speed1xButton;
     private TextButton speed2xButton;
     private TextButton speedAutoButton;
@@ -442,7 +462,7 @@ public class MatchScreen implements Screen {
 
         center
             .add(scoreLabel)
-            .width(270f)
+            .width(390f)
             .center()
             .row();
 
@@ -486,7 +506,7 @@ public class MatchScreen implements Screen {
 
         Table centeredScoreLayer = new Table();
         centeredScoreLayer.center();
-        centeredScoreLayer.add(center).width(300f).center();
+        centeredScoreLayer.add(center).width(390f).center();
 
         Table stateLayer = new Table();
         stateLayer.top().right();
@@ -515,7 +535,7 @@ public class MatchScreen implements Screen {
 
         Label stadium = ScreenUI.createBoldValue(
             game.skin,
-            "◉  " + match.getHomeTeam().getStadium().toUpperCase(Locale.ROOT),
+            "◉  " + match.getVenueName().toUpperCase(Locale.ROOT),
             StyleFactory.CREME_AGED,
             Align.left
         );
@@ -779,6 +799,53 @@ public class MatchScreen implements Screen {
         dangerFocusBanner.add(warning).pad(9f, 22f, 9f, 22f);
         dangerFocusLayer.addActor(dangerFocusBanner);
 
+        dangerFocusNarration = new Table();
+        dangerFocusNarration.setTransform(true);
+        dangerFocusNarration.setOrigin(Align.center);
+        dangerFocusNarration.setBackground(
+            StyleFactory.createRoundedPanel(
+                new Color(0.018f, 0.055f, 0.04f, 0.98f),
+                StyleFactory.PLAYOFF_GOLD
+            )
+        );
+        dangerFocusNarration.pad(9f, 12f, 10f, 12f);
+
+        Table liveHeader = new Table();
+        dangerFocusClubLabel = ScreenUI.createBoldValue(
+            game.skin,
+            "●  TRANSMISSÃO AO VIVO",
+            ScreenUI.SUCCESS,
+            Align.left
+        );
+        dangerFocusClubLabel.setFontScale(.42f);
+        dangerFocusPhaseLabel = ScreenUI.createBoldValue(
+            game.skin,
+            "PERIGO 1/3",
+            StyleFactory.SOFT_YELLOW,
+            Align.right
+        );
+        dangerFocusPhaseLabel.setFontScale(.42f);
+        liveHeader.add(dangerFocusClubLabel).growX().left();
+        liveHeader.add(dangerFocusPhaseLabel).right();
+        dangerFocusNarration.add(liveHeader).growX().padBottom(5f).row();
+
+        dangerFocusHeadlineLabel = ScreenUI.createBoldValue(
+            game.skin,
+            "A JOGADA GANHA PERIGO",
+            StyleFactory.SOFT_YELLOW,
+            Align.left
+        );
+        dangerFocusHeadlineLabel.setFontScale(.44f);
+        dangerFocusNarration.add(dangerFocusHeadlineLabel).growX().left().padBottom(3f).row();
+
+        dangerFocusCommentaryLabel = new Label("", game.skin, "font-bold");
+        dangerFocusCommentaryLabel.setFontScale(.55f);
+        dangerFocusCommentaryLabel.setColor(Color.WHITE);
+        dangerFocusCommentaryLabel.setAlignment(Align.left);
+        dangerFocusCommentaryLabel.setWrap(true);
+        dangerFocusNarration.add(dangerFocusCommentaryLabel).growX().height(49f).left();
+        dangerFocusLayer.addActor(dangerFocusNarration);
+
         stage.addActor(dangerFocusLayer);
         layoutDangerFocusOverlay();
     }
@@ -795,6 +862,17 @@ public class MatchScreen implements Screen {
         dangerFocusLayer.setVisible(true);
         dangerFocusLayer.getColor().a = 0f;
         dangerFocusLayer.addAction(Actions.fadeIn(0.20f, Interpolation.fade));
+
+        dangerFocusBanner.clearActions();
+        dangerFocusBanner.setTransform(true);
+        dangerFocusBanner.setOrigin(Align.center);
+        dangerFocusBanner.setScale(.96f);
+        dangerFocusBanner.addAction(
+            Actions.sequence(
+                Actions.scaleTo(1.035f, 1.035f, .13f, Interpolation.sineOut),
+                Actions.scaleTo(1f, 1f, .16f, Interpolation.sine)
+            )
+        );
     }
 
     private void hideDangerFocus() {
@@ -844,6 +922,28 @@ public class MatchScreen implements Screen {
         float bannerX = fieldX + (fieldWidth - dangerFocusBanner.getWidth()) * 0.5f;
         float bannerY = Math.max(fieldY + 10f, fieldTop - dangerFocusBanner.getHeight() - 12f);
         dangerFocusBanner.setPosition(bannerX, bannerY);
+
+        if (dangerFocusNarration != null) {
+            float narrationWidth = Math.min(418f, Math.max(300f, worldWidth - fieldRight - 28f));
+            float narrationHeight = 120f;
+            float narrationX = fieldRight + 12f;
+            float narrationY = fieldY + Math.max(12f, fieldHeight - narrationHeight - 54f);
+
+            if (eventScroll != null && eventScroll.getWidth() >= 290f) {
+                Vector2 narrationOrigin = eventScroll.localToStageCoordinates(new Vector2(0f, 0f));
+                narrationWidth = Math.min(418f, eventScroll.getWidth() - 12f);
+                narrationX = narrationOrigin.x + 6f;
+                narrationY = narrationOrigin.y
+                    + Math.max(8f, eventScroll.getHeight() - narrationHeight - 8f);
+            } else if (narrationX + narrationWidth > worldWidth - 8f) {
+                narrationWidth = Math.min(700f, Math.max(300f, fieldWidth - 36f));
+                narrationX = fieldX + (fieldWidth - narrationWidth) * .5f;
+                narrationY = fieldY + 16f;
+            }
+
+            dangerFocusNarration.setBounds(narrationX, narrationY, narrationWidth, narrationHeight);
+            dangerFocusNarration.invalidateHierarchy();
+        }
     }
 
     private Table createMatchMomentumPanel() {
@@ -1190,10 +1290,7 @@ public class MatchScreen implements Screen {
                     float y
                 ) {
 
-                    if (
-                        !goalFrozen &&
-                            !matchFinished
-                    ) {
+                    if (!matchFinished) {
 
                         openTacticsDialog();
                     }
@@ -1229,40 +1326,7 @@ public class MatchScreen implements Screen {
                     float y
                 ) {
 
-                    if (
-                        goalFrozen ||
-                            matchFinished
-                    ) {
-
-                        return;
-                    }
-
-                    paused =
-                        !paused;
-
-                    pauseButton.setText(
-                        paused
-                            ? "CONTINUAR"
-                            : "PAUSAR"
-                    );
-
-                    matchStateLabel.setText(
-                        paused
-                            ? "PAUSADO"
-                            : "EM JOGO"
-                    );
-
-                    matchStateLabel.setColor(
-                        paused
-                            ? ScreenUI.WARNING
-                            : ScreenUI.SUCCESS
-                    );
-
-                    if (paused) {
-                        showAutomaticPauseStatus();
-                    } else {
-                        applyAutomaticPace(false);
-                    }
+                    toggleManualPause();
                 }
             }
         );
@@ -1442,6 +1506,42 @@ public class MatchScreen implements Screen {
         return bar;
     }
 
+    /** Controles essenciais nunca ficam bloqueados por uma animação de lance. */
+    private void toggleManualPause() {
+        if (matchFinished) return;
+
+        paused = !paused;
+        setVisualPlaybackPaused(paused);
+        updatePauseButtonLabels();
+
+        if (matchStateLabel != null) {
+            if (penaltyShootoutAnimationRunning) {
+                updatePenaltyShootoutState(paused ? "PÊNALTIS PAUSADOS" : null);
+            } else {
+                matchStateLabel.setText(paused ? "PAUSADO" : "EM JOGO");
+                matchStateLabel.setColor(paused ? ScreenUI.WARNING : ScreenUI.SUCCESS);
+            }
+        }
+
+        if (paused) {
+            showAutomaticPauseStatus();
+        } else {
+            applyAutomaticPace(dangerFocusVisible);
+        }
+    }
+
+    private void updatePauseButtonLabels() {
+        String label = paused ? "CONTINUAR" : "PAUSAR";
+        if (pauseButton != null) pauseButton.setText(label);
+        if (goalPauseButton != null) goalPauseButton.setText(label);
+    }
+
+    private void setVisualPlaybackPaused(boolean visualPaused) {
+        if (tacticalField != null) {
+            tacticalField.setAnimationPaused(visualPaused);
+        }
+    }
+
     // =========================================================
     // TACTICS
     // =========================================================
@@ -1451,15 +1551,14 @@ public class MatchScreen implements Screen {
         paused =
             true;
 
+        setVisualPlaybackPaused(true);
+
         showAutomaticPauseStatus();
 
         if (
             pauseButton != null
         ) {
-
-            pauseButton.setText(
-                "CONTINUAR"
-            );
+            updatePauseButtonLabels();
         }
 
         if (
@@ -1491,11 +1590,11 @@ public class MatchScreen implements Screen {
                     paused =
                         false;
 
+                    setVisualPlaybackPaused(false);
+
                     applyAutomaticPace(false);
 
-                    pauseButton.setText(
-                        "PAUSAR"
-                    );
+                    updatePauseButtonLabels();
 
                     matchStateLabel.setText(
                         "EM JOGO"
@@ -1637,6 +1736,8 @@ public class MatchScreen implements Screen {
 
         paused =
             true;
+
+        setVisualPlaybackPaused(true);
 
         showAutomaticPauseStatus();
 
@@ -2431,6 +2532,7 @@ public class MatchScreen implements Screen {
     ) {
         paused = true;
         goalFrozen = false;
+        setVisualPlaybackPaused(true);
         showAutomaticPauseStatus();
 
         if (pauseButton != null) {
@@ -2650,6 +2752,7 @@ public class MatchScreen implements Screen {
         awaitingInjurySubstitution = false;
         awaitingRedCardTactics = false;
         paused = false;
+        setVisualPlaybackPaused(false);
         applyAutomaticPace(false);
 
         if (pauseButton != null) {
@@ -2684,6 +2787,9 @@ public class MatchScreen implements Screen {
         if (event != null && event.getPossessionSequence() != null) {
             goalFrozen = true;
             currentInterval = 1.4f;
+            dangerFocusAttackingClub = event.isHomeTeam
+                ? match.getHomeTeam()
+                : match.getAwayTeam();
 
             if (tacticalField == null) {
                 finishPossessionSequence(event);
@@ -2756,7 +2862,15 @@ public class MatchScreen implements Screen {
         ) {
 
             applyAutomaticPace(true);
+            dangerFocusAttackingClub = event.isHomeTeam
+                ? match.getHomeTeam()
+                : match.getAwayTeam();
             showDangerFocus();
+            updateDangerNarrationSpotlight(
+                currentMinute + "'",
+                event.description,
+                PossessionSequence.Phase.FINALIZACAO
+            );
 
             currentInterval =
                 1.4f;
@@ -2797,6 +2911,7 @@ public class MatchScreen implements Screen {
     private void finishPossessionSequence(MatchEvent event) {
         minuteLabel.setText(currentMinute + "'");
         hideDangerFocus();
+        dangerFocusAttackingClub = null;
 
         if ("GOL".equals(event.type)) {
             triggerGoalFreeze(event);
@@ -2918,8 +3033,22 @@ public class MatchScreen implements Screen {
                     match
                 );
 
-        Table block =
-            ScreenUI.createSubtlePanel();
+        boolean dangerousNarration = isDangerousNarrationEvent(event);
+
+        Table block = dangerousNarration
+            ? new Table()
+            : ScreenUI.createSubtlePanel();
+
+        if (dangerousNarration) {
+            block.setBackground(
+                StyleFactory.createRoundedPanel(
+                    new Color(.11f, .052f, .018f, .98f),
+                    Color.valueOf("F5A623")
+                )
+            );
+            block.setTransform(true);
+            block.setOrigin(Align.center);
+        }
 
         block.pad(6f, 8f, 6f, 8f);
 
@@ -2976,12 +3105,30 @@ public class MatchScreen implements Screen {
             true
         );
 
-        text.setColor(Color.WHITE);
+        text.setColor(dangerousNarration ? StyleFactory.CREME_AGED : Color.WHITE);
 
-        block
-            .add(text)
-            .growX()
-            .left();
+        if (dangerousNarration) {
+            Table narration = new Table();
+            Label live = ScreenUI.createBoldValue(
+                game.skin,
+                "⚠  LANCE EM ALTA TENSÃO",
+                Color.valueOf("FFB436"),
+                Align.left
+            );
+            live.setFontScale(.39f);
+            narration.add(live).growX().left().padBottom(2f).row();
+            narration.add(text).growX().left();
+            block.add(narration).growX().left();
+            block.setScale(.985f);
+            block.addAction(
+                Actions.sequence(
+                    Actions.scaleTo(1.015f, 1.015f, .11f, Interpolation.sineOut),
+                    Actions.scaleTo(1f, 1f, .15f, Interpolation.sine)
+                )
+            );
+        } else {
+            block.add(text).growX().left();
+        }
 
         eventTable
             .add(block)
@@ -3013,6 +3160,7 @@ public class MatchScreen implements Screen {
 
         if (decisive) {
             showDangerFocus();
+            updateDangerNarrationSpotlight(timestamp, step.getDescription(), step.getPhase());
         } else {
             hideDangerFocus();
         }
@@ -3021,8 +3169,19 @@ public class MatchScreen implements Screen {
         matchStateLabel.setText("●  " + category.getLabel());
         matchStateLabel.setColor(StyleFactory.SOFT_YELLOW);
 
-        Table block = ScreenUI.createSubtlePanel();
+        Table block = decisive ? new Table() : ScreenUI.createSubtlePanel();
         block.pad(5f, 7f, 5f, 7f);
+
+        if (decisive) {
+            block.setBackground(
+                StyleFactory.createRoundedPanel(
+                    new Color(.105f, .05f, .016f, .98f),
+                    dangerColorForPhase(step.getPhase())
+                )
+            );
+            block.setTransform(true);
+            block.setOrigin(Align.center);
+        }
 
         Label minute = new Label(timestamp, game.skin, "font-bold");
         minute.setFontScale(0.47f);
@@ -3038,15 +3197,34 @@ public class MatchScreen implements Screen {
         minuteBadge.add(minute).pad(4f, 4f, 4f, 4f);
         block.add(minuteBadge).width(52f).height(29f).top().left().padRight(7f);
 
-        Label text = new Label(
-            category.getIcon() + "  " + category.getLabel() + " / " + phase
-                + "  •  " + step.getDescription(),
-            game.skin
-        );
-        text.setFontScale(0.46f);
+        Label text = new Label(step.getDescription(), game.skin);
+        text.setFontScale(decisive ? .49f : .46f);
         text.setWrap(true);
-        text.setColor(Color.WHITE);
-        block.add(text).growX().left();
+        text.setColor(decisive ? StyleFactory.CREME_AGED : Color.WHITE);
+
+        Table narration = new Table();
+        Label context = ScreenUI.createBoldValue(
+            game.skin,
+            decisive
+                ? "⚠  " + dangerHeadlineForPhase(step.getPhase(), step.getDescription()) + "  •  " + phase
+                : category.getIcon() + "  " + category.getLabel() + " / " + phase,
+            decisive ? dangerColorForPhase(step.getPhase()) : StyleFactory.SOFT_YELLOW,
+            Align.left
+        );
+        context.setFontScale(decisive ? .40f : .37f);
+        narration.add(context).growX().left().padBottom(decisive ? 3f : 1f).row();
+        narration.add(text).growX().left();
+        block.add(narration).growX().left();
+
+        if (decisive) {
+            block.setScale(.985f);
+            block.addAction(
+                Actions.sequence(
+                    Actions.scaleTo(1.012f, 1.012f, .10f, Interpolation.sineOut),
+                    Actions.scaleTo(1f, 1f, .14f, Interpolation.sine)
+                )
+            );
+        }
 
         eventTable.add(block).growX().padBottom(4f).row();
         eventScroll.layout();
@@ -3058,6 +3236,80 @@ public class MatchScreen implements Screen {
             || phase == PossessionSequence.Phase.CRIACAO
             || phase == PossessionSequence.Phase.FINALIZACAO
             || phase == PossessionSequence.Phase.RESULTADO;
+    }
+
+    private boolean isDangerousNarrationEvent(MatchEvent event) {
+        return event != null && (
+            "CHUTE".equals(event.type)
+                || event.getNarrativeCategory() == NarrativeCategory.CHANCE
+        );
+    }
+
+    private void updateDangerNarrationSpotlight(
+        String timestamp,
+        String commentary,
+        PossessionSequence.Phase phase
+    ) {
+        if (dangerFocusNarration == null || dangerFocusCommentaryLabel == null) return;
+
+        Club attacker = dangerFocusAttackingClub;
+        String clubName = attacker == null ? "ATAQUE EM CURSO" : attacker.getName().toUpperCase(Locale.ROOT);
+        dangerFocusClubLabel.setText("●  AO VIVO  •  " + clubName + " ATACA");
+        dangerFocusClubLabel.setColor(
+            attacker == match.getAwayTeam() ? awayStatColor() : homeStatColor()
+        );
+        dangerFocusPhaseLabel.setText(dangerIntensityForPhase(phase));
+        dangerFocusPhaseLabel.setColor(dangerColorForPhase(phase));
+        dangerFocusHeadlineLabel.setText(dangerHeadlineForPhase(phase, commentary));
+        dangerFocusHeadlineLabel.setColor(dangerColorForPhase(phase));
+        dangerFocusCommentaryLabel.setText(
+            (timestamp == null ? "" : timestamp + "  •  ")
+                + (commentary == null ? "A jogada segue viva..." : commentary)
+        );
+
+        dangerFocusNarration.clearActions();
+        dangerFocusNarration.setScale(.985f);
+        dangerFocusNarration.addAction(
+            Actions.sequence(
+                Actions.scaleTo(1.018f, 1.018f, .11f, Interpolation.sineOut),
+                Actions.scaleTo(1f, 1f, .17f, Interpolation.sine)
+            )
+        );
+        dangerFocusCommentaryLabel.clearActions();
+        dangerFocusCommentaryLabel.getColor().a = .55f;
+        dangerFocusCommentaryLabel.addAction(Actions.fadeIn(.14f, Interpolation.fade));
+    }
+
+    private String dangerHeadlineForPhase(PossessionSequence.Phase phase, String commentary) {
+        int variant = Math.floorMod(commentary == null ? 0 : commentary.hashCode(), 4);
+        if (phase == PossessionSequence.Phase.FINALIZACAO) {
+            String[] lines = {"É AGORA!", "VAI PARA O CHUTE!", "NA ZONA DE FINALIZAÇÃO!", "PRENDA A RESPIRAÇÃO!"};
+            return lines[variant];
+        }
+        if (phase == PossessionSequence.Phase.RESULTADO) {
+            String[] lines = {"DESFECHO DO LANCE", "TODOS OS OLHOS NA META", "A JOGADA CHEGA AO FIM", "O ESTÁDIO REAGE"};
+            return lines[variant];
+        }
+        if (phase == PossessionSequence.Phase.CRIACAO) {
+            String[] lines = {"A DEFESA ESTÁ SOB PRESSÃO", "O ÚLTIMO PASSE ENTRA", "HÁ ESPAÇO NA ÁREA", "A CHANCE ESTÁ MADURA"};
+            return lines[variant];
+        }
+        String[] lines = {"A JOGADA GANHA PERIGO", "ATENÇÃO AO ÚLTIMO TERÇO", "O CAMPO SE ABRE", "A TORCIDA SE LEVANTA"};
+        return lines[variant];
+    }
+
+    private String dangerIntensityForPhase(PossessionSequence.Phase phase) {
+        if (phase == PossessionSequence.Phase.FINALIZACAO
+            || phase == PossessionSequence.Phase.RESULTADO) return "PERIGO 3/3";
+        if (phase == PossessionSequence.Phase.CRIACAO) return "PERIGO 2/3";
+        return "PERIGO 1/3";
+    }
+
+    private Color dangerColorForPhase(PossessionSequence.Phase phase) {
+        if (phase == PossessionSequence.Phase.FINALIZACAO) return Color.valueOf("FF5A3D");
+        if (phase == PossessionSequence.Phase.RESULTADO) return StyleFactory.CREME_AGED;
+        if (phase == PossessionSequence.Phase.CRIACAO) return Color.valueOf("FF962E");
+        return StyleFactory.SOFT_YELLOW;
     }
 
     private String getSequencePhaseTitle(PossessionSequence.Phase phase) {
@@ -3082,6 +3334,7 @@ public class MatchScreen implements Screen {
             : NarrativeCategory.CONSTRUCAO;
         switch (category) {
             case GOL: return StyleFactory.SOFT_YELLOW;
+            case PENALTI: return StyleFactory.GOLD;
             case FALTA: return Color.YELLOW;
             case LESAO: return ScreenUI.DANGER;
             case CHANCE: return StyleFactory.CREME_AGED;
@@ -3102,7 +3355,12 @@ public class MatchScreen implements Screen {
     private void buildGoalOverlay() {
 
         goalOverlay =
-            new Table();
+            new Table() {
+                @Override
+                public void act(float delta) {
+                    super.act(paused ? 0f : delta);
+                }
+            };
 
         goalOverlay.setFillParent(
             true
@@ -3115,6 +3373,10 @@ public class MatchScreen implements Screen {
         goalOverlay.setTransform(
             true
         );
+
+        // O fundo escurece a transmissão, mas somente seus controles e o
+        // banner capturam cliques. A barra normal permanece alcançável.
+        goalOverlay.setTouchable(Touchable.childrenOnly);
 
         goalOverlay.setBackground(
             StyleFactory.createSolid(new Color(0.005f, 0.018f, 0.012f, 0.82f))
@@ -3339,7 +3601,39 @@ public class MatchScreen implements Screen {
 
         goalOverlay
             .add(banner)
-            .center();
+            .center()
+            .row();
+
+        Table goalControls = new Table();
+
+        ImageTextButton goalTacticsButton = IconTextButton.create(
+            "TÁTICAS",
+            game.skin,
+            "Icons8/icons8-estrutura-em-árvore-50.png"
+        );
+        goalTacticsButton.getLabel().setFontScale(0.56f);
+        goalTacticsButton.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                if (!matchFinished) openTacticsDialog();
+            }
+        });
+
+        goalPauseButton = ScreenUI.createInteractiveButton(
+            paused ? "CONTINUAR" : "PAUSAR",
+            game.skin
+        );
+        goalPauseButton.getLabel().setFontScale(0.56f);
+        goalPauseButton.addListener(new ClickListener() {
+            @Override
+            public void clicked(InputEvent event, float x, float y) {
+                toggleManualPause();
+            }
+        });
+
+        goalControls.add(goalTacticsButton).width(155f).height(42f).padRight(8f);
+        goalControls.add(goalPauseButton).width(135f).height(42f);
+        goalOverlay.add(goalControls).center().padTop(13f);
 
         goalOverlay.addAction(
             Actions.sequence(
@@ -3374,6 +3668,7 @@ public class MatchScreen implements Screen {
                 Actions.run(
                     () -> {
                         goalOverlay.setVisible(false);
+                        goalPauseButton = null;
                         if (onFinished != null) onFinished.run();
                     }
                 )
@@ -3403,6 +3698,8 @@ public class MatchScreen implements Screen {
 
         paused =
             false;
+
+        setVisualPlaybackPaused(false);
 
         if (
             currentMinute <
@@ -3558,11 +3855,22 @@ public class MatchScreen implements Screen {
             return;
         }
 
+        if (penaltyShootoutAnimationRunning) return;
+
+        if (match.isPlayoffs()
+            && match.getHomeGoals() == match.getAwayGoals()
+            && !match.hasPenaltyShootout()) {
+            startPenaltyShootoutPresentation();
+            return;
+        }
+
         matchFinished =
             true;
 
         paused =
             true;
+
+        setVisualPlaybackPaused(true);
 
         if (
             matchTimerTask != null
@@ -3593,18 +3901,392 @@ public class MatchScreen implements Screen {
         game.league
             .advanceMatch();
 
-        autosaveCompletedUserMatch();
+        boolean saved = autosaveCompletedUserMatch();
 
+        if (shouldCelebrateUserChampionship()) {
+            showChampionCelebration(saved);
+        } else {
+            showPostMatchReport(saved);
+        }
+    }
+
+    private boolean shouldCelebrateUserChampionship() {
+        return match.isFinalMatch() && match.getWinningClub() == playerClub;
+    }
+
+    private void showChampionCelebration(boolean autosaveCompleted) {
+        if (championCelebrationVisible) return;
+        championCelebrationVisible = true;
+        championAutosaveCompleted = autosaveCompleted;
+
+        championCelebrationOverlay = new Stack();
+        championCelebrationOverlay.setName("champion-celebration-overlay");
+        championCelebrationOverlay.setFillParent(true);
+        championCelebrationOverlay.setTouchable(Touchable.enabled);
+
+        Image curtain = new Image(StyleFactory.createSolid(new Color(.005f, .035f, .022f, .96f)));
+        curtain.setFillParent(true);
+        championCelebrationOverlay.add(curtain);
+
+        long seed = 47L * game.league.getCurrentSeason() + playerClub.getName().hashCode();
+        championCelebrationActor = new ChampionCelebrationActor(seed);
+        championCelebrationOverlay.add(championCelebrationActor);
+
+        Table card = new Table();
+        card.setTransform(true);
+        card.background(StyleFactory.createRoundedPanel(Color.valueOf("071811F2"), StyleFactory.GOLD));
+        card.pad(30f, 58f, 32f, 58f);
+
+        Label eyebrow = new Label(
+            "FINAL ENCERRADA  •  TEMPORADA " + game.league.getCurrentSeason(),
+            game.skin,
+            "font-bold"
+        );
+        eyebrow.setColor(StyleFactory.CREME_AGED);
+        eyebrow.setFontScale(.55f);
+        eyebrow.setAlignment(Align.center);
+
+        Label title = new Label("CAMPEÃO DA WFL", game.skin, "font-title");
+        title.setColor(StyleFactory.GOLD);
+        title.setFontScale(1.34f);
+        title.setAlignment(Align.center);
+
+        Group trophy = createChampionTrophy();
+
+        Texture championLogo = playerClub == match.getHomeTeam() ? homeLogoTexture : awayLogoTexture;
+        Image logo = championLogo == null ? null : new Image(new TextureRegionDrawable(championLogo));
+        if (logo != null) logo.setScaling(Scaling.fit);
+
+        Label clubName = new Label(playerClub.getName().toUpperCase(Locale.ROOT), game.skin, "font-title");
+        clubName.setColor(Color.WHITE);
+        clubName.setFontScale(.86f);
+        clubName.setAlignment(Align.center);
+
+        Club opponent = playerClub == match.getHomeTeam() ? match.getAwayTeam() : match.getHomeTeam();
+        String result = match.getHomeTeam().getName() + "  " + match.getHomeGoals()
+            + "  —  " + match.getAwayGoals() + "  " + match.getAwayTeam().getName();
+        if (match.hasPenaltyShootout()) {
+            result += "\nPÊNALTIS  " + match.getHomePenaltyGoals() + "  —  " + match.getAwayPenaltyGoals();
+        }
+        Label score = new Label(result, game.skin, "font-bold");
+        score.setColor(StyleFactory.CREME_AGED);
+        score.setFontScale(.64f);
+        score.setAlignment(Align.center);
+
+        Label message = new Label(
+            "Uma campanha para a história. " + opponent.getName() + " ficou pelo caminho na grande final.",
+            game.skin
+        );
+        message.setColor(StyleFactory.TEXT_MUTED);
+        message.setFontScale(.53f);
+        message.setAlignment(Align.center);
+        message.setWrap(true);
+
+        final TextButton continueButton = ScreenUI.createPrimaryButton(game.skin, "CONTINUAR PARA O RELATÓRIO");
+        continueButton.setName("champion-celebration-continue");
+        continueButton.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) {
+                finishChampionCelebration();
+            }
+        });
+
+        card.add(eyebrow).growX().height(42f).row();
+        card.add(title).growX().height(104f).padTop(4f).row();
+        card.add(trophy).size(112f, 88f).padBottom(10f).row();
+        if (logo != null) card.add(logo).size(142f).padBottom(12f).row();
+        card.add(clubName).growX().height(66f).row();
+        card.add(score).growX().height(match.hasPenaltyShootout() ? 78f : 52f).padTop(8f).row();
+        card.add(message).width(680f).height(56f).padTop(10f).row();
+        card.add(continueButton).width(410f).height(62f).padTop(22f);
+
+        Container<Table> holder = new Container<>(card);
+        holder.center();
+        holder.maxWidth(900f);
+        holder.maxHeight(830f);
+        holder.pad(38f);
+        championCelebrationOverlay.add(holder);
+        stage.addActor(championCelebrationOverlay);
+
+        card.getColor().a = 0f;
+        card.setScale(.84f);
+        card.addAction(Actions.parallel(
+            Actions.fadeIn(.55f, Interpolation.fade),
+            Actions.scaleTo(1f, 1f, .72f, Interpolation.swingOut)
+        ));
+        title.getColor().a = 0f;
+        title.addAction(Actions.sequence(Actions.delay(.25f), Actions.fadeIn(.65f, Interpolation.fade)));
+        trophy.setOrigin(Align.center);
+        trophy.setScale(.25f);
+        trophy.getColor().a = 0f;
+        trophy.addAction(Actions.sequence(
+            Actions.delay(.38f),
+            Actions.parallel(Actions.fadeIn(.35f), Actions.scaleTo(1f, 1f, .62f, Interpolation.swingOut)),
+            Actions.forever(Actions.sequence(
+                Actions.scaleTo(1.06f, 1.06f, .75f, Interpolation.sine),
+                Actions.scaleTo(1f, 1f, .75f, Interpolation.sine)
+            ))
+        ));
+        if (logo != null) {
+            logo.getColor().a = 0f;
+            logo.setOrigin(Align.center);
+            logo.setScale(.35f);
+            logo.addAction(Actions.sequence(
+                Actions.delay(.55f),
+                Actions.parallel(Actions.fadeIn(.45f), Actions.scaleTo(1f, 1f, .70f, Interpolation.swingOut))
+            ));
+        }
+        continueButton.getColor().a = 0f;
+        continueButton.addAction(Actions.sequence(Actions.delay(1.15f), Actions.fadeIn(.45f)));
+    }
+
+    private Group createChampionTrophy() {
+        Group trophy = new Group();
+        trophy.setTransform(true);
+        trophy.setSize(112f, 88f);
+        com.badlogic.gdx.scenes.scene2d.utils.Drawable gold =
+            StyleFactory.createSolid(StyleFactory.PLAYOFF_GOLD);
+        com.badlogic.gdx.scenes.scene2d.utils.Drawable shade =
+            StyleFactory.createSolid(StyleFactory.DARK_GOLD);
+
+        addTrophyPiece(trophy, gold, 15f, 70f, 82f, 8f, 0f);
+        addTrophyPiece(trophy, gold, 22f, 55f, 68f, 16f, 0f);
+        addTrophyPiece(trophy, gold, 30f, 41f, 52f, 15f, 0f);
+        addTrophyPiece(trophy, shade, 49f, 22f, 14f, 20f, 0f);
+        addTrophyPiece(trophy, gold, 35f, 13f, 42f, 9f, 0f);
+        addTrophyPiece(trophy, gold, 27f, 6f, 58f, 8f, 0f);
+        addTrophyPiece(trophy, gold, 6f, 54f, 28f, 7f, -35f);
+        addTrophyPiece(trophy, gold, 78f, 54f, 28f, 7f, 35f);
+        return trophy;
+    }
+
+    private void addTrophyPiece(
+        Group trophy,
+        com.badlogic.gdx.scenes.scene2d.utils.Drawable drawable,
+        float x,
+        float y,
+        float width,
+        float height,
+        float rotation
+    ) {
+        Image piece = new Image(drawable);
+        piece.setBounds(x, y, width, height);
+        piece.setOrigin(Align.center);
+        piece.setRotation(rotation);
+        trophy.addActor(piece);
+    }
+
+    private void finishChampionCelebration() {
+        if (!championCelebrationVisible) return;
+        championCelebrationVisible = false;
+        final Stack overlay = championCelebrationOverlay;
+        if (overlay == null) {
+            showPostMatchReport(championAutosaveCompleted);
+            return;
+        }
+        overlay.setTouchable(Touchable.disabled);
+        overlay.addAction(Actions.sequence(
+            Actions.fadeOut(.30f, Interpolation.fade),
+            Actions.run(new Runnable() {
+                @Override public void run() {
+                    overlay.remove();
+                    championCelebrationOverlay = null;
+                    if (championCelebrationActor != null) {
+                        championCelebrationActor.dispose();
+                        championCelebrationActor = null;
+                    }
+                    showPostMatchReport(championAutosaveCompleted);
+                }
+            })
+        ));
+    }
+
+    private void showPostMatchReport(boolean autosaveCompleted) {
         showMatchReportDialog();
+        if (!autosaveCompleted) {
+            Dialog warning = new Dialog("SALVAMENTO AUTOMÁTICO NÃO CONCLUÍDO", game.skin);
+            warning.text("O resultado está preservado nesta sessão, mas não foi salvo no disco.\n"
+                + "Volte ao elenco e use Salvar jogo antes de fechar o jogo.");
+            warning.button("ENTENDI");
+            warning.show(stage);
+        }
+    }
+
+    private void startPenaltyShootoutPresentation() {
+        game.matchEngine.resolvePenaltyShootout(match);
+        if (!match.hasPenaltyShootout()) {
+            finishMatch();
+            return;
+        }
+
+        penaltyShootoutAnimationRunning = true;
+        penaltyKickVisuals.clear();
+        penaltyKickVisualIndex = 0;
+        displayedHomePenaltyGoals = 0;
+        displayedAwayPenaltyGoals = 0;
+        paused = false;
+        goalFrozen = false;
+        hideDangerFocus();
+
+        if (matchTimerTask != null) matchTimerTask.cancel();
+        setVisualPlaybackPaused(false);
+        tacticalField.setAnimationSpeed(1f);
+        minuteLabel.setText("PÊNALTIS");
+        updatePauseButtonLabels();
+
+        int attemptsPerTeam = match.getPenaltyShootoutRounds();
+        boolean[][] results = distributePenaltyResults(
+            attemptsPerTeam,
+            match.getHomePenaltyGoals(),
+            match.getAwayPenaltyGoals(),
+            31L * match.getHomeTeam().getName().hashCode() + match.getAwayTeam().getName().hashCode()
+        );
+
+        for (int round = 0; round < attemptsPerTeam; round++) {
+            penaltyKickVisuals.add(new PenaltyKickVisual(
+                true,
+                results[0][round],
+                penaltyKicker(match.getHomeTeam(), round)
+            ));
+            penaltyKickVisuals.add(new PenaltyKickVisual(
+                false,
+                results[1][round],
+                penaltyKicker(match.getAwayTeam(), round)
+            ));
+        }
+
+        updatePenaltyShootoutState(null);
+        playNextPenaltyKick();
+    }
+
+    private boolean[][] distributePenaltyResults(
+        int attempts,
+        int homeGoals,
+        int awayGoals,
+        long seed
+    ) {
+        boolean[][] result = new boolean[2][attempts];
+        Random random = new Random(seed);
+
+        if (attempts > 5) {
+            boolean homeWins = homeGoals > awayGoals;
+            int tiedGoalsBeforeDecider = Math.min(homeGoals, awayGoals);
+            List<Boolean> shared = new ArrayList<>();
+            for (int index = 0; index < attempts - 1; index++) {
+                shared.add(index < tiedGoalsBeforeDecider);
+            }
+            Collections.shuffle(shared, random);
+            for (int index = 0; index < attempts - 1; index++) {
+                result[0][index] = shared.get(index);
+                result[1][index] = shared.get(index);
+            }
+            result[0][attempts - 1] = homeWins;
+            result[1][attempts - 1] = !homeWins;
+            return result;
+        }
+
+        fillPenaltyResults(result[0], homeGoals, random);
+        fillPenaltyResults(result[1], awayGoals, random);
+        return result;
+    }
+
+    private void fillPenaltyResults(boolean[] target, int goals, Random random) {
+        List<Boolean> values = new ArrayList<>();
+        int safeGoals = MathUtils.clamp(goals, 0, target.length);
+        for (int index = 0; index < target.length; index++) values.add(index < safeGoals);
+        Collections.shuffle(values, random);
+        for (int index = 0; index < target.length; index++) target[index] = values.get(index);
+    }
+
+    private Player penaltyKicker(Club club, int round) {
+        List<Player> candidates = new ArrayList<>(club.getStartingXI());
+        candidates.removeAll(Collections.singleton(null));
+        if (candidates.isEmpty()) candidates.addAll(club.getSquad());
+        candidates.sort(new Comparator<Player>() {
+            @Override public int compare(Player left, Player right) {
+                return Integer.compare(
+                    right.getTechnicalAttributes().getAtaque(),
+                    left.getTechnicalAttributes().getAtaque()
+                );
+            }
+        });
+        return candidates.isEmpty() ? null : candidates.get(round % candidates.size());
+    }
+
+    private Player goalkeeper(Club club) {
+        for (Player player : club.getStartingXI()) {
+            if (player != null && player.getPrimaryPosition().isGoalkeeper()) return player;
+        }
+        for (Player player : club.getSquad()) {
+            if (player != null && player.getPrimaryPosition().isGoalkeeper()) return player;
+        }
+        return null;
+    }
+
+    private void playNextPenaltyKick() {
+        if (!penaltyShootoutAnimationRunning) return;
+        if (penaltyKickVisualIndex >= penaltyKickVisuals.size()) {
+            penaltyShootoutAnimationRunning = false;
+            finishMatch();
+            return;
+        }
+
+        final PenaltyKickVisual kick = penaltyKickVisuals.get(penaltyKickVisualIndex++);
+        final Club attackingClub = kick.home ? match.getHomeTeam() : match.getAwayTeam();
+        matchStateLabel.setText("COBRANÇA • " + attackingClub.getName().toUpperCase(Locale.ROOT));
+        matchStateLabel.setColor(StyleFactory.GOLD);
+
+        tacticalField.animatePenaltyKick(kick.home, kick.scored, new Runnable() {
+            @Override public void run() {
+                if (kick.scored) {
+                    if (kick.home) displayedHomePenaltyGoals++;
+                    else displayedAwayPenaltyGoals++;
+                }
+
+                Club defendingClub = kick.home ? match.getAwayTeam() : match.getHomeTeam();
+                Player keeper = goalkeeper(defendingClub);
+                String kickerName = kick.kicker == null ? "O cobrador" : kick.kicker.getName();
+                String description = kick.scored
+                    ? kickerName + " converte para " + attackingClub.getName() + "."
+                    : (keeper == null ? "O goleiro" : keeper.getName())
+                        + " acerta o canto e defende a cobrança de " + kickerName + "!";
+                updateEvents(new MatchEvent(90, description, "PENALTI", kick.home));
+                updatePenaltyShootoutState(null);
+                Gdx.app.postRunnable(new Runnable() {
+                    @Override public void run() { playNextPenaltyKick(); }
+                });
+            }
+        });
+    }
+
+    private void updatePenaltyShootoutState(String override) {
+        if (matchStateLabel == null) return;
+        matchStateLabel.setText(override != null
+            ? override
+            : "PÊNALTIS  " + displayedHomePenaltyGoals + " - " + displayedAwayPenaltyGoals);
+        matchStateLabel.setColor(override != null ? ScreenUI.WARNING : StyleFactory.GOLD);
+    }
+
+    private static final class PenaltyKickVisual {
+        final boolean home;
+        final boolean scored;
+        final Player kicker;
+
+        PenaltyKickVisual(boolean home, boolean scored, Player kicker) {
+            this.home = home;
+            this.scored = scored;
+            this.kicker = kicker;
+        }
     }
 
     /** O resultado, estatísticas e o calendário já foram consolidados neste ponto. */
-    private void autosaveCompletedUserMatch() {
+    private boolean autosaveCompletedUserMatch() {
         try {
-            SaveGameService.save(game);
+            SaveGameService.autosave(game);
+            return true;
         } catch (Exception failure) {
             // Uma falha de disco nunca deve impedir o usuário de ver o resultado da partida.
             Gdx.app.error("WFL-AUTOSAVE", "Não foi possível salvar automaticamente após a partida.", failure);
+            return false;
         }
     }
 
@@ -3849,6 +4531,8 @@ public class MatchScreen implements Screen {
 
         paused =
             true;
+
+        setVisualPlaybackPaused(true);
     }
 
     @Override
@@ -3856,6 +4540,8 @@ public class MatchScreen implements Screen {
 
         paused =
             false;
+
+        setVisualPlaybackPaused(false);
     }
 
     @Override
@@ -3877,6 +4563,11 @@ public class MatchScreen implements Screen {
         ) {
 
             matchTimerTask.cancel();
+        }
+
+        if (championCelebrationActor != null) {
+            championCelebrationActor.dispose();
+            championCelebrationActor = null;
         }
 
         stage.dispose();

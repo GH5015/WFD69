@@ -31,6 +31,8 @@ public class LeagueHistory implements java.io.Serializable {
         List<StandingsRow> standings = league.getFullStandings(null);
         if (champion == null && !standings.isEmpty()) champion = standings.get(0).club;
         if (runnerUp == null && standings.size() > 1) runnerUp = standings.get(1).club;
+        if (champion != null) champion.applySeasonMoraleEvent(10, "Título da WFL");
+        if (runnerUp != null) runnerUp.applySeasonMoraleEvent(-4, "Derrota na decisão da WFL");
 
         List<Player> players = new ArrayList<>();
         for (Club club : league.getClubs()) players.addAll(club.getSquad());

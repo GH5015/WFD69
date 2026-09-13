@@ -43,7 +43,7 @@ public final class AiStadiumRenovationService {
             + cashScore(balance, reserve)
             + reputationScore(club.getReputation())
             + capacityScore(club.getStadiumCapacity())
-            + phaseScore(ClubNeedEvaluator.getTeamPhase(club));
+            + phaseScore(ClubNeedEvaluator.getTeamPhase(league, club));
 
         if (score >= 72 && canBuild(club, StadiumRenovationPlan.NEW_RING, reserve)) {
             return StadiumRenovationPlan.NEW_RING;

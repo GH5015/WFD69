@@ -1172,7 +1172,8 @@ public class MatchEngine {
         int fatigue = Math.max(0, Math.min(100, player.getFatigue()));
         int morale = Math.max(0, Math.min(100, player.getMorale()));
         int fatigueAdjustment = Math.round((fatigue - 100f) * .12f);
-        int moraleAdjustment = Math.round((morale - 50f) * .08f);
+        // Moral saudável não cria Overall; apenas a crise emocional reduz consistência.
+        int moraleAdjustment = morale < 40 ? -Math.max(1, Math.round((40f - morale) * .05f)) : 0;
         return Math.max(1, score + fatigueAdjustment + moraleAdjustment);
     }
 
@@ -1225,23 +1226,67 @@ public class MatchEngine {
         int stage = Math.max(0, Math.min(failedStage, 4));
         String attackingName = playerName(attackers[stage], attacker.getName());
         String defendingName = playerName(defenders[stage], defender.getName());
+        int variant = nextNarrativeVariant(
+            stage >= 3 ? NarrativeCategory.DUELO : NarrativeCategory.ERRO,
+            4
+        );
         switch (stage) {
             case 0:
-                return defendingName + " pressiona " + attackingName
-                    + " na saída e força a perda da bola.";
+                switch (variant) {
+                    case 0: return defendingName + " pressiona " + attackingName
+                        + " na saída e força a perda da bola.";
+                    case 1: return attackingName + " recebe sem opção curta. " + defendingName
+                        + " aperta e recupera a posse.";
+                    case 2: return defendingName + " antecipa o primeiro passe de " + attackingName
+                        + " e encerra a saída.";
+                    default: return attackingName + " tenta iniciar por baixo, mas " + defendingName
+                        + " fecha o espaço e força o erro.";
+                }
             case 1:
-                return attackingName + " tenta construir por dentro, mas " + defendingName
-                    + " fecha a linha de passe.";
+                switch (variant) {
+                    case 0: return attackingName + " tenta construir por dentro, mas " + defendingName
+                        + " fecha a linha de passe.";
+                    case 1: return defendingName + " lê a intenção de " + attackingName
+                        + " e corta a conexão com o meio.";
+                    case 2: return attackingName + " procura uma tabela, mas " + defendingName
+                        + " acompanha e intercepta.";
+                    default: return "A construção fica apertada. " + defendingName
+                        + " chega antes de " + attackingName + " e recupera.";
+                }
             case 2:
-                return defendingName + " lê o passe de " + attackingName
-                    + " no meio-campo e interrompe a progressão.";
+                switch (variant) {
+                    case 0: return defendingName + " lê o passe de " + attackingName
+                        + " no meio-campo e interrompe a progressão.";
+                    case 1: return attackingName + " tenta acelerar entre as linhas. " + defendingName
+                        + " fecha a porta no momento certo.";
+                    case 2: return defendingName + " ganha o duelo no círculo central e desmonta o avanço de "
+                        + attackingName + ".";
+                    default: return attackingName + " gira para o ataque, mas " + defendingName
+                        + " toca na bola e mata a transição.";
+                }
             case 3:
-                return attackingName + " parte para o duelo, mas " + defendingName
-                    + " usa corpo e tempo de bola para desarmar.";
+                switch (variant) {
+                    case 0: return attackingName + " parte para o duelo, mas " + defendingName
+                        + " usa corpo e tempo de bola para desarmar.";
+                    case 1: return attackingName + " ameaça entrar na área. " + defendingName
+                        + " sustenta o confronto e rouba limpo!";
+                    case 2: return defendingName + " não compra o primeiro drible de " + attackingName
+                        + " e trava o ataque no limite da área.";
+                    default: return attackingName + " muda o ritmo, mas " + defendingName
+                        + " acompanha até o fim e vence o duelo decisivo.";
+                }
             case 4:
             default:
-                return defendingName + " acompanha " + attackingName
-                    + " no último terço e impede a criação da chance.";
+                switch (variant) {
+                    case 0: return defendingName + " acompanha " + attackingName
+                        + " no último terço e impede a criação da chance.";
+                    case 1: return attackingName + " prepara o último passe, mas " + defendingName
+                        + " estica a perna e salva a defesa!";
+                    case 2: return "Parecia que a chance estava criada. " + defendingName
+                        + " antecipa " + attackingName + " no instante decisivo.";
+                    default: return attackingName + " tenta servir o atacante dentro da área. "
+                        + defendingName + " corta quando o perigo era máximo!";
+                }
         }
     }
 
@@ -1338,21 +1383,27 @@ public class MatchEngine {
 
     private String shotContextPrefix(Club attacker, boolean highRegain, boolean counterAttack) {
         if (highRegain) {
-            return nextNarrativeVariant(NarrativeCategory.PRESSAO, 2) == 0
-                ? attacker.getName() + " recupera perto da área e ataca antes da recomposição. "
-                : "A pressão alta recupera a posse e deixa o caminho aberto. ";
+            switch (nextNarrativeVariant(NarrativeCategory.PRESSAO, 4)) {
+                case 0: return attacker.getName() + " recupera perto da área e ataca antes da recomposição. ";
+                case 1: return "A pressão alta recupera a posse e deixa o caminho aberto. ";
+                case 2: return "O passe na saída é interceptado: a defesa foi pega aberta. ";
+                default: return attacker.getName() + " sufoca a saída e já transforma a recuperação em chance. ";
+            }
         }
         if (counterAttack) {
-            return nextNarrativeVariant(NarrativeCategory.TRANSICAO, 2) == 0
-                ? attacker.getName() + " acelera contra uma defesa desorganizada. "
-                : "A bola muda de dono e o contra-ataque ganha velocidade. ";
+            switch (nextNarrativeVariant(NarrativeCategory.TRANSICAO, 4)) {
+                case 0: return attacker.getName() + " acelera contra uma defesa desorganizada. ";
+                case 1: return "A bola muda de dono e o contra-ataque ganha velocidade. ";
+                case 2: return "A defesa estava avançada, e a transição encontra campo livre. ";
+                default: return attacker.getName() + " dispara no contra-ataque antes que o bloco consiga voltar. ";
+            }
         }
         return "";
     }
 
     private String narrateGoal(Player shooter, Club attacker, float xG) {
         String scorer = playerName(shooter, attacker.getName());
-        switch (nextNarrativeVariant(NarrativeCategory.GOL, 3)) {
+        switch (nextNarrativeVariant(NarrativeCategory.GOL, 5)) {
             case 0:
                 return "GOOOL DE " + attacker.getName().toUpperCase() + "! " + scorer
                     + (xG >= .30f ? " invade a área e bate firme no canto!" : " arrisca de longe e acerta o ângulo!");
@@ -1360,64 +1411,91 @@ public class MatchEngine {
                 return scorer + " DECIDE! " + (xG >= .30f
                     ? "Ele aparece entre os zagueiros e conclui sem dar chance ao goleiro."
                     : "Ele encontra um espaço mínimo e coloca a bola onde o goleiro não alcança.");
-            default:
+            case 2:
                 return "A rede balança! " + scorer + (xG >= .30f
                     ? " ganha o duelo dentro da área e completa a jogada de " + attacker.getName() + "."
                     : " transforma uma chance difícil em um golaço para " + attacker.getName() + ".");
+            case 3:
+                return scorer + " É FRIO DEMAIS! Ele espera o goleiro definir o lado e conclui para "
+                    + attacker.getName() + ".";
+            default:
+                return "QUE JOGADA DE " + attacker.getName().toUpperCase() + "! " + scorer
+                    + " aparece no instante certo e manda para o fundo da rede!";
         }
     }
 
     private String narrateBlockedRebound(Player shooter, Player goalkeeper, Club attacker) {
         String scorer = playerName(shooter, attacker.getName());
         String keeper = playerName(goalkeeper, "O goleiro");
-        switch (nextNarrativeVariant(NarrativeCategory.DEFESA, 3)) {
+        switch (nextNarrativeVariant(NarrativeCategory.DEFESA, 5)) {
             case 0:
                 return keeper + " rebate a finalização de " + scorer
                     + ". A segunda bola fica com " + attacker.getName() + ", mas a defesa bloqueia o novo chute.";
             case 1:
                 return scorer + " obriga " + keeper + " a soltar a bola. A zaga se joga na sobra e evita o rebote.";
-            default:
+            case 2:
                 return keeper + " salva no primeiro chute; " + scorer
                     + " tenta aproveitar o rebote, mas encontra um defensor no caminho.";
+            case 3:
+                return keeper + " espalma para o meio da área! " + scorer
+                    + " chega na sobra, e o bloqueio desesperado salva a defesa.";
+            default:
+                return "Duas chances na mesma jogada! " + keeper + " para a primeira, e a zaga trava "
+                    + scorer + " no rebote.";
         }
     }
 
     private String narrateSaveToCorner(Player shooter, Player goalkeeper) {
         String finisher = playerName(shooter, "O atacante");
         String keeper = playerName(goalkeeper, "O goleiro");
-        switch (nextNarrativeVariant(NarrativeCategory.DEFESA, 3)) {
+        switch (nextNarrativeVariant(NarrativeCategory.DEFESA, 5)) {
             case 0:
                 return keeper + " lê a finalização de " + finisher + " e espalma para escanteio!";
             case 1:
                 return finisher + " busca o canto, mas " + keeper + " voa e desvia a bola para fora.";
-            default:
+            case 2:
                 return "Grande defesa de " + keeper + "! O chute de " + finisher + " tinha endereço.";
+            case 3:
+                return keeper + " estica a mão no último instante e tira a finalização de " + finisher + " do canto!";
+            default:
+                return finisher + " já preparava a comemoração, mas " + keeper
+                    + " reage no reflexo e manda para escanteio!";
         }
     }
 
     private String narrateHandledShot(Player shooter, Player goalkeeper) {
         String finisher = playerName(shooter, "O atacante");
         String keeper = playerName(goalkeeper, "O goleiro");
-        switch (nextNarrativeVariant(NarrativeCategory.DEFESA, 3)) {
+        switch (nextNarrativeVariant(NarrativeCategory.DEFESA, 5)) {
             case 0:
                 return finisher + " finaliza firme, mas " + keeper + " encaixa sem dar rebote.";
             case 1:
                 return keeper + " fecha o ângulo e segura a tentativa de " + finisher + ".";
-            default:
+            case 2:
                 return finisher + " tenta surpreender de primeira. " + keeper
                     + " estava bem colocado e controla a bola.";
+            case 3:
+                return finisher + " bate no contrapé, mas " + keeper + " acompanha e fica com ela.";
+            default:
+                return keeper + " reduz o espaço, lê o chute de " + finisher + " e segura com segurança.";
         }
     }
 
     private String narrateMissedShot(Player shooter, Club attacker) {
         String finisher = playerName(shooter, attacker.getName());
-        switch (nextNarrativeVariant(NarrativeCategory.CHANCE, 3)) {
+        switch (nextNarrativeVariant(NarrativeCategory.CHANCE, 6)) {
             case 0:
                 return finisher + " busca o canto, mas abre demais o pé e manda para fora.";
             case 1:
                 return finisher + " recebe em condição de finalizar; o chute sobe além do travessão.";
-            default:
+            case 2:
                 return finisher + " arrisca antes da marcação chegar, mas não acerta a meta.";
+            case 3:
+                return finisher + " cruza a finalização. A bola passa muito perto da trave!";
+            case 4:
+                return finisher + " tenta tirar do goleiro, mas coloca força demais e perde uma grande chance.";
+            default:
+                return "A torcida prende a respiração: " + finisher + " finaliza rente ao poste, para fora!";
         }
     }
 
@@ -1602,14 +1680,9 @@ public class MatchEngine {
         second = nextSequenceSecond(second, beat);
         steps.add(sequenceStep(second, PossessionSequence.Phase.CONSTRUCAO,
             PossessionSequence.Action.PASS,
-            diagonalSwitch
-                ? playerName(recoverer, attacker.getName()) + " inverte o jogo e encontra "
-                    + playerName(progressor, attacker.getName()) + " livre no " + corridor + "."
-                : directPlay
-                ? playerName(recoverer, attacker.getName()) + " procura "
-                    + playerName(progressor, attacker.getName()) + " com passe longo pelo " + corridor + "."
-                : playerName(recoverer, attacker.getName()) + " → "
-                    + playerName(builder, attacker.getName()) + " pelo " + corridor + ".",
+            constructionDescription(
+                constructionCue, recoverer, builder, progressor, attacker, corridor
+            ),
             recovererSlot, diagonalSwitch || directPlay ? progressorSlot : builderSlot)
             .withSectors(defensiveSector, midfieldSector)
             .withVisualCue(constructionCue));
@@ -1617,11 +1690,9 @@ public class MatchEngine {
         second = nextSequenceSecond(second, beat);
         steps.add(sequenceStep(second, PossessionSequence.Phase.PROGRESSAO,
             directPlay ? PossessionSequence.Action.CARRY : PossessionSequence.Action.PASS,
-            directPlay
-                ? playerName(progressor, attacker.getName())
-                    + " disputa a segunda bola e tenta acelerar a progressão."
-                : playerName(builder, attacker.getName()) + " rompe a primeira linha e encontra "
-                    + playerName(progressor, attacker.getName()) + ".",
+            progressionDescription(
+                progressionCue, builder, progressor, marker, attacker, defender, corridor
+            ),
             directPlay ? progressorSlot : builderSlot, progressorSlot)
             .withSectors(midfieldSector, midfieldSector)
             .withVisualCue(progressionCue));
@@ -1629,8 +1700,9 @@ public class MatchEngine {
         second = nextSequenceSecond(second, beat);
         steps.add(sequenceDuelStep(second, PossessionSequence.Phase.ULTIMO_TERCO,
             PossessionSequence.Action.CARRY,
-            playerName(progressor, attacker.getName()) + " encara "
-                + playerName(marker, defender.getName()) + " e conduz pelo " + corridor + ".",
+            finalThirdDescription(
+                finalThirdCue, progressor, marker, attacker, defender, corridor
+            ),
             progressorSlot, progressorSlot, marker, markerSlot)
             .withSectors(midfieldSector, attackingSector)
             .withVisualCue(finalThirdCue));
@@ -1647,8 +1719,7 @@ public class MatchEngine {
         second = nextSequenceSecond(second, Math.max(2, beat - 1));
         steps.add(sequenceDuelStep(second, PossessionSequence.Phase.FINALIZACAO,
             PossessionSequence.Action.SHOT,
-            playerName(shooter, attacker.getName()) + " ganha meio metro de "
-                + playerName(marker, defender.getName()) + " e FINALIZA!",
+            finishingDescription(shotCue, shooter, marker, attacker, defender, xG),
             shooterSlot, shooterSlot, marker, markerSlot)
             .withSectors(finishingSector, finishingSector)
             .withVisualCue(shotCue)
@@ -1766,22 +1837,207 @@ public class MatchEngine {
     ) {
         String creatorName = playerName(creator, attacker.getName());
         String shooterName = playerName(shooter, attacker.getName());
+        int variant = nextNarrativeVariant(NarrativeCategory.CHANCE, 4);
         switch (cue) {
             case CROSS:
-                return creatorName + " chega pelo " + corridor + " e cruza para "
-                    + shooterName + ".";
+                switch (variant) {
+                    case 0: return creatorName + " chega pelo " + corridor + " e cruza para "
+                        + shooterName + ".";
+                    case 1: return creatorName + " levanta a cabeça e coloca a bola entre goleiro e zaga. "
+                        + shooterName + " ataca o espaço!";
+                    case 2: return creatorName + " ganha o lado e manda um cruzamento tenso. "
+                        + shooterName + " se antecipa no centro da área.";
+                    default: return creatorName + " tem tempo para cruzar pelo " + corridor + ". "
+                        + shooterName + " aparece nas costas da marcação.";
+                }
             case CUTBACK:
-                return creatorName + " alcança o fundo e toca para trás. "
-                    + shooterName + " aparece de frente para o gol.";
+                switch (variant) {
+                    case 0: return creatorName + " alcança o fundo e toca para trás. "
+                        + shooterName + " aparece de frente para o gol.";
+                    case 1: return creatorName + " invade a área e rola na marca do pênalti. "
+                        + shooterName + " chega batendo!";
+                    case 2: return creatorName + " prende dois marcadores e recua a bola. "
+                        + shooterName + " surge livre na entrada da área.";
+                    default: return creatorName + " corta para a linha de fundo e acha " + shooterName
+                        + " vindo de trás. A defesa perde a referência.";
+                }
             case THROUGH_BALL:
-                return creatorName + " enfia a bola entre os defensores para "
-                    + shooterName + ".";
+                switch (variant) {
+                    case 0: return creatorName + " enfia a bola entre os defensores para "
+                        + shooterName + ".";
+                    case 1: return creatorName + " vê o corredor antes de todos e deixa "
+                        + shooterName + " na direção do gol!";
+                    case 2: return creatorName + " quebra a última linha com um passe vertical. "
+                        + shooterName + " parte nas costas da zaga.";
+                    default: return creatorName + " espera o instante exato e serve " + shooterName
+                        + " entre lateral e zagueiro.";
+                }
             case ONE_TWO:
-                return creatorName + " tabela em velocidade e devolve para "
-                    + shooterName + " atacar o espaço.";
+                switch (variant) {
+                    case 0: return creatorName + " tabela em velocidade e devolve para "
+                        + shooterName + " atacar o espaço.";
+                    case 1: return creatorName + " aproxima, toca e passa. " + shooterName
+                        + " devolve de primeira e desmonta a cobertura.";
+                    case 2: return creatorName + " combina pelo centro com " + shooterName
+                        + ". Dois toques bastam para entrar na área.";
+                    default: return creatorName + " chama a tabela curta. " + shooterName
+                        + " entende o movimento e recebe atrás do volante.";
+                }
             default:
-                return creatorName + " encontra " + shooterName
-                    + " no espaço criado pelo " + corridor + ".";
+                switch (variant) {
+                    case 0: return creatorName + " encontra " + shooterName
+                        + " no espaço criado pelo " + corridor + ".";
+                    case 1: return creatorName + " atrai a marcação e solta para " + shooterName
+                        + " já perto da área.";
+                    case 2: return shooterName + " se move entre as linhas e recebe de "
+                        + creatorName + " em condição perigosa.";
+                    default: return creatorName + " acelera a circulação e acha " + shooterName
+                        + " antes que a defesa consiga fechar.";
+                }
+        }
+    }
+
+    private String constructionDescription(
+        PossessionSequence.VisualCue cue,
+        Player recoverer,
+        Player builder,
+        Player progressor,
+        Club attacker,
+        String corridor
+    ) {
+        String first = playerName(recoverer, attacker.getName());
+        String support = playerName(builder, attacker.getName());
+        String target = playerName(progressor, attacker.getName());
+        int variant = nextNarrativeVariant(NarrativeCategory.CONSTRUCAO, 4);
+
+        if (cue == PossessionSequence.VisualCue.SWITCH_PLAY) {
+            switch (variant) {
+                case 0: return first + " inverte o jogo e encontra " + target + " livre no " + corridor + ".";
+                case 1: return first + " atrai a pressão de um lado e vira rápido para " + target + ".";
+                case 2: return first + " muda o corredor com um passe diagonal. " + target + " recebe com campo aberto.";
+                default: return target + " fica isolado no lado oposto. " + first + " percebe e troca o jogo com precisão.";
+            }
+        }
+        if (cue == PossessionSequence.VisualCue.LONG_PASS) {
+            switch (variant) {
+                case 0: return first + " procura " + target + " com passe longo pelo " + corridor + ".";
+                case 1: return first + " salta o meio-campo e busca " + target + " diretamente.";
+                case 2: return target + " dispara para receber o lançamento de " + first + " no " + corridor + ".";
+                default: return first + " vê a linha adiantada e estica a bola para " + target + ".";
+            }
+        }
+        switch (variant) {
+            case 0: return first + " toca em " + support + " pelo " + corridor + ".";
+            case 1: return support + " recua para oferecer apoio, recebe de " + first + " e gira o jogo.";
+            case 2: return first + " aproxima o passe de " + support + ". O time avança em bloco pelo " + corridor + ".";
+            default: return first + " prende a bola até " + support + " aparecer entre as linhas.";
+        }
+    }
+
+    private String progressionDescription(
+        PossessionSequence.VisualCue cue,
+        Player builder,
+        Player progressor,
+        Player marker,
+        Club attacker,
+        Club defender,
+        String corridor
+    ) {
+        String first = playerName(builder, attacker.getName());
+        String runner = playerName(progressor, attacker.getName());
+        String guard = playerName(marker, defender.getName());
+        int variant = nextNarrativeVariant(NarrativeCategory.TRANSICAO, 4);
+
+        if (cue == PossessionSequence.VisualCue.SECOND_BALL) {
+            switch (variant) {
+                case 0: return runner + " disputa a segunda bola e acelera a progressão.";
+                case 1: return runner + " ganha a sobra diante de " + guard + " e mantém o ataque vivo.";
+                case 2: return "A bola longa cai no duelo. " + runner + " domina a sobra e avança pelo " + corridor + ".";
+                default: return runner + " protege a segunda bola, escapa do contato e faz o time subir.";
+            }
+        }
+        if (cue == PossessionSequence.VisualCue.THROUGH_BALL) {
+            switch (variant) {
+                case 0: return first + " acelera o passe para " + runner + " atacar a linha defensiva.";
+                case 1: return runner + " rompe sem a bola e recebe de " + first + " já de frente.";
+                case 2: return first + " encontra o intervalo ao lado de " + guard + ". " + runner + " chega em velocidade.";
+                default: return runner + " antecipa o movimento, e " + first + " coloca a bola no espaço vazio.";
+            }
+        }
+        switch (variant) {
+            case 0: return first + " rompe a primeira linha e encontra " + runner + ".";
+            case 1: return runner + " recebe de " + first + " e conduz o bloco para o " + corridor + ".";
+            case 2: return first + " toca e avança para dar opção. " + runner + " carrega a posse para o ataque.";
+            default: return runner + " gira sobre a pressão após o passe de " + first + " e ganha terreno.";
+        }
+    }
+
+    private String finalThirdDescription(
+        PossessionSequence.VisualCue cue,
+        Player progressor,
+        Player marker,
+        Club attacker,
+        Club defender,
+        String corridor
+    ) {
+        String runner = playerName(progressor, attacker.getName());
+        String guard = playerName(marker, defender.getName());
+        int variant = nextNarrativeVariant(NarrativeCategory.DUELO, 5);
+
+        if (cue == PossessionSequence.VisualCue.OVERLAP) {
+            switch (variant) {
+                case 0: return runner + " passa por fora de " + guard + " e invade o último terço pelo " + corridor + ".";
+                case 1: return runner + " aparece em ultrapassagem. " + guard + " precisa abandonar a linha para acompanhá-lo.";
+                case 2: return runner + " recebe lançado no " + corridor + " e força " + defender.getName() + " a correr para trás.";
+                case 3: return guard + " fecha por dentro, mas " + runner + " acelera por fora e ganha profundidade.";
+                default: return runner + " dobra pelo lado e chega perto da área antes da cobertura de " + guard + ".";
+            }
+        }
+        switch (variant) {
+            case 0: return runner + " encara " + guard + " e conduz pelo " + corridor + ".";
+            case 1: return runner + " parte para cima de " + guard + ", corta para dentro e se aproxima da área.";
+            case 2: return guard + " recua para proteger a área. " + runner + " mantém a bola e procura o momento do drible.";
+            case 3: return runner + " muda o ritmo diante de " + guard + " e encontra espaço no último terço.";
+            default: return runner + " recebe entre lateral e zagueiro. " + guard + " tenta impedir a entrada na área.";
+        }
+    }
+
+    private String finishingDescription(
+        PossessionSequence.VisualCue cue,
+        Player shooter,
+        Player marker,
+        Club attacker,
+        Club defender,
+        float xG
+    ) {
+        String finisher = playerName(shooter, attacker.getName());
+        String guard = playerName(marker, defender.getName());
+        int variant = nextNarrativeVariant(NarrativeCategory.CHANCE, 5);
+
+        if (cue == PossessionSequence.VisualCue.FIRST_TIME_SHOT) {
+            switch (variant) {
+                case 0: return finisher + " chega antes de " + guard + " e bate de primeira!";
+                case 1: return "A bola vem limpa para " + finisher + ". Ele não domina: FINALIZA DE PRIMEIRA!";
+                case 2: return finisher + " ataca o espaço às costas de " + guard + " e conclui num toque!";
+                case 3: return guard + " tenta o bloqueio, mas " + finisher + " antecipa a finalização!";
+                default: return finisher + " aparece em movimento e golpeia a bola sem deixar cair!";
+            }
+        }
+        if (cue == PossessionSequence.VisualCue.POWER_SHOT) {
+            switch (variant) {
+                case 0: return finisher + " ganha meio metro de " + guard + " e SOLTA A BOMBA!";
+                case 1: return finisher + " ajeita o corpo e enche o pé antes do combate de " + guard + "!";
+                case 2: return guard + " fecha o espaço, mas " + finisher + " consegue uma finalização forte!";
+                case 3: return finisher + " domina na zona de perigo e dispara com potência!";
+                default: return finisher + (xG >= .24f ? " recebe dentro da área e bate firme!" : " arrisca de média distância com força!");
+            }
+        }
+        switch (variant) {
+            case 0: return finisher + " abre o corpo diante de " + guard + " e busca o canto!";
+            case 1: return finisher + " encontra uma fresta e coloca a bola longe do alcance do goleiro!";
+            case 2: return guard + " tenta fechar o ângulo. " + finisher + " finaliza colocado!";
+            case 3: return finisher + " espera o goleiro se mover e escolhe o canto!";
+            default: return finisher + " ganha meio metro de " + guard + " e FINALIZA!";
         }
     }
 
@@ -2111,9 +2367,7 @@ public class MatchEngine {
         int awayGoals =
             match.getAwayGoals();
 
-        if (match.isPlayoffs() && homeGoals == awayGoals && !match.hasPenaltyShootout()) {
-            simulatePenaltyShootout(match);
-        }
+        resolvePenaltyShootout(match);
 
         registerSeasonPerformance(
             home,
@@ -2235,6 +2489,14 @@ public class MatchEngine {
     }
 
     /** Resolve obrigatoriamente todo empate eliminatório em uma disputa de pênaltis. */
+    public void resolvePenaltyShootout(Match match) {
+        if (match != null && match.isPlayoffs()
+            && match.getHomeGoals() == match.getAwayGoals()
+            && !match.hasPenaltyShootout()) {
+            simulatePenaltyShootout(match);
+        }
+    }
+
     private void simulatePenaltyShootout(Match match) {
         int homePenalties = 0;
         int awayPenalties = 0;
@@ -2262,7 +2524,7 @@ public class MatchEngine {
             else awayPenalties++;
         }
 
-        match.setPenaltyShootout(homePenalties, awayPenalties);
+        match.setPenaltyShootout(homePenalties, awayPenalties, 5 + suddenDeathRounds);
     }
 
     private double penaltyConversionChance(Club club) {
@@ -2395,7 +2657,8 @@ public class MatchEngine {
             .filter(player -> player.getMatchRedCards() == 0 && !player.isInjured())
             .mapToDouble(player -> {
                 double fitness = 0.68 + (0.32 * player.getFatigue() / 100.0);
-                double morale = 0.90 + (0.10 * player.getMorale() / 100.0);
+                double morale = player.getMorale() >= 40
+                    ? 1.0 : 0.96 + (0.04 * player.getMorale() / 40.0);
                 return fitness * morale;
             })
             .average()

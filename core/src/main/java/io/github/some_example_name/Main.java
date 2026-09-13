@@ -55,6 +55,9 @@ public class Main extends Game {
     public FreeAgencyService freeAgencyService;
 
     public Club playerClub;
+    private boolean careerStarted;
+    /** Slot de disco associado à sessão; zero enquanto a carreira ainda não foi salva. */
+    private int currentSaveSlot;
     public ManagerCareer managerCareer = new ManagerCareer();
     public Drawable background;
 
@@ -80,7 +83,16 @@ public class Main extends Game {
         selectedClub.setUserControlled(true);
         playerClub = selectedClub;
         managerCareer.startJob(selectedClub);
+        careerStarted = true;
     }
+
+    public boolean hasActiveCareer() { return careerStarted; }
+
+    public void markCareerLoaded() { careerStarted = true; }
+
+    public int getCurrentSaveSlot() { return currentSaveSlot; }
+
+    public void setCurrentSaveSlot(int slot) { currentSaveSlot = slot; }
 
     // ==============================
     // DRAFT / SCOUTING
@@ -153,6 +165,21 @@ public class Main extends Game {
         background = StyleFactory.createCheckerboard();
         setupSkin();
         transitionRenderer = new ShapeRenderer();
+
+        initializeNewCareer();
+        setScreen(new MenuScreen(this));
+    }
+
+    /** Chamado somente ao iniciar o aplicativo ou confirmar uma nova carreira. */
+    public void initializeNewCareer() {
+        careerStarted = false;
+        currentSaveSlot = 0;
+        playerClub = null;
+        managerCareer = new ManagerCareer();
+        pendingSquadAlerts.clear();
+        draftClass = null;
+        draftClassYear = 0;
+        io.github.some_example_name.utils.ScrollPositionMemory.clear();
 
         // ==============================
         // DATABASE
@@ -229,11 +256,6 @@ public class Main extends Game {
         // todo o ciclo de scouting e Draft daquela temporada.
         loadDraftClassForYear(league.getCurrentSeason() + 1);
 
-        // ==============================
-        // TELA INICIAL
-        // ==============================
-
-        setScreen(new MenuScreen(this));
     }
 
     private void setupSkin() {
@@ -400,6 +422,18 @@ public class Main extends Game {
         textButtonStyle.up = btnNormal;
         textButtonStyle.over = btnHover;
         textButtonStyle.down = btnPressed;
+        textButtonStyle.checked = btnPressed;
+        textButtonStyle.disabled = StyleFactory.createModernButton(220, 58,
+            Color.valueOf("17211B"), StyleFactory.BORDER_SOFT);
+        Drawable[] buttonBackgrounds = {
+            textButtonStyle.up, textButtonStyle.over, textButtonStyle.down,
+            textButtonStyle.checked, textButtonStyle.disabled
+        };
+        for (Drawable drawable : buttonBackgrounds) {
+            if (drawable == null) continue;
+            drawable.setMinWidth(150f);
+            drawable.setMinHeight(50f);
+        }
 
         textButtonStyle.font = fontBold;
         textButtonStyle.fontColor = Color.WHITE;
@@ -435,6 +469,9 @@ public class Main extends Game {
                 600,
                 StyleFactory.PRUSSIAN_GREEN
             );
+        // Diálogos simples não devem encolher até o tamanho mínimo do texto.
+        windowStyle.background.setMinWidth(520f);
+        windowStyle.background.setMinHeight(260f);
 
         windowStyle.titleFont = fontBold;
         windowStyle.titleFontColor =
@@ -454,10 +491,18 @@ public class Main extends Game {
         // SCROLLPANE
         // ==============================
 
-        skin.add(
-            "default",
-            new ScrollPane.ScrollPaneStyle()
-        );
+        ScrollPane.ScrollPaneStyle scrollStyle = new ScrollPane.ScrollPaneStyle();
+        scrollStyle.vScroll = StyleFactory.createSolid(Color.valueOf("17251D"));
+        scrollStyle.vScroll.setMinWidth(9f);
+        scrollStyle.vScrollKnob = StyleFactory.createSolid(Color.valueOf("697C69"));
+        scrollStyle.vScrollKnob.setMinWidth(9f);
+        scrollStyle.vScrollKnob.setMinHeight(34f);
+        scrollStyle.hScroll = StyleFactory.createSolid(Color.valueOf("17251D"));
+        scrollStyle.hScroll.setMinHeight(9f);
+        scrollStyle.hScrollKnob = StyleFactory.createSolid(Color.valueOf("697C69"));
+        scrollStyle.hScrollKnob.setMinHeight(9f);
+        scrollStyle.hScrollKnob.setMinWidth(34f);
+        skin.add("default", scrollStyle);
 
         // ==============================
         // PROGRESS BAR
@@ -622,6 +667,10 @@ public class Main extends Game {
             StyleFactory.createSolid(
                 StyleFactory.GOLD
             );
+        checkStyle.checkboxOff.setMinWidth(20f);
+        checkStyle.checkboxOff.setMinHeight(20f);
+        checkStyle.checkboxOn.setMinWidth(20f);
+        checkStyle.checkboxOn.setMinHeight(20f);
 
         skin.add(
             "default",
@@ -643,6 +692,12 @@ public class Main extends Game {
             new FreeTypeFontGenerator.FreeTypeFontParameter();
 
         parameter.size = size;
+        // Nomes internacionais e intervalos numéricos precisam dos mesmos
+        // glifos em todas as telas, inclusive depois de carregar uma carreira.
+        StringBuilder characters = new StringBuilder(FreeTypeFontGenerator.DEFAULT_CHARS);
+        for (char ch = '\u0100'; ch <= '\u024F'; ch++) characters.append(ch);
+        characters.append("–—‘’“”…•→←↑↓↔★☆✓×−");
+        parameter.characters = characters.toString();
 
         parameter.minFilter =
             Texture.TextureFilter.Linear;
@@ -661,6 +716,8 @@ public class Main extends Game {
 
         BitmapFont font =
             generator.generateFont(parameter);
+
+        font.setUseIntegerPositions(false);
 
         generator.dispose();
 
@@ -725,6 +782,11 @@ public class Main extends Game {
 
         super.dispose();
 
+        if (getScreen() != null) {
+            getScreen().dispose();
+            screen = null;
+        }
+
         NavigationDrawer.disposeIcons();
         CareerOverlay.disposeAssets();
         IconTextButton.dispose();
@@ -734,6 +796,8 @@ public class Main extends Game {
         }
 
         if (skin != null) {
+            // A mesma fonte regular também está registrada sob este alias.
+            skin.remove("font-label", BitmapFont.class);
             skin.dispose();
         }
 

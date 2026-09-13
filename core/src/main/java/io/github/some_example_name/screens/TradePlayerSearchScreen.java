@@ -461,7 +461,9 @@ public class TradePlayerSearchScreen implements Screen {
         Table identity = new Table();
         Table country = ScreenUI.createBadge(game.skin, countryCode(player.getNationality()), Color.valueOf("2A4D3D"));
         identity.add(country).width(42f).height(22f).padRight(7f);
-        identity.add(value(ScreenUI.shorten(player.getName(), 20), Color.WHITE, Align.left)).growX().left();
+        Label name = value(player.getName(), Color.WHITE, Align.left);
+        name.setEllipsis(true);
+        identity.add(name).growX().minWidth(0).left();
         return identity;
     }
 

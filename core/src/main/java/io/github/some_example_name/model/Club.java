@@ -21,7 +21,15 @@ public class Club implements java.io.Serializable {
     private String stadiumName;
     private int stadiumCapacity = 30000;
     private int stadiumCondition = 100;
+    /** Público de referência no começo da história da franquia. Zero identifica saves antigos. */
+    private int initialAverageAttendance;
     private int averageTicketPrice;
+    /**
+     * Engajamento acumulado da torcida (100 = referência histórica).
+     * Saves anteriores desserializam o campo como zero; o getter trata esse
+     * valor como 100 para manter compatibilidade com carreiras existentes.
+     */
+    private double supporterInterest = 100d;
     private String stadiumRenovationName;
     private int stadiumRenovationTargetCapacity;
     private int stadiumRenovationTotalDays;
@@ -34,6 +42,15 @@ public class Club implements java.io.Serializable {
     private boolean userControlled = false;
     private int winStreak = 0;
     private int lossStreak = 0;
+    /** Parcela coletiva da moral, deliberadamente limitada a dez pontos. */
+    private int squadMoraleModifier = 0;
+    /**
+     * Momento estratégico persistente da franquia. O nome do enum é salvo
+     * como texto para manter compatibilidade com carreiras de versões antigas.
+     */
+    private String marketStrategy = "";
+    private int marketStrategySeason = -1;
+    private int marketStrategyMatches = -1;
     private int boardObjectiveSeason = -1;
     private int boardConfidence = 50;
     private int previousBoardConfidence = 50;
@@ -233,59 +250,64 @@ public class Club implements java.io.Serializable {
      * @param resultType 1 = Vitória, 0 = Empate, -1 = Derrota
      * @param opponentOverall Overall do time adversário
      */
-    public void updateSquadMorale(int resultType, double opponentOverall, java.util.Set<Player> participants) {
-        // Difference > 0 significa que o seu clube é superior ao adversário
-        double overallDiff = this.getOverall() - opponentOverall;
+    public void updateSquadMorale(int resultType, double opponentOverall,
+                                  Map<Player, Integer> minutes, Match match) {
+        updateCollectiveMorale(resultType);
+        Map<Player, Integer> safeMinutes = minutes != null ? minutes : java.util.Collections.emptyMap();
+        boolean bigWin = match != null && resultType > 0
+            && Math.abs(match.getHomeGoals() - match.getAwayGoals()) >= 3;
 
-        for (Player player : this.squad) {
-            if (!participants.contains(player)) {
-                player.adjustMorale(-2);
-                continue;
-            }
-            int currentMorale = player.getMorale();
-            int moraleChange = 0;
-
-            if (resultType > 0) {
-                // --- VITÓRIA ---
-                if (overallDiff < -3.0) {
-                    // Vitória sendo zebra dá um grande ganho de moral
-                    moraleChange = 8 + (int) (Math.abs(overallDiff) * 0.5);
-                } else if (overallDiff > 5.0) {
-                    // Vitória muito esperada dá ganho leve
-                    moraleChange = 3;
-                } else {
-                    moraleChange = 5;
-                }
-            } else if (resultType == 0) {
-                // --- EMPATE ---
-                if (overallDiff > 6.0) {
-                    // Empate contra time muito inferior é visto como tropeço
-                    moraleChange = - (int) (overallDiff * 0.4);
-                } else if (overallDiff < -6.0) {
-                    // Empate contra time bem mais forte dá um pequeno ganho
-                    moraleChange = 3;
-                }
-            } else {
-                // --- DERROTA ---
-                if (overallDiff > 0) {
-                    // Derrota para time pior (Zebra sofrida): Perda base mais penalidade por diferença
-                    int zebraPenalty = (int) (overallDiff * 2.85);
-                    moraleChange = -(7 + zebraPenalty);
-                } else {
-                    // Derrota esperada (para time superior)
-                    int mitigation = (int) (Math.abs(overallDiff) * 0.3);
-                    moraleChange = -Math.max(2, 7 - mitigation);
-                }
-            }
-
-            // Aplica o ajuste garantindo que a moral fique entre 0 e 100
-            int finalMorale = Math.max(0, Math.min(100, currentMorale + moraleChange));
-            player.setMorale(finalMorale);
+        for (Player player : squad) {
+            int played = safeMinutes.getOrDefault(player, 0);
+            boolean eligible = played > 0 || player.canPlay();
+            int goals = match == null ? 0 : (int) match.getGoalScorers().stream().filter(player::equals).count();
+            int assists = match == null ? 0 : (int) match.getAssisters().stream().filter(player::equals).count();
+            double rating = estimateMatchRating(player, resultType, goals, assists, match);
+            player.recordMatchMorale(played, eligible, resultType, goals, assists, rating, bigWin);
         }
+    }
+
+    /** Compatibilidade com chamadas antigas; a nova rotina deve receber minutos reais. */
+    public void updateSquadMorale(int resultType, double opponentOverall, Set<Player> participants) {
+        Map<Player, Integer> minutes = new HashMap<>();
+        if (participants != null) for (Player player : participants) minutes.put(player, 90);
+        updateSquadMorale(resultType, opponentOverall, minutes, null);
+    }
+
+    private void updateCollectiveMorale(int resultType) {
+        int delta = resultType > 0 ? 1 : resultType < 0 ? -1 : Integer.compare(0, squadMoraleModifier);
+        if (resultType > 0 && winStreak >= 3) delta++;
+        if (resultType < 0 && lossStreak >= 3) delta--;
+        squadMoraleModifier = Math.max(-10, Math.min(10, squadMoraleModifier + delta));
+    }
+
+    private double estimateMatchRating(Player player, int resultType, int goals, int assists, Match match) {
+        if (match == null) return resultType > 0 ? 6.5 : resultType < 0 ? 5.7 : 6.1;
+        double rating = 6.0 + (resultType > 0 ? .5 : resultType < 0 ? -.3 : 0);
+        rating += goals * 1.4 + assists * .8;
+        String card = match.getCards().get(player);
+        if ("Amarelo".equalsIgnoreCase(card) || "YELLOW".equalsIgnoreCase(card)) rating -= .6;
+        if ("Vermelho".equalsIgnoreCase(card) || "RED".equalsIgnoreCase(card)) rating -= 2.2;
+        return Math.max(1d, Math.min(10d, rating));
+    }
+
+    public int getSquadMoraleModifier() { return Math.max(-10, Math.min(10, squadMoraleModifier)); }
+    public void resetSquadMorale() { squadMoraleModifier = 0; }
+    public void applySeasonMoraleEvent(int delta, String reason) {
+        for (Player player : squad) player.recordMoraleEvent(delta, reason);
     }
 
     public int getWinStreak() { return winStreak; }
     public int getLossStreak() { return lossStreak; }
+
+    public String getMarketStrategy() { return marketStrategy == null ? "" : marketStrategy; }
+    public int getMarketStrategySeason() { return marketStrategySeason; }
+    public int getMarketStrategyMatches() { return marketStrategyMatches; }
+    public void updateMarketStrategy(String strategy, int season, int matches) {
+        marketStrategy = strategy == null ? "" : strategy;
+        marketStrategySeason = season;
+        marketStrategyMatches = Math.max(0, matches);
+    }
 
 
     public Club() {
@@ -620,6 +642,8 @@ public class Club implements java.io.Serializable {
 
         if (goalsScored > goalsConceded) {
             this.totalWins++;
+            this.winStreak++;
+            this.lossStreak = 0;
             this.currentUnbeatenStreak++;
             if (this.currentUnbeatenStreak > this.maxUnbeatenStreak) {
                 this.maxUnbeatenStreak = this.currentUnbeatenStreak;
@@ -632,14 +656,42 @@ public class Club implements java.io.Serializable {
             }
         } else if (goalsScored == goalsConceded) {
             this.totalDraws++;
+            this.winStreak = 0;
+            this.lossStreak = 0;
             this.currentUnbeatenStreak++;
             if (this.currentUnbeatenStreak > this.maxUnbeatenStreak) {
                 this.maxUnbeatenStreak = this.currentUnbeatenStreak;
             }
         } else {
             this.totalLosses++;
+            this.lossStreak++;
+            this.winStreak = 0;
             this.currentUnbeatenStreak = 0;
         }
+
+        updateSupporterInterest(goalsScored, goalsConceded);
+    }
+
+    /**
+     * Resultados alteram a disposição da torcida aos poucos. Goleadas e
+     * sequências importam, mas a leve regressão à média impede que uma fase
+     * curta transforme permanentemente a dimensão de um clube.
+     */
+    private void updateSupporterInterest(int goalsScored, int goalsConceded) {
+        double current = getSupporterInterest();
+        int margin = Math.min(4, Math.abs(goalsScored - goalsConceded));
+        double resultChange;
+        if (goalsScored > goalsConceded) {
+            resultChange = .70d + margin * .14d;
+        } else if (goalsScored == goalsConceded) {
+            resultChange = goalsScored > 0 ? .08d : -.12d;
+        } else {
+            resultChange = -.58d - margin * .12d;
+        }
+        double entertainment = Math.min(5, goalsScored) * .035d;
+        double meanReversion = (100d - current) * .012d;
+        supporterInterest = Math.max(65d, Math.min(145d,
+            current + resultChange + entertainment + meanReversion));
     }
 
     /**
@@ -1410,6 +1462,29 @@ public class Club implements java.io.Serializable {
 
     public int getStadiumCapacity() { return stadiumCapacity; }
     public void setStadiumCapacity(int stadiumCapacity) { this.stadiumCapacity = stadiumCapacity; }
+
+    /**
+     * Base histórica de público usada antes que os resultados da carreira
+     * construam uma nova média. Saves antigos recebem uma estimativa segura.
+     */
+    public int getInitialAverageAttendance() {
+        if (initialAverageAttendance > 0) return Math.min(stadiumCapacity, initialAverageAttendance);
+        int legacyEstimate = 7_500 + Math.max(0, reputation - 70) * 600;
+        return Math.min(stadiumCapacity, Math.max(1_000, legacyEstimate));
+    }
+
+    public void setInitialAverageAttendance(int attendance) {
+        initialAverageAttendance = Math.max(1_000, Math.min(stadiumCapacity, attendance));
+    }
+
+    /** Índice atual de mobilização da torcida; 100 representa a base histórica. */
+    public double getSupporterInterest() {
+        return supporterInterest <= 0d ? 100d : supporterInterest;
+    }
+
+    public void setSupporterInterest(double interest) {
+        supporterInterest = Math.max(65d, Math.min(145d, interest));
+    }
 
     /**
      * Capacidade realmente liberada em dias de jogo. Uma obra fecha parte das

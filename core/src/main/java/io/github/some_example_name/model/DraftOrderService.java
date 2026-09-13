@@ -48,7 +48,9 @@ public final class DraftOrderService {
             }
         }
 
-        double confidence = calculateProjectionConfidence(league);
+        double confidence = upcomingDraft && league.isDraftLotteryCompleted()
+            ? 1.0d
+            : calculateProjectionConfidence(league);
         for (DraftPick pick : picks) {
             int position = orderByStanding.indexOf(pick.getOriginalOwner()) + 1;
             pick.setPicksPerRound(picksPerRound(league, draftYear));

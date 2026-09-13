@@ -2,7 +2,8 @@ package io.github.some_example_name.model;
 
 public class ClubFinance implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
-    public static final double CLUB_GATE_REVENUE_SHARE = 0.25d;
+    /** Parcela da bilheteria bruta que entra no caixa do clube mandante. */
+    public static final double CLUB_GATE_REVENUE_SHARE = 0.45d;
     public static final long BASE_SALARY_CAP = 14_500_000L;
     public static final long LUXURY_TAX_OFFSET = 1_500_000L;
     public static final long HARD_CAP_OFFSET = 3_000_000L;
@@ -85,7 +86,7 @@ public class ClubFinance implements java.io.Serializable {
     public long getPreviousMonthTicketRevenue() { return previousMonthTicketRevenue; }
     public long getSeasonTicketRevenue() { return seasonTicketRevenue; }
 
-    /** Receita líquida do clube: 25% da arrecadação bruta da partida. */
+    /** Receita líquida do clube: 45% da arrecadação bruta da partida. */
     public void recordGateRevenue(long amount) {
         if (amount <= 0L) return;
         currentMonthTicketRevenue += amount;

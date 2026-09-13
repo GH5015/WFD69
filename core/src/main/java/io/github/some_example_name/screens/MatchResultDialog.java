@@ -58,6 +58,8 @@ public class MatchResultDialog extends Dialog {
         this.match =
             match;
 
+        setName("match-result-dialog");
+
         homeLogoTexture =
             loadLogo(
                 match.getHomeTeam()

@@ -25,6 +25,59 @@ import java.util.Set;
 
 public class StyleFactory {
 
+    private static final java.util.Map<String, Drawable> DRAWABLE_CACHE = new java.util.HashMap<>();
+
+    /** Compartilha a textura, mas devolve metadados independentes para cada componente. */
+    private static Drawable cachedDrawable(String key, java.util.function.Supplier<Drawable> factory) {
+        Drawable drawable = DRAWABLE_CACHE.get(key);
+        if (drawable == null) {
+            drawable = factory.get();
+            // O PNG é uma amostra esticável, não o tamanho mínimo do widget.
+            // Usar seus 800/220 pixels como mínimo deslocava colunas inteiras.
+            if (drawable instanceof NinePatchDrawable) {
+                NinePatchDrawable patch = (NinePatchDrawable) drawable;
+                patch.setMinWidth(patch.getLeftWidth() + patch.getRightWidth());
+                patch.setMinHeight(patch.getTopHeight() + patch.getBottomHeight());
+            }
+            DRAWABLE_CACHE.put(key, drawable);
+        }
+        if (drawable instanceof NinePatchDrawable) return new NinePatchDrawable((NinePatchDrawable) drawable);
+        return new TextureRegionDrawable((TextureRegionDrawable) drawable);
+    }
+
+    public static int getGeneratedTextureCount() { return GENERATED_TEXTURES.size(); }
+
+    public static Drawable createSolid(Color color) {
+        return cachedDrawable("solid:" + Color.rgba8888(color), () -> generateSolid(color));
+    }
+
+    public static Drawable createModernButton(int width, int height, Color base, Color border) {
+        return cachedDrawable("button:" + width + ":" + height + ":" + Color.rgba8888(base) + ":" + Color.rgba8888(border),
+            () -> generateModernButton(width, height, base, border));
+    }
+
+    public static Drawable createRoundedPanel(Color base, Color border) {
+        return cachedDrawable("panel:" + Color.rgba8888(base) + ":" + Color.rgba8888(border),
+            () -> generateRoundedPanel(base, border));
+    }
+
+    public static Drawable createBadge(Color color) {
+        return cachedDrawable("badge:" + Color.rgba8888(color), () -> generateBadge(color));
+    }
+
+    public static Drawable createCheckerboard() {
+        return cachedDrawable("checkerboard", StyleFactory::generateCheckerboard);
+    }
+
+    public static Drawable createParchment() {
+        return cachedDrawable("parchment", StyleFactory::generateParchment);
+    }
+
+    public static Drawable createMetallicBoard(int width, int height, Color base) {
+        return cachedDrawable("metal:" + width + ":" + height + ":" + Color.rgba8888(base),
+            () -> generateMetallicBoard(width, height, base));
+    }
+
     private static final List<Texture> GENERATED_TEXTURES =
         new ArrayList<>();
 
@@ -647,7 +700,7 @@ public class StyleFactory {
     // DRAWABLES
     // =========================================================
 
-    public static Drawable createSolid(
+    private static Drawable generateSolid(
         Color color
     ) {
 
@@ -680,143 +733,21 @@ public class StyleFactory {
         );
     }
 
-    public static Drawable createModernButton(
-        int width,
-        int height,
-        Color baseColor,
-        Color borderColor
-    ) {
-
-        Pixmap pixmap =
-            new Pixmap(
-                width,
-                height,
-                Pixmap.Format.RGBA8888
-            );
-
-        int radius =
-            Math.max(
-                8,
-                Math.min(
-                    16,
-                    Math.min(
-                        width,
-                        height
-                    ) /
-                        3
-                )
-            );
-
-        int inset =
-            Math.max(
-                2,
-                Math.min(3, height / 16)
-            );
-
-        fillRounded(
-            pixmap,
-            0,
-            0,
-            width,
-            height,
-            radius,
-            borderColor
-        );
-
-        fillRounded(
-            pixmap,
-            inset,
-            inset,
-            width - inset * 2,
-            height - inset * 2,
-            Math.max(
-                4,
-                radius - inset
-            ),
-            baseColor
-        );
-
-        pixmap.setColor(
-            new Color(
-                1f,
-                1f,
-                1f,
-                0.10f
-            )
-        );
-
-        pixmap.fillRectangle(
-            inset + radius / 2,
-            height / 2,
-            Math.max(1, width - (inset + radius / 2) * 2),
-            Math.max(
-                1,
-                height / 2 -
-                    inset
-            )
-        );
-
-        pixmap.setColor(
-            new Color(
-                0f,
-                0f,
-                0f,
-                0.18f
-            )
-        );
-
-        pixmap.fillRectangle(
-            inset + radius / 2,
-            inset,
-            Math.max(1, width - (inset + radius / 2) * 2),
-            Math.max(2, height / 8)
-        );
-
-        pixmap.setColor(
-            new Color(
-                borderColor.r,
-                borderColor.g,
-                borderColor.b,
-                0.42f
-            )
-        );
-
-        pixmap.fillRectangle(
-            inset + radius,
-            height - inset - 2,
-            Math.max(1, width - (inset + radius) * 2),
-            1
-        );
-
-        Texture texture =
-            new Texture(
-                pixmap
-            );
-
+    private static Drawable generateModernButton(int width, int height, Color baseColor, Color borderColor) {
+        Pixmap pixmap = new Pixmap(width, height, Pixmap.Format.RGBA8888);
+        int radius = Math.max(4, Math.min(8, Math.min(width, height) / 4));
+        fillRounded(pixmap, 0, 0, width, height, radius, borderColor);
+        fillRounded(pixmap, 1, 1, width - 2, height - 2, Math.max(3, radius - 1), baseColor);
+        Texture texture = new Texture(pixmap);
+        texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         pixmap.dispose();
-
-        GENERATED_TEXTURES.add(
-            texture
-        );
-
-        int patch =
-            Math.max(
-                6,
-                Math.min(
-                    radius + 2,
-                    Math.min(width, height) / 2 - 1
-                )
-            );
-
-        return new NinePatchDrawable(
-            new NinePatch(
-                texture,
-                patch,
-                patch,
-                patch,
-                patch
-            )
-        );
+        GENERATED_TEXTURES.add(texture);
+        NinePatchDrawable drawable = new NinePatchDrawable(new NinePatch(texture, radius, radius, radius, radius));
+        drawable.setLeftWidth(10f);
+        drawable.setRightWidth(10f);
+        drawable.setTopHeight(4f);
+        drawable.setBottomHeight(4f);
+        return drawable;
     }
 
     private static void fillRounded(
@@ -882,7 +813,7 @@ public class StyleFactory {
         );
     }
 
-    public static Drawable createRoundedPanel(
+    private static Drawable generateRoundedPanel(
         Color background,
         Color border
     ) {
@@ -939,7 +870,7 @@ public class StyleFactory {
         );
     }
 
-    public static Drawable createBadge(
+    private static Drawable generateBadge(
         Color color
     ) {
 
@@ -1054,7 +985,7 @@ public class StyleFactory {
     // LEGACY DRAWABLES
     // =========================================================
 
-    public static Drawable createCheckerboard() {
+    private static Drawable generateCheckerboard() {
 
         int size =
             64;
@@ -1115,7 +1046,7 @@ public class StyleFactory {
         );
     }
 
-    public static Drawable createParchment() {
+    private static Drawable generateParchment() {
 
         Pixmap pixmap =
             new Pixmap(
@@ -1168,7 +1099,7 @@ public class StyleFactory {
         );
     }
 
-    public static Drawable createMetallicBoard(
+    private static Drawable generateMetallicBoard(
         int width,
         int height,
         Color bgColor
@@ -1291,6 +1222,7 @@ public class StyleFactory {
         }
 
         GENERATED_TEXTURES.clear();
+        DRAWABLE_CACHE.clear();
 
         THEMED_SKINS.clear();
     }

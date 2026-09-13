@@ -417,6 +417,7 @@ public class FreeAgencyService implements java.io.Serializable {
             }
         }
 
+        if (signings > 0) ClubNeedEvaluator.refreshLeagueStrategies(league, true);
         return signings;
     }
 
@@ -731,14 +732,14 @@ public class FreeAgencyService implements java.io.Serializable {
             : 25;
         int potential = clamp(targetOverall + 4 + random.nextInt(15), 60, 88);
 
-        String name = NameGenerator.generateName();
+        String nationality = MARKET_NATIONALITIES[marketIndex % MARKET_NATIONALITIES.length];
+        String name = NameGenerator.generateName(nationality, random);
         int nameAttempts = 0;
         while (containsFreeAgentNamed(name) && nameAttempts++ < 20) {
-            name = NameGenerator.generateName();
+            name = NameGenerator.generateName(nationality, random);
         }
         if (containsFreeAgentNamed(name)) return null;
 
-        String nationality = MARKET_NATIONALITIES[marketIndex % MARKET_NATIONALITIES.length];
         Player player = new Player(
             name,
             nationality,

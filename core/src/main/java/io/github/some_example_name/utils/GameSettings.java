@@ -40,7 +40,7 @@ public final class GameSettings {
         );
     }
 
-    public static void saveAndApply(
+    public static boolean saveAndApply(
         boolean fullscreen,
         boolean vsync,
         int windowWidth,
@@ -48,6 +48,7 @@ public final class GameSettings {
         int fpsLimit,
         int volumePercent
     ) {
+        if (!apply(fullscreen, vsync, windowWidth, windowHeight, fpsLimit)) return false;
         Preferences preferences = preferences();
         preferences.putBoolean(INITIALIZED, true);
         preferences.putBoolean(FULLSCREEN, fullscreen);
@@ -57,10 +58,10 @@ public final class GameSettings {
         preferences.putInteger(FPS_LIMIT, closest(FPS_LIMITS, fpsLimit));
         preferences.putInteger(MASTER_VOLUME, clamp(volumePercent, 0, 100));
         preferences.flush();
-        apply(fullscreen, vsync, windowWidth, windowHeight, fpsLimit);
+        return true;
     }
 
-    private static void apply(
+    private static boolean apply(
         boolean fullscreen,
         boolean vsync,
         int windowWidth,
@@ -71,15 +72,17 @@ public final class GameSettings {
             Gdx.graphics.setVSync(vsync);
             Gdx.graphics.setForegroundFPS(closest(FPS_LIMITS, fpsLimit));
             if (fullscreen) {
-                Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode());
+                if (!Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode())) return false;
             } else {
                 Graphics.DisplayMode display = Gdx.graphics.getDisplayMode();
                 int width = Math.min(Math.max(960, windowWidth), display.width);
                 int height = Math.min(Math.max(540, windowHeight), display.height);
-                Gdx.graphics.setWindowedMode(width, height);
+                if (!Gdx.graphics.setWindowedMode(width, height)) return false;
             }
-        } catch (Throwable error) {
+            return true;
+        } catch (RuntimeException error) {
             Gdx.app.error("WFL-SETTINGS", "Não foi possível aplicar as configurações de vídeo.", error);
+            return false;
         }
     }
 

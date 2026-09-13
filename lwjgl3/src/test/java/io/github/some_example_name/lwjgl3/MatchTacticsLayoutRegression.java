@@ -57,5 +57,5 @@ public class MatchTacticsLayoutRegression extends ApplicationAdapter {
             Gdx.app.exit();
         }
     }
-    public void dispose() { stage.dispose(); game.skin.dispose(); }
+    public void dispose() { stage.dispose(); game.dispose(); }
 }

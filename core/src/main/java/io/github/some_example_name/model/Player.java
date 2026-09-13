@@ -1,17 +1,30 @@
 package io.github.some_example_name.model;
 
-import java.util.UUID;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 public class Player implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
+    /** Moral padrão aplicada quando uma nova temporada começa. */
+    public static final int DEFAULT_MORALE = 60;
+    private static final int MORALE_EQUILIBRIUM = 55;
     private Map<String, PlayerNegotiation.Session> negotiationSessions = new java.util.HashMap<>();
     public PlayerNegotiation.Session negotiationSession(Club club, int year, String type) {
         if (negotiationSessions == null) negotiationSessions = new java.util.HashMap<>();
         String key = year + ":" + type + ":" + club.getName();
         return negotiationSessions.computeIfAbsent(key, unused -> new PlayerNegotiation.Session());
     }
-    private int morale = 75; // Moral inicial padrão (0 a 100)
+    private int morale = DEFAULT_MORALE; // Moral inicial padrão (0 a 100)
+    private SquadRole squadRole;
+    private Deque<Integer> recentEligibleMinutes = new ArrayDeque<>();
+    private List<MoraleEvent> moraleEvents = new ArrayList<>();
+    private int moraleTrend;
+    private int moraleMaintenanceWeeks;
     private String id;
     private String name;
     private String nationality;
@@ -52,6 +65,8 @@ public class Player implements java.io.Serializable {
     private int fatigue = 100;
     /** Acumula frações de desgaste durante a partida sem arredondar cada minuto. */
     private transient double inMatchFatigueRemainder = 0d;
+    /** Preserva frações da recuperação diária para não favorecer arredondamentos sucessivos. */
+    private double fatigueRecoveryRemainder = 0d;
 
     // Sistema de Suspensão e Lesão
     private int suspendedMatches = 0;
@@ -63,15 +78,158 @@ public class Player implements java.io.Serializable {
 
     // --- SISTEMA DE MORAL ---
     public int getMorale() {
-        return morale;
+        int collective = currentClub != null ? currentClub.getSquadMoraleModifier() : 0;
+        return clampMorale(getPersonalMorale() + collective);
     }
 
     public void setMorale(int morale) {
-        this.morale = Math.max(0, Math.min(100, morale));
+        int collective = currentClub != null ? currentClub.getSquadMoraleModifier() : 0;
+        this.morale = clampMorale(morale - collective);
     }
 
     public void adjustMorale(int delta) {
-        setMorale(this.morale + delta);
+        recordMoraleEvent(delta, "Ajuste de moral");
+    }
+
+    public int getPersonalMorale() {
+        return clampMorale(morale);
+    }
+
+    public String getMoraleStatus() {
+        int value = getMorale();
+        if (value >= 80) return "MUITO BOA";
+        if (value >= 60) return "BOA";
+        if (value >= 40) return "NEUTRA";
+        if (value >= 20) return "BAIXA";
+        return "MUITO BAIXA";
+    }
+
+    public int getMoraleTrend() { return Integer.compare(moraleTrend, 0); }
+    public String getMoraleTrendSymbol() { return moraleTrend > 0 ? "↑" : moraleTrend < 0 ? "↓" : "→"; }
+
+    public SquadRole getSquadRole() {
+        if (squadRole == null) squadRole = inferSquadRole();
+        return squadRole;
+    }
+
+    public void setSquadRole(SquadRole role) {
+        squadRole = role;
+        clearUsageMemory();
+    }
+
+    public List<MoraleEvent> getRecentMoraleEvents() {
+        ensureMoraleCollections();
+        return Collections.unmodifiableList(new ArrayList<>(moraleEvents));
+    }
+
+    public void recordMoraleEvent(int delta, String reason) {
+        if (delta == 0) return;
+        ensureMoraleCollections();
+        int before = getPersonalMorale();
+        morale = clampMorale(before + delta);
+        int applied = morale - before;
+        if (applied == 0) return;
+        moraleTrend = Math.max(-9, Math.min(9, moraleTrend + applied));
+        moraleEvents.add(0, new MoraleEvent(applied, reason));
+        while (moraleEvents.size() > 8) moraleEvents.remove(moraleEvents.size() - 1);
+    }
+
+    /** Atualização pós-jogo: desempenho e uso têm memória; indisponibilidade não gera reclamação. */
+    public void recordMatchMorale(int minutes, boolean eligible, int resultType,
+                                  int goals, int assists, double rating, boolean bigWin) {
+        int safeMinutes = Math.max(0, Math.min(120, minutes));
+        if (eligible) {
+            ensureMoraleCollections();
+            recentEligibleMinutes.addLast(safeMinutes);
+            while (recentEligibleMinutes.size() > 5) recentEligibleMinutes.removeFirst();
+            applyPlayingTimeSatisfaction();
+        }
+        if (safeMinutes <= 0) return;
+
+        if (resultType > 0) recordMoraleEvent(bigWin ? 2 : 1, bigWin ? "Grande vitória" : "Vitória da equipe");
+        else if (resultType < 0) recordMoraleEvent(-1, "Derrota da equipe");
+
+        int performance = goals >= 3 ? 3 : Math.min(2, goals) + Math.min(1, assists);
+        if (rating >= 8.0) performance = Math.max(performance, 2);
+        else if (rating >= 7.3) performance = Math.max(performance, 1);
+        else if (rating < 5.5) performance -= 2;
+        else if (rating < 6.0) performance--;
+        if (performance != 0) {
+            recordMoraleEvent(Math.max(-2, Math.min(3, performance)),
+                performance > 0 ? "Boa atuação individual" : "Atuação abaixo do esperado");
+        }
+    }
+
+    /** Executado semanalmente: eventos antigos perdem força e a moral converge lentamente a 55. */
+    public void applyWeeklyMoraleMaintenance(int currentYear, int staffQuality) {
+        moraleMaintenanceWeeks++;
+        moraleTrend += Integer.compare(0, moraleTrend);
+        if (moraleMaintenanceWeeks % 3 == 0) {
+            int direction = Integer.compare(MORALE_EQUILIBRIUM, getPersonalMorale());
+            if (direction != 0) recordMoraleEvent(direction, "Estabilização emocional");
+        }
+        if (moraleMaintenanceWeeks % 4 == 0 && currentClub != null
+            && getRemainingContractYears(currentYear) <= 1 && canNegotiateContract(currentYear)) {
+            recordMoraleEvent(-1, "Falta de avanço na renovação");
+        }
+        if (moraleMaintenanceWeeks % 8 == 0 && staffQuality >= 90 && getPersonalMorale() < 60) {
+            recordMoraleEvent(1, "Bom ambiente criado pela comissão");
+        }
+    }
+
+    public void recordSuccessfulRenewal() {
+        recordMoraleEvent(6, "Renovação satisfatória");
+    }
+
+    public void recordLowContractOffer() {
+        recordMoraleEvent(-3, "Oferta de renovação abaixo da expectativa");
+    }
+
+    private void applyPlayingTimeSatisfaction() {
+        if (recentEligibleMinutes.size() < 3) return;
+        int received = 0;
+        for (Integer minutes : recentEligibleMinutes) received += minutes != null ? minutes : 0;
+        int expected = getSquadRole().getExpectedMinutesPerMatch() * recentEligibleMinutes.size();
+        double ratio = expected <= 0 ? 1d : received / (double) expected;
+        int delta = ratio >= 1.05 ? 1 : ratio < .22 ? -3 : ratio < .45 ? -2 : ratio < .68 ? -1 : 0;
+        if (getSquadRole() == SquadRole.PROSPECT && ratio >= .55) delta = Math.max(0, delta);
+        if (getSquadRole() == SquadRole.DEPTH) delta = Math.max(-1, delta);
+        if (delta != 0) recordMoraleEvent(delta,
+            delta > 0 ? "Minutos acima da expectativa" : "Poucos minutos no período recente");
+    }
+
+    private SquadRole inferSquadRole() {
+        if (currentClub == null || currentClub.getSquad() == null) return age <= 21 ? SquadRole.PROSPECT : SquadRole.ROTATION;
+        List<Player> ranked = new ArrayList<>(currentClub.getSquad());
+        ranked.sort((left, right) -> Integer.compare(right.getOverall(), left.getOverall()));
+        int index = ranked.indexOf(this);
+        if (age <= 21 && potential >= overall + 6 && index >= 6) return SquadRole.PROSPECT;
+        if (index >= 0 && index < 3) return SquadRole.STAR;
+        if (index >= 0 && index < 8) return SquadRole.IMPORTANT;
+        if (index >= 0 && index < 14) return SquadRole.ROTATION;
+        if (index >= 0 && index < 20) return SquadRole.RESERVE;
+        return SquadRole.DEPTH;
+    }
+
+    private void ensureMoraleCollections() {
+        if (recentEligibleMinutes == null) recentEligibleMinutes = new ArrayDeque<>();
+        if (moraleEvents == null) moraleEvents = new ArrayList<>();
+    }
+
+    private void clearUsageMemory() {
+        ensureMoraleCollections();
+        recentEligibleMinutes.clear();
+    }
+
+    private static int clampMorale(int value) { return Math.max(0, Math.min(100, value)); }
+
+    public static final class MoraleEvent implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private final int delta;
+        private final String reason;
+        private MoraleEvent(int delta, String reason) { this.delta = delta; this.reason = reason; }
+        public int getDelta() { return delta; }
+        public String getReason() { return reason; }
     }
 
     /**
@@ -307,6 +465,8 @@ public class Player implements java.io.Serializable {
             this.currentClub.getSquad().remove(this);
         }
         this.currentClub = newClub;
+        this.squadRole = null;
+        clearUsageMemory();
         if (newClub != null && !newClub.getSquad().contains(this)) {
             newClub.getSquad().add(this);
             newClub.ensureSquadNumbers();
@@ -526,6 +686,7 @@ public class Player implements java.io.Serializable {
         if (primaryPosition.isGoalkeeper()) loss = 10;
         loss = Math.max(1, (int) Math.round(loss * Math.max(0.15d, multiplier)));
         this.fatigue = Math.max(0, this.fatigue - loss);
+        this.fatigueRecoveryRemainder = 0d;
     }
 
     /**
@@ -539,6 +700,7 @@ public class Player implements java.io.Serializable {
         if (wholePoints <= 0) return;
         fatigue = Math.max(0, fatigue - wholePoints);
         inMatchFatigueRemainder -= wholePoints;
+        fatigueRecoveryRemainder = 0d;
     }
 
     public void resetInMatchFatigueAccumulator() {
@@ -550,7 +712,32 @@ public class Player implements java.io.Serializable {
     }
 
     public void recover(int days, double multiplier) {
-        this.fatigue = Math.min(100, this.fatigue + (int) Math.round(days * 8d * multiplier));
+        if (days <= 0 || fatigue >= 100) return;
+
+        double safeMultiplier = Math.max(0.75d, Math.min(1.25d, multiplier));
+        for (int day = 0; day < days && fatigue < 100; day++) {
+            double recovery = dailyFatigueRecoveryRate() * safeMultiplier + fatigueRecoveryRemainder;
+            int recoveredPoints = (int) Math.floor(recovery);
+            fatigueRecoveryRemainder = recovery - recoveredPoints;
+            fatigue = Math.min(100, fatigue + recoveredPoints);
+        }
+
+        if (fatigue >= 100) {
+            fatigueRecoveryRemainder = 0d;
+        }
+    }
+
+    /**
+     * A recuperação é rápida logo após um desgaste severo e desacelera perto
+     * da condição ideal. Assim, dois ou três dias aliviam o cansaço sem apagar
+     * por completo o efeito da partida anterior.
+     */
+    private double dailyFatigueRecoveryRate() {
+        if (fatigue < 60) return 5.25d;
+        if (fatigue < 75) return 4.75d;
+        if (fatigue < 88) return 4.00d;
+        if (fatigue < 96) return 2.75d;
+        return 1.50d;
     }
 
     public void addGoal() { this.seasonGoals++; }
@@ -794,6 +981,14 @@ public class Player implements java.io.Serializable {
         this.injuryType = null;
         this.relapseRiskDays = 0;
         this.fatigue = 100;
+        this.fatigueRecoveryRemainder = 0d;
+        this.morale = DEFAULT_MORALE;
+        this.moraleTrend = 0;
+        this.moraleMaintenanceWeeks = 0;
+        this.squadRole = null;
+        ensureMoraleCollections();
+        this.recentEligibleMinutes.clear();
+        this.moraleEvents.clear();
     }
     public int getMatchRedCards() {
         return matchRedCards;

@@ -41,6 +41,7 @@ public class Match implements java.io.Serializable {
     private boolean penaltyShootout;
     private int homePenaltyGoals;
     private int awayPenaltyGoals;
+    private int penaltyShootoutRounds;
     private boolean played;
     private List<Player> goalScorers;
     private List<Player> assisters;
@@ -52,6 +53,7 @@ public class Match implements java.io.Serializable {
     private boolean moraleProcessed;
     private Date date;
     private String stage = "REGULAR";
+    private String venueName;
     private String playoffSeriesId;
     private int playoffGameNumber;
     private int attendance;
@@ -100,6 +102,11 @@ public class Match implements java.io.Serializable {
     public boolean hasPenaltyShootout() { return penaltyShootout; }
     public int getHomePenaltyGoals() { return homePenaltyGoals; }
     public int getAwayPenaltyGoals() { return awayPenaltyGoals; }
+    public int getPenaltyShootoutRounds() {
+        return penaltyShootoutRounds > 0
+            ? penaltyShootoutRounds
+            : Math.max(5, Math.max(homePenaltyGoals, awayPenaltyGoals));
+    }
     public boolean isPlayed() { return played; }
     public List<Player> getGoalScorers() { return goalScorers; }
     public List<Player> getAssisters() { return assisters; }
@@ -205,12 +212,16 @@ public class Match implements java.io.Serializable {
     public void setHomeGoals(int g) { this.homeGoals = g; }
     public void setAwayGoals(int g) { this.awayGoals = g; }
     public void setPenaltyShootout(int homeGoals, int awayGoals) {
+        setPenaltyShootout(homeGoals, awayGoals, Math.max(5, Math.max(homeGoals, awayGoals)));
+    }
+    public void setPenaltyShootout(int homeGoals, int awayGoals, int rounds) {
         if (homeGoals == awayGoals) {
             throw new IllegalArgumentException("A disputa de pênaltis precisa ter um vencedor.");
         }
         this.penaltyShootout = true;
         this.homePenaltyGoals = Math.max(0, homeGoals);
         this.awayPenaltyGoals = Math.max(0, awayGoals);
+        this.penaltyShootoutRounds = Math.max(5, rounds);
     }
 
     /** Vencedor do tempo normal ou, quando necessário, da disputa de pênaltis. */
@@ -232,6 +243,12 @@ public class Match implements java.io.Serializable {
     public void setMomentum(float hM) { this.homeMomentum = hM; this.awayMomentum = 1.0f - hM; }
     public void setDate(Date date) { this.date = date; }
     public void setStage(String stage) { this.stage = stage; }
+    public String getVenueName() {
+        return venueName != null && !venueName.trim().isEmpty()
+            ? venueName
+            : homeTeam != null ? homeTeam.getStadium() : "WFL Arena";
+    }
+    public void setVenueName(String venueName) { this.venueName = venueName; }
     public void setPlayoffSeriesId(String playoffSeriesId) { this.playoffSeriesId = playoffSeriesId; }
     public void setPlayoffGameNumber(int playoffGameNumber) { this.playoffGameNumber = playoffGameNumber; }
     public void setAttendance(int attendance, int demand) {
@@ -317,8 +334,8 @@ public class Match implements java.io.Serializable {
         double homeOverall = homeTeam.getOverall(), awayOverall = awayTeam.getOverall();
         Club winner = getWinningClub();
         int result = winner == homeTeam ? 1 : winner == awayTeam ? -1 : 0;
-        homeTeam.updateSquadMorale(result, awayOverall, getParticipantsForClub(homeTeam));
-        awayTeam.updateSquadMorale(-result, homeOverall, getParticipantsForClub(awayTeam));
+        homeTeam.updateSquadMorale(result, awayOverall, getPlayerMinutesForClub(homeTeam), this);
+        awayTeam.updateSquadMorale(-result, homeOverall, getPlayerMinutesForClub(awayTeam), this);
         moraleProcessed = true;
     }
 

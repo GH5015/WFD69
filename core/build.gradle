@@ -129,6 +129,12 @@ tasks.register('financialSanctionRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.FinancialSanctionRegressionTest'
 }
 
+tasks.register('gateRevenueRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.GateRevenueRegressionTest'
+}
+
 tasks.register('playerNegotiationRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
@@ -316,7 +322,104 @@ tasks.register('possessionSequenceRegression', JavaExec) {
 }
 
 tasks.register('squadNumberRegression', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.some_example_name.SquadNumberRegressionTest'
+}
+
+tasks.register('seasonMoraleResetRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
-  mainClass = 'io.github.some_example_name.SquadNumberRegressionTest'
+  mainClass = 'io.github.some_example_name.SeasonMoraleResetRegressionTest'
+}
+
+tasks.register('moraleMemoryRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.MoraleMemoryRegressionTest'
+}
+
+tasks.register('playingTimeDevelopmentRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.engine.PlayingTimeDevelopmentRegressionTest'
+}
+
+tasks.register('contractRenewalRefusalRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.ContractRenewalRefusalRegressionTest'
+}
+
+tasks.register('matchOddsRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.engine.MatchOddsRegressionTest'
+}
+
+tasks.register('dynamicClubStrategyRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.DynamicClubStrategyRegressionTest'
+}
+
+tasks.register('countryNameGeneratorRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.CountryNameGeneratorRegressionTest'
+}
+
+tasks.register('fatigueRecoveryRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.FatigueRecoveryRegressionTest'
+}
+
+tasks.register('seasonScheduleBalanceRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.SeasonScheduleBalanceRegressionTest'
+}
+
+tasks.register('saveRecoveryRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.SaveRecoveryRegressionTest'
+}
+
+tasks.register('multiSaveSlotRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.MultiSaveSlotRegressionTest'
+}
+
+tasks.register('finalHostDrawRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.FinalHostDrawRegressionTest'
+}
+
+// Os testes existentes são programas Java com assertions, não testes JUnit.
+tasks.register('proceduralDraftRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.ProceduralDraftRegressionTest'
+}
+
+// O comando padrão precisa executá-los de verdade e propagar suas falhas.
+tasks.register('regressionTest') {
+  group = 'verification'
+  description = 'Executa todas as regressões das regras e da persistência.'
+  dependsOn tasks.withType(JavaExec).matching { it.name.endsWith('Regression') }
+  doLast {
+    def checks = tasks.withType(JavaExec).matching { it.name.endsWith('Regression') }.collect { it.name }.sort()
+    def report = layout.buildDirectory.file('reports/regressions/summary.txt').get().asFile
+    report.parentFile.mkdirs()
+    report.setText("Última execução aprovada: ${new Date()}\n${checks.size()} regressões concluídas sem falha.\n\n"
+      + checks.join('\n') + '\n', 'UTF-8')
+  }
+}
+tasks.named('test') {
+  failOnNoDiscoveredTests = false
+  dependsOn 'regressionTest'
 }

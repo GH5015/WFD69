@@ -47,10 +47,27 @@ public final class LeagueExpansionService {
         club.setCurrentYear(f.year);
         club.setStadiumCapacity(f.capacity);
         club.setStadiumCondition(f.condition);
+        club.setInitialAverageAttendance(initialAttendance(f));
         club.setPhilosophy(f.identity);
         club.getFinance().setBalance(f.balance);
         club.replaceExpiredStaff(f.year);
         return club;
+    }
+
+    private static int initialAttendance(Franchise franchise) {
+        switch (franchise.name) {
+            case "Mexico City Aztecs": return 58_000;
+            case "Cairo Pharaohs": return 43_000;
+            case "Shanghai Dragons": return 30_000;
+            case "Sydney Southern Cross": return 27_000;
+            case "New York Empire": return 45_000;
+            case "Riyadh Falcons": return 34_000;
+            case "Bangkok Elephants": return 20_000;
+            case "Bombay Tigers": return 35_000;
+            case "Marseille Méditerranée": return 42_000;
+            case "Jakarta Garudas": return 29_000;
+            default: return Math.round(franchise.capacity * .55f);
+        }
     }
     public static List<Franchise> forYear(int year) {
         return FRANCHISES.stream().filter(f -> f.year == year).collect(Collectors.toList());

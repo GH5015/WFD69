@@ -28,6 +28,8 @@ public final class AiTradeService {
             return false;
         }
 
+        ClubNeedEvaluator.refreshLeagueStrategies(league, false);
+
         List<Club> aiClubs = new ArrayList<>();
         for (Club club : league.getClubs()) {
             if (club != null && club != userClub && SeasonCalendar.isTradeWindowOpen(league, club)) {
@@ -53,7 +55,7 @@ public final class AiTradeService {
                 if (decision.getStatus() != TradeDecision.Status.ACCEPTED) continue;
 
                 league.recordTrade(TradeRecord.fromOffer(offer, league));
-                executeTrade(offer);
+                executeTrade(offer, league);
                 refreshBestLineup(buyer);
                 refreshBestLineup(seller);
                 return true;
@@ -169,7 +171,7 @@ public final class AiTradeService {
         return candidates.get(random.nextInt(Math.min(3, candidates.size())));
     }
 
-    private static void executeTrade(TradeOffer offer) {
+    private static void executeTrade(TradeOffer offer, League league) {
         Club buyer = offer.getUserClub();
         Club seller = offer.getTargetClub();
 
@@ -181,6 +183,8 @@ public final class AiTradeService {
             if (!seller.getDraftPicks().contains(pick)) seller.getDraftPicks().add(pick);
             pick.setCurrentOwner(seller);
         }
+        ClubNeedEvaluator.refreshTeamPhase(league, buyer, true);
+        ClubNeedEvaluator.refreshTeamPhase(league, seller, true);
     }
 
     private static void refreshBestLineup(Club club) {

@@ -62,6 +62,19 @@ public final class ContractRenewalService {
         }
     }
 
+    /** Decisão pessoal do atleta, independente do valor que será oferecido. */
+    public static final class RenewalInterest {
+        public final boolean willingToRenew;
+        public final int willingnessScore;
+        public final String reason;
+
+        private RenewalInterest(boolean willingToRenew, int willingnessScore, String reason) {
+            this.willingToRenew = willingToRenew;
+            this.willingnessScore = willingnessScore;
+            this.reason = reason;
+        }
+    }
+
     private ContractRenewalService() {
     }
 
@@ -140,19 +153,11 @@ public final class ContractRenewalService {
                 currentYear
             );
 
-        int interest =
-            3 +
-                (player.getMorale() >= 70
-                    ? 1
-                    : 0) +
-                (remainingYears <= 1
-                    ? 1
-                    : 0) -
-                (player.getAge() <= 21 &&
-                    player.getPotential() -
-                        player.getOverall() >= 8
-                    ? 1
-                    : 0);
+        RenewalInterest renewalInterest = assessRenewalInterest(player, club, currentYear);
+        int interest = renewalInterest.willingToRenew
+            ? 1 + (int) Math.round(renewalInterest.willingnessScore / 25d)
+            : 1;
+        if (remainingYears <= 1 && renewalInterest.willingToRenew) interest++;
 
         interest =
             Math.max(
@@ -182,6 +187,8 @@ public final class ContractRenewalService {
         long offeredAnnualSalary,
         int offeredYears
     ) {
+        if (!assessRenewalInterest(player, club, currentYear).willingToRenew) return 0;
+
         Demand demand =
             calculateDemand(
                 player,
@@ -258,6 +265,16 @@ public final class ContractRenewalService {
     public static Decision evaluateProposal(
         Player player, Club club, int currentYear, long offeredAnnualSalary, int offeredYears
     ) {
+        RenewalInterest renewalInterest = assessRenewalInterest(player, club, currentYear);
+        if (!renewalInterest.willingToRenew) {
+            return new Decision(
+                Outcome.FREE_AGENCY,
+                player.getName() + " não deseja renovar. " + renewalInterest.reason,
+                0,
+                0,
+                0
+            );
+        }
         Demand demand = calculateDemand(player, club, currentYear);
         int chance = estimateAcceptanceChance(player, club, currentYear, offeredAnnualSalary, offeredYears);
         long payroll = club.getFinance().getAnnualPayroll() - player.getAnnualSalary() + offeredAnnualSalary;
@@ -273,6 +290,68 @@ public final class ContractRenewalService {
             : response.rejected ? Outcome.REJECTED : Outcome.COUNTER_OFFER;
         return new Decision(outcome, player.getName() + ": " + response.message,
             response.salary, response.years, chance);
+    }
+
+    /**
+     * Define uma intenção estável para aquela temporada. Moral, utilização,
+     * ambição e fase esportiva pesam; o hash impede que abrir a tela ou
+     * reenviar a mesma proposta sorteie uma personalidade diferente.
+     */
+    public static RenewalInterest assessRenewalInterest(Player player, Club club, int currentYear) {
+        if (player == null || club == null || player.getCurrentClub() != club) {
+            return new RenewalInterest(false, 0, "O jogador não possui vínculo com este clube.");
+        }
+
+        int score = 72;
+        if (player.getMorale() >= 85) score += 14;
+        else if (player.getMorale() >= 70) score += 7;
+        else if (player.getMorale() < 30) score -= 42;
+        else if (player.getMorale() < 45) score -= 28;
+        else if (player.getMorale() < 55) score -= 14;
+
+        boolean starter = club.getTacticsMap().containsValue(player)
+            || club.getStartingXI().contains(player);
+        if (starter) score += 12;
+        else if (player.getAge() >= 32) score -= 5;
+        else if (player.getSeasonAppearances() <= 3 || player.getSeasonMinutes() < 180) score -= 18;
+        else if (player.getSeasonAppearances() >= 15 && player.getSeasonMinutes() >= 900) score += 7;
+
+        boolean ambitious = player.getAge() <= 27
+            && (player.getTruePotential() >= 88 || player.getOverall() >= 86);
+        if (ambitious && club.getReputation() < 84) score -= 18;
+        if (player.getAge() <= 29 && player.getOverall() - club.getReputation() >= 8) score -= 12;
+
+        if (club.getTotalGames() >= 8) {
+            double winRate = club.getTotalWins() / (double) club.getTotalGames();
+            if (winRate < .30d) score -= 14;
+            else if (winRate >= .60d) score += 8;
+        }
+        if (player.getAge() >= 32) score += 15;
+        if (club.getCountry() != null && club.getCountry().equals(player.getNationality())) score += 3;
+
+        String identity = player.getId() + ":" + club.getName() + ":" + currentYear + ":RENEWAL_INTENT";
+        int personalitySwing = Math.floorMod(identity.hashCode(), 21) - 10;
+        score = Math.max(5, Math.min(98, score + personalitySwing));
+        int decisionRoll = Math.floorMod((identity + ":DECISION").hashCode(), 100);
+        boolean criticallyUnhappy = player.getMorale() < 25;
+        boolean willing = !criticallyUnhappy
+            && (score >= 95 || (score > 20 && decisionRoll < score));
+
+        String reason;
+        if (player.getMorale() < 45) {
+            reason = "Ele está insatisfeito com o ambiente atual e prefere sair ao fim do vínculo.";
+        } else if (!starter && player.getAge() < 32
+            && (player.getSeasonAppearances() <= 3 || player.getSeasonMinutes() < 180)) {
+            reason = "Ele quer buscar um clube em que tenha mais espaço e minutos em campo.";
+        } else if (ambitious && club.getReputation() < 84) {
+            reason = "Ele acredita que precisa de um projeto mais ambicioso para a próxima fase da carreira.";
+        } else if (club.getTotalGames() >= 8
+            && club.getTotalWins() / (double) club.getTotalGames() < .30d) {
+            reason = "Ele não está convencido pelo momento esportivo do clube.";
+        } else {
+            reason = "Ele decidiu procurar um novo desafio quando o contrato terminar.";
+        }
+        return new RenewalInterest(willing, score, reason);
     }
 
     public static boolean isAttackingOrMidfieldPlayer(

@@ -380,7 +380,7 @@ public final class NavigationDrawer
             item.add(icon).size(20f).padLeft(13f).padRight(13f);
         }
         Label name = new Label(display, game.skin, "font-bold");
-        name.setFontScale(.42f);
+        name.setFontScale(.57f);
         name.setColor(isActive ? StyleFactory.SOFT_YELLOW : StyleFactory.CREME_AGED);
         name.setTouchable(Touchable.disabled);
         item.add(name).left().expandX();
@@ -395,7 +395,7 @@ public final class NavigationDrawer
                 name.setColor(isActive ? StyleFactory.SOFT_YELLOW : StyleFactory.CREME_AGED);
             }
         });
-        panel.add(item).growX().height(38f).padBottom(2f).row();
+        panel.add(item).growX().height(43f).padBottom(2f).row();
     }
 
     private Stack createScoutIconWithCounter(Main game, com.badlogic.gdx.scenes.scene2d.ui.Image icon) {
@@ -432,23 +432,7 @@ public final class NavigationDrawer
     }
 
     private void saveGame(Main game) {
-        String title;
-        String message;
-        try {
-            SaveGameService.save(game);
-            title = "JOGO SALVO";
-            message = "A carreira foi salva com sucesso.";
-        } catch (Exception failure) {
-            Gdx.app.error("WFL-SAVE", "Não foi possível salvar a partida.", failure);
-            title = "ERRO AO SALVAR";
-            message = failure.getMessage() == null ? "Não foi possível gravar o estado da carreira." : failure.getMessage();
-        }
-        if (getStage() != null) {
-            Dialog dialog = new Dialog(title, game.skin);
-            dialog.text(message);
-            dialog.button("CONTINUAR");
-            dialog.show(getStage());
-        }
+        if (getStage() != null) SaveSlotDialog.showSave(game, getStage(), null);
     }
 
     private void addClubFooter(Main game, Club club) {
@@ -479,6 +463,20 @@ public final class NavigationDrawer
             identity.add(conference).padBottom(6f).row();
         }
         panel.add(identity).growX().row();
+        Table utilities = new Table();
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton settings = ScreenUI.createInteractiveButton("AJUSTES", game.skin);
+        settings.setName("navigation-settings");
+        settings.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { SettingsDialog.show(game, getStage()); }
+        });
+        com.badlogic.gdx.scenes.scene2d.ui.TextButton help = ScreenUI.createInteractiveButton("AJUDA", game.skin);
+        help.setName("navigation-help");
+        help.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { GameHelpDialog.show(game, getStage()); }
+        });
+        utilities.add(settings).growX().minWidth(0).uniformX().height(32).padRight(4);
+        utilities.add(help).growX().minWidth(0).uniformX().height(32);
+        panel.add(utilities).growX().padBottom(5).row();
         com.badlogic.gdx.scenes.scene2d.ui.TextButton back = ScreenUI.createInteractiveButton("MENU PRINCIPAL", game.skin);
         back.setName("navigation-main-menu");
         back.getLabel().setFontScale(.43f);

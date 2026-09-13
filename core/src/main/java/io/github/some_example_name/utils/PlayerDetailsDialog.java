@@ -87,7 +87,7 @@ public class PlayerDetailsDialog extends Dialog {
 
         Table condition = ScreenUI.createSubtlePanel();
         condition.add(ScreenUI.createSectionTitle(skin, "CONDIÇÃO ATUAL")).colspan(2).left().padBottom(7f).row();
-        addData(condition, "MORAL", player.getMorale() + "/100", player.getMorale() >= 75 ? ScreenUI.SUCCESS : player.getMorale() >= 45 ? ScreenUI.WARNING : ScreenUI.DANGER);
+        addData(condition, "PAPEL / MORAL", player.getSquadRole().getLabel() + " • " + player.getMoraleStatus() + " " + player.getMorale() + " " + player.getMoraleTrendSymbol(), player.getMorale() >= 60 ? ScreenUI.SUCCESS : player.getMorale() >= 40 ? ScreenUI.WARNING : ScreenUI.DANGER);
         addData(condition, "FADIGA", player.getFatigue() + "%", player.getFatigue() >= 80 ? ScreenUI.SUCCESS : player.getFatigue() >= 50 ? ScreenUI.WARNING : ScreenUI.DANGER);
         String status = player.isInjured() ? "LESIONADO • " + player.getInjuryDaysRemaining() + " dia" + (player.getInjuryDaysRemaining() == 1 ? "" : "s") : player.isSuspended() ? "SUSPENSO • " + player.getSuspendedMatches() + "J" : "DISPONÍVEL";
         addData(condition, "STATUS", status, player.canPlay() ? ScreenUI.SUCCESS : ScreenUI.DANGER);

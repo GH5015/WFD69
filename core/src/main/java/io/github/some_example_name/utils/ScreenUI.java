@@ -19,6 +19,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.utils.Align;
@@ -27,7 +28,7 @@ import com.badlogic.gdx.utils.Scaling;
 public final class ScreenUI {
 
     /** Escala base legível, com ajuste automático caso o botão seja estreito. */
-    private static final float DEFAULT_BUTTON_FONT_SCALE = 0.50f;
+    private static final float DEFAULT_BUTTON_FONT_SCALE = 0.58f;
 
     private static final Color HOVER_TINT =
         Color.valueOf("FFF4C9");
@@ -995,6 +996,8 @@ public final class ScreenUI {
                 StyleFactory.TEXT_DISABLED
             );
 
+        applyButtonMinimumSize(style, 150f, 48f);
+
         TextButton button = new AdaptiveTextButton(
             text,
             style
@@ -1084,6 +1087,8 @@ public final class ScreenUI {
                 StyleFactory.TEXT_DISABLED
             );
 
+        applyButtonMinimumSize(style, 140f, 46f);
+
         TextButton button = new AdaptiveTextButton(
             text,
             style
@@ -1107,6 +1112,21 @@ public final class ScreenUI {
         button.getLabel().setFontScale(DEFAULT_BUTTON_FONT_SCALE);
         addHoverAnimation(button, 1.03f);
         return button;
+    }
+
+    private static void applyButtonMinimumSize(
+        TextButton.TextButtonStyle style,
+        float minWidth,
+        float minHeight
+    ) {
+        Drawable[] backgrounds = {
+            style.up, style.over, style.down, style.checked, style.disabled
+        };
+        for (Drawable drawable : backgrounds) {
+            if (drawable == null) continue;
+            drawable.setMinWidth(Math.max(drawable.getMinWidth(), minWidth));
+            drawable.setMinHeight(Math.max(drawable.getMinHeight(), minHeight));
+        }
     }
 
     /** Variante para botões que utilizam um estilo específico do Skin. */
@@ -1336,7 +1356,7 @@ public final class ScreenUI {
 
             progress
                 .add(block)
-                .width(8f)
+                .prefWidth(8f).minWidth(1f).growX()
                 .height(10f)
                 .padRight(
                     2f

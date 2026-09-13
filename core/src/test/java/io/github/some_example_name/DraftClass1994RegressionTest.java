@@ -8,7 +8,7 @@ import java.util.*;
 public final class DraftClass1994RegressionTest {
     public static void main(String[] args) {
         require(DraftClassRepository.hasHistoricalClass(1994), "1994 not registered as historical");
-        List<Player> players = DraftClassRepository.getClassForYear(1994);
+        List<Player> players = io.github.some_example_name.database.DraftClass1994.getPlayers();
         require(players.size() == 60, "1994 should provide the 60 historical prospects exactly");
 
         Set<String> earlierNames = new HashSet<>();

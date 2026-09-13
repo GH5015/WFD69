@@ -8,8 +8,8 @@ import java.util.*;
 public final class DraftClass1990RegressionTest {
     public static void main(String[] args) {
         require(DraftClassRepository.hasHistoricalClass(1990), "1990 not registered as historical");
-        List<Player> players = DraftClassRepository.getClassForYear(1990);
-        require(players.size() >= 60, "1990 needs 60 prospects for 30 clubs");
+        List<Player> players = io.github.some_example_name.database.DraftClass1990.getPlayers();
+        require(DraftClassRepository.getClassForYear(1990).size() >= 60, "1990: repository must supplement all draft picks");
         Map<String, Player> byName = new HashMap<>();
         for (Player player : players) require(byName.put(player.getName(), player) == null, "Duplicate " + player.getName());
         expect(byName, "Zinedine Zidane", Position.CAM, 70, 82, 41, 77, 88, 99);

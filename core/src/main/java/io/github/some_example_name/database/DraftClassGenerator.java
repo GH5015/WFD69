@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 
@@ -51,14 +52,15 @@ public final class DraftClassGenerator {
         Set<String> usedNames = new HashSet<>();
         for (Player player : prospects) {
             if (player != null && player.getName() != null) {
-                usedNames.add(player.getName().toLowerCase());
+                usedNames.add(player.getName().toLowerCase(Locale.ROOT));
             }
         }
 
         int fillerNumber = 1;
         while (prospects.size() < minimum) {
-            String name = nextUniqueName(usedNames, fillerNumber++, random);
-            Player filler = createFiller(name, random);
+            String nationality = NameGenerator.generateNationality(random);
+            String name = nextUniqueName(usedNames, nationality, fillerNumber++, random);
+            Player filler = createFiller(name, nationality, random);
 
             // A proteção mantém o limite mesmo se a fórmula de overall mudar.
             if (filler.getOverall() > MAX_FILLER_OVERALL) {
@@ -80,10 +82,11 @@ public final class DraftClassGenerator {
         Set<String> usedNames = new HashSet<>();
 
         for (int index = 0; index < MINIMUM_PROSPECTS; index++) {
-            String name = nextUniqueName(usedNames, index + 1, random);
+            String nationality = NameGenerator.generateNationality(random);
+            String name = nextUniqueName(usedNames, nationality, index + 1, random);
             prospects.add(createProceduralProspect(
                 name,
-                NameGenerator.generateNationality(random),
+                nationality,
                 positions.get(index),
                 index,
                 random
@@ -146,16 +149,18 @@ public final class DraftClassGenerator {
         }
 
         TechnicalAttributes attributes = attributesFor(primary, base, random);
-        return new Player(
+        Player prospect = new Player(
             name,
             nationality,
             primary,
             secondaryPositionFor(primary, random),
-            17 + random.nextInt(5),
+            18 + random.nextInt(4),
             attributes,
             potentialFloor + random.nextInt(potentialCeiling - potentialFloor + 1),
             9_000d + Math.max(0, 40 - rank) * 450d
         );
+        prospect.rebalanceDraftPotential(Math.max(prospect.getTruePotential(), prospect.getOverall()));
+        return prospect;
     }
 
     private static TechnicalAttributes attributesFor(Position position, int base, Random random) {
@@ -218,16 +223,14 @@ public final class DraftClassGenerator {
         return Math.max(15, Math.min(95, value));
     }
 
-    private static String nextUniqueName(Set<String> usedNames, int suffix, Random random) {
-        String name = NameGenerator.generateName(random);
-        if (usedNames.contains(name.toLowerCase())) {
-            name += " " + suffix;
-        }
-        usedNames.add(name.toLowerCase());
+    private static String nextUniqueName(Set<String> usedNames, String nationality, int suffix, Random random) {
+        String base = NameGenerator.generateName(nationality, random);
+        String name = base;
+        while (!usedNames.add(name.toLowerCase(Locale.ROOT))) name = base + " " + suffix++;
         return name;
     }
 
-    private static Player createFiller(String name, Random random) {
+    private static Player createFiller(String name, String nationality, Random random) {
         Position[] positions = Position.values();
         Position primary = positions[random.nextInt(positions.length)];
         int base = 48 + random.nextInt(19); // 48–66 em cada atributo.
@@ -250,16 +253,18 @@ public final class DraftClassGenerator {
         );
 
         int potential = 65 + random.nextInt(MAX_FILLER_POTENTIAL - 64);
-        return new Player(
+        Player prospect = new Player(
             name,
-            NameGenerator.generateNationality(random),
+            nationality,
             primary,
             secondaryPositionFor(primary, random),
-            17 + random.nextInt(5),
+            18 + random.nextInt(4),
             attributes,
             potential,
             6_000d + random.nextInt(5_000)
         );
+        prospect.rebalanceDraftPotential(Math.max(prospect.getTruePotential(), prospect.getOverall()));
+        return prospect;
     }
 
     private static int vary(int base, Random random) {

@@ -35,6 +35,8 @@ Ao adicionar estado de longa duração, inicialize-o uma vez em `Main.create()` 
 
 ## Convenções de implementação
 
+`Main.initializeNewCareer()` é reservado à inicialização e à confirmação de nova carreira; nunca o chame para navegar. `hasActiveCareer()` distingue uma sessão iniciada da prévia de seleção. Há seis slots de carreira; `Main.currentSaveSlot` associa a sessão carregada ao autosave. Cada slot usa arquivo temporário e backup anterior; testes devem definir `wfl.saveDirectory` para não tocar nas carreiras reais.
+
 - Use Java 8 como alvo: não introduza APIs ou sintaxe posteriores ao Java 8.
 - Mantenha regras e cálculos fora das telas sempre que possível:
   - modelos guardam estado e invariantes;
@@ -90,7 +92,8 @@ No macOS/Linux:
 Antes de concluir uma alteração:
 
 1. Compile os módulos afetados; para mudanças gerais, compile ambos os módulos.
-2. Execute os testes existentes quando houver (`./gradlew test`).
+2. Execute `./gradlew test`: a tarefa padrão chama todas as regressões JavaExec de `core` e propaga falhas. O resumo da última execução aprovada fica em `core/build/reports/regressions/summary.txt`.
+   Para interface desktop, execute `./gradlew :lwjgl3:desktopCheck` (requer sessão gráfica/OpenGL). `releaseUiSmoke` aceita `-PuiWidth=1024 -PuiHeight=768`; as capturas ficam em `build/reports/release-ui`.
 3. Abra o jogo e percorra o fluxo alterado, confirmando a tela, a navegação e a evolução do estado.
 4. Para alterações de simulação, teste ao menos uma partida e o avanço de data/rodada; para offseason, teste a transição de fase.
 

@@ -14,6 +14,7 @@ public enum NarrativeCategory implements Serializable {
     FALTA("FALTA", "■"),
     LESAO("LESÃO", "+"),
     SUBSTITUICAO("SUBSTITUIÇÃO", "↔"),
+    PENALTI("PÊNALTI", "●"),
     GOL("GOL", "⚽");
 
     private final String label;
@@ -48,6 +49,7 @@ public enum NarrativeCategory implements Serializable {
             case "CARTAO": return FALTA;
             case "LESIONADO": return LESAO;
             case "SUBSTITUICAO": return SUBSTITUICAO;
+            case "PENALTI": return PENALTI;
             default: return CONSTRUCAO;
         }
     }

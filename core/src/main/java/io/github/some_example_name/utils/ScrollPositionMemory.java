@@ -16,6 +16,8 @@ public final class ScrollPositionMemory {
 
     private ScrollPositionMemory() { }
 
+    public static void clear() { POSITIONS.clear(); }
+
     public static void capture(Stage stage, String scope) {
         if (stage == null || scope == null || stage.getRoot().getChildren().size == 0) return;
         visit(stage.getRoot(), new Visitor() {

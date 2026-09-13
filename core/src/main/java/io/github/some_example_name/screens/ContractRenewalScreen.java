@@ -271,6 +271,11 @@ public class ContractRenewalScreen implements Screen {
         if (!SeasonCalendar.isRenewalWindowOpen(game.league)) {
             return ScreenUI.createBadge(game.skin, "PAUSA DOS PLAYOFFS", ScreenUI.DANGER);
         }
+        ContractRenewalService.RenewalInterest interest =
+            ContractRenewalService.assessRenewalInterest(player, club, currentYear);
+        if (remaining <= 2 && canNegotiate && !interest.willingToRenew) {
+            return ScreenUI.createBadge(game.skin, "QUER SAIR", ScreenUI.DANGER);
+        }
         if (remaining == 0) {
             return ScreenUI.createBadge(game.skin, "FREE AGENT", ScreenUI.DANGER);
         }
@@ -389,6 +394,10 @@ public class ContractRenewalScreen implements Screen {
             public void clicked(InputEvent event, float x, float y) {
                 long offered = Math.round(salarySlider.getValue()) * 1_000L;
                 ContractRenewalService.Decision decision = ContractRenewalService.evaluateProposal(player, club, currentYear, offered, years[0]);
+                if (decision.outcome != ContractRenewalService.Outcome.ACCEPTED
+                    && offered < demand.minimumAnnualSalary) {
+                    player.recordLowContractOffer();
+                }
                 dialog.hide();
                 showDecisionDialog(player, decision, offered, years[0]);
             }
@@ -509,6 +518,7 @@ public class ContractRenewalScreen implements Screen {
             return;
         }
         player.renewContract(annualSalary, years, game.league.getCurrentSeason());
+        player.recordSuccessfulRenewal();
         refreshUI();
     }
 

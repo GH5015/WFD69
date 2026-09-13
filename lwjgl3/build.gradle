@@ -292,6 +292,37 @@ tasks.register('navigationPreview', JavaExec) {
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+tasks.register('releaseUiSmoke', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.ReleaseUiSmoke'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/release-ui').absolutePath,
+    (project.findProperty('uiWidth') ?: '1280'), (project.findProperty('uiHeight') ?: '720')
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+// Testes gráficos são executados explicitamente em desktopCheck.
+tasks.register('packagedUiSmoke', JavaExec) {
+  group = 'verification'
+  description = 'Verifica o JAR agregado sem acesso aos assets soltos do projeto.'
+  dependsOn testClasses, jar
+  classpath = files(sourceSets.test.output, tasks.named('jar').flatMap { it.archiveFile })
+  mainClass = 'io.github.some_example_name.lwjgl3.ReleaseUiSmoke'
+  workingDir = layout.buildDirectory.dir('package-smoke').get().asFile
+  doFirst { workingDir.mkdirs() }
+  args rootProject.file('build/reports/package-ui').absolutePath, '1280', '720'
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+// Testes gráficos são executados explicitamente em desktopCheck.
+tasks.named('test') { failOnNoDiscoveredTests = false }
+
+tasks.register('desktopCheck') {
+  group = 'verification'
+  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression'
+}
+
 // Helps if debugging on Linux with an Nvidia GPU.
 // This means StartupHelper won't try to restart the JVM, which can prevent debugging.
 // This only applies to Gradle tasks, not main methods debugged when launching a main() method directly.

@@ -6,6 +6,7 @@ public final class AiRenewalRegressionTest {
     public static void main(String[] args) {
         League league = new League("WFL", 1970);
         Club ai = club("IA"), user = club("Usuário"), capped = club("Sem espaço");
+        ai.setReputation(95);
         user.setUserControlled(true);
         league.addClub(ai); league.addClub(user); league.addClub(capped);
         for (int i = 0; i < 23; i++) add(ai, "Atleta " + i, i == 22 ? 36 : 25, 90 - i, 300_000, 1971);
