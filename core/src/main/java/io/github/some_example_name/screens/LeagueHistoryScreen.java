@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
@@ -109,30 +110,33 @@ public class LeagueHistoryScreen implements Screen {
         } else {
             int index = 0;
             for (LeagueHistory.SeasonRecord record : records) {
-                list.add(createSeasonCard(record, index++)).growX().height(112f).padBottom(7f).row();
+                list.add(createSeasonCard(record, index++)).growX().padBottom(12f).row();
             }
         }
-        ScrollPane scroll = new ScrollPane(list, game.skin);
-        scroll.setFadeScrollBars(false);
+        ScrollPane scroll = verticalScroll(list, "seasons");
         panel.add(scroll).grow().pad(7f);
         return panel;
     }
 
     private Table createSeasonCard(LeagueHistory.SeasonRecord record, int index) {
         Table row = ScreenUI.createRow(index);
+        row.pad(16f);
         Table season = new Table();
         season.add(ScreenUI.createBoldValue(game.skin, String.valueOf(record.getYear()), StyleFactory.SOFT_YELLOW, Align.center)).row();
-        season.add(ScreenUI.createSubtitle(game.skin, "TEMPORADA WFL"));
-        row.add(season).width(135f).padLeft(10f).padRight(12f);
-        row.add(metric("CAMPEÃO", record.getChampion(), ScreenUI.SUCCESS)).growX().uniformX().padRight(7f);
-        row.add(metric("VICE", record.getRunnerUp(), Color.WHITE)).growX().uniformX().padRight(7f);
-        row.add(metric("MVP", record.getMvp(), StyleFactory.SOFT_YELLOW)).growX().uniformX().padRight(7f);
-        row.add(metric("ARTILHEIRO", record.getTopScorer() + "  •  " + record.getTopScorerGoals() + " G", Color.WHITE)).growX().uniformX().padRight(7f);
-        row.add(metric("MELHOR JOVEM", record.getBestYoung(), ScreenUI.SUCCESS)).growX().uniformX().padRight(7f);
+        season.add(ScreenUI.createSubtitle(game.skin, "TEMPORADA"));
+        row.add(season).width(120f).growY().padRight(18f);
+        Table awards = new Table();
+        awards.defaults().growX().uniformX().space(14f);
+        awards.add(metric("CAMPEÃO", record.getChampion(), ScreenUI.SUCCESS));
+        awards.add(metric("VICE-CAMPEÃO", record.getRunnerUp(), Color.WHITE));
+        awards.add(metric("MVP", record.getMvp(), StyleFactory.SOFT_YELLOW)).row();
+        awards.add(metric("ARTILHEIRO", record.getTopScorer() + "  •  " + record.getTopScorerGoals() + " gols", Color.WHITE));
+        awards.add(metric("MELHOR JOVEM", record.getBestYoung(), ScreenUI.SUCCESS));
         LeagueHistory.DraftRecord pick = record.getFirstOverallPick();
         String pickText = pick == null ? "Ainda não registrado" : pick.getPlayerName() + " → " + pick.getOwnerClub()
             + (pick.isViaTrade() ? " (via " + pick.getOriginalClub() + ")" : "");
-        row.add(metric("PICK #1", pickText, StyleFactory.SOFT_YELLOW)).growX().uniformX().padRight(8f);
+        awards.add(metric("PICK #1", pickText, StyleFactory.SOFT_YELLOW)).row();
+        row.add(awards).minWidth(0f).growX();
         return row;
     }
 
@@ -140,8 +144,8 @@ public class LeagueHistoryScreen implements Screen {
         List<LeagueHistory.PlayerCareer> careers = history.getPlayerCareers();
         if (selectedPlayerId == null && !careers.isEmpty()) selectedPlayerId = careers.get(0).getPlayerId();
         Table columns = new Table();
-        columns.add(createCareerList(careers)).width(350f).growY().padRight(9f);
-        columns.add(createCareerProfile(history.getPlayerCareer(selectedPlayerId))).grow();
+        columns.add(createCareerList(careers)).width(300f).growY().padRight(12f);
+        columns.add(createCareerProfile(history.getPlayerCareer(selectedPlayerId))).minWidth(0f).grow();
         return columns;
     }
 
@@ -149,23 +153,27 @@ public class LeagueHistoryScreen implements Screen {
         Table panel = ScreenUI.createTablePanel();
         Table list = new Table();
         list.top();
-        list.add(ScreenUI.createSectionTitle(game.skin, "JOGADORES")).growX().left().pad(10f).row();
+        panel.add(ScreenUI.createSectionTitle(game.skin, "JOGADORES")).growX().pad(8f).row();
+        panel.add(ScreenUI.createSubtitle(game.skin, careers.size() + " carreiras  •  ordem por legado")).growX().padBottom(12f).row();
         int index = 0;
         for (LeagueHistory.PlayerCareer career : careers) {
             final String playerId = career.getPlayerId();
             Table row = ScreenUI.createRow(index++);
             Color color = playerId.equals(selectedPlayerId) ? StyleFactory.SOFT_YELLOW : Color.WHITE;
-            row.add(ScreenUI.createBoldValue(game.skin, career.getPlayerName(), color, Align.left)).growX().left();
+            if (playerId.equals(selectedPlayerId)) row.background(StyleFactory.createRoundedPanel(
+                Color.valueOf("263524"), StyleFactory.GOLD));
+            Label name = ScreenUI.createBoldValue(game.skin, career.getPlayerName(), color, Align.left);
+            name.setEllipsis(true);
+            row.add(name).minWidth(0f).growX().left();
             row.add(ScreenUI.createBoldValue(game.skin, String.valueOf(career.getLegacyPoints()), ScreenUI.SUCCESS, Align.right)).width(60f).right();
             row.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) { selectedPlayerId = playerId; refreshUI(); }
             });
-            list.add(row).growX().height(42f).padLeft(6f).padRight(6f).padBottom(3f).row();
+            list.add(row).minWidth(0f).growX().height(48f).padRight(8f).padBottom(4f).row();
         }
         if (careers.isEmpty()) list.add(emptyState("Nenhuma carreira arquivada.", "Conclua uma temporada para iniciar os registros.")).grow();
-        ScrollPane scroll = new ScrollPane(list, game.skin);
-        scroll.setFadeScrollBars(false);
-        panel.add(scroll).grow();
+        ScrollPane scroll = verticalScroll(list, "career-list");
+        panel.add(scroll).minWidth(0f).grow();
         return panel;
     }
 
@@ -179,14 +187,16 @@ public class LeagueHistoryScreen implements Screen {
         content.top();
         Table hero = ScreenUI.createPanel();
         Table identity = new Table();
-        identity.add(ScreenUI.createSectionTitle(game.skin, career.getPlayerName().toUpperCase())).left().row();
-        identity.add(ScreenUI.createSubtitle(game.skin, career.getNationality() + "  •  CARREIRA WFL")).left();
-        hero.add(identity).growX().left().pad(10f);
-        hero.add(metric("JOGOS", String.valueOf(career.getAppearances()), Color.WHITE)).width(105f);
-        hero.add(metric("GOLS", String.valueOf(career.getGoals()), ScreenUI.SUCCESS)).width(105f);
-        hero.add(metric("ASSIST.", String.valueOf(career.getAssists()), StyleFactory.SOFT_YELLOW)).width(105f);
-        hero.add(metric("LEGADO", String.valueOf(career.getLegacyPoints()), StyleFactory.SOFT_YELLOW)).width(105f).padRight(8f);
-        content.add(hero).growX().height(82f).padBottom(7f).row();
+        Label playerName = ScreenUI.createSectionTitle(game.skin, career.getPlayerName().toUpperCase(Locale.ROOT));
+        playerName.setWrap(true);
+        identity.add(playerName).growX().left().row();
+        identity.add(ScreenUI.createSubtitle(game.skin, career.getNationality() + "  •  CARREIRA WFL")).growX().left();
+        hero.add(identity).minWidth(0f).growX().left().padRight(16f);
+        hero.add(metric("JOGOS", String.valueOf(career.getAppearances()), Color.WHITE)).width(82f);
+        hero.add(metric("GOLS", String.valueOf(career.getGoals()), ScreenUI.SUCCESS)).width(82f);
+        hero.add(metric("ASSIST.", String.valueOf(career.getAssists()), StyleFactory.SOFT_YELLOW)).width(82f);
+        hero.add(metric("LEGADO", String.valueOf(career.getLegacyPoints()), StyleFactory.SOFT_YELLOW)).width(82f);
+        content.add(hero).growX().minHeight(92f).padBottom(10f).row();
 
         Table honors = ScreenUI.createPanel();
         honors.add(ScreenUI.createBoldValue(game.skin, career.getTitles() + "x CAMPEÃO WFL", StyleFactory.SOFT_YELLOW, Align.center)).growX();
@@ -195,29 +205,24 @@ public class LeagueHistoryScreen implements Screen {
         content.add(honors).growX().height(48f).padBottom(7f).row();
 
         Table table = new Table();
-        table.add(header("ANO", Align.center)).width(70f);
-        table.add(header("CLUBE", Align.left)).growX();
-        table.add(header("J", Align.center)).width(62f);
-        table.add(header("G", Align.center)).width(62f);
-        table.add(header("A", Align.center)).width(62f);
-        table.add(header("OVR", Align.center)).width(70f);
-        table.add(header("NOTA", Align.center)).width(80f).row();
+        Table heading = new Table();
+        heading.pad(4f, 7f, 4f, 7f);
+        careerCells(heading, new String[]{"ANO", "CLUBE", "J", "G", "A", "OVR", "NOTA"}, true);
+        table.add(heading).growX().height(36f).row();
         int index = 0;
         for (LeagueHistory.PlayerSeason season : career.getSeasons()) {
             Table row = ScreenUI.createRow(index++);
-            row.add(value(String.valueOf(season.getYear()), StyleFactory.SOFT_YELLOW, Align.center)).width(70f);
-            row.add(value(season.getClubName(), Color.WHITE, Align.left)).growX();
-            row.add(value(String.valueOf(season.getAppearances()), Color.WHITE, Align.center)).width(62f);
-            row.add(value(String.valueOf(season.getGoals()), ScreenUI.SUCCESS, Align.center)).width(62f);
-            row.add(value(String.valueOf(season.getAssists()), StyleFactory.SOFT_YELLOW, Align.center)).width(62f);
-            row.add(value(String.valueOf(season.getOverall()), Color.WHITE, Align.center)).width(70f);
-            row.add(value(season.getAverageRating() > 0 ? String.format(Locale.US, "%.1f", season.getAverageRating()) : "—", Color.WHITE, Align.center)).width(80f);
-            table.add(row).growX().height(42f).padBottom(3f).row();
+            careerCells(row, new String[]{String.valueOf(season.getYear()), season.getClubName(),
+                String.valueOf(season.getAppearances()), String.valueOf(season.getGoals()),
+                String.valueOf(season.getAssists()), String.valueOf(season.getOverall()),
+                season.getAverageRating() > 0 ? String.format(Locale.US, "%.1f", season.getAverageRating()) : "—"}, false);
+            table.add(row).minWidth(0f).growX().minHeight(46f).padBottom(4f).row();
         }
         content.add(table).growX().top().row();
-        ScrollPane scroll = new ScrollPane(content, game.skin);
-        scroll.setFadeScrollBars(false);
-        panel.add(scroll).grow().pad(7f);
+        content.add(ScreenUI.createSubtitle(game.skin, "J: jogos  •  G: gols  •  A: assistências  •  Nota: média da temporada"))
+            .left().padTop(12f).row();
+        ScrollPane scroll = verticalScroll(content, "career-profile-" + career.getPlayerId());
+        panel.add(scroll).minWidth(0f).grow().pad(7f);
         return panel;
     }
 
@@ -234,16 +239,22 @@ public class LeagueHistoryScreen implements Screen {
             for (LeagueHistory.HallOfFameEntry entry : entries) {
                 LeagueHistory.PlayerCareer career = history.getPlayerCareer(entry.getPlayerId());
                 Table card = ScreenUI.createRow(index++);
-                card.add(ScreenUI.createBoldValue(game.skin, entry.getPlayerName().toUpperCase(), StyleFactory.SOFT_YELLOW, Align.left)).growX().padLeft(18f);
+                Label legend = ScreenUI.createBoldValue(game.skin, entry.getPlayerName().toUpperCase(Locale.ROOT), StyleFactory.SOFT_YELLOW, Align.left);
+                legend.setWrap(true);
+                card.add(legend).minWidth(0f).growX().padLeft(18f);
                 card.add(metric("ENTRADA", String.valueOf(entry.getInductionYear()), Color.WHITE)).width(150f);
                 card.add(metric("TÍTULOS", career != null ? String.valueOf(career.getTitles()) : "—", Color.WHITE)).width(150f);
                 card.add(metric("GOLS", career != null ? String.valueOf(career.getGoals()) : "—", ScreenUI.SUCCESS)).width(150f);
                 card.add(metric("PONTOS DE LEGADO", String.valueOf(entry.getLegacyPoints()), StyleFactory.SOFT_YELLOW)).width(210f).padRight(12f);
-                list.add(card).growX().height(78f).padBottom(7f).row();
+                card.addListener(new ClickListener() {
+                    @Override public void clicked(InputEvent event, float x, float y) {
+                        selectedPlayerId = entry.getPlayerId(); activeTab = Tab.CAREERS; refreshUI();
+                    }
+                });
+                list.add(card).growX().minHeight(90f).padBottom(7f).row();
             }
         }
-        ScrollPane scroll = new ScrollPane(list, game.skin);
-        scroll.setFadeScrollBars(false);
+        ScrollPane scroll = verticalScroll(list, "hall");
         panel.add(scroll).grow().pad(7f);
         return panel;
     }
@@ -264,19 +275,30 @@ public class LeagueHistoryScreen implements Screen {
         addRecord(grid, "MAIS JOGOS", games, games != null ? games.getAppearances() : 0, "partidas", 3);
         Table streak = ScreenUI.createPanel();
         streak.add(ScreenUI.createSectionTitle(game.skin, "MAIOR SEQUÊNCIA INVICTA")).left().pad(12f).row();
-        streak.add(ScreenUI.createBoldValue(game.skin, unbeaten != null ? unbeaten.getName() : "—", Color.WHITE, Align.left)).left().padLeft(12f).padTop(6f).row();
+        Label clubName = ScreenUI.createBoldValue(game.skin, unbeaten != null ? unbeaten.getName() : "—", Color.WHITE, Align.left);
+        clubName.setWrap(true);
+        streak.add(clubName).growX().left().padLeft(12f).padTop(6f).row();
         streak.add(ScreenUI.createBoldValue(game.skin, unbeaten != null ? unbeaten.getMaxUnbeatenStreak() + " jogos" : "Sem registro", StyleFactory.SOFT_YELLOW, Align.left)).left().padLeft(12f).padTop(5f);
-        grid.add(streak).growX().height(130f).pad(6f).colspan(2).row();
-        panel.add(grid).grow().pad(12f);
+        grid.add(streak).growX().minHeight(150f).pad(6f).colspan(2).row();
+        panel.add(verticalScroll(grid, "records")).grow().pad(12f);
         return panel;
     }
 
     private void addRecord(Table grid, String title, LeagueHistory.PlayerCareer career, int amount, String unit, int index) {
         Table card = ScreenUI.createRow(index);
-        card.add(ScreenUI.createSectionTitle(game.skin, title)).left().pad(12f).row();
-        card.add(ScreenUI.createBoldValue(game.skin, career != null ? career.getPlayerName() : "—", Color.WHITE, Align.left)).left().padLeft(12f).padTop(7f).row();
+        Label recordTitle = ScreenUI.createSectionTitle(game.skin, title);
+        recordTitle.setWrap(true);
+        card.add(recordTitle).growX().left().pad(12f).row();
+        Label recordName = ScreenUI.createBoldValue(game.skin, career != null ? career.getPlayerName() : "—", Color.WHITE, Align.left);
+        recordName.setWrap(true);
+        card.add(recordName).growX().left().padLeft(12f).padTop(7f).row();
         card.add(ScreenUI.createBoldValue(game.skin, career != null ? amount + " " + unit : "Nenhuma temporada concluída", StyleFactory.SOFT_YELLOW, Align.left)).left().padLeft(12f).padTop(5f);
-        grid.add(card).growX().uniformX().height(130f).pad(6f);
+        if (career != null) card.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) {
+                selectedPlayerId = career.getPlayerId(); activeTab = Tab.CAREERS; refreshUI();
+            }
+        });
+        grid.add(card).minWidth(0f).growX().uniformX().minHeight(150f).pad(6f);
         if (index % 2 == 1) grid.row();
     }
 
@@ -284,16 +306,43 @@ public class LeagueHistoryScreen implements Screen {
         Table box = new Table();
         box.add(ScreenUI.createSubtitle(game.skin, label)).left().row();
         com.badlogic.gdx.scenes.scene2d.ui.Label valueLabel = ScreenUI.createBoldValue(game.skin, value, color, Align.left);
-        valueLabel.setEllipsis(true);
-        box.add(valueLabel).growX().left().padTop(4f);
+        valueLabel.setWrap(true);
+        box.add(valueLabel).minWidth(0f).growX().left().padTop(4f);
         return box;
     }
 
     private Table emptyState(String title, String subtitle) {
         Table box = ScreenUI.createPanel();
-        box.add(ScreenUI.createSectionTitle(game.skin, title)).center().padTop(35f).row();
-        box.add(ScreenUI.createSubtitle(game.skin, subtitle)).center().padTop(12f);
+        Label titleLabel = ScreenUI.createSectionTitle(game.skin, title);
+        titleLabel.setWrap(true); titleLabel.setAlignment(Align.center);
+        Label subtitleLabel = ScreenUI.createSubtitle(game.skin, subtitle);
+        subtitleLabel.setWrap(true); subtitleLabel.setAlignment(Align.center);
+        box.add(titleLabel).growX().padTop(35f).row();
+        box.add(subtitleLabel).growX().padTop(12f).padBottom(35f);
         return box;
+    }
+
+    /** Identical column widths and padding for headings and every season row. */
+    private void careerCells(Table row, String[] texts, boolean headings) {
+        float[] widths = {70f, 0f, 62f, 62f, 62f, 70f, 80f};
+        for (int i = 0; i < texts.length; i++) {
+            int alignment = i == 1 ? Align.left : Align.center;
+            Label label = headings ? header(texts[i], alignment) : value(texts[i],
+                i == 3 ? ScreenUI.SUCCESS : i == 0 || i == 4 ? StyleFactory.SOFT_YELLOW : Color.WHITE, alignment);
+            if (i == 1) {
+                label.setWrap(true);
+                row.add(label).minWidth(0f).growX().padRight(8f);
+            } else row.add(label).width(widths[i]);
+        }
+    }
+
+    private ScrollPane verticalScroll(Table content, String name) {
+        ScrollPane scroll = new ScrollPane(content, game.skin);
+        scroll.setName("history-" + name);
+        scroll.setScrollingDisabled(true, false);
+        scroll.setFadeScrollBars(false);
+        scroll.setOverscroll(false, false);
+        return scroll;
     }
 
     private com.badlogic.gdx.scenes.scene2d.ui.Label header(String text, int alignment) {

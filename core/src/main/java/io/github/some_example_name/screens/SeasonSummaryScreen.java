@@ -21,6 +21,7 @@ import com.badlogic.gdx.utils.Scaling;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubFinance;
+import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.PlayoffSeries;
 import io.github.some_example_name.model.StandingsRow;
@@ -28,8 +29,12 @@ import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
+import java.util.Calendar;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Painel de fechamento da temporada antes da entrada na Off Season. */
 public class SeasonSummaryScreen implements Screen {
@@ -37,6 +42,8 @@ public class SeasonSummaryScreen implements Screen {
     private final Main game;
     private final Club club;
     private final Stage stage;
+    /** Snapshot calculado somente a partir dos jogos do ano que acabou. */
+    private final SeasonClubStatistics seasonStatistics;
     private Texture clubLogo;
 
     public SeasonSummaryScreen(
@@ -48,6 +55,9 @@ public class SeasonSummaryScreen implements Screen {
         this.club = club;
         this.stage = new Stage(new ResponsiveViewport());
         this.clubLogo = loadLogo();
+        this.seasonStatistics = SeasonClubStatistics.forClub(
+            game.league.getSchedule(), club, game.league.getCurrentSeason()
+        );
     }
 
     @Override
@@ -172,9 +182,9 @@ public class SeasonSummaryScreen implements Screen {
         panel.add(identity).width(365f).left().padRight(16f);
         panel.add(createHeroStat("POSIÇÃO FINAL", getFinalPosition() + "º", "de " + game.league.getClubs().size()))
             .growX().padRight(8f);
-        panel.add(createHeroStat("GOLS MARCADOS", String.valueOf(club.getGoalsFor()), "na temporada"))
+        panel.add(createHeroStat("GOLS MARCADOS", String.valueOf(seasonStatistics.goalsFor), "na temporada"))
             .growX().padRight(8f);
-        panel.add(createHeroStat("GOLS SOFRIDOS", String.valueOf(club.getGoalsAgainst()), "na temporada"))
+        panel.add(createHeroStat("GOLS SOFRIDOS", String.valueOf(seasonStatistics.goalsAgainst), "na temporada"))
             .growX().padRight(8f);
         panel.add(createHeroStat("PLAYOFFS", playoffDisplay(), getChampion() == club ? "campeão da WFL" : "pós-temporada"))
             .growX();
@@ -205,15 +215,16 @@ public class SeasonSummaryScreen implements Screen {
 
         Table metrics = new Table();
 
-        int points = club.getTotalWins() * 3 + club.getTotalDraws();
-        String goalDifference = club.getGoalDifference() > 0 ? "+" + club.getGoalDifference() : String.valueOf(club.getGoalDifference());
+        int points = seasonStatistics.points();
+        int goalDifferenceValue = seasonStatistics.goalDifference();
+        String goalDifference = goalDifferenceValue > 0 ? "+" + goalDifferenceValue : String.valueOf(goalDifferenceValue);
 
-        metrics.add(metricCard("VITÓRIAS", String.valueOf(club.getTotalWins()), ScreenUI.SUCCESS)).growX().padRight(8f);
-        metrics.add(metricCard("EMPATES", String.valueOf(club.getTotalDraws()), StyleFactory.SOFT_YELLOW)).growX().padRight(8f);
-        metrics.add(metricCard("DERROTAS", String.valueOf(club.getTotalLosses()), ScreenUI.DANGER)).growX().padRight(8f);
+        metrics.add(metricCard("VITÓRIAS", String.valueOf(seasonStatistics.wins), ScreenUI.SUCCESS)).growX().padRight(8f);
+        metrics.add(metricCard("EMPATES", String.valueOf(seasonStatistics.draws), StyleFactory.SOFT_YELLOW)).growX().padRight(8f);
+        metrics.add(metricCard("DERROTAS", String.valueOf(seasonStatistics.losses), ScreenUI.DANGER)).growX().padRight(8f);
         metrics.add(metricCard("PONTOS", String.valueOf(points), Color.WHITE)).growX().padRight(8f);
-        metrics.add(metricCard("SALDO DE GOLS", goalDifference, club.getGoalDifference() >= 0 ? ScreenUI.SUCCESS : ScreenUI.DANGER)).growX().padRight(8f);
-        metrics.add(metricCard("APROVEITAMENTO", club.getWinPercentage() + "%", StyleFactory.SOFT_YELLOW)).growX();
+        metrics.add(metricCard("SALDO DE GOLS", goalDifference, goalDifferenceValue >= 0 ? ScreenUI.SUCCESS : ScreenUI.DANGER)).growX().padRight(8f);
+        metrics.add(metricCard("APROVEITAMENTO", seasonStatistics.winPercentage() + "%", StyleFactory.SOFT_YELLOW)).growX();
 
         return metrics;
     }
@@ -251,10 +262,10 @@ public class SeasonSummaryScreen implements Screen {
         Table panel = ScreenUI.createPanel();
         panel.top();
         panel.add(ScreenUI.createSectionTitle(game.skin, "DESTAQUES DO CLUBE")).left().padBottom(8f).row();
-        addHighlight(panel, "ARTILHEIRO", club.getTopScorerName(), club.getTopScorerGoals() + " gols");
-        addHighlight(panel, "LÍDER EM ASSISTÊNCIAS", club.getTopAssisterName(), club.getTopAssisterCount() + " ass.");
-        addHighlight(panel, "MAIS PARTIDAS", club.getMostGamesPlayerName(), club.getMostGamesCount() + " jogos");
-        addHighlight(panel, "MAIOR INVENCIBILIDADE", "Sequência da temporada", club.getMaxUnbeatenStreak() + " jogos");
+        addHighlight(panel, "ARTILHEIRO", seasonStatistics.topScorerName(), seasonStatistics.topScorerGoals() + " gols");
+        addHighlight(panel, "LÍDER EM ASSISTÊNCIAS", seasonStatistics.topAssisterName(), seasonStatistics.topAssisterCount() + " ass.");
+        addHighlight(panel, "MAIS PARTIDAS", seasonStatistics.mostGamesPlayerName(), seasonStatistics.mostGamesCount() + " jogos");
+        addHighlight(panel, "MAIOR INVENCIBILIDADE", "Sequência da temporada", seasonStatistics.maxUnbeatenStreak + " jogos");
         return panel;
     }
 
@@ -482,7 +493,122 @@ public class SeasonSummaryScreen implements Screen {
 
     private String record() {
 
-        return club.getTotalWins() + "V  " + club.getTotalDraws() + "E  " + club.getTotalLosses() + "D";
+        return seasonStatistics.wins + "V  " + seasonStatistics.draws + "E  " + seasonStatistics.losses + "D";
+    }
+
+    /**
+     * Os totais de Club são históricos por definição (servem à aba História).
+     * A tela de fechamento, porém, precisa enxergar apenas a campanha recém
+     * concluída. Este recorte preserva os registros do clube e inclui tanto a
+     * fase regular quanto os playoffs efetivamente disputados naquele ano.
+     */
+    private static final class SeasonClubStatistics {
+        private static final String NO_RECORDS = "Sem registros";
+
+        private int wins;
+        private int draws;
+        private int losses;
+        private int goalsFor;
+        private int goalsAgainst;
+        private int maxUnbeatenStreak;
+        private final Map<Player, Integer> goals = new HashMap<>();
+        private final Map<Player, Integer> assists = new HashMap<>();
+        private final Map<Player, Integer> appearances = new HashMap<>();
+
+        static SeasonClubStatistics forClub(List<Match> schedule, Club club, int season) {
+            SeasonClubStatistics stats = new SeasonClubStatistics();
+            if (schedule == null || club == null) return stats;
+
+            int unbeaten = 0;
+            for (Match match : schedule) {
+                if (!belongsToSeason(match, season) || !match.isPlayed()) continue;
+                boolean home = match.getHomeTeam() == club;
+                boolean away = match.getAwayTeam() == club;
+                if (!home && !away) continue;
+
+                int scored = home ? match.getHomeGoals() : match.getAwayGoals();
+                int conceded = home ? match.getAwayGoals() : match.getHomeGoals();
+                stats.goalsFor += scored;
+                stats.goalsAgainst += conceded;
+                if (scored > conceded) {
+                    stats.wins++;
+                    unbeaten++;
+                } else if (scored == conceded) {
+                    stats.draws++;
+                    unbeaten++;
+                } else {
+                    stats.losses++;
+                    unbeaten = 0;
+                }
+                stats.maxUnbeatenStreak = Math.max(stats.maxUnbeatenStreak, unbeaten);
+
+                for (Player player : match.getParticipantsForClub(club)) {
+                    increment(stats.appearances, player);
+                }
+                for (Player player : match.getGoalScorers()) {
+                    if (playedForClub(match, player, club)) increment(stats.goals, player);
+                }
+                for (Player player : match.getAssisters()) {
+                    if (playedForClub(match, player, club)) increment(stats.assists, player);
+                }
+            }
+            return stats;
+        }
+
+        private static boolean belongsToSeason(Match match, int season) {
+            if (match == null) return false;
+            Date date = match.getDate();
+            // Agendas antigas sem data pertencem ao ciclo atualmente carregado.
+            if (date == null) return true;
+            Calendar calendar = Calendar.getInstance();
+            calendar.setTime(date);
+            return calendar.get(Calendar.YEAR) == season;
+        }
+
+        private static boolean playedForClub(Match match, Player player, Club club) {
+            if (player == null) return false;
+            if (match.getParticipantsForClub(club).contains(player)) return true;
+            // Compatibilidade com saves anteriores ao rastreamento de minutos.
+            return player.getCurrentClub() == club;
+        }
+
+        private static void increment(Map<Player, Integer> values, Player player) {
+            if (player != null) values.put(player, values.getOrDefault(player, 0) + 1);
+        }
+
+        int points() { return wins * 3 + draws; }
+        int goalDifference() { return goalsFor - goalsAgainst; }
+        int games() { return wins + draws + losses; }
+        int winPercentage() { return games() == 0 ? 0 : (int) Math.round(wins * 100d / games()); }
+
+        String topScorerName() { return leaderName(goals); }
+        int topScorerGoals() { return leaderValue(goals); }
+        String topAssisterName() { return leaderName(assists); }
+        int topAssisterCount() { return leaderValue(assists); }
+        String mostGamesPlayerName() { return leaderName(appearances); }
+        int mostGamesCount() { return leaderValue(appearances); }
+
+        private static String leaderName(Map<Player, Integer> values) {
+            Player leader = leader(values);
+            return leader == null ? NO_RECORDS : leader.getName();
+        }
+
+        private static int leaderValue(Map<Player, Integer> values) {
+            Player leader = leader(values);
+            return leader == null ? 0 : values.get(leader);
+        }
+
+        private static Player leader(Map<Player, Integer> values) {
+            Player leader = null;
+            for (Map.Entry<Player, Integer> entry : values.entrySet()) {
+                if (leader == null || entry.getValue() > values.get(leader)
+                    || (entry.getValue().equals(values.get(leader))
+                        && entry.getKey().getName().compareToIgnoreCase(leader.getName()) < 0)) {
+                    leader = entry.getKey();
+                }
+            }
+            return leader;
+        }
     }
 
     private Club getChampion() {

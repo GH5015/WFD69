@@ -7,6 +7,7 @@ import io.github.some_example_name.model.DraftOrderService;
 import io.github.some_example_name.model.DraftScoutManager;
 import io.github.some_example_name.model.FreeAgencyService;
 import io.github.some_example_name.model.League;
+import io.github.some_example_name.model.InboxMessage;
 import io.github.some_example_name.model.ManagerCareer;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.simulation.SeasonSimulator;
@@ -29,12 +30,20 @@ public final class SaveGameSerializationRegressionTest {
 
         Club userClub = league.getClubs().get(0);
         userClub.setUserControlled(true);
+        userClub.getSquad().get(0).addSeasonRating(7.2);
+        userClub.getSquad().get(0).addSeasonRating(8.1);
         ManagerCareer career = new ManagerCareer();
         career.startJob(userClub);
         FreeAgencyService freeAgency = new FreeAgencyService(league);
         List<Player> draftClass = DraftClassRepository.getClassForYear(1970);
         DraftScoutManager scouting = new DraftScoutManager(3);
         scouting.addTarget(draftClass.get(0));
+        league.postInboxMessage(new InboxMessage("test:scout", league.getCurrentDate(),
+            "SCOUTING", "Relatório concluído", "Prospecto observado.", "SCOUTING", draftClass.get(0).getId()));
+        if (league.postInboxMessage(new InboxMessage("test:scout", league.getCurrentDate(),
+            "SCOUTING", "Duplicado", "", null, null))) {
+            throw new AssertionError("Inbox accepted a duplicate message");
+        }
 
         Object[] roots = {database, league, freeAgency, userClub, career, draftClass, scouting};
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -58,6 +67,18 @@ public final class SaveGameSerializationRegressionTest {
         }
         if (((DraftScoutManager) restored[6]).getActiveTargets().size() != 1) {
             throw new AssertionError("O progresso de scouting não foi preservado.");
+        }
+        if (restoredUserClub.getSquad().get(0).getRecentMatchRatings().size() != 2
+            || restoredUserClub.getSquad().get(0).getRecentMatchRatings().get(0) != 8.1) {
+            throw new AssertionError("A forma recente não foi preservada no save.");
+        }
+        if (restoredLeague.getUnreadInboxCount() != 1
+            || restoredLeague.getInbox().size() != 1) {
+            throw new AssertionError("A caixa de entrada não foi preservada no save.");
+        }
+        restoredLeague.getInbox().get(0).markRead();
+        if (restoredLeague.getUnreadInboxCount() != 0) {
+            throw new AssertionError("A leitura da mensagem não atualizou o contador.");
         }
         System.out.println("SaveGameSerializationRegressionTest: OK (" + bytes.size() + " bytes)");
     }

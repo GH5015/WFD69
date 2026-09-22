@@ -75,6 +75,12 @@ public class DraftScoutingScreen implements Screen {
         this.backgroundTexture = new Texture(Gdx.files.internal("prancheta.png"));
     }
 
+    public DraftScoutingScreen(Main game, Club club, DraftScoutManager scoutManager, Player selectedPlayer) {
+        this(game, club, scoutManager);
+        this.selectedPlayer = selectedPlayer;
+        if (selectedPlayer != null) this.searchQuery = selectedPlayer.getName();
+    }
+
     @Override public void show() {
         Gdx.input.setInputProcessor(stage);
         refreshUI();

@@ -16,6 +16,7 @@ import io.github.some_example_name.model.BoardObjective;
 import io.github.some_example_name.model.BoardObjectiveService;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Match;
+import io.github.some_example_name.model.InboxMessage;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
@@ -50,7 +51,12 @@ public final class BoardReviewDialog {
         BoardObjectiveService.Evaluation evaluation = BoardObjectiveService.evaluate(game.league, club);
         club.markBoardReviewShown(season, checkpoint);
         if (!"INICIO".equals(checkpoint)) club.updateBoardConfidence(evaluation.getConfidence());
-        show(stage, game, club, checkpoint, evaluation);
+        game.league.postInboxMessage(new InboxMessage(
+            "board:" + season + ":" + checkpoint + ":" + club.getName(),
+            game.league.getCurrentDate(), "DIRETORIA", title(checkpoint, season),
+            "Confiança da diretoria: " + evaluation.getStatus()
+                + ". Confira os objetivos e o desempenho do clube na Visão Geral.",
+            "CLUB_PROFILE", null));
         return true;
     }
 

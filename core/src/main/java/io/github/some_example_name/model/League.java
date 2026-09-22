@@ -28,6 +28,39 @@ public class League implements java.io.Serializable {
     private final List<RetirementRecord> seasonRetirements = new ArrayList<>();
     private final LeagueHistory history = new LeagueHistory();
     private List<NewsEvent> newsHistory = new ArrayList<>();
+    private List<InboxMessage> inbox = new ArrayList<>();
+
+    public List<InboxMessage> getInbox() {
+        if (inbox == null) inbox = new ArrayList<>();
+        if (weeklyNewsPending) {
+            List<NewsEvent> edition = getLatestNewsEdition();
+            if (!edition.isEmpty() && !"OFFSEASON".equalsIgnoreCase(currentStage)) {
+                NewsEvent lead = edition.get(0);
+                postInboxMessage(new InboxMessage(
+                    "news:" + NewsGenerator.weekKey(lead.getDate()), lead.getDate(),
+                    "WFL NEWS", lead.getHeadline(), lead.getBody(), "NEWS", null));
+            }
+            weeklyNewsPending = false;
+        }
+        return Collections.unmodifiableList(inbox);
+    }
+
+    public int getUnreadInboxCount() {
+        int unread = 0;
+        for (InboxMessage message : getInbox()) if (!message.isRead()) unread++;
+        return unread;
+    }
+
+    public boolean postInboxMessage(InboxMessage message) {
+        if (message == null || message.getId() == null) return false;
+        if (inbox == null) inbox = new ArrayList<>();
+        for (InboxMessage existing : inbox) {
+            if (message.getId().equals(existing.getId())) return false;
+        }
+        inbox.add(0, message);
+        while (inbox.size() > 200) inbox.remove(inbox.size() - 1);
+        return true;
+    }
     private List<FreeAgencySigning> freeAgencyHistory = new ArrayList<>();
 
     public void recordFreeAgencySigning(Player player, Club club, long salary, int years) {
@@ -47,6 +80,8 @@ public class League implements java.io.Serializable {
     private boolean weeklyNewsPending;
     private boolean draftFinalized;
     private String finalHostCity;
+    /** Clube cuja cidade e estádio originaram a candidatura vencedora. */
+    private String finalHostClubName;
     private boolean offseasonTransitionProcessed;
     private Set<Integer> completedExpansionDraftYears = new HashSet<>();
     private List<String> expansionDraftLog = new ArrayList<>();
@@ -170,8 +205,14 @@ public class League implements java.io.Serializable {
         newsHistory.addAll(0, edition);
         while (newsHistory.size() > 156) newsHistory.remove(newsHistory.size() - 1);
         lastGeneratedNewsWeekKey = weekKey;
-        weeklyNewsPending = !edition.isEmpty();
-        return weeklyNewsPending;
+        boolean generated = !edition.isEmpty();
+        if (generated) {
+            NewsEvent lead = edition.get(0);
+            postInboxMessage(new InboxMessage("news:" + weekKey, currentDate,
+                "WFL NEWS", lead.getHeadline(), lead.getBody(), "NEWS", null));
+        }
+        weeklyNewsPending = false;
+        return generated;
     }
     public boolean isWeeklyNewsPending() { return weeklyNewsPending; }
     public void markWeeklyNewsDisplayed() { weeklyNewsPending = false; }
@@ -307,12 +348,18 @@ public class League implements java.io.Serializable {
         return seed == 0L ? 1971L : seed;
     }
     public String getFinalHostCity() { return finalHostCity; }
+    public String getFinalHostClubName() { return finalHostClubName; }
+    public FinalHostCityCatalog.Candidate getFinalHostCandidate() {
+        return FinalHostCityCatalog.find(this, finalHostCity, finalHostClubName);
+    }
     public void drawFinalHostCity() {
         if (finalHostCity != null) return;
-        List<FinalHostCityCatalog.Candidate> cities = FinalHostCityCatalog.candidates();
-        finalHostCity = cities.get(
-            new Random((long) currentSeason * 53L + 71L).nextInt(cities.size())
-        ).name;
+        List<FinalHostCityCatalog.Candidate> cities = FinalHostCityCatalog.candidates(this);
+        if (cities.isEmpty()) return;
+        FinalHostCityCatalog.Candidate selected = cities.get(
+            new Random((long) currentSeason * 53L + 71L).nextInt(cities.size()));
+        finalHostCity = selected.name;
+        finalHostClubName = selected.clubName;
     }
 
     public void setSchedule(List<Match> schedule) {
@@ -558,7 +605,7 @@ public class League implements java.io.Serializable {
         Match match = new Match(home, away);
         match.setStage(series.getRound());
         if ("FINAL".equalsIgnoreCase(series.getRound())) {
-            FinalHostCityCatalog.Candidate host = FinalHostCityCatalog.find(finalHostCity);
+            FinalHostCityCatalog.Candidate host = getFinalHostCandidate();
             if (host != null) match.setVenueName(host.venue + " • " + host.displayName);
             else if (finalHostCity != null) match.setVenueName("WFL Arena • " + finalHostCity);
         }
@@ -642,6 +689,7 @@ public class League implements java.io.Serializable {
         history.captureSeason(this);
         this.currentStage = "OFFSEASON";
         this.finalHostCity = null;
+        this.finalHostClubName = null;
         processOffseasonTransition();
 
         // A transição da final para a Off Season sempre começa em novembro,

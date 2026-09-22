@@ -111,6 +111,16 @@ public class StandingsScreen implements Screen {
         }
     }
 
+    /** Abre a tabela já focalizada na chave eliminatória. */
+    public static StandingsScreen openPlayoffs(
+        Main game,
+        Club playerClub
+    ) {
+        StandingsScreen screen = new StandingsScreen(game, playerClub);
+        screen.viewMode = "PLAYOFFS";
+        return screen;
+    }
+
     // =========================================================
     // SHOW
     // =========================================================

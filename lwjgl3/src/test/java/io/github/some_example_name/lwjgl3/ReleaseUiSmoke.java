@@ -18,6 +18,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
+import io.github.some_example_name.model.InboxMessage;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.screens.*;
 import io.github.some_example_name.utils.StyleFactory;
@@ -31,12 +32,18 @@ import java.util.function.Supplier;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.Date;
 import java.util.stream.Stream;
 
 /** Renderiza telas reais em janela oculta; nunca lê ou grava a carreira do usuário. */
 public final class ReleaseUiSmoke extends ApplicationAdapter {
     private static int width = 1280, height = 720;
     private static String output;
+    private static boolean historyOnly;
+    private static boolean tradeOnly;
+    private static boolean continueOnly;
+    private static boolean inboxOnly;
+    private static boolean profileOnly;
     private Main game;
     private int index, frames;
     private final List<String> names = new ArrayList<>();
@@ -50,6 +57,11 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
     public static void main(String[] args) {
         output = args[0];
         if (args.length > 2) { width = Integer.parseInt(args[1]); height = Integer.parseInt(args[2]); }
+        historyOnly = args.length > 3 && "history".equals(args[3]);
+        tradeOnly = args.length > 3 && "trade".equals(args[3]);
+        continueOnly = args.length > 3 && "continue".equals(args[3]);
+        inboxOnly = args.length > 3 && "inbox".equals(args[3]);
+        profileOnly = args.length > 3 && "profile".equals(args[3]);
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
         config.setInitialVisible(false);
         config.disableAudio(true);
@@ -98,11 +110,104 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
             add("slots-salvar", () -> new ClubManagementScreen(game, game.playerClub));
             add("penaltis", this::penaltyShootoutScreen);
             add("campeao", this::championFinalScreen);
+            add("historia-temporadas", () -> historyScreen("SEASONS"));
+            add("historia-carreiras", () -> historyScreen("CAREERS"));
+            add("historia-hall", () -> historyScreen("HALL"));
+            add("historia-recordes", () -> historyScreen("RECORDS"));
+            if (tradeOnly) {
+                game.selectPlayerClub(game.league.getClubs().get(0));
+                names.clear(); screens.clear();
+                add("trade-proposal", () -> {
+                    io.github.some_example_name.model.Club partner = game.league.getClubs().get(1);
+                    io.github.some_example_name.model.Club source = game.league.getClubs().get(2);
+                    io.github.some_example_name.model.DraftPick acquired = source.getDraftPicks().get(0);
+                    source.getDraftPicks().remove(acquired);
+                    acquired.setCurrentOwner(game.playerClub);
+                    game.playerClub.getDraftPicks().add(acquired);
+                    io.github.some_example_name.model.TradeOffer offer =
+                        new io.github.some_example_name.model.TradeOffer(game.playerClub, partner);
+                    offer.addPickToGive(acquired);
+                    offer.addPickToReceive(partner.getDraftPicks().get(0));
+                    return new TradeScreen(game, game.playerClub, offer);
+                });
+            }
+            if (historyOnly) {
+                game.selectPlayerClub(game.league.getClubs().get(0));
+                for (int n = names.size() - 1; n >= 0; n--) {
+                    if (!names.get(n).startsWith("historia")) { names.remove(n); screens.remove(n); }
+                }
+            }
+            if (continueOnly) {
+                game.selectPlayerClub(game.league.getClubs().get(0));
+                names.clear(); screens.clear();
+                add("continue-career", () -> new ClubManagementScreen(game, game.playerClub));
+            }
+            if (inboxOnly) {
+                game.selectPlayerClub(game.league.getClubs().get(0));
+                game.league.postInboxMessage(new InboxMessage("smoke:scout", game.league.getCurrentDate(),
+                    "SCOUTING", "Relatório concluído: Johan Neeskens",
+                    "Sean McKenna concluiu a observação. OVR estimado: 78 ATÉ 81. POT estimado: A.",
+                    "SCOUTING", null));
+                game.league.postInboxMessage(new InboxMessage("smoke:contract", game.league.getCurrentDate(),
+                    "CONTRATOS", "Ali Kadhim respondeu à proposta",
+                    "O atleta enviou uma contraproposta para análise.", "FREE_AGENCY", null));
+                names.clear(); screens.clear();
+                add("inbox", () -> new InboxScreen(game, game.playerClub));
+            }
+            if (profileOnly) {
+                game.selectPlayerClub(game.league.getClubs().get(0));
+                Player athlete = game.playerClub.getSquad().get(0);
+                athlete.addSeasonRating(7.2);
+                athlete.addSeasonRating(8.1);
+                athlete.addSeasonRating(7.7);
+                athlete.addSeasonRating(8.3);
+                athlete.addSeasonRating(7.5);
+                names.clear(); screens.clear();
+                String[] tabs = {"VISÃO GERAL", "ATRIBUTOS", "CONTRATO", "DESENV.", "HISTÓRICO"};
+                String[] suffixes = {"visao", "atributos", "contrato", "desenvolvimento", "historico"};
+                for (int tab = 0; tab < tabs.length; tab++) {
+                    final String active = tabs[tab];
+                    add("perfil-atleta-" + suffixes[tab], () -> {
+                        try {
+                            PlayerProfileScreen screen = new PlayerProfileScreen(game, game.playerClub, athlete);
+                            Field selected = PlayerProfileScreen.class.getDeclaredField("activeTab");
+                            selected.setAccessible(true);
+                            selected.set(screen, active);
+                            return screen;
+                        } catch (Exception failure) { throw new RuntimeException(failure); }
+                    });
+                }
+            }
             game.setScreen(screens.get(0).get());
         } catch (Exception failure) { throw new RuntimeException(failure); }
     }
 
     private void add(String name, Supplier<Screen> screen) { names.add(name); screens.add(screen); }
+
+    /** Populate the archive in the isolated test career, including long names and multiple years. */
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private Screen historyScreen(String tab) {
+        try {
+            if ("SEASONS".equals(tab)) {
+                Field year = game.league.getClass().getDeclaredField("currentSeason");
+                year.setAccessible(true);
+                int current = year.getInt(game.league);
+                Player player = game.playerClub.getSquad().get(0);
+                for (int i = 0; i < 60; i++) player.addGoal();
+                for (int i = 0; i < 4; i++) {
+                    year.setInt(game.league, current + i);
+                    game.league.getHistory().captureSeason(game.league);
+                }
+                year.setInt(game.league, current);
+                game.league.getHistory().considerForHallOfFame(player, current + 4);
+            }
+            LeagueHistoryScreen screen = new LeagueHistoryScreen(game, game.playerClub);
+            Field active = LeagueHistoryScreen.class.getDeclaredField("activeTab");
+            active.setAccessible(true);
+            active.set(screen, Enum.valueOf((Class) active.getType(), tab));
+            return screen;
+        } catch (Exception failure) { throw new RuntimeException(failure); }
+    }
 
     private Screen playoffBracketScreen() {
         try {
@@ -236,6 +341,41 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
     }
 
     private void verifyInteractions(Stage stage) throws Exception {
+        if ("inbox".equals(names.get(index))) {
+            if (stage.getRoot().findActor("navigation-CAIXA DE ENTRADA") == null
+                || game.league.getInbox().size() != 2
+                || game.league.getUnreadInboxCount() != 1) {
+                throw new AssertionError("Inbox layout or read status is incorrect");
+            }
+            report.append("  Caixa de entrada: duas colunas, mensagens e contador OK\n");
+        }
+        if ("continue-career".equals(names.get(index))) {
+            Actor action = stage.getRoot().findActor("career-continue-button");
+            if (!(action instanceof com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton)
+                || (!((com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton) action)
+                    .getText().toString().contains("CONTINUAR")
+                    && !((com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton) action)
+                    .getText().toString().contains("REVISAR"))) {
+                throw new AssertionError("Main career action is not contextual");
+            }
+            Date before = game.league.getCurrentDate();
+            Match next = game.league.getNextMatchForClub(game.playerClub);
+            click(stage, action);
+            for (int step = 0; step < 20; step++) stage.act(.1f);
+            boolean modal = false;
+            for (Actor actor : stage.getActors()) {
+                if (actor instanceof com.badlogic.gdx.scenes.scene2d.ui.Window
+                    && ((com.badlogic.gdx.scenes.scene2d.ui.Window) actor).isModal()) modal = true;
+            }
+            if (!modal && game.getScreen() instanceof ClubManagementScreen
+                && !game.league.getCurrentDate().after(before)) {
+                throw new AssertionError("CONTINUAR did not advance or present attention");
+            }
+            if (next != null && next.isPlayed()) {
+                throw new AssertionError("CONTINUAR simulated the user's match");
+            }
+            report.append("  Continuar: ação contextual, avanço e parada antes da partida OK\n");
+        }
         if ("menu".equals(names.get(index))) {
             if (stage.getRoot().findActor("settings-dialog") != null) throw new AssertionError("Settings cancel failed");
             report.append("  Ajuda e configurações: abrir/fechar por interação real OK\n");
@@ -372,6 +512,14 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
     }
 
     private void exerciseFrameInteractions(Stage stage) {
+        if ("continue-career".equals(names.get(index)) && frames == 4) {
+            for (Actor actor : stage.getActors()) {
+                if (actor instanceof com.badlogic.gdx.scenes.scene2d.ui.Dialog) {
+                    ((com.badlogic.gdx.scenes.scene2d.ui.Dialog) actor).hide();
+                }
+            }
+            stage.act(.5f);
+        }
         if ("slots-carregar".equals(names.get(index)) && frames == 5) {
             click(stage, stage.getRoot().findActor("menu-load-button"));
             stage.act(.3f);

@@ -33,6 +33,12 @@ public final class WflNewsDialog {
 
     private WflNewsDialog() { }
 
+    public static void showLatest(Stage stage, Main game) {
+        if (stage == null || game == null || game.league == null) return;
+        List<NewsEvent> edition = game.league.getLatestNewsEdition();
+        if (!edition.isEmpty()) show(stage, game, edition);
+    }
+
     public static boolean showPending(Stage stage, Main game) {
         if (stage == null || game == null || game.league == null || !game.league.isWeeklyNewsPending()) return false;
         if ("OFFSEASON".equalsIgnoreCase(game.league.getCurrentStage())) {

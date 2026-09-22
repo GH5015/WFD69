@@ -299,6 +299,11 @@ tasks.register('releaseUiSmoke', JavaExec) {
   workingDir = rootProject.file('assets')
   args rootProject.file('build/reports/release-ui').absolutePath,
     (project.findProperty('uiWidth') ?: '1280'), (project.findProperty('uiHeight') ?: '720')
+  if (project.hasProperty('historyOnly')) args 'history'
+  if (project.hasProperty('tradeOnly')) args 'trade'
+  if (project.hasProperty('continueOnly')) args 'continue'
+  if (project.hasProperty('inboxOnly')) args 'inbox'
+  if (project.hasProperty('profileOnly')) args 'profile'
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 

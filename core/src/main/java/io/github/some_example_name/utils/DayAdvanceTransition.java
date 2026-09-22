@@ -38,6 +38,21 @@ public final class DayAdvanceTransition {
         int days,
         Runnable onComplete
     ) {
+        play(stage, game, days, false, onComplete);
+    }
+
+    /** The shown date is an upper bound: pending events may stop the advance sooner. */
+    public static void playUntilEvent(Stage stage, Main game, int maxDays, Runnable onComplete) {
+        play(stage, game, maxDays, true, onComplete);
+    }
+
+    private static void play(
+        Stage stage,
+        Main game,
+        int days,
+        boolean untilEvent,
+        Runnable onComplete
+    ) {
         if (stage == null || game == null) {
             if (onComplete != null) onComplete.run();
             return;
@@ -73,11 +88,12 @@ public final class DayAdvanceTransition {
         card.add(eyebrow).growX().center().padBottom(5f).row();
 
         Label title = new Label(
-            safeDays == 1 ? "AVANÇANDO O DIA" : "AVANÇANDO " + safeDays + " DIAS",
+            untilEvent ? "CONTINUANDO ATÉ O PRÓXIMO EVENTO"
+                : safeDays == 1 ? "AVANÇANDO O DIA" : "AVANÇANDO " + safeDays + " DIAS",
             game.skin,
             "font-title"
         );
-        title.setFontScale(0.84f);
+        title.setFontScale(untilEvent ? 0.60f : 0.84f);
         title.setColor(StyleFactory.SOFT_YELLOW);
         title.setAlignment(Align.center);
         card.add(title).growX().center().padBottom(18f).row();
@@ -98,7 +114,7 @@ public final class DayAdvanceTransition {
         arrow.setOrigin(Align.center);
         dates.add(arrow).width(76f).center();
 
-        dates.add(dateBlock(game, "PRÓXIMA DATA", targetDate, ScreenUI.SUCCESS))
+        dates.add(dateBlock(game, untilEvent ? "LIMITE DE AVANÇO" : "PRÓXIMA DATA", targetDate, ScreenUI.SUCCESS))
             .width(220f).growY();
         card.add(dates).width(570f).height(82f).center().padBottom(18f).row();
 
@@ -113,7 +129,8 @@ public final class DayAdvanceTransition {
 
         Label detail = ScreenUI.createSubtitle(
             game.skin,
-            "ATUALIZANDO SCOUTING  •  FINANÇAS  •  MERCADO  •  ELENCOS"
+            untilEvent ? "O calendário pausa quando algo exigir sua atenção."
+                : "ATUALIZANDO SCOUTING  •  FINANÇAS  •  MERCADO  •  ELENCOS"
         );
         detail.setFontScale(0.48f);
         detail.setAlignment(Align.center);

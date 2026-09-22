@@ -330,6 +330,10 @@ public class FreeAgencyService implements java.io.Serializable {
     private void queueUserDecision(Offer offer) {
         if (offer != null && !unshownUserDecisions.contains(offer)) {
             unshownUserDecisions.add(offer);
+            league.postInboxMessage(new InboxMessage(
+                "contract:" + java.util.UUID.randomUUID(), league.getCurrentDate(),
+                "CONTRATOS", offer.getPlayer().getName() + " respondeu à proposta",
+                offer.getDecisionMessage(), "FREE_AGENCY", offer.getPlayer().getId()));
         }
     }
 

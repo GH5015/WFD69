@@ -52,6 +52,7 @@ public class Player implements java.io.Serializable {
     private int seasonCleanSheets = 0;
     private double seasonRatingTotal = 0.0;
     private int seasonRatingMatches = 0;
+    private List<Double> recentMatchRatings = new ArrayList<>();
     private int nextContractNegotiationYear = 0;
     private int tradeBlockedDays = 0;
     private int seasonStartingOverall = 0;
@@ -748,8 +749,12 @@ public class Player implements java.io.Serializable {
     }
     public void addCleanSheet() { this.seasonCleanSheets++; }
     public void addSeasonRating(double rating) {
-        this.seasonRatingTotal += Math.max(1.0, Math.min(10.0, rating));
+        double safeRating = Math.max(1.0, Math.min(10.0, rating));
+        this.seasonRatingTotal += safeRating;
         this.seasonRatingMatches++;
+        if (recentMatchRatings == null) recentMatchRatings = new ArrayList<>();
+        recentMatchRatings.add(0, safeRating);
+        while (recentMatchRatings.size() > 5) recentMatchRatings.remove(recentMatchRatings.size() - 1);
     }
 
     // --- MÉTODOS DE CARTÕES E SUSPENSÃO ---
@@ -956,6 +961,19 @@ public class Player implements java.io.Serializable {
     }
     public int getSeasonCleanSheets() { return seasonCleanSheets; }
     public int getSeasonRatingMatches() { return seasonRatingMatches; }
+    public List<Double> getRecentMatchRatings() {
+        if (recentMatchRatings == null) recentMatchRatings = new ArrayList<>();
+        return Collections.unmodifiableList(new ArrayList<>(recentMatchRatings));
+    }
+    /** Razão entre minutos recebidos e esperados nos últimos jogos elegíveis. */
+    public double getPlayingTimeSatisfactionRatio() {
+        ensureMoraleCollections();
+        if (recentEligibleMinutes.size() < 3) return Double.NaN;
+        int received = 0;
+        for (Integer minutes : recentEligibleMinutes) received += minutes == null ? 0 : minutes;
+        int expected = getSquadRole().getExpectedMinutesPerMatch() * recentEligibleMinutes.size();
+        return expected <= 0 ? 1d : received / (double) expected;
+    }
     public double getSeasonAverageRating() {
         return seasonRatingMatches == 0 ? 0.0 : seasonRatingTotal / seasonRatingMatches;
     }
@@ -974,6 +992,8 @@ public class Player implements java.io.Serializable {
         this.seasonCleanSheets = 0;
         this.seasonRatingTotal = 0.0;
         this.seasonRatingMatches = 0;
+        if (recentMatchRatings == null) recentMatchRatings = new ArrayList<>();
+        recentMatchRatings.clear();
         this.seasonYellowCards = 0;
         this.seasonRedCards = 0;
         this.suspendedMatches = 0;

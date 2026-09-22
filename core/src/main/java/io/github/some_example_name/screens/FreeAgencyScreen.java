@@ -28,6 +28,7 @@ import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.SeasonCalendar;
 import io.github.some_example_name.model.TechnicalAttributes;
 import io.github.some_example_name.utils.DayAdvanceTransition;
+import io.github.some_example_name.utils.InfoTooltips;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -60,7 +61,7 @@ public class FreeAgencyScreen implements Screen {
         Gdx.input.setInputProcessor(stage);
         refreshUI();
         if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
-            FreeAgencyDecisionDialog.showPending(stage, game);
+            game.freeAgencyService.consumeUserDecisions();
         }
     }
 
@@ -107,9 +108,10 @@ public class FreeAgencyScreen implements Screen {
 
                         tab = "JOGADORES";
                         refreshUI();
-                        if (!IncomingTradeOfferDialog.showPending(stage, game, club)
-                            && !FreeAgencyDecisionDialog.showPending(stage, game)) {
-                            WflNewsDialog.showPending(stage, game);
+                        if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
+                            game.freeAgencyService.consumeUserDecisions();
+                            if (game.league.getUnreadInboxCount() > 0)
+                                game.setScreen(new InboxScreen(game, club));
                         }
                     }
                 });
@@ -339,7 +341,10 @@ public class FreeAgencyScreen implements Screen {
         header.add(head("POT", Align.center)).width(48f);
         header.add(head("NACIONALIDADE", Align.left)).width(105f);
         header.add(head("PEDIDO SALARIAL", Align.center)).width(125f);
-        header.add(head("INTERESSE", Align.center)).width(98f);
+        header.add(InfoTooltips.attach(head("INT", Align.center), game.skin,
+            "INTERESSE DO JOGADOR", "1 a 5 estrelas",
+            "reputação e qualidade do clube", "chance de ser titular",
+            "preferência pessoal do atleta")).width(98f);
         list.add(header).growX().height(38f).row();
 
         List<Player> players = filteredPlayers();
@@ -433,7 +438,8 @@ public class FreeAgencyScreen implements Screen {
         Table contract = ScreenUI.createSubtlePanel();
         contract.add(label("PEDIDO SALARIAL", money(demand) + " / ano", Color.WHITE)).left().expandX().row();
         contract.add(label("PREFERÊNCIA", getYearsText(game.freeAgencyService.getPreferredYears(player)), ScreenUI.MUTED_TEXT)).left().padTop(5f).row();
-        contract.add(label("INTERESSE", interestText(interest), interestColor(player))).left().padTop(5f).row();
+        contract.add(InfoTooltips.attach(label("INTERESSE", interestText(interest), interestColor(player)),
+            game.skin, "INTERESSE DO JOGADOR", interest + " / 5 estrelas", interestFactors())).left().padTop(5f).row();
         contract.add(createInterestMeter(player)).left().padTop(5f).row();
         contract.add(label("CHANCE DE TITULARIDADE", game.freeAgencyService.getStarterChance(player, club) + "%", ScreenUI.SUCCESS)).left().padTop(5f);
         panel.add(contract).growX().padTop(12f).row();
@@ -756,7 +762,12 @@ public class FreeAgencyScreen implements Screen {
         Table meter = ScreenUI.createBlockProgress(game.skin, interest * 20.0, 5, interestColor(player));
         meter.setName("interest-meter");
         meter.add(value(interest + "/5", interestColor(player), Align.center)).padLeft(5f);
-        return meter;
+        return InfoTooltips.attach(meter, game.skin, "INTERESSE DO JOGADOR", interest + " / 5 estrelas", interestFactors());
+    }
+
+    private String[] interestFactors() {
+        return new String[]{"reputação e qualidade do clube", "chance de ser titular",
+            "preferência pessoal do atleta"};
     }
 
     private String getYearsText(int years) {

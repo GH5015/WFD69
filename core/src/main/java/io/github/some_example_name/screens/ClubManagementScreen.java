@@ -1394,7 +1394,7 @@ public class ClubManagementScreen implements Screen {
                     float x,
                     float y
                 ) {
-                    showPlayerProfileDialog(player);
+                    game.setScreen(new PlayerProfileScreen(game, club, player));
                 }
             }
         );

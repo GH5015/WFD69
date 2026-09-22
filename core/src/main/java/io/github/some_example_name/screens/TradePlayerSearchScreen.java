@@ -33,6 +33,7 @@ import io.github.some_example_name.model.TradeMarketSearchEvaluator;
 import io.github.some_example_name.model.TradeOffer;
 import io.github.some_example_name.model.TradeRosterImpactEvaluator;
 import io.github.some_example_name.utils.PlayerDetailsDialog;
+import io.github.some_example_name.utils.InfoTooltips;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -384,9 +385,9 @@ public class TradePlayerSearchScreen implements Screen {
         addHeader(header, "POT", 55f, Align.center);
         addHeader(header, "SALÁRIO", 115f, Align.center);
         addHeader(header, "CONTR.", 90f, Align.center);
-        addHeader(header, "FIT", 60f, Align.center);
-        addHeader(header, "MERCADO", 140f, Align.center);
-        addHeader(header, "VALOR", 70f, Align.center);
+        addHeader(header, "ENC", 60f, Align.center, fitTooltip(null));
+        addHeader(header, "MERCADO", 140f, Align.center, availabilityTooltip(null));
+        addHeader(header, "VAL", 70f, Align.center, valueTooltip(null));
         addHeader(header, "", 48f, Align.center);
         list.add(header).growX().height(38f).row();
 
@@ -434,10 +435,13 @@ public class TradePlayerSearchScreen implements Screen {
         row.add(value(formatMoney(player.getAnnualSalary()), Color.WHITE, Align.center)).width(115f);
         row.add(value(contractText(player), contractColor(player), Align.center)).width(90f);
         int fit = fitScore(player);
-        row.add(value(String.valueOf(fit), scoreColor(fit), Align.center)).width(60f);
+        row.add(InfoTooltips.attach(value(String.valueOf(fit), scoreColor(fit), Align.center),
+            game.skin, "ENCAIXE ESPORTIVO", fit + " / 100", fitFactors())).width(60f);
         String market = marketLabel(player);
-        row.add(value(market, marketColor(player), Align.center)).width(140f);
-        row.add(value(String.valueOf(perceivedValue(player)), StyleFactory.SOFT_YELLOW, Align.center)).width(70f);
+        row.add(InfoTooltips.attach(value(market, marketColor(player), Align.center),
+            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(140f);
+        row.add(InfoTooltips.attach(value(String.valueOf(perceivedValue(player)), StyleFactory.SOFT_YELLOW, Align.center),
+            game.skin, "VALOR PARA SEU CLUBE", String.valueOf(perceivedValue(player)), valueFactors())).width(70f);
 
         TextButton details = ScreenUI.createInteractiveButton("i", game.skin);
         details.getLabel().setFontScale(.48f);
@@ -601,9 +605,9 @@ public class TradePlayerSearchScreen implements Screen {
         addInfo(information, "SALÁRIO", formatMoney(selected.getAnnualSalary()) + "/ano", Color.WHITE);
         addInfo(information, "CONTRATO", contractText(selected), contractColor(selected));
         addInfo(information, "NECESSIDADE NO SEU CLUBE", needStars(selected), ScreenUI.SUCCESS);
-        addInfo(information, "ENCAIXE ESPORTIVO", fitScore(selected) + "/100", scoreColor(fitScore(selected)));
-        addInfo(information, "ABERTURA DO VENDEDOR", availabilityScore(selected) + "/100", marketColor(selected));
-        addInfo(information, "VALOR PARA SEU CLUBE", String.valueOf(perceivedValue(selected)), StyleFactory.SOFT_YELLOW);
+        addInfo(information, "ENCAIXE ESPORTIVO", fitScore(selected) + "/100", scoreColor(fitScore(selected)), fitTooltip(selected));
+        addInfo(information, "ABERTURA DO VENDEDOR", availabilityScore(selected) + "/100", marketColor(selected), availabilityTooltip(selected));
+        addInfo(information, "VALOR PARA SEU CLUBE", String.valueOf(perceivedValue(selected)), StyleFactory.SOFT_YELLOW, valueTooltip(selected));
         panel.add(information).growX().padBottom(7f).row();
 
         boolean untouchable = TradeRosterImpactEvaluator.isUntouchable(
@@ -1170,6 +1174,11 @@ public class TradePlayerSearchScreen implements Screen {
         row.add(ScreenUI.createTableHeaderLabel(game.skin, text, align)).width(width);
     }
 
+    private void addHeader(Table row, String text, float width, int align, String tooltip) {
+        row.add(InfoTooltips.attach(ScreenUI.createTableHeaderLabel(game.skin, text, align),
+            game.skin, tooltip, null)).width(width);
+    }
+
     private Label value(String text, Color color, int align) {
         Label label = ScreenUI.createBoldValue(game.skin, text, color, align);
         label.setEllipsis(true);
@@ -1179,6 +1188,52 @@ public class TradePlayerSearchScreen implements Screen {
     private void addInfo(Table table, String label, String value, Color color) {
         table.add(ScreenUI.createSubtitle(game.skin, label)).left().expandX().padBottom(6f);
         table.add(ScreenUI.createBoldValue(game.skin, value, color, Align.right)).right().padBottom(6f).row();
+    }
+
+    private void addInfo(Table table, String label, String value, Color color, String tooltip) {
+        table.add(InfoTooltips.attach(ScreenUI.createSubtitle(game.skin, label), game.skin, tooltip, null))
+            .left().expandX().padBottom(6f);
+        table.add(InfoTooltips.attach(ScreenUI.createBoldValue(game.skin, value, color, Align.right),
+            game.skin, tooltip, null)).right().padBottom(6f).row();
+    }
+
+    private String fitTooltip(Player player) {
+        return "ENCAIXE ESPORTIVO" + (player == null ? "" : "\n" + fitScore(player) + " / 100")
+            + "\n\nConsidera:\n• necessidade da posição no elenco"
+            + "\n• ganho de OVR sobre os atuais jogadores"
+            + "\n• idade e potencial de evolução"
+            + "\n• fase competitiva do clube";
+    }
+
+    private String availabilityTooltip(Player player) {
+        return "ABERTURA DO VENDEDOR" + (player == null ? "" : "\n" + availabilityScore(player) + " / 100")
+            + "\n\nConsidera:\n• importância do atleta ao clube atual"
+            + "\n• necessidade do elenco após sua saída"
+            + "\n• contrato, idade e fase do clube"
+            + "\n• bloqueios e status de intocável";
+    }
+
+    private String valueTooltip(Player player) {
+        return "VALOR PARA SEU CLUBE" + (player == null ? "" : "\n" + perceivedValue(player) + " pontos")
+            + "\n\nConsidera:\n• OVR, potencial, idade e posição"
+            + "\n• duração do contrato e salário"
+            + "\n• carência do elenco e fase do clube"
+            + "\n\nPontuação de troca, não preço em WFL$.";
+    }
+
+    private String[] fitFactors() {
+        return new String[]{"necessidade da posição no elenco", "ganho de OVR sobre os atuais jogadores",
+            "idade e potencial de evolução", "fase competitiva do clube"};
+    }
+
+    private String[] availabilityFactors() {
+        return new String[]{"importância do atleta ao clube atual", "necessidade do elenco após sua saída",
+            "contrato, idade e fase do clube", "bloqueios e status de intocável"};
+    }
+
+    private String[] valueFactors() {
+        return new String[]{"OVR, potencial, idade e posição", "duração do contrato e salário",
+            "carência do elenco e fase do clube", "pontuação de troca, não preço em WFL$"};
     }
 
     private String normalize(String value) {

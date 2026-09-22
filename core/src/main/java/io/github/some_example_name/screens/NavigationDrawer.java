@@ -57,6 +57,8 @@ public final class NavigationDrawer
 
     private final Table panel;
     private final ImageButton menuButton;
+    private final Main game;
+    private Label inboxCounter;
 
     // =========================================================
     // CONSTRUTOR
@@ -68,6 +70,8 @@ public final class NavigationDrawer
         String active,
         boolean initiallyOpen
     ) {
+
+        this.game = game;
 
         setSize(
             WIDTH,
@@ -145,6 +149,9 @@ public final class NavigationDrawer
         brand.setFontScale(.72f);
         brand.setColor(StyleFactory.SOFT_YELLOW);
         panel.add(brand).left().padLeft(12f).padBottom(14f).row();
+
+        addItem(game, "CAIXA DE ENTRADA", "Icons8/icons8-lembrete-de-compromissos-50.png",
+            active, () -> game.setScreen(new InboxScreen(game, club)));
 
         addItem(
             game,
@@ -384,6 +391,15 @@ public final class NavigationDrawer
         name.setColor(isActive ? StyleFactory.SOFT_YELLOW : StyleFactory.CREME_AGED);
         name.setTouchable(Touchable.disabled);
         item.add(name).left().expandX();
+        if ("CAIXA DE ENTRADA".equals(label)) {
+            inboxCounter = new Label("", game.skin, "font-bold");
+            inboxCounter.setFontScale(.58f);
+            inboxCounter.setColor(StyleFactory.SOFT_YELLOW);
+            inboxCounter.setAlignment(com.badlogic.gdx.utils.Align.center);
+            inboxCounter.setTouchable(Touchable.disabled);
+            item.add(inboxCounter).width(28f).padRight(5f);
+            updateInboxCounter(game);
+        }
         item.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { action.run(); }
             @Override public void enter(InputEvent event, float x, float y, int pointer, com.badlogic.gdx.scenes.scene2d.Actor from) {
@@ -429,6 +445,12 @@ public final class NavigationDrawer
         stack.add(badgeLayer);
         stack.setTouchable(Touchable.disabled);
         return stack;
+    }
+
+    private void updateInboxCounter(Main game) {
+        if (inboxCounter == null || game == null || game.league == null) return;
+        int unread = game.league.getUnreadInboxCount();
+        inboxCounter.setText(unread == 0 ? "" : unread > 99 ? "99+" : String.valueOf(unread));
     }
 
     private void saveGame(Main game) {
@@ -526,6 +548,8 @@ public final class NavigationDrawer
     public void act(
         float delta
     ) {
+
+        updateInboxCounter(game);
 
         float newHeight = getStage() != null
             ? getStage().getHeight()

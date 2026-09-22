@@ -1045,7 +1045,7 @@ public class TradeScreen implements Screen {
                     )
                 )
                 .growX()
-                .height(66f)
+                .height(82f)
                 .padBottom(5f)
                 .row();
         }
@@ -1274,6 +1274,16 @@ public class TradeScreen implements Screen {
         return slot;
     }
 
+    private String pickClubDescription(DraftPick pick) {
+        Club origin = pick.getOriginalOwner();
+        Club owner = pick.getCurrentOwner();
+        String originName = origin != null ? origin.getName() : "clube não definido";
+        if (owner != null && owner != origin) {
+            return "Pick de " + originName + "  •  atual: " + owner.getName();
+        }
+        return "Pick de " + originName;
+    }
+
     private Table createSelectedPickSlot(
         DraftPick pick,
         boolean isUser
@@ -1328,24 +1338,18 @@ public class TradeScreen implements Screen {
             .expandX()
             .row();
 
-        info
-            .add(
-                ScreenUI.createSubtitle(
-                    game.skin,
-                        "Projeção geral #" +
-                        pick.getProjectedOverallPosition() +
-                        "  •  TV " +
-                        DraftPickEvaluator.getPerceivedPickValue(
-                            receivingClub,
-                            pick,
-                            game.league.getCurrentSeason()
-                        )
-                )
-            )
+        Label origin = ScreenUI.createSubtitle(game.skin, pickClubDescription(pick));
+        origin.setEllipsis(true);
+        info.add(origin).minWidth(0f).growX().left().row();
+        info.add(ScreenUI.createSubtitle(game.skin,
+            "Geral #" + pick.getProjectedOverallPosition() + "  •  TV " +
+                DraftPickEvaluator.getPerceivedPickValue(
+                    receivingClub, pick, game.league.getCurrentSeason())))
             .left();
 
         slot
             .add(info)
+            .minWidth(0f)
             .growX()
             .padLeft(8f)
             .padRight(8f);
@@ -1663,7 +1667,7 @@ public class TradeScreen implements Screen {
                         )
                     )
                     .growX()
-                    .height(48f)
+                    .height(64f)
                     .padBottom(4f)
                     .row();
             }
@@ -1852,21 +1856,14 @@ public class TradeScreen implements Screen {
                 index
             );
 
-        row
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    pick.getYear() +
-                        " • " +
-                        pick.getRound() +
-                        "ª RODADA",
-                    Color.WHITE,
-                    Align.left
-                )
-            )
-            .left()
-            .expandX()
-            .padLeft(12f);
+        Table pickInfo = new Table();
+        pickInfo.add(ScreenUI.createBoldValue(game.skin,
+            pick.getYear() + " • " + pick.getRound() + "ª RODADA",
+            Color.WHITE, Align.left)).growX().left().row();
+        Label origin = ScreenUI.createSubtitle(game.skin, pickClubDescription(pick));
+        origin.setEllipsis(true);
+        pickInfo.add(origin).minWidth(0f).growX().left();
+        row.add(pickInfo).minWidth(0f).growX().left().padLeft(12f);
 
         row
             .add(
@@ -2312,6 +2309,7 @@ public class TradeScreen implements Screen {
                     );
                 }
 
+                Table pickInfo = new Table();
                 Label pickLabel =
                     new Label(
                         pick.getYear() +
@@ -2330,10 +2328,16 @@ public class TradeScreen implements Screen {
                     StyleFactory.CREME_AGED
                 );
 
+                Label originLabel = ScreenUI.createSubtitle(game.skin, pickClubDescription(pick));
+                originLabel.setEllipsis(true);
+                pickInfo.add(pickLabel).growX().left().row();
+                pickInfo.add(originLabel).growX().left();
+
                 row
-                    .add(pickLabel)
+                    .add(pickInfo)
+                    .minWidth(0f)
+                    .growX()
                     .left()
-                    .expandX()
                     .padLeft(12f);
 
                 Label projection =
@@ -2398,7 +2402,7 @@ public class TradeScreen implements Screen {
                 items
                     .add(row)
                     .growX()
-                    .height(44f)
+                    .height(56f)
                     .padBottom(3f)
                     .row();
             }

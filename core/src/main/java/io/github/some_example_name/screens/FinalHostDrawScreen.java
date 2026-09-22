@@ -40,6 +40,7 @@ public class FinalHostDrawScreen implements Screen {
     private final Stage stage;
     private final Map<String, Texture> cityTextures = new LinkedHashMap<>();
     private final List<Table> cityCards = new ArrayList<>();
+    private final List<FinalHostCityCatalog.Candidate> candidates;
     private final Texture bowlTexture;
     private Timer.Task drawTask;
     private TextButton drawButton;
@@ -53,8 +54,10 @@ public class FinalHostDrawScreen implements Screen {
         this.club = club;
         this.stage = new Stage(new ResponsiveViewport());
         this.bowlTexture = loadTexture("final-host/draw-bowl.png");
-        for (FinalHostCityCatalog.Candidate candidate : FinalHostCityCatalog.candidates()) {
-            cityTextures.put(candidate.name, loadTexture(candidate.imagePath));
+        this.candidates = FinalHostCityCatalog.candidates(game.league);
+        for (FinalHostCityCatalog.Candidate candidate : candidates) {
+            if (!cityTextures.containsKey(candidate.imagePath))
+                cityTextures.put(candidate.imagePath, loadTexture(candidate.imagePath));
         }
     }
 
@@ -174,13 +177,13 @@ public class FinalHostDrawScreen implements Screen {
     }
 
     private String heroStatusText() {
-        FinalHostCityCatalog.Candidate winner = FinalHostCityCatalog.find(game.league.getFinalHostCity());
+        FinalHostCityCatalog.Candidate winner = game.league.getFinalHostCandidate();
         if (winner != null) return "FINAL EM " + winner.displayName;
         if (game.league.getFinalHostCity() != null) {
             return "FINAL EM " + FinalHostCityCatalog.displayName(game.league.getFinalHostCity());
         }
         return drawing && activeCandidate >= 0
-            ? FinalHostCityCatalog.candidates().get(activeCandidate).displayName : "SEIS CIDADES. UMA ESCOLHA.";
+            ? candidates.get(activeCandidate).displayName : candidates.size() + " CIDADES. UMA ESCOLHA.";
     }
 
     private Table createCandidatePanel() {
@@ -190,7 +193,6 @@ public class FinalHostDrawScreen implements Screen {
         Label title = ScreenUI.createSectionTitle(game.skin, "CIDADES CANDIDATAS");
         title.setFontScale(.67f);
         panel.add(title).colspan(3).growX().left().height(42f).padBottom(7f).row();
-        List<FinalHostCityCatalog.Candidate> candidates = FinalHostCityCatalog.candidates();
         for (int index = 0; index < candidates.size(); index++) {
             panel.add(createCityCard(candidates.get(index), index)).grow().minWidth(0f).uniformX().uniformY()
                 .padRight(index % 3 == 2 ? 0f : 9f).padBottom(index < 3 ? 9f : 0f);
@@ -207,7 +209,7 @@ public class FinalHostDrawScreen implements Screen {
         card.top();
         card.background(cityCardBackground(winner, active));
         card.pad(5f);
-        Image city = new Image(new TextureRegionDrawable(cityTextures.get(candidate.name)));
+        Image city = new Image(new TextureRegionDrawable(cityTextures.get(candidate.imagePath)));
         city.setScaling(Scaling.fit);
         card.add(city).growX().height(132f).row();
         Label name = new Label(candidate.displayName, game.skin, "font-bold");
@@ -215,8 +217,9 @@ public class FinalHostDrawScreen implements Screen {
         name.setFontScale(candidate.displayName.length() > 12 ? .43f : .51f);
         name.setAlignment(Align.center);
         card.add(name).growX().height(27f).padTop(3f).row();
-        Label country = ScreenUI.createSubtitle(game.skin, candidate.country.toUpperCase(Locale.ROOT));
-        country.setFontScale(.39f);
+        Label country = ScreenUI.createSubtitle(game.skin,
+            candidate.country.toUpperCase(Locale.ROOT) + "  •  " + ScreenUI.shorten(candidate.clubName, 18).toUpperCase(Locale.ROOT));
+        country.setFontScale(.34f);
         country.setAlignment(Align.center);
         card.add(country).growX().height(20f).row();
         Label code = new Label(candidate.countryCode, game.skin, "font-bold");
@@ -240,12 +243,12 @@ public class FinalHostDrawScreen implements Screen {
     private Table createInformationRow() {
         Table row = new Table();
         row.add(informationPanel("●", "SOBRE O SORTEIO",
-            "A sede da próxima final é definida entre seis cidades credenciadas. Todas atendem aos requisitos de infraestrutura, capacidade e segurança."))
+            "As candidatas vêm das cidades dos clubes ativos. Capacidade, condição do estádio e reputação definem as seis sedes mais preparadas."))
             .grow().uniformX().padRight(10f);
         row.add(informationPanel("✓", "CRITÉRIOS DAS SEDES",
             "Estádio para 70.000+ pessoas\nInfraestrutura internacional\nHistórico de grandes eventos\nSegurança e logística"))
             .grow().uniformX().padRight(10f);
-        FinalHostCityCatalog.Candidate winner = FinalHostCityCatalog.find(game.league.getFinalHostCity());
+        FinalHostCityCatalog.Candidate winner = game.league.getFinalHostCandidate();
         String finalInfo = winner == null && game.league.getFinalHostCity() == null
             ? "Jogo único\n20 de dezembro de " + (game.league.getCurrentSeason() + 1) + "\nSede definida por sorteio"
             : winner == null
@@ -331,7 +334,7 @@ public class FinalHostDrawScreen implements Screen {
             }
         }
         if (drawStatus != null && activeCandidate >= 0) {
-            drawStatus.setText(FinalHostCityCatalog.candidates().get(activeCandidate).displayName);
+            drawStatus.setText(candidates.get(activeCandidate).displayName);
             drawStatus.clearActions();
             drawStatus.getColor().a = .35f;
             drawStatus.addAction(Actions.fadeIn(.06f));

@@ -536,9 +536,10 @@ public class OffSeasonScreen implements Screen {
                         CareerOverlay.advanceOneDay(game, club);
                         if ("OFFSEASON".equals(game.league.getCurrentStage())) {
                             refreshUI();
-                            if (!IncomingTradeOfferDialog.showPending(stage, game, club)
-                                && !FreeAgencyDecisionDialog.showPending(stage, game)) {
-                                WflNewsDialog.showPending(stage, game);
+                            if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
+                                game.freeAgencyService.consumeUserDecisions();
+                                if (game.league.getUnreadInboxCount() > 0)
+                                    game.setScreen(new InboxScreen(game, club));
                             }
                         } else {
                             game.setScreen(new ClubManagementScreen(game, club));
@@ -675,9 +676,10 @@ public class OffSeasonScreen implements Screen {
         }
         if ("OFFSEASON".equals(game.league.getCurrentStage())) {
             refreshUI();
-            if (!IncomingTradeOfferDialog.showPending(stage, game, club)
-                && !FreeAgencyDecisionDialog.showPending(stage, game)) {
-                WflNewsDialog.showPending(stage, game);
+            if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
+                game.freeAgencyService.consumeUserDecisions();
+                if (game.league.getUnreadInboxCount() > 0)
+                    game.setScreen(new InboxScreen(game, club));
             }
         } else {
             game.setScreen(new ClubManagementScreen(game, club));
