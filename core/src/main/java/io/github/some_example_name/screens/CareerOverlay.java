@@ -949,6 +949,7 @@ public final class CareerOverlay
                 if (game.freeAgencyService != null) {
                     game.freeAgencyService.releaseExpiredContractsAtOffseasonStart();
                 }
+                game.requestAutosave();
                 game.setScreen(new SeasonSummaryScreen(game, club));
             }
 
@@ -1052,6 +1053,9 @@ public final class CareerOverlay
             if (!game.league.getSchedule().isEmpty()) {
                 game.league.setLastProcessedDate(game.league.getSchedule().get(0).getDate());
             }
+            game.requestAutosave();
+        } else if (changedWeek(previousDate, newDate)) {
+            game.requestAutosave();
         }
     }
 

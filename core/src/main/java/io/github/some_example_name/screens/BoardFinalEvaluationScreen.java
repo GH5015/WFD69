@@ -236,6 +236,7 @@ public class BoardFinalEvaluationScreen implements Screen {
             game.playerClub = null;
             game.setScreen(new UnemployedScreen(game));
         } else {
+            game.requestAutosave();
             game.setScreen(new SeasonSummaryScreen(game, club));
         }
     }

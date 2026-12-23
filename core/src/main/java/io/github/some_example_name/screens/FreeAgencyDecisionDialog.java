@@ -28,6 +28,8 @@ public final class FreeAgencyDecisionDialog {
         List<FreeAgencyService.Offer> decisions =
             game.freeAgencyService.consumeUserDecisions();
         if (decisions.isEmpty()) return false;
+        // A resposta já mudou elenco ou negociação; não depende da próxima partida.
+        game.requestAutosave();
 
         Dialog dialog = new Dialog("RESULTADO DAS NEGOCIAÇÕES", game.skin);
         Table content = new Table();
@@ -87,7 +89,10 @@ public final class FreeAgencyDecisionDialog {
                         FreeAgencyService.Submission submission = game.freeAgencyService.submitOffer(
                             game.playerClub, offer.getPlayer(), offer.getCounterAnnualSalary(), offer.getCounterYears());
                         new Dialog("NEGOCIAÇÃO", game.skin).text(submission.getMessage()).button("OK").show(stage);
-                        if (submission.isAccepted()) respond.setDisabled(true);
+                        if (submission.isAccepted()) {
+                            respond.setDisabled(true);
+                            game.requestAutosave();
+                        }
                     }
                 });
                 content.add(respond).width(360f).height(38f).padBottom(8f).row();

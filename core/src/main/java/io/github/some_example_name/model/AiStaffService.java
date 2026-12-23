@@ -38,7 +38,9 @@ public final class AiStaffService {
             if (candidate.getAnnualSalary() > budget) continue;
             if (best == null || candidate.getQuality() > best.getQuality()) best = candidate;
         }
-        boolean canRenew = current != null && current.getAnnualSalary() <= budget;
+        // Temporada ruim no fim do contrato custa o cargo do treinador.
+        boolean dismissed = role == StaffRole.COACH && AiTacticalIdentityService.hadPoorSeason(league, club);
+        boolean canRenew = current != null && !dismissed && current.getAnnualSalary() <= budget;
         if (canRenew && (best == null || best.getQuality() < current.getQuality() + MINIMUM_IMPROVEMENT)) {
             return new StaffMember(role, current.getName(), current.getQuality(), current.getAnnualSalary(),
                 year + 2, current.getNationality(), current.getSpecialty());

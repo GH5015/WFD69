@@ -519,6 +519,7 @@ public class ContractRenewalScreen implements Screen {
         }
         player.renewContract(annualSalary, years, game.league.getCurrentSeason());
         player.recordSuccessfulRenewal();
+        game.requestAutosave();
         refreshUI();
     }
 

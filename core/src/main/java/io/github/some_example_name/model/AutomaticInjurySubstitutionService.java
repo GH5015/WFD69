@@ -50,7 +50,7 @@ public final class AutomaticInjurySubstitutionService {
         return new Result(injured, replacement, slot);
     }
 
-    private static String targetPosition(Club club, int slot, Player injured) {
+    public static String targetPosition(Club club, int slot, Player injured) {
         if (club.getFormation() != null && slot >= 0
             && slot < club.getFormation().getPositionSlots().size()) {
             return club.getFormation().getPositionSlots().get(slot);

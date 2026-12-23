@@ -25,6 +25,7 @@ import io.github.some_example_name.utils.ResponsiveViewport;
 import java.util.Locale;
 
 import io.github.some_example_name.Main;
+import io.github.some_example_name.engine.AiMatchManager;
 import io.github.some_example_name.engine.TacticalSuitabilityEvaluator;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.AutomaticInjurySubstitutionService;
@@ -66,8 +67,8 @@ public class MatchScreen implements Screen {
     private final List<Player> matchBenchPlayers =
         new ArrayList<>();
 
-    private int simulatedHomeSubstitutionsUsed = 0;
-    private int simulatedAwaySubstitutionsUsed = 0;
+    /** Bancos da IA; o clube do usuário não tem um aqui. */
+    private final List<AiMatchManager> aiManagers = new ArrayList<>();
 
     // =========================================================
     // CRONÔMETRO
@@ -233,6 +234,9 @@ public class MatchScreen implements Screen {
         game.matchEngine.prepareMatchLineups(match);
 
         initializeMatchBench();
+        aiManagers.clear();
+        if (!match.getHomeTeam().isUserControlled()) aiManagers.add(new AiMatchManager(match, true));
+        if (!match.getAwayTeam().isUserControlled()) aiManagers.add(new AiMatchManager(match, false));
 
         buildUI();
 
@@ -2335,6 +2339,7 @@ public class MatchScreen implements Screen {
                                 currentMinute +
                                     "'"
                             );
+                            consultAiManagers();
 
                             MatchEvent event =
                                 game.matchEngine
@@ -3334,6 +3339,7 @@ public class MatchScreen implements Screen {
             : NarrativeCategory.CONSTRUCAO;
         switch (category) {
             case GOL: return StyleFactory.SOFT_YELLOW;
+            case TATICA:
             case PENALTI: return StyleFactory.GOLD;
             case FALTA: return Color.YELLOW;
             case LESAO: return ScreenUI.DANGER;
@@ -3713,6 +3719,7 @@ public class MatchScreen implements Screen {
             ) {
 
                 currentMinute++;
+                consultAiManagers();
 
                 java.util.Map<Integer, Player> homeBeforeMinute = snapshotLineup(match.getHomeTeam());
                 java.util.Map<Integer, Player> awayBeforeMinute = snapshotLineup(match.getAwayTeam());
@@ -3760,6 +3767,7 @@ public class MatchScreen implements Screen {
         ) {
 
             currentMinute++;
+            consultAiManagers();
 
             java.util.Map<Integer, Player> homeBeforeMinute = snapshotLineup(match.getHomeTeam());
             java.util.Map<Integer, Player> awayBeforeMinute = snapshotLineup(match.getAwayTeam());
@@ -3801,6 +3809,16 @@ public class MatchScreen implements Screen {
             : new java.util.HashMap<>(club.getTacticsMap());
     }
 
+    /** A IA reage ao que já foi mostrado, antes de o próximo minuto ser jogado. */
+    private void consultAiManagers() {
+        for (AiMatchManager manager : aiManagers) {
+            for (MatchEvent decision : manager.beforeMinute(currentMinute)) updateEvents(decision);
+        }
+    }
+
+    public boolean isMatchInProgress() { return !matchFinished; }
+
+    /** Troca automática do clube do usuário quando ele pula a partida. */
     private void handleAutomaticInjurySubstitution(
         MatchEvent event,
         java.util.Map<Integer, Player> homeBeforeMinute,
@@ -3808,29 +3826,18 @@ public class MatchScreen implements Screen {
     ) {
         if (event == null || !"LESIONADO".equals(event.type)) return;
         Club affected = event.isHomeTeam ? match.getHomeTeam() : match.getAwayTeam();
-        boolean userTeam = affected == playerClub;
-        int used = userTeam ? substitutionsUsed
-            : event.isHomeTeam ? simulatedHomeSubstitutionsUsed : simulatedAwaySubstitutionsUsed;
-        if (used >= 5) return;
+        if (affected != playerClub || substitutionsUsed >= 5) return;
 
-        List<Player> bench = userTeam ? matchBenchPlayers : affected.getBenchPlayers();
         java.util.Map<Integer, Player> before = event.isHomeTeam ? homeBeforeMinute : awayBeforeMinute;
         AutomaticInjurySubstitutionService.Result result =
             AutomaticInjurySubstitutionService.replace(
-                match, affected, before, bench,
-                userTeam ? substitutedPlayers : null, currentMinute
+                match, affected, before, matchBenchPlayers, substitutedPlayers, currentMinute
             );
         if (result == null) return;
 
-        if (userTeam) {
-            substitutionsUsed++;
-            if (!substitutedPlayers.contains(result.injured)) substitutedPlayers.add(result.injured);
-            matchBenchPlayers.remove(result.replacement);
-        } else if (event.isHomeTeam) {
-            simulatedHomeSubstitutionsUsed++;
-        } else {
-            simulatedAwaySubstitutionsUsed++;
-        }
+        substitutionsUsed++;
+        if (!substitutedPlayers.contains(result.injured)) substitutedPlayers.add(result.injured);
+        matchBenchPlayers.remove(result.replacement);
 
         MatchEvent substitution = new MatchEvent(
             currentMinute,

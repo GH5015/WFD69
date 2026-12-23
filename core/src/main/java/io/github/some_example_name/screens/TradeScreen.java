@@ -3180,6 +3180,7 @@ public class TradeScreen implements Screen {
 
         ClubNeedEvaluator.refreshTeamPhase(game.league, userClub, true);
         ClubNeedEvaluator.refreshTeamPhase(game.league, targetClub, true);
+        game.requestAutosave();
 
         currentOffer =
             new TradeOffer(

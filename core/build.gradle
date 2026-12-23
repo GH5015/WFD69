@@ -369,6 +369,18 @@ tasks.register('leagueEconomyRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.engine.LeagueEconomyRegressionTest'
 }
 
+tasks.register('matchManagementRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.engine.MatchManagementRegressionTest'
+}
+
+tasks.register('autosaveRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.AutosaveRegressionTest'
+}
+
 tasks.register('dynamicClubStrategyRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

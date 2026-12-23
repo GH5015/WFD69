@@ -38,6 +38,7 @@ public class Club implements java.io.Serializable {
     private int stadiumRenovationTemporaryCapacity;
     private int lastAiStadiumRenovationSeason;
     private String philosophy = "Desenvolver Jovens";
+    private String tacticalCoachName;
     private String logoPath;
     private boolean userControlled = false;
     private int winStreak = 0;
@@ -1612,6 +1613,10 @@ public class Club implements java.io.Serializable {
     }
     public int getLastAiStadiumRenovationSeason() { return lastAiStadiumRenovationSeason; }
     public void setLastAiStadiumRenovationSeason(int season) { lastAiStadiumRenovationSeason = season; }
+
+    /** Treinador que assinou a identidade atual; nulo em saves antigos. */
+    public String getTacticalCoachName() { return tacticalCoachName; }
+    public void setTacticalCoachName(String name) { tacticalCoachName = name; }
 
     public String getPhilosophy() { return philosophy; }
     public void setPhilosophy(String philosophy) { this.philosophy = philosophy; }

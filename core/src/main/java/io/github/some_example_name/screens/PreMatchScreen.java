@@ -1662,6 +1662,10 @@ public class PreMatchScreen implements Screen {
                         return;
                     }
 
+                    // Fechar o jogo durante a partida volta exatamente a este ponto.
+                    game.requestAutosave();
+                    game.flushAutosave();
+                    if (game.getSessionOverlay().isOpen()) return;
                     game.setScreen(
                         new MatchScreen(
                             game,

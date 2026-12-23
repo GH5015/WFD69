@@ -348,6 +348,7 @@ public class FinalHostDrawScreen implements Screen {
             drawTask = null;
         }
         game.league.drawFinalHostCity();
+        game.requestAutosave();
         drawing = false;
         activeCandidate = -1;
         refresh();

@@ -71,6 +71,9 @@ public class Player implements java.io.Serializable {
 
     // Sistema de Suspensão e Lesão
     private int suspendedMatches = 0;
+    /** Amarelos desde a última suspensão automática; zero em saves antigos. */
+    private int accumulatedYellowCards = 0;
+    public static final int YELLOWS_PER_SUSPENSION = 5;
     // Nome preservado para compatibilidade com carreiras salvas; a unidade agora é dia.
     private int injuredMatches = 0;
     private String injuryType = null;
@@ -787,6 +790,20 @@ public class Player implements java.io.Serializable {
     // Sistema de Suspensão
     public void suspend(int matches) { this.suspendedMatches = Math.max(this.suspendedMatches, matches); }
     public void decreaseSuspension() { this.suspendedMatches = Math.max(0, this.suspendedMatches - 1); }
+    /**
+     * Conta o amarelo da partida encerrada. Quem foi expulso já cumpre pelo
+     * vermelho e não acumula.
+     * @return true quando o jogador acabou de ser suspenso por acúmulo
+     */
+    public boolean registerYellowAccumulation() {
+        if (matchRedCards > 0 || matchYellowCards == 0) return false;
+        accumulatedYellowCards++;
+        if (accumulatedYellowCards < YELLOWS_PER_SUSPENSION) return false;
+        accumulatedYellowCards = 0;
+        suspend(1);
+        return true;
+    }
+    public int getAccumulatedYellowCards() { return accumulatedYellowCards; }
     public boolean isSuspended() { return suspendedMatches > 0; }
     public int getSuspendedMatches() { return suspendedMatches; }
 
@@ -997,6 +1014,7 @@ public class Player implements java.io.Serializable {
         this.seasonYellowCards = 0;
         this.seasonRedCards = 0;
         this.suspendedMatches = 0;
+        this.accumulatedYellowCards = 0;
         this.injuredMatches = 0;
         this.injuryType = null;
         this.relapseRiskDays = 0;

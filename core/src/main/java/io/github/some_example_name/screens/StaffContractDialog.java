@@ -120,6 +120,7 @@ final class StaffContractDialog {
             StaffNegotiationService.Result result = StaffNegotiationService.submit(game.league, club, candidate,
                 salary.getSelected().value, years.getSelected());
             if (result.accepted) {
+                game.requestAutosave();
                 dialog.hide();
                 onSigned.run();
                 Dialog confirmation = new Dialog("CONTRATO ASSINADO", game.skin);

@@ -245,7 +245,7 @@ public class DraftLotteryScreen implements Screen {
     }
     private boolean ensureResult() {
         if (!result.isEmpty()) return true;
-        try { game.league.runDraftLottery(); result = lotteryOrder(); return true; }
+        try { game.league.runDraftLottery(); game.requestAutosave(); result = lotteryOrder(); return true; }
         catch (IllegalStateException error) {
             automatic = false; Dialog dialog = new Dialog("LOTERIA INDISPONÍVEL", game.skin);
             dialog.text(error.getMessage()); dialog.button("VOLTAR"); dialog.show(stage); return false;

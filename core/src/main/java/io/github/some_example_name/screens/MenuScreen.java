@@ -109,26 +109,7 @@ public class MenuScreen implements Screen {
         exitButton.setName("menu-exit-button");
         exitButton.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                if (!game.hasActiveCareer()) { Gdx.app.exit(); return; }
-                Dialog confirm = new Dialog("SAIR DO JOGO", game.skin) {
-                    @Override protected void result(Object choice) {
-                        if ("save".equals(choice)) {
-                            try { SaveGameService.save(game); Gdx.app.exit(); }
-                            catch (Exception failure) {
-                                Dialog error = new Dialog("ERRO AO SALVAR", game.skin);
-                                error.text("Não foi possível salvar. A carreira continua aberta.");
-                                error.button("VOLTAR"); error.show(stage);
-                                Gdx.app.error("WFL-SAVE", "Falha ao salvar antes de sair.", failure);
-                            }
-                        } else if ("exit".equals(choice)) Gdx.app.exit();
-                    }
-                };
-                confirm.text("Deseja salvar o progresso antes de sair?");
-                confirm.button("CANCELAR", "cancel");
-                confirm.button("SAIR SEM SALVAR", "exit");
-                confirm.button("SALVAR E SAIR", "save");
-                confirm.key(com.badlogic.gdx.Input.Keys.ESCAPE, "cancel");
-                confirm.show(stage);
+                if (game.requestExit()) Gdx.app.exit();
             }
         });
 

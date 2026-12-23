@@ -89,7 +89,7 @@ public class PlayerDetailsDialog extends Dialog {
         condition.add(ScreenUI.createSectionTitle(skin, "CONDIÇÃO ATUAL")).colspan(2).left().padBottom(7f).row();
         addData(condition, "PAPEL / MORAL", player.getSquadRole().getLabel() + " • " + player.getMoraleStatus() + " " + player.getMorale() + " " + player.getMoraleTrendSymbol(), player.getMorale() >= 60 ? ScreenUI.SUCCESS : player.getMorale() >= 40 ? ScreenUI.WARNING : ScreenUI.DANGER);
         addData(condition, "FADIGA", player.getFatigue() + "%", player.getFatigue() >= 80 ? ScreenUI.SUCCESS : player.getFatigue() >= 50 ? ScreenUI.WARNING : ScreenUI.DANGER);
-        String status = player.isInjured() ? "LESIONADO • " + player.getInjuryDaysRemaining() + " dia" + (player.getInjuryDaysRemaining() == 1 ? "" : "s") : player.isSuspended() ? "SUSPENSO • " + player.getSuspendedMatches() + "J" : "DISPONÍVEL";
+        String status = player.isInjured() ? "LESIONADO • " + player.getInjuryDaysRemaining() + " dia" + (player.getInjuryDaysRemaining() == 1 ? "" : "s") : player.isSuspended() ? "SUSPENSO • " + player.getSuspendedMatches() + "J" : player.getAccumulatedYellowCards() == Player.YELLOWS_PER_SUSPENSION - 1 ? "PENDURADO • " + player.getAccumulatedYellowCards() + " AMARELOS" : "DISPONÍVEL";
         addData(condition, "STATUS", status, player.canPlay() ? ScreenUI.SUCCESS : ScreenUI.DANGER);
         column.add(condition).growX().height(112f);
         return column;

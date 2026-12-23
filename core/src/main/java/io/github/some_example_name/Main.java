@@ -26,11 +26,14 @@ import io.github.some_example_name.model.ManagerCareer;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.screens.CareerOverlay;
 import io.github.some_example_name.screens.MenuScreen;
+import io.github.some_example_name.screens.MatchScreen;
 import io.github.some_example_name.screens.NavigationDrawer;
+import io.github.some_example_name.screens.SessionOverlay;
 import io.github.some_example_name.simulation.PlayoffSimulator;
 import io.github.some_example_name.simulation.SeasonSimulator;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.GameSettings;
+import io.github.some_example_name.utils.SaveGameService;
 import io.github.some_example_name.utils.StyleFactory;
 
 import java.util.ArrayList;
@@ -56,6 +59,9 @@ public class Main extends Game {
 
     public Club playerClub;
     private boolean careerStarted;
+    private final SessionOverlay sessionOverlay = new SessionOverlay(this);
+    private boolean autosaveRequested;
+    private boolean autosaveFailureReported;
     /** Slot de disco associado à sessão; zero enquanto a carreira ainda não foi salva. */
     private int currentSaveSlot;
     public ManagerCareer managerCareer = new ManagerCareer();
@@ -88,7 +94,47 @@ public class Main extends Game {
 
     public boolean hasActiveCareer() { return careerStarted; }
 
-    public void markCareerLoaded() { careerStarted = true; }
+    public void markCareerLoaded() { careerStarted = true; autosaveRequested = false; }
+
+    public SessionOverlay getSessionOverlay() { return sessionOverlay; }
+
+    public boolean isMatchInProgress() {
+        return getScreen() instanceof MatchScreen && ((MatchScreen) getScreen()).isMatchInProgress();
+    }
+
+    /**
+     * Pede um salvamento depois de uma decisão do usuário. A gravação ocorre no
+     * fim do quadro, com a operação já concluída, e uma única vez por quadro.
+     */
+    public void requestAutosave() { autosaveRequested = true; }
+
+    /** Grava o pedido pendente. Nunca salva uma partida pela metade. */
+    public void flushAutosave() {
+        if (!autosaveRequested || isMatchInProgress()) return;
+        autosaveRequested = false;
+        if (!careerStarted || playerClub == null) return;
+        try {
+            SaveGameService.autosave(this);
+            autosaveFailureReported = false;
+        } catch (Exception failure) {
+            if (Gdx.app != null) Gdx.app.error("WFL-AUTOSAVE", "Não foi possível salvar automaticamente.", failure);
+            if (autosaveFailureReported || skin == null) return;
+            autosaveFailureReported = true;
+            sessionOverlay.showNotice("SALVAMENTO AUTOMÁTICO",
+                "Não foi possível salvar automaticamente.\n" + failure.getMessage());
+        }
+    }
+
+    /**
+     * Ponto único de saída, usado pelo menu e pelo fechamento da janela.
+     * @return true se pode sair já; false se a confirmação foi aberta
+     */
+    public boolean requestExit() {
+        boolean nothingToLose = !careerStarted || (playerClub == null && !managerCareer.isUnemployed());
+        if (nothingToLose || skin == null) return true;
+        sessionOverlay.showExitConfirmation();
+        return false;
+    }
 
     public int getCurrentSaveSlot() { return currentSaveSlot; }
 
@@ -748,7 +794,18 @@ public class Main extends Game {
     @Override
     public void render() {
         super.render();
+        renderTransition();
+        flushAutosave();
+        sessionOverlay.render();
+    }
 
+    @Override
+    public void resize(int width, int height) {
+        super.resize(width, height);
+        sessionOverlay.resize(width, height);
+    }
+
+    private void renderTransition() {
         if (transitionRenderer == null || screenTransitionAlpha <= 0f) {
             return;
         }
@@ -787,6 +844,7 @@ public class Main extends Game {
             screen = null;
         }
 
+        sessionOverlay.dispose();
         NavigationDrawer.disposeIcons();
         CareerOverlay.disposeAssets();
         IconTextButton.dispose();

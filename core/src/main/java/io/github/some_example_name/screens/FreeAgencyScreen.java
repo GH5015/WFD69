@@ -571,6 +571,7 @@ public class FreeAgencyScreen implements Screen {
                     salary.getSelected().salary,
                     Integer.parseInt(years.getSelected())
                 );
+                if (submission.isAccepted()) game.requestAutosave();
                 refreshUI();
                 showMessage(submission.isAccepted() ? "OFERTA ENVIADA" : "OFERTA NÃO ENVIADA", submission.getMessage());
             }

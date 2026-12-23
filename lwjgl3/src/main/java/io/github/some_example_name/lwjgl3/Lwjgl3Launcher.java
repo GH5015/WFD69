@@ -2,6 +2,7 @@ package io.github.some_example_name.lwjgl3;
 
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
 import com.badlogic.gdx.Graphics.DisplayMode;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.ResponsiveViewport;
@@ -14,7 +15,12 @@ public class Lwjgl3Launcher {
     }
 
     private static Lwjgl3Application createApplication() {
-        return new Lwjgl3Application(new Main(), getDefaultConfiguration());
+        Main game = new Main();
+        Lwjgl3ApplicationConfiguration configuration = getDefaultConfiguration();
+        configuration.setWindowListener(new Lwjgl3WindowAdapter() {
+            @Override public boolean closeRequested() { return game.requestExit(); }
+        });
+        return new Lwjgl3Application(game, configuration);
     }
 
     private static Lwjgl3ApplicationConfiguration getDefaultConfiguration() {

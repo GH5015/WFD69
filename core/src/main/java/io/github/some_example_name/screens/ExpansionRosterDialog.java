@@ -96,7 +96,7 @@ final class ExpansionRosterDialog {
         simulate = button("SIMULAR ATÉ MINHA VEZ", () -> act(true));
         choose = button("SELECIONAR JOGADOR", () -> {
             try {
-                if (session.currentClub() == null) { session.finish(game.league); dialog.hide(); completed.run(); return; }
+                if (session.currentClub() == null) { session.finish(game.league); game.requestAutosave(); dialog.hide(); completed.run(); return; }
                 session.choose(user, selected); selected = null; error.setText(""); refresh();
             } catch (IllegalArgumentException failure) { error.setText(failure.getMessage()); }
         });

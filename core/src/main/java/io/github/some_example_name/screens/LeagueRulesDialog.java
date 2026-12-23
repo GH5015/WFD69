@@ -212,7 +212,9 @@ public final class LeagueRulesDialog {
                     "• Lesionados e suspensos não podem ser selecionados.\n" +
                     "• Clubes abaixo do mínimo devem completar o elenco.");
                 addRule(content, game, "DISPONIBILIDADE",
-                    "Expulsões, suspensões, lesões e condição física afetam a escalação. " +
+                    "Expulsão ou 5 cartões amarelos somados na temporada regular valem um jogo de suspensão; " +
+                    "a conta de amarelos zera após a punição e na virada do ano. " +
+                    "Suspensões, lesões e condição física afetam a escalação. " +
                     "A comissão técnica e a profundidade do elenco reduzem o impacto dessas ausências.");
                 break;
             case 3:

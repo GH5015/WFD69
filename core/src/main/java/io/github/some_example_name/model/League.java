@@ -729,11 +729,12 @@ public class League implements java.io.Serializable {
         this.pendingIncomingTradeOffer = null;
 
         AiStaffService.renewExpiredStaff(this);
+        // Sem decisão do usuário até o início da temporada: a diretoria
+        // contrata automaticamente uma opção básica para não quebrar sistemas.
+        for (Club club : clubs) club.replaceExpiredStaff(this.currentSeason);
+        AiTacticalIdentityService.evolve(this);
         // Limpa cartões e estatísticas da temporada passada
         for (Club club : clubs) {
-            // Sem decisão do usuário até o início da temporada: a diretoria
-            // contrata automaticamente uma opção básica para não quebrar sistemas.
-            club.replaceExpiredStaff(this.currentSeason);
             club.getFinance().resetSeasonTicketRevenue();
             club.getFinance().resetSeasonPrizes();
             club.resetSquadMorale();

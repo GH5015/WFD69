@@ -217,6 +217,7 @@ public class UnemployedScreen implements Screen {
         accept.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.selectPlayerClub(club);
+                game.requestAutosave();
                 game.setScreen("OFFSEASON".equals(game.league.getCurrentStage())
                     ? new OffSeasonScreen(game, club)
                     : new ClubManagementScreen(game, club));

@@ -4,7 +4,7 @@ import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubFinance;
 import io.github.some_example_name.model.FieldSector;
 import io.github.some_example_name.model.AttendanceService;
-import io.github.some_example_name.model.AutomaticInjurySubstitutionService;
+import io.github.some_example_name.model.InboxMessage;
 import io.github.some_example_name.model.League;
 import io.github.some_example_name.model.LeagueHistory;
 import io.github.some_example_name.model.Match;
@@ -18,7 +18,6 @@ import io.github.some_example_name.model.TechnicalAttributes;
 
 import java.util.List;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Random;
@@ -41,6 +40,16 @@ public class MatchEngine {
     /** Taxa de acerto de referência, calibrada para os gols da liga acompanharem o xG. */
     static final double REFERENCE_ON_TARGET_RATE = .60d;
 
+    /** Chance de uma disputa virar falta dura, a única que rende lance e cartão. */
+    private static final double SERIOUS_FOUL_CHANCE = .40d;
+    private static final double DIRECT_FREE_KICK_CHANCE = .17d;
+    private static final double YELLOW_CHANCE = .60d;
+    /** Quem já tem amarelo se controla. */
+    private static final double SECOND_YELLOW_CHANCE = .22d;
+    private static final double DIRECT_RED_CHANCE = .010d;
+    /** Faltas leves por minuto e por time: só estatística, sem parar a jogada. */
+    private static final double MINOR_FOUL_CHANCE = .065d;
+
     private final Random random = new Random();
     private final League league;
     private final Map<NarrativeCategory, Integer> lastNarrativeVariant =
@@ -59,56 +68,14 @@ public class MatchEngine {
         AttendanceService.ensureAttendance(league, match);
         prepareMatchLineups(match);
 
-        int homeInjurySubstitutions = 0;
-        int awayInjurySubstitutions = 0;
-        List<Player> homeSubstitutedPlayers = new ArrayList<>();
-        List<Player> awaySubstitutedPlayers = new ArrayList<>();
-
+        AiMatchManager homeBench = new AiMatchManager(match, true);
+        AiMatchManager awayBench = new AiMatchManager(match, false);
         for (int min = 1; min <= 90; min++) {
-            Map<Integer, Player> homeBeforeMinute = new HashMap<>(match.getHomeTeam().getTacticsMap());
-            Map<Integer, Player> awayBeforeMinute = new HashMap<>(match.getAwayTeam().getTacticsMap());
-            MatchEvent event = simulateMinute(match, min);
-
-            if (event == null || !"LESIONADO".equals(event.type)) continue;
-
-            if (event.isHomeTeam && homeInjurySubstitutions < 5) {
-                AutomaticInjurySubstitutionService.Result result = replaceInjuredPlayerDuringFastSimulation(
-                    match, match.getHomeTeam(), homeBeforeMinute, homeSubstitutedPlayers, min
-                );
-                if (result != null) {
-                    homeInjurySubstitutions++;
-                    homeSubstitutedPlayers.add(result.injured);
-                }
-            } else if (!event.isHomeTeam && awayInjurySubstitutions < 5) {
-                AutomaticInjurySubstitutionService.Result result = replaceInjuredPlayerDuringFastSimulation(
-                    match, match.getAwayTeam(), awayBeforeMinute, awaySubstitutedPlayers, min
-                );
-                if (result != null) {
-                    awayInjurySubstitutions++;
-                    awaySubstitutedPlayers.add(result.injured);
-                }
-            }
+            homeBench.beforeMinute(min);
+            awayBench.beforeMinute(min);
+            simulateMinute(match, min);
         }
         finalizeMatch(match);
-    }
-
-    /** Executa a troca obrigatória usada pela simulação integral, sem abrir a tela de táticas. */
-    static AutomaticInjurySubstitutionService.Result replaceInjuredPlayerDuringFastSimulation(
-        Match match,
-        Club club,
-        Map<Integer, Player> lineupBeforeMinute,
-        List<Player> alreadySubstituted,
-        int minute
-    ) {
-        if (club == null) return null;
-        return AutomaticInjurySubstitutionService.replace(
-            match,
-            club,
-            lineupBeforeMinute,
-            club.getBenchPlayers(),
-            alreadySubstituted,
-            minute
-        );
     }
 
     /**
@@ -191,6 +158,9 @@ public class MatchEngine {
             tacticalContext.getAwaySustainability(),
             minute
         );
+
+        registerMinorFouls(match, true, hMods);
+        registerMinorFouls(match, false, aMods);
 
         // 2. Processamento de lesões
         MatchEvent homeInjury = processInjuryCheck(match, hStarters, home, minute, hMods, true);
@@ -347,7 +317,7 @@ public class MatchEngine {
         // --- MÓDULO B: DISPUTAS FÍSICAS, FALTAS E CARTÕES ---
         if (actionRoll >= shotActionEnd && actionRoll < foulActionEnd) {
             String disciplineOutcome = DefenseEngine.checkFoulOrCard(defMods);
-            if (!disciplineOutcome.equals("NENHUM") || random.nextDouble() < 0.30) {
+            if (!disciplineOutcome.equals("NENHUM") || random.nextDouble() < SERIOUS_FOUL_CHANCE) {
                 return processFoulSequence(match, minute, homeAttacking, attacker, defender, attStarters, defStarters, defMods);
             }
         }
@@ -2287,6 +2257,36 @@ public class MatchEngine {
         if (player != null && !names.contains(player.getName())) names.add(player.getName());
     }
 
+    private void registerMinorFouls(Match match, boolean homeTeam, TacticalModifiers mods) {
+        if (random.nextDouble() >= MINOR_FOUL_CHANCE * mods.cardRiskMultiplier) return;
+        if (homeTeam) match.addHomeFoul(); else match.addAwayFoul();
+    }
+
+    /** Defensores e volantes param o jogo com mais frequência; goleiros quase nunca. */
+    private Player pickFoulCommitter(List<Player> players) {
+        double total = 0d;
+        for (Player player : players) total += foulWeight(player);
+        double roll = random.nextDouble() * total;
+        for (Player player : players) {
+            roll -= foulWeight(player);
+            if (roll < 0d) return player;
+        }
+        return players.get(players.size() - 1);
+    }
+
+    private static double foulWeight(Player player) {
+        if (player.getPrimaryPosition() == null) return 1d;
+        switch (player.getPrimaryPosition().name()) {
+            case "GK": return .08d;
+            case "CDM": return 1.6d;
+            case "CB": return 1.4d;
+            case "LB": case "RB": case "LWB": case "RWB": return 1.25d;
+            case "CM": return 1.1d;
+            case "CAM": return .7d;
+            default: return .55d;
+        }
+    }
+
     private MatchEvent processFoulSequence(Match match, int minute, boolean homeAttacking, Club attacker, Club defender,
                                            List<Player> attStarters, List<Player> defStarters, TacticalModifiers defMods) {
 
@@ -2296,15 +2296,15 @@ public class MatchEngine {
 
         if (availableDefenders.isEmpty()) return null;
 
-        Player foulCommitter = availableDefenders.get(random.nextInt(availableDefenders.size()));
+        Player foulCommitter = pickFoulCommitter(availableDefenders);
         boolean isDefenderHome = !homeAttacking;
 
         if (isDefenderHome) match.addHomeFoul(); else match.addAwayFoul();
 
         double fatiguePenalty = (100.0 - foulCommitter.getFatigue()) / 100.0;
-        double severityRoll = (random.nextDouble() + (fatiguePenalty * 0.30)) * defMods.cardRiskMultiplier;
+        double cardRisk = defMods.cardRiskMultiplier * (.90d + fatiguePenalty * .40d);
 
-        if (random.nextDouble() < 0.22) {
+        if (random.nextDouble() < DIRECT_FREE_KICK_CHANCE) {
             Player taker = getBestAvailableAttacker(attStarters);
 
             if (taker == null) {
@@ -2351,7 +2351,7 @@ public class MatchEngine {
             }
         }
 
-        if (severityRoll > 1.20) {
+        if (random.nextDouble() < DIRECT_RED_CHANCE * cardRisk) {
             foulCommitter.addRedCard();
             match.registerPlayerExit(foulCommitter, minute);
             defender.removeUnavailablePlayersFromStartingXI();
@@ -2366,7 +2366,7 @@ public class MatchEngine {
             );
         }
 
-        if (foulCommitter.getYellowCards() >= 1 && severityRoll >= 0.50) {
+        if (foulCommitter.getYellowCards() >= 1 && random.nextDouble() < SECOND_YELLOW_CHANCE * cardRisk) {
             foulCommitter.addYellowCard();
             match.registerPlayerExit(foulCommitter, minute);
             defender.removeUnavailablePlayersFromStartingXI();
@@ -2381,7 +2381,7 @@ public class MatchEngine {
             );
         }
 
-        if (foulCommitter.getYellowCards() == 0 && severityRoll >= 0.40) {
+        if (foulCommitter.getYellowCards() == 0 && random.nextDouble() < YELLOW_CHANCE * cardRisk) {
             foulCommitter.addYellowCard();
             match.addCard(foulCommitter, "Amarelo");
 
@@ -2401,6 +2401,26 @@ public class MatchEngine {
         );
     }
 
+    /**
+     * Cumpre as suspensões antigas e só então aplica as novas por acúmulo de
+     * amarelos. Playoffs não acumulam, para não tirar ninguém da final por isso.
+     */
+    private void serveAndApplySuspensions(Match match, Club club) {
+        for (Player player : club.getSquad()) {
+            if (player.getMatchRedCards() == 0 && player.isSuspended()) player.decreaseSuspension();
+            if (!match.isPlayoffs() && player.registerYellowAccumulation()
+                && club.isUserControlled() && league != null) {
+                java.util.Date date = match.getDate();
+                league.postInboxMessage(new InboxMessage(
+                    "yellow:" + player.getId() + ":" + (date == null ? 0L : date.getTime()), date,
+                    "DISCIPLINA", player.getName() + " suspenso",
+                    player.getName() + " completou " + Player.YELLOWS_PER_SUSPENSION
+                        + " cartões amarelos e está fora da próxima partida.", "TACTICS", player.getId()));
+            }
+            player.resetMatchStats();
+        }
+    }
+
     public void finalizeMatch(Match match) {
 
         Club home =
@@ -2413,29 +2433,8 @@ public class MatchEngine {
         // SUSPENSÕES / LESÕES
         // ==============================
 
-        for (Player p : home.getSquad()) {
-
-            if (
-                p.getMatchRedCards() == 0 &&
-                    p.isSuspended()
-            ) {
-                p.decreaseSuspension();
-            }
-
-            p.resetMatchStats();
-        }
-
-        for (Player p : away.getSquad()) {
-
-            if (
-                p.getMatchRedCards() == 0 &&
-                    p.isSuspended()
-            ) {
-                p.decreaseSuspension();
-            }
-
-            p.resetMatchStats();
-        }
+        serveAndApplySuspensions(match, home);
+        serveAndApplySuspensions(match, away);
 
         // ==============================
         // FADIGA

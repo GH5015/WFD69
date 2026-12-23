@@ -125,6 +125,7 @@ public final class IncomingTradeOfferDialog {
 
                 boolean completed = TradeExecutionService.execute(game.league, offer);
                 game.league.clearPendingIncomingTradeOffer(offer);
+                if (completed) game.requestAutosave();
                 dialog.hide();
                 Dialog result = new Dialog(completed ? "TROCA CONCLUÍDA" : "TROCA NÃO CONCLUÍDA", game.skin);
                 result.text(completed

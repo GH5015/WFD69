@@ -1559,6 +1559,7 @@ public class ClubProfileScreen implements Screen {
             @Override public void clicked(InputEvent event, float x, float y) {
                 boolean completed = replacement ? club.replaceStadiumPitch() : club.treatStadiumPitch();
                 if (completed) {
+                    game.requestAutosave();
                     dialog.hide();
                     refreshUI();
                 }
@@ -1862,6 +1863,7 @@ public class ClubProfileScreen implements Screen {
         confirm.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 if (club.startStadiumRenovation(plan)) {
+                    game.requestAutosave();
                     resetFutureHomeAttendanceProjections();
                     dialog.hide();
                     refreshUI();
