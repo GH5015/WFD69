@@ -12,11 +12,14 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameAudio;
 import io.github.some_example_name.utils.GameDialog;
+import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.Player;
+import io.github.some_example_name.model.RoundStory;
 import io.github.some_example_name.model.StandingsRow;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -37,6 +40,9 @@ public final class RoundSummaryDialog extends GameDialog {
     private final Club playerClub;
     private final List<Match> roundMatches;
     private final int roundNumber;
+    private final RoundStory story;
+    private int highlightCount;
+    private int resultCount;
 
     private RoundSummaryDialog(
         Main game,
@@ -50,6 +56,7 @@ public final class RoundSummaryDialog extends GameDialog {
         this.roundMatches = new ArrayList<>(
             game.league.getRegularMatchesOnDate(roundDate)
         );
+        this.story = RoundStory.of(game.league, playerClub, roundDate);
         this.roundNumber = game.league.getRoundNumberForDate(roundDate);
 
         setModal(true);
@@ -86,11 +93,14 @@ public final class RoundSummaryDialog extends GameDialog {
             return false;
         }
 
-        new RoundSummaryDialog(
+        RoundSummaryDialog dialog = new RoundSummaryDialog(
             game,
             playerClub,
             roundDate
-        ).show(stage);
+        );
+        dialog.show(stage);
+        if (dialog.story != null && dialog.story.getTone() == RoundStory.Tone.GREAT)
+            Motion.play(game, GameAudio.Cue.ACHIEVEMENT);
 
         return true;
     }
@@ -106,7 +116,7 @@ public final class RoundSummaryDialog extends GameDialog {
 
         root.add(createHeader())
             .growX()
-            .height(86f)
+            .height(98f)
             .padBottom(9f)
             .row();
 
@@ -232,26 +242,11 @@ public final class RoundSummaryDialog extends GameDialog {
 
         String message = "Rodada concluída.";
         Color accent = StyleFactory.SOFT_YELLOW;
-
-        if (clubMatch != null) {
-            boolean home = clubMatch.getHomeTeam() == playerClub;
-            int scored = home
-                ? clubMatch.getHomeGoals()
-                : clubMatch.getAwayGoals();
-            int conceded = home
-                ? clubMatch.getAwayGoals()
-                : clubMatch.getHomeGoals();
-
-            if (scored > conceded) {
-                message = playerClub.getName() + " venceu sua partida.";
-                accent = ScreenUI.SUCCESS;
-            } else if (scored < conceded) {
-                message = playerClub.getName() + " foi superado nesta rodada.";
-                accent = ScreenUI.DANGER;
-            } else {
-                message = playerClub.getName() + " empatou sua partida.";
-                accent = ScreenUI.WARNING;
-            }
+        if (story != null) {
+            message = story.getHeadline();
+            accent = story.getTone() == RoundStory.Tone.GREAT ? StyleFactory.PLAYOFF_GOLD
+                : story.getTone() == RoundStory.Tone.GOOD ? ScreenUI.SUCCESS
+                : story.getTone() == RoundStory.Tone.BAD ? ScreenUI.DANGER : ScreenUI.WARNING;
         }
 
         Table banner = new Table();
@@ -287,8 +282,21 @@ public final class RoundSummaryDialog extends GameDialog {
         banner.add(text)
             .expandX()
             .left();
+        if (story != null && story.getRank() > 0) banner.add(rankMove()).right().padLeft(14f);
+        Motion.reveal(banner, 0.30f);
 
         return banner;
+    }
+
+    /** Ex.: 5º → 3º. Sem movimento, mostra só a posição na conferência. */
+    private Label rankMove() {
+        int before = story.getPreviousRank(), now = story.getRank();
+        boolean moved = before > 0 && before != now;
+        Color color = !moved ? StyleFactory.CREME_AGED : now < before ? ScreenUI.SUCCESS : ScreenUI.DANGER;
+        Label move = valueLabel(moved ? before + "º  →  " + now + "º" : now + "º NA CONFERÊNCIA", color, Align.right,
+            moved ? 0.80f : ScreenUI.TEXT_VALUE);
+        Motion.reveal(move, 0.75f);
+        return move;
     }
 
     private Table createResultsPanel() {
@@ -364,6 +372,7 @@ public final class RoundSummaryDialog extends GameDialog {
                 .left()
                 .pad(3f, 2f, 3f, 6f);
 
+            Motion.reveal(line, 0.20f + resultCount++ * 0.05f);
             panel.add(line)
                 .growX()
                 .height(25f)
@@ -558,6 +567,7 @@ public final class RoundSummaryDialog extends GameDialog {
         // do craque e os demais textos começam exatamente na mesma posição.
         card.add(icon).size(36f).left().top().padRight(11f);
         card.add(text).grow().left().top();
+        Motion.reveal(card, 0.75f + highlightCount++ * 0.22f);
 
         return card;
     }
@@ -581,13 +591,14 @@ public final class RoundSummaryDialog extends GameDialog {
                 game.league.getRoundNumberForDate(next.getDate());
 
             headline = "Rodada " + nextRound;
+            String stake = RoundStory.nextStake(game.league, playerClub);
             detail = ScreenUI.shorten(
                 next.getHomeTeam().getName(),
                 20
             ) + " x " + ScreenUI.shorten(
                 next.getAwayTeam().getName(),
                 20
-            );
+            ) + (stake.isEmpty() ? "" : "\n" + stake);
         } else if ("PLAYOFFS".equals(game.league.getCurrentStage())) {
             headline = "Playoffs";
             detail = "A fase eliminatória está pronta para começar.";
@@ -807,12 +818,9 @@ public final class RoundSummaryDialog extends GameDialog {
     }
 
     private Label sectionTitle(String text) {
-        return valueLabel(
-            text,
-            StyleFactory.GOLD,
-            Align.left,
-            0.53f
-        );
+        Label title = ScreenUI.createSectionTitle(game.skin, text);
+        title.setFontScale(ScreenUI.TEXT_VALUE);
+        return title;
     }
 
     private Label valueLabel(

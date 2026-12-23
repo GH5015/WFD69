@@ -581,7 +581,7 @@ public final class ScreenUI {
 
         addHoverAnimation(row, 1.015f);
 
-        return row;
+        return Motion.cascade(row);
     }
 
     /** Cria uma caixa de seleção com feedback visual de foco e clique. */
@@ -836,7 +836,7 @@ public final class ScreenUI {
             .center()
             .padTop(2f);
 
-        return box;
+        return Motion.cascade(box);
     }
 
     // =========================================================

@@ -1016,7 +1016,7 @@ public final class CareerOverlay
             return true;
         }
 
-        if (game.freeAgencyService != null) game.freeAgencyService.consumeUserDecisions();
+        if (game.freeAgencyService != null) game.collectFreeAgencyDecisions();
 
         /*
          * Se a última partida da rodada foi simulada agora, a League acabou

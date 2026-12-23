@@ -64,7 +64,8 @@ public class FreeAgencyScreen implements Screen {
         Gdx.input.setInputProcessor(stage);
         refreshUI();
         if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
-            game.freeAgencyService.consumeUserDecisions();
+            game.collectFreeAgencyDecisions();
+            Moments.showPendingSignings(stage, game, club);
         }
     }
 
@@ -94,7 +95,7 @@ public class FreeAgencyScreen implements Screen {
                         tab = "JOGADORES";
                         refreshUI();
                         if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
-                            game.freeAgencyService.consumeUserDecisions();
+                            game.collectFreeAgencyDecisions();
                             if (game.league.getUnreadInboxCount() > 0)
                                 game.setScreen(new InboxScreen(game, club));
                         }

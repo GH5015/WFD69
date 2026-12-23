@@ -23,6 +23,9 @@ final class SettingsDialog {
     private static final String ENABLED = "ATIVADO";
     private static final String DISABLED = "DESATIVADO";
 
+    private static final String FULL_MOTION = "COMPLETAS";
+    private static final String REDUCED_MOTION = "REDUZIDAS";
+
     private SettingsDialog() { }
 
     static void show(Main game, Stage stage) {
@@ -70,10 +73,15 @@ final class SettingsDialog {
         SelectBox<VolumeOption> volume = volumeSelect(game, "settings-volume", GameSettings.getVolumePercent());
         SelectBox<VolumeOption> music = volumeSelect(game, "settings-music", GameSettings.getMusicVolumePercent());
 
+        SelectBox<String> animations = select(game, FULL_MOTION, REDUCED_MOTION);
+        animations.setName("settings-animations");
+        animations.setSelected(GameSettings.areAnimationsEnabled() ? FULL_MOTION : REDUCED_MOTION);
+
         addRow(game, content, "MODO DE EXIBIÇÃO", displayMode);
         addRow(game, content, "RESOLUÇÃO DA JANELA", resolution);
         addRow(game, content, "SINCRONIZAÇÃO VERTICAL", vsync);
         addRow(game, content, "LIMITE DE QUADROS", fps);
+        addRow(game, content, "ANIMAÇÕES", animations);
         addRow(game, content, "VOLUME GERAL", volume);
         addRow(game, content, "MÚSICA DO MENU", music);
 
@@ -92,6 +100,7 @@ final class SettingsDialog {
             selectResolution(resolution, 1280, 720);
             vsync.setSelected(ENABLED);
             selectFps(fps, 120);
+            animations.setSelected(FULL_MOTION);
             selectVolume(volume, 100);
             selectVolume(music, 50);
         }));
@@ -113,7 +122,10 @@ final class SettingsDialog {
                 volume.getSelected().value,
                 music.getSelected().value
             );
-            if (applied) dialog.hide();
+            if (applied) {
+                GameSettings.setAnimationsEnabled(FULL_MOTION.equals(animations.getSelected()));
+                dialog.hide();
+            }
             else {
                 Dialog error = new GameDialog("CONFIGURAÇÃO NÃO APLICADA", game.skin);
                 error.text("O modo de vídeo solicitado não está disponível.\nEscolha outra resolução ou use o modo janela.");
@@ -127,7 +139,7 @@ final class SettingsDialog {
         dialog.getButtonTable().add(apply).width(185f).height(48f).pad(10f, 8f, 12f, 8f);
         dialog.key(com.badlogic.gdx.Input.Keys.ESCAPE, false);
         dialog.show(stage);
-        dialog.setSize(760f, 660f);
+        dialog.setSize(760f, 718f);
         dialog.setPosition((stage.getWidth() - dialog.getWidth()) / 2f, (stage.getHeight() - dialog.getHeight()) / 2f);
     }
 

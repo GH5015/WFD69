@@ -10,7 +10,9 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameAudio;
 import io.github.some_example_name.utils.GameDialog;
+import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubNeedEvaluator;
@@ -66,21 +68,21 @@ public final class IncomingTradeOfferDialog {
         subtitle.setAlignment(Align.center);
         content.add(subtitle).colspan(2).growX().center().padTop(4f).padBottom(14f).row();
 
-        content.add(createAssetPanel(
+        content.add(revealed(0.25f, createAssetPanel(
             game,
             partner.getName() + " OFERECE",
             offer.getTargetPlayers(),
             offer.getTargetPicks(),
             ScreenUI.SUCCESS
-        )).width(390f).height(260f).growY().padRight(10f);
+        ))).width(390f).height(260f).growY().padRight(10f);
 
-        content.add(createAssetPanel(
+        content.add(revealed(0.55f, createAssetPanel(
             game,
             "SUA FRANQUIA ENVIA",
             offer.getUserPlayers(),
             offer.getUserPicks(),
             ScreenUI.WARNING
-        )).width(390f).height(260f).growY().row();
+        ))).width(390f).height(260f).growY().row();
 
         Label note = ScreenUI.createSubtitle(
             game.skin,
@@ -128,10 +130,12 @@ public final class IncomingTradeOfferDialog {
                 game.league.clearPendingIncomingTradeOffer(offer);
                 if (completed) game.requestAutosave();
                 dialog.hide();
-                Dialog result = new GameDialog(completed ? "TROCA CONCLUÍDA" : "TROCA NÃO CONCLUÍDA", game.skin);
-                result.text(completed
-                    ? "A proposta foi aceita. Elencos, picks e escalações foram atualizados."
-                    : "A proposta deixou de atender às regras da WFL.");
+                if (completed) {
+                    Moments.trade(stage, game, offer, onResolved);
+                    return;
+                }
+                Dialog result = new GameDialog("TROCA NÃO CONCLUÍDA", game.skin);
+                result.text("A proposta deixou de atender às regras da WFL.");
                 TextButton continueButton = ScreenUI.createPrimaryButton(game.skin, "CONTINUAR");
                 continueButton.addListener(new ClickListener() {
                     @Override public void clicked(InputEvent event, float x, float y) {
@@ -148,7 +152,13 @@ public final class IncomingTradeOfferDialog {
         dialog.getButtonTable().add(negotiate).width(190f).height(46f).pad(8f);
         dialog.getButtonTable().add(accept).width(230f).height(46f).pad(8f);
         dialog.show(stage);
+        Motion.play(game, GameAudio.Cue.NOTICE);
         return true;
+    }
+
+    private static Table revealed(float delay, Table panel) {
+        Motion.reveal(panel, delay);
+        return panel;
     }
 
     private static Table createAssetPanel(

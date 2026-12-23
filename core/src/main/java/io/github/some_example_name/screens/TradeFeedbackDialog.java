@@ -7,6 +7,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 
 import io.github.some_example_name.utils.GameDialog;
+import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.model.TradeDecision;
 import io.github.some_example_name.model.TradeOffer;
 import io.github.some_example_name.utils.IconTextButton;
@@ -33,6 +34,9 @@ public class TradeFeedbackDialog extends GameDialog {
     // =========================================================
     // FIELDS
     // =========================================================
+
+    /** A direção rival compara os valores antes de responder. */
+    private static final float VERDICT_AT = 1.05f;
 
     private final Skin skin;
 
@@ -208,8 +212,14 @@ public class TradeFeedbackDialog extends GameDialog {
                 statusColor
             );
 
+        Container<Table> verdict = new Container<>(status);
+        verdict.setTransform(true);
+        verdict.setOrigin(Align.center);
+        verdict.fill();
+        Motion.stamp(verdict, VERDICT_AT, null);
+
         panel
-            .add(status)
+            .add(verdict)
             .height(30f)
             .right();
 
@@ -260,6 +270,7 @@ public class TradeFeedbackDialog extends GameDialog {
         );
 
         quote.setFontScale(ScreenUI.TEXT_VALUE);
+        Motion.reveal(quote, VERDICT_AT + 0.10f);
 
         panel
             .add(quote)
@@ -355,7 +366,7 @@ public class TradeFeedbackDialog extends GameDialog {
                 )
             )
             .growX()
-            .height(42f);
+            .height(60f);
 
         return panel;
     }
@@ -413,6 +424,7 @@ public class TradeFeedbackDialog extends GameDialog {
             .width(95f)
             .right();
 
+        Motion.reveal(row, title.startsWith("SUA") ? 0.30f : 0.65f);
         return row;
     }
 
@@ -431,6 +443,7 @@ public class TradeFeedbackDialog extends GameDialog {
             10f,
             8f
         );
+        Motion.reveal(buttons, VERDICT_AT + 0.25f);
 
         // =====================================================
         // ACCEPTED

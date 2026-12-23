@@ -1,5 +1,8 @@
 package io.github.some_example_name.utils;
 
+import com.badlogic.gdx.graphics.g2d.Batch;
+import com.badlogic.gdx.math.Interpolation;
+import com.badlogic.gdx.scenes.scene2d.Action;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -17,6 +20,9 @@ public class GameDialog extends Dialog {
     private static final float TEXT_WIDTH = 620f;
     private static final float TITLE_HEIGHT = 64f;
     private static final float SCREEN_MARGIN = 24f;
+    private static final float OPENING = 0.26f;
+
+    private float age;
 
     public GameDialog(String title, Skin skin) {
         super(title == null ? "" : title, skin);
@@ -65,10 +71,39 @@ public class GameDialog extends Dialog {
         if (StyleFactory.isDialogBoard(getContentTable().getBackground())) {
             getContentTable().setBackground((Drawable) null);
         }
-        super.show(stage);
+        Action opening = openingAction();
+        if (opening == null) super.show(stage);
+        else super.show(stage, opening);
         keepInside(stage);
         return this;
     }
+
+    @Override
+    public void act(float delta) {
+        super.act(delta);
+        if (age < OPENING) age += delta;
+    }
+
+    /**
+     * Abre com um leve salto. A escala existe só durante o desenho: posição,
+     * tamanho e área de clique já são os definitivos.
+     */
+    @Override
+    public void draw(Batch batch, float parentAlpha) {
+        if (age >= OPENING || !Motion.isEnabled()) {
+            super.draw(batch, parentAlpha);
+            return;
+        }
+        setOrigin(Align.center);
+        setScale(Interpolation.swingOut.apply(0.92f, 1f, age / OPENING));
+        setTransform(true);
+        super.draw(batch, parentAlpha);
+        setTransform(false);
+        setScale(1f);
+    }
+
+    /** Entrada própria do diálogo; null usa o fade padrão. */
+    protected Action openingAction() { return null; }
 
     /** Garante que nenhum diálogo passe das bordas da tela. */
     private void keepInside(Stage stage) {

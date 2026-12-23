@@ -531,7 +531,7 @@ public class OffSeasonScreen implements Screen {
                         if ("OFFSEASON".equals(game.league.getCurrentStage())) {
                             refreshUI();
                             if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
-                                game.freeAgencyService.consumeUserDecisions();
+                                game.collectFreeAgencyDecisions();
                                 if (game.league.getUnreadInboxCount() > 0)
                                     game.setScreen(new InboxScreen(game, club));
                             }
@@ -672,7 +672,7 @@ public class OffSeasonScreen implements Screen {
         if ("OFFSEASON".equals(game.league.getCurrentStage())) {
             refreshUI();
             if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
-                game.freeAgencyService.consumeUserDecisions();
+                game.collectFreeAgencyDecisions();
                 if (game.league.getUnreadInboxCount() > 0)
                     game.setScreen(new InboxScreen(game, club));
             }

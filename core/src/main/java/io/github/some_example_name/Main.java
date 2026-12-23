@@ -202,6 +202,7 @@ public class Main extends Game {
 
     public void restorePendingSquadAlerts(List<MatchEvent> alerts) {
         pendingSquadAlerts.clear();
+        pendingSignings.clear();
         if (alerts != null) pendingSquadAlerts.addAll(alerts);
     }
 
@@ -221,6 +222,21 @@ public class Main extends Game {
         setScreen(new MenuScreen(this));
     }
 
+    /** Contratações aceitas pelo jogador e ainda não anunciadas na tela. */
+    private final List<FreeAgencyService.Offer> pendingSignings = new ArrayList<>();
+
+    /** Consome as respostas da Free Agency e guarda as aceitas para o anúncio. */
+    public void collectFreeAgencyDecisions() {
+        if (freeAgencyService == null) return;
+        for (FreeAgencyService.Offer offer : freeAgencyService.consumeUserDecisions()) {
+            if (offer.getStatus() == FreeAgencyService.OfferStatus.ACCEPTED) pendingSignings.add(offer);
+        }
+    }
+
+    public FreeAgencyService.Offer pollPendingSigning() {
+        return pendingSignings.isEmpty() ? null : pendingSignings.remove(0);
+    }
+
     /** Chamado somente ao iniciar o aplicativo ou confirmar uma nova carreira. */
     public void initializeNewCareer() {
         careerStarted = false;
@@ -228,6 +244,7 @@ public class Main extends Game {
         playerClub = null;
         managerCareer = new ManagerCareer();
         pendingSquadAlerts.clear();
+        pendingSignings.clear();
         draftClass = null;
         draftClassYear = 0;
         io.github.some_example_name.utils.ScrollPositionMemory.clear();
@@ -758,6 +775,7 @@ public class Main extends Game {
 
         // Trocar o tema antes: a tela nova pode pedir seus próprios sons no show().
         audio.setMenuMusic(screen instanceof MenuScreen || screen instanceof ClubSelectionScreen);
+        io.github.some_example_name.utils.Motion.screenOpened();
         super.setScreen(screen);
         screenTransitionAlpha = screen != null ? 0.72f : 0f;
 
@@ -772,6 +790,7 @@ public class Main extends Game {
     @Override
     public void render() {
         super.render();
+        io.github.some_example_name.utils.Motion.tick(Gdx.graphics.getDeltaTime());
         renderTransition();
         flushAutosave();
         sessionOverlay.render();

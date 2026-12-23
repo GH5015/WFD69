@@ -382,6 +382,8 @@ public final class NavigationDrawer
             inboxCounter.setColor(StyleFactory.SOFT_YELLOW);
             inboxCounter.setAlignment(com.badlogic.gdx.utils.Align.center);
             inboxCounter.setTouchable(Touchable.disabled);
+            if (game.league != null && game.league.getUnreadInboxCount() > 0)
+                io.github.some_example_name.utils.Motion.pulse(inboxCounter);
             item.add(inboxCounter).width(28f).padRight(5f);
             updateInboxCounter(game);
         } else if ("SCOUTING".equals(label) && game.draftScoutManager != null

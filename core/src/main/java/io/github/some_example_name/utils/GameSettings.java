@@ -25,6 +25,7 @@ public final class GameSettings {
     private static final String FPS_LIMIT = "fps-limit";
     private static final String MASTER_VOLUME = "master-volume";
     private static final String MUSIC_VOLUME = "music-volume";
+    private static final String ANIMATIONS = "animations";
 
     private GameSettings() { }
 
@@ -87,6 +88,18 @@ public final class GameSettings {
             Gdx.app.error("WFL-SETTINGS", "Não foi possível aplicar as configurações de vídeo.", error);
             return false;
         }
+    }
+
+    /** Desligado, o jogo mostra tudo já no estado final, sem movimento. */
+    public static boolean areAnimationsEnabled() {
+        return preferences().getBoolean(ANIMATIONS, true);
+    }
+
+    public static void setAnimationsEnabled(boolean enabled) {
+        Preferences preferences = preferences();
+        preferences.putBoolean(ANIMATIONS, enabled);
+        preferences.flush();
+        Motion.setEnabled(enabled);
     }
 
     public static boolean isFullscreen() {

@@ -193,6 +193,70 @@ def menu_music():
     return track
 
 
+def stamp():
+    """Carimbo na mesa: estalo da borracha, corpo grave da madeira e a mola voltando."""
+    t = seconds(.55)
+    body = np.sin(2 * np.pi * (62 * t + 55 * .03 * (1 - np.exp(-t / .03)))) * np.exp(-t / .075)
+    slap = noise(len(t), 500, 3200) * np.exp(-t / .014)
+    late = np.maximum(t - .11, 0)
+    spring = .10 * noise(len(t), 1400, 4200) * (t > .11) * np.exp(-late / .02)
+    return 1.5 * body + .55 * slap + spring
+
+
+def paper():
+    """Jornal girando até a mesa: rajadas de ar cada vez mais próximas e a batida da folha."""
+    t = seconds(1.15)
+    land = .72
+    turns = .5 + .5 * np.sin(2 * np.pi * (2.2 * t + 1.9 * t ** 2) - np.pi / 2)
+    flight = noise(len(t), 450, 2600) * turns * np.clip(t / land, 0, 1) ** 1.6 * (t < land)
+    after = np.maximum(t - land, 0)
+    slap = (t >= land) * (noise(len(t), 220, 3000) * np.exp(-after / .035) * 1.5
+                          + .25 * noise(len(t), 1800, 6000) * np.exp(-after / .12))
+    return .55 * flight + slap
+
+
+def brass(note, length, gain):
+    """Metal simples: os harmônicos agudos entram depois do ataque."""
+    t = seconds(length + .35)
+    base = hertz(note) * (1 + .004 * np.sin(2 * np.pi * 5.2 * t) * np.clip((t - .18) / .2, 0, 1))
+    phase = 2 * np.pi * np.cumsum(base) / RATE
+    bright = np.clip(t / .07, 0, 1)
+    tone = sum(np.sin(k * phase) / k ** (1.9 - .55 * bright) for k in range(1, 9))
+    return gain * tone * np.clip(t / .025, 0, 1) * np.exp(-np.maximum(t - length, 0) / .09)
+
+
+def tune(notes, duration, player):
+    out = np.zeros(int(duration * RATE))
+    for start, note, length, gain in notes:
+        sound = player(note, length, gain)
+        begin = int(start * RATE)
+        sound = sound[:len(out) - begin]
+        out[begin:begin + len(sound)] += sound
+    wet = out.copy()
+    for delay, gain in ((.071, .20), (.127, .14), (.211, .09)):
+        shift = int(delay * RATE)
+        wet[shift:] += gain * out[:-shift]
+    return wet * np.clip((duration - seconds(duration)) / .25, 0, 1)
+
+
+def fanfare():
+    """Anúncio curto de conquista, em fá, como a música do menu."""
+    notes = [(0, "C4", .10, .7), (.13, "F4", .10, .75), (.26, "A4", .10, .8)]
+    notes += [(.40, n, .95, .55) for n in ("F3", "C4", "F4", "A4", "C5")]
+    return tune(notes, 2.0, brass)
+
+
+def bell(note, length, gain):
+    t = seconds(length + 1)
+    f = hertz(note)
+    return gain * (np.sin(2 * np.pi * f * t) + .3 * np.sin(4 * np.pi * f * t) * np.exp(-t / .08)) \
+        * np.clip(t / .004, 0, 1) * np.exp(-t / .22)
+
+
+def notice():
+    return tune([(0, "C5", .2, .8), (.12, "F5", .3, 1)], 1.0, bell)
+
+
 def save(name, signal, peak, quality=4):
     signal = signal - signal.mean()
     # Achata só os picos, para o volume percebido não depender de um estalo.
@@ -215,4 +279,8 @@ if __name__ == "__main__":
     save("apito-final.ogg", whistle((.35, .16), (.35, .16), (1.3, 0)), .55)
     save("apito-falta.ogg", whistle((.28, 0)), .50)
     save("menu.ogg", menu_music(), .60)
+    save("carimbo.ogg", stamp(), .80)
+    save("jornal.ogg", paper(), .65)
+    save("conquista.ogg", fanfare(), .70)
+    save("aviso.ogg", notice(), .45)
     print("Sons gravados em", OUT)

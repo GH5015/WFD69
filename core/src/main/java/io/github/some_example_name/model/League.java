@@ -850,6 +850,11 @@ public class League implements java.io.Serializable {
     public void setCurrentStage(String stage) { this.currentStage = stage; }
 
     public List<StandingsRow> getFullStandings(String conferenceName) {
+        return getStandingsBefore(conferenceName, null);
+    }
+
+    /** Classificação só com os jogos anteriores ao dia informado; null usa todos. */
+    List<StandingsRow> getStandingsBefore(String conferenceName, Date day) {
         Map<Club, StandingsRow> map = new HashMap<>();
         for (Club club : clubs) {
             if (club.getStartYear() <= currentSeason
@@ -858,6 +863,7 @@ public class League implements java.io.Serializable {
             }
         }
         for (Match match : schedule) {
+            if (day != null && (match.getDate() == null || calendarDayKey(match.getDate()) >= calendarDayKey(day))) continue;
             if (match.isPlayed() && "REGULAR".equals(match.getStage())) {
                 if (map.containsKey(match.getHomeTeam())) map.get(match.getHomeTeam()).addResult(match.getHomeGoals(), match.getAwayGoals());
                 if (map.containsKey(match.getAwayTeam())) map.get(match.getAwayTeam()).addResult(match.getAwayGoals(), match.getHomeGoals());

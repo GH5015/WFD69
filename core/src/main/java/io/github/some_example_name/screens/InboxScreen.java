@@ -44,6 +44,7 @@ public final class InboxScreen implements Screen {
     @Override public void show() {
         Gdx.input.setInputProcessor(stage);
         refresh();
+        Moments.showPendingSignings(stage, game, club);
     }
 
     private void refresh() {

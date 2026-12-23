@@ -210,9 +210,9 @@ public class TradeScreen implements Screen {
             return;
         }
         game.requestAutosave();
+        TradeOffer completed = currentOffer;
         restartOffer();
-        showMessage("TROCA CONCLUÍDA",
-            "A transação foi concluída.\nElencos, contratos, picks e escalações foram atualizados.");
+        Moments.trade(stage, game, completed, null);
     }
 
     private void showMessage(String title, String text) {

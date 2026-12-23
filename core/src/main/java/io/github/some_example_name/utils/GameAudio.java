@@ -25,7 +25,11 @@ public final class GameAudio implements MatchSoundscape.Output {
         FOUL("apito-falta.ogg", .36f),
         GOAL("gol.ogg", 1f),
         CHANCE("lance.ogg", .75f),
-        GROAN("lamento.ogg", .70f);
+        GROAN("lamento.ogg", .70f),
+        STAMP("carimbo.ogg", .75f),
+        PAPER("jornal.ogg", .60f),
+        ACHIEVEMENT("conquista.ogg", .60f),
+        NOTICE("aviso.ogg", .55f);
 
         private final String file;
         private final float gain;

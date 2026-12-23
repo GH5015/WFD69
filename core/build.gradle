@@ -64,6 +64,12 @@ tasks.register('matchMoraleRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.MatchMoraleRegressionTest'
 }
 
+tasks.register('roundStoryRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.RoundStoryRegressionTest'
+}
+
 tasks.register('automaticInjurySubstitutionRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

@@ -199,6 +199,15 @@ tasks.register('newsLayoutRegression', JavaExec) {
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+tasks.register('momentMotionRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.MomentMotionRegression'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/moment-motion').absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
 tasks.register('logoLayoutRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
@@ -335,7 +344,7 @@ tasks.named('test') { failOnNoDiscoveredTests = false }
 
 tasks.register('desktopCheck') {
   group = 'verification'
-  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression', 'exitConfirmationRegression', 'keyboardShortcutRegression'
+  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression', 'exitConfirmationRegression', 'keyboardShortcutRegression', 'momentMotionRegression'
 }
 
 // Helps if debugging on Linux with an Nvidia GPU.

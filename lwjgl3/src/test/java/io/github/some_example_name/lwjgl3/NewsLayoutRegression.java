@@ -72,7 +72,8 @@ public final class NewsLayoutRegression extends ApplicationAdapter {
         ScreenUtils.clear(.025f, .04f, .03f, 1);
         stage.act(1f / 30f);
         stage.draw();
-        if (++frames == 10) {
+        if (++frames == 10) for (int step = 0; step < 30; step++) stage.act(.1f); // o jornal pousa antes da leitura
+        if (frames == 11) {
             verify(stage.getRoot());
             capture("top");
             ScrollPane scroll = stage.getRoot().findActor("news-scroll");

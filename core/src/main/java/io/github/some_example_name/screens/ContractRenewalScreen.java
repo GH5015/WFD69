@@ -454,8 +454,8 @@ public class ContractRenewalScreen implements Screen {
             accept.addListener(new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
-                    renewPlayer(player, decision.counterAnnualSalary, decision.counterYears);
                     dialog.hide();
+                    renewPlayer(player, decision.counterAnnualSalary, decision.counterYears);
                 }
             });
             TextButton negotiate = ScreenUI.createInteractiveButton("NEGOCIAR", game.skin);
@@ -482,8 +482,8 @@ public class ContractRenewalScreen implements Screen {
             confirm.addListener(new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
-                    renewPlayer(player, offeredAnnualSalary, offeredYears);
                     dialog.hide();
+                    renewPlayer(player, offeredAnnualSalary, offeredYears);
                 }
             });
             content.add(confirm).width(280f).height(42f).row();
@@ -519,6 +519,7 @@ public class ContractRenewalScreen implements Screen {
         player.recordSuccessfulRenewal();
         game.requestAutosave();
         refreshUI();
+        Moments.renewal(stage, game, club, player, annualSalary, years);
     }
 
     private Dialog createDialog() {
