@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Formation;
@@ -16,7 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-public class LineupDialog extends Dialog {
+public class LineupDialog extends GameDialog {
 
     private final Main game;
     private final Club club;
@@ -60,13 +61,7 @@ public class LineupDialog extends Dialog {
         root.clear();
 
         root.background(
-            StyleFactory.createMetallicBoard(
-                1050,
-                720,
-                Color.valueOf(
-                    "151A17"
-                )
-            )
+            StyleFactory.createDialogBoard()
         );
 
         root.pad(
@@ -126,9 +121,7 @@ public class LineupDialog extends Dialog {
 
         continueButton
             .getLabel()
-            .setFontScale(
-                0.60f
-            );
+            .setFontScale(ScreenUI.TEXT_VALUE);
 
         button(
             continueButton,
@@ -155,9 +148,7 @@ public class LineupDialog extends Dialog {
                 "font-title"
             );
 
-        title.setFontScale(
-            0.74f
-        );
+        title.setFontScale(ScreenUI.TEXT_HEADING);
 
         title.setColor(
             StyleFactory.GOLD
@@ -252,9 +243,7 @@ public class LineupDialog extends Dialog {
 
         pitch.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf(
-                    "173C20"
-                ),
+                StyleFactory.SURFACE_ACTIVE,
                 StyleFactory.DARK_GOLD
             )
         );
@@ -420,9 +409,7 @@ public class LineupDialog extends Dialog {
         card.background(
             StyleFactory.createRoundedPanel(
                 unavailable
-                    ? Color.valueOf(
-                    "281919"
-                )
+                    ? StyleFactory.DANGER_SURFACE
                     : ScreenUI.PANEL,
                 StyleFactory.DARK_GOLD
             )
@@ -447,9 +434,7 @@ public class LineupDialog extends Dialog {
                 StyleFactory.GOLD
             );
 
-            pos.setFontScale(
-                0.57f
-            );
+            pos.setFontScale(ScreenUI.TEXT_BODY);
 
             card
                 .add(pos)
@@ -462,9 +447,7 @@ public class LineupDialog extends Dialog {
                     game.skin
                 );
 
-            empty.setFontScale(
-                0.45f
-            );
+            empty.setFontScale(ScreenUI.TEXT_CAPTION);
 
             empty.setColor(
                 Color.GRAY
@@ -487,9 +470,7 @@ public class LineupDialog extends Dialog {
                 "font-bold"
             );
 
-        name.setFontScale(
-            0.49f
-        );
+        name.setFontScale(ScreenUI.TEXT_CAPTION);
 
         name.setColor(
             unavailable
@@ -539,9 +520,7 @@ public class LineupDialog extends Dialog {
                 "font-bold"
             );
 
-        ovr.setFontScale(
-            0.55f
-        );
+        ovr.setFontScale(ScreenUI.TEXT_BODY);
 
         ovr.setColor(
             effective <

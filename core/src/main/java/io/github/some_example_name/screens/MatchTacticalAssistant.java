@@ -144,9 +144,9 @@ final class MatchTacticalAssistant {
         host.clear();
 
         Label role = ScreenUI.createBoldValue(skin, "AUXILIAR TÁTICO • " + minute + "'", accent, Align.left);
-        role.setFontScale(.44f);
+        role.setFontScale(ScreenUI.TEXT_CAPTION);
         Label status = ScreenUI.createBoldValue(skin, title, accent, Align.right);
-        status.setFontScale(.36f);
+        status.setFontScale(ScreenUI.TEXT_CAPTION);
         status.setWrap(true);
         Table header = new Table();
         header.add(role).growX().left();
@@ -154,7 +154,7 @@ final class MatchTacticalAssistant {
 
         Label copy = ScreenUI.createSubtitle(skin, message);
         copy.setWrap(true);
-        copy.setFontScale(.50f);
+        copy.setFontScale(ScreenUI.TEXT_CAPTION);
         copy.setColor(StyleFactory.CREME_AGED);
 
         Table card = ScreenUI.createSubtlePanel();

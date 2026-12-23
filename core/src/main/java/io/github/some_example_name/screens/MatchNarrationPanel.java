@@ -32,7 +32,7 @@ final class MatchNarrationPanel {
 
         events.top().left();
         Label kickoff = ScreenUI.createValueLabel(skin, "0'   A bola está rolando.", ScreenUI.MUTED_TEXT, Align.left);
-        kickoff.setFontScale(0.50f);
+        kickoff.setFontScale(ScreenUI.TEXT_CAPTION);
         events.add(kickoff).growX().left().padBottom(5f).row();
 
         scroll = new ScrollPane(events, skin);
@@ -51,19 +51,19 @@ final class MatchNarrationPanel {
         Color color = eventColor(event.getNarrativeCategory());
 
         Label text = new Label(MatchNarrator.generateCommentary(event, match), skin);
-        text.setFontScale(0.48f);
+        text.setFontScale(ScreenUI.TEXT_CAPTION);
         text.setWrap(true);
         text.setColor(dangerous ? StyleFactory.CREME_AGED : Color.WHITE);
 
         Table block = dangerous
-            ? highlightedBlock(new Color(.11f, .052f, .018f, .98f), Color.valueOf("F5A623"))
+            ? highlightedBlock(new Color(.11f, .052f, .018f, .98f), StyleFactory.WARNING)
             : ScreenUI.createSubtlePanel();
         block.pad(6f, 8f, 6f, 8f);
         block.add(badge(event.minute + "'", .53f, color, color, 5f)).width(40f).height(29f).top().left().padRight(7f);
 
         if (dangerous) {
-            Label live = ScreenUI.createBoldValue(skin, "⚠  LANCE EM ALTA TENSÃO", Color.valueOf("FFB436"), Align.left);
-            live.setFontScale(.39f);
+            Label live = ScreenUI.createBoldValue(skin, "⚠  LANCE EM ALTA TENSÃO", StyleFactory.WARNING, Align.left);
+            live.setFontScale(ScreenUI.TEXT_CAPTION);
             Table narration = new Table();
             narration.add(live).growX().left().padBottom(2f).row();
             narration.add(text).growX().left();
@@ -94,9 +94,9 @@ final class MatchNarrationPanel {
                 ? "⚠  " + MatchDangerText.headline(phase, step.getDescription()) + "  •  " + phaseTitle
                 : category.getIcon() + "  " + category.getLabel() + " / " + phaseTitle,
             decisive ? phaseColor : StyleFactory.SOFT_YELLOW, Align.left);
-        context.setFontScale(decisive ? .40f : .37f);
+        context.setFontScale(ScreenUI.TEXT_CAPTION);
         Label text = new Label(step.getDescription(), skin);
-        text.setFontScale(decisive ? .49f : .46f);
+        text.setFontScale(ScreenUI.TEXT_CAPTION);
         text.setWrap(true);
         text.setColor(decisive ? StyleFactory.CREME_AGED : Color.WHITE);
 
@@ -119,7 +119,7 @@ final class MatchNarrationPanel {
         label.setFontScale(scale);
         label.setColor(textColor);
         Table badge = new Table();
-        badge.background(StyleFactory.createRoundedPanel(Color.valueOf("18231C"), border));
+        badge.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, border));
         badge.add(label).pad(4f, sidePad, 4f, sidePad);
         return badge;
     }
@@ -150,8 +150,8 @@ final class MatchNarrationPanel {
             case PRESSAO: return ScreenUI.SUCCESS;
             case TRANSICAO:
             case SUBSTITUICAO: return Color.CYAN;
-            case DUELO: return Color.valueOf("F0A448");
-            case DEFESA: return Color.valueOf("75B9FF");
+            case DUELO: return StyleFactory.WARNING;
+            case DEFESA: return StyleFactory.INFO;
             case ERRO: return ScreenUI.WARNING;
             default: return Color.WHITE;
         }

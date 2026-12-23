@@ -55,6 +55,12 @@ Ao adicionar estado de longa duração, inicialize-o uma vez em `Main.create()` 
 - As telas vivem em `screens/` e normalmente recebem `Main game` e o `Club` selecionado.
 - Use `ResponsiveViewport`, `ScreenUI`, `StyleFactory` e componentes de `utils/` para manter proporções e identidade visual.
 - Preserve o padrão visual verde escuro, dourado e creme e reutilize estilos/ícones existentes antes de criar novos.
+- Cores vêm dos tokens de `StyleFactory` e tamanhos de letra da escala `ScreenUI.TEXT_*` (de `TEXT_CAPTION` a `TEXT_TITLE`); não escreva hexadecimais nem escalas soltas nas telas.
+- Toda tela usa `game.background`, `ScreenUI.createPage` e `ScreenUI.createHeader` na altura `HEADER_HEIGHT`. Há uma ação principal dourada (`createPrimaryButton`); as demais usam `createSecondaryButton`.
+- Abas e filtros marcam a seleção com `ScreenUI.setSelected`/`setChecked`, sem recolorir o rótulo. O clique não alterna mais `checked`, e o evento de mudança dos botões não pode ser cancelado, pois `Dialog` depende dele para responder.
+- Diálogos estendem `GameDialog`. Tabelas em lista chamam `ScreenUI.alignColumns` depois de montadas para alinhar cabeçalho e linhas.
+- Símbolos fora da Roboto são desenhados por `SymbolGlyphs`; adicione o caractere lá e nos caracteres de fonte do `Main` antes de usá-lo.
+- `LayoutAudit` (usado por `ReleaseUiSmoke`) lista textos fora do painel, sobrepostos ou pequenos demais; confira o relatório após mudar uma tela.
 - Use `Stage`, `Table` e listeners Scene2D de forma consistente; descarte recursos de tela (`Stage`, texturas próprias etc.) quando aplicável.
 - Ao criar uma nova tela de carreira, inclua integração coerente com `NavigationDrawer` e `CareerOverlay` quando fizer sentido.
 - `MatchScreen` conduz relógio, pausas e momentos da partida; cada parte visível é uma classe `Match*` (placar, estatísticas, narração, barra de controles, auxiliar, banner de gol, diálogos). `TradeScreen` guarda a proposta e o fluxo; as partes são `Trade*` e a troca é executada por `TradeExecutionService`. Acrescente novas partes como classes, não dentro das telas.

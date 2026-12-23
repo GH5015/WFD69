@@ -30,7 +30,7 @@ public final class BenchSelectionLayoutRegression extends ApplicationAdapter {
     @Override public void create() {
         try {
             game = new Main(); Method setup = Main.class.getDeclaredMethod("setupSkin"); setup.setAccessible(true); setup.invoke(game);
-            game.background = StyleFactory.createCheckerboard(); game.database = new GameDatabase();
+            game.background = StyleFactory.createBackdrop(); game.database = new GameDatabase();
             game.league = new League("WFL", 1969); game.database.getClubs().forEach(game.league::addClub);
             club = game.league.getClubs().get(0); game.playerClub = club;
             open();

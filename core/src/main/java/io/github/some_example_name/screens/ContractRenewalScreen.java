@@ -23,6 +23,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.ResponsiveViewport;
 
 import io.github.some_example_name.Main;
@@ -44,7 +45,6 @@ public class ContractRenewalScreen implements Screen {
     private final Main game;
     private final Club club;
     private final Stage stage;
-    private final Texture backgroundTexture;
 
     private Texture sliderBackgroundTexture;
     private Texture sliderKnobTexture;
@@ -56,9 +56,6 @@ public class ContractRenewalScreen implements Screen {
         this.game = game;
         this.club = club;
         this.stage = new Stage(new ResponsiveViewport());
-        this.backgroundTexture = new Texture(
-            Gdx.files.internal("prancheta.png")
-        );
     }
 
     @Override
@@ -77,7 +74,7 @@ public class ContractRenewalScreen implements Screen {
         stage.addActor(root);
 
         Image background = new Image(
-            new TextureRegionDrawable(backgroundTexture)
+            game.background
         );
         background.setFillParent(true);
         root.add(background);
@@ -186,6 +183,7 @@ public class ContractRenewalScreen implements Screen {
                 .growX().height(54f).padBottom(3f).row();
         }
 
+        ScreenUI.alignColumns(list, 0);
         ScrollPane scroll = new ScrollPane(list, game.skin);
         scroll.setFadeScrollBars(false);
         panel.add(scroll).grow();
@@ -203,7 +201,7 @@ public class ContractRenewalScreen implements Screen {
         header.add(ScreenUI.createTableHeaderLabel(game.skin, "CONTRATO", Align.center)).width(105f);
         header.add(ScreenUI.createTableHeaderLabel(game.skin, "INTERESSE", Align.center)).width(115f);
         header.add(ScreenUI.createTableHeaderLabel(game.skin, "SITUAÇÃO", Align.center)).width(150f);
-        header.add().expandX();
+        header.add();
         return header;
     }
 
@@ -242,13 +240,13 @@ public class ContractRenewalScreen implements Screen {
         row.add(ScreenUI.createBoldValue(game.skin, formatMoney(player.getAnnualSalary()), Color.WHITE, Align.center)).width(140f);
         row.add(ScreenUI.createBoldValue(game.skin, formatRemainingYears(remainingYears), getRemainingColor(remainingYears), Align.center)).width(105f);
         row.add(ScreenUI.createBoldValue(game.skin, formatStars(demand.interestStars), getInterestColor(demand.interestStars), Align.center)).width(115f);
-        row.add(createSituationBadge(player, currentYear, canNegotiate)).width(150f).height(26f);
+        row.add(createSituationBadge(player, currentYear, canNegotiate)).width(185f).padRight(8f).height(26f);
 
         TextButton negotiate = ScreenUI.createInteractiveButton(
             canNegotiate ? "NEGOCIAR" : "INDISPONÍVEL",
             game.skin
         );
-        negotiate.getLabel().setFontScale(0.48f);
+        negotiate.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         negotiate.setDisabled(!canNegotiate);
         negotiate.addListener(new ClickListener() {
             @Override
@@ -280,7 +278,7 @@ public class ContractRenewalScreen implements Screen {
             return ScreenUI.createBadge(game.skin, "FREE AGENT", ScreenUI.DANGER);
         }
         if (!player.canNegotiateContract(currentYear)) {
-            return ScreenUI.createBadge(game.skin, "RECÉM-RENOVADO", Color.valueOf("3A4140"));
+            return ScreenUI.createBadge(game.skin, "RECÉM-RENOVADO", StyleFactory.TRACK);
         }
         if (remaining == 1) {
             return ScreenUI.createBadge(game.skin, "PRIORIDADE", ScreenUI.WARNING);
@@ -288,7 +286,7 @@ public class ContractRenewalScreen implements Screen {
         if (canNegotiate) {
             return ScreenUI.createBadge(game.skin, "DISPONÍVEL", ScreenUI.SUCCESS);
         }
-        return ScreenUI.createBadge(game.skin, "CONTRATO SEGURO", Color.valueOf("3A4140"));
+        return ScreenUI.createBadge(game.skin, "CONTRATO SEGURO", StyleFactory.TRACK);
     }
 
     private boolean canNegotiate(Player player, int currentYear) {
@@ -317,14 +315,14 @@ public class ContractRenewalScreen implements Screen {
         for (int year = 1; year <= 5; year++) {
             final int selectedYear = year;
             TextButton button = ScreenUI.createInteractiveButton("+" + year + " ANO" + (year > 1 ? "S" : ""), game.skin);
-            button.getLabel().setFontScale(0.50f);
-            button.setColor(year == years[0] ? StyleFactory.GOLD : Color.WHITE);
+            button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
+            ScreenUI.setSelected(button, year == years[0]);
             button.addListener(new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
                     years[0] = selectedYear;
                     for (int index = 0; index < yearButtons.length; index++) {
-                        yearButtons[index].setColor(index + 1 == years[0] ? StyleFactory.GOLD : Color.WHITE);
+                        ScreenUI.setSelected(yearButtons[index], index + 1 == years[0]);
                     }
                     if (proposalUpdater[0] != null) {
                         proposalUpdater[0].run();
@@ -342,12 +340,12 @@ public class ContractRenewalScreen implements Screen {
         salarySlider.setValue(Math.max(sliderMin / 1_000f, Math.min(sliderMax / 1_000f, defaultAnnualSalary / 1_000f)));
 
         Label offeredSalary = ScreenUI.createBoldValue(game.skin, "", StyleFactory.PLAYOFF_GOLD, Align.center);
-        offeredSalary.setFontScale(0.76f);
+        offeredSalary.setFontScale(ScreenUI.TEXT_SUBTITLE);
         Label capImpact = ScreenUI.createSubtitle(game.skin, "");
         capImpact.setAlignment(Align.center);
         Label chance = ScreenUI.createBoldValue(game.skin, "", ScreenUI.SUCCESS, Align.center);
         Label chanceBar = ScreenUI.createBoldValue(game.skin, "", ScreenUI.SUCCESS, Align.center);
-        chanceBar.setFontScale(0.46f);
+        chanceBar.setFontScale(ScreenUI.TEXT_CAPTION);
         Label chanceDescription = ScreenUI.createSubtitle(game.skin, "");
         chanceDescription.setAlignment(Align.center);
 
@@ -388,7 +386,7 @@ public class ContractRenewalScreen implements Screen {
         updateProposal.run();
 
         TextButton send = ScreenUI.createPrimaryButton(game.skin, "ENVIAR PROPOSTA");
-        send.getLabel().setFontScale(0.57f);
+        send.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         send.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -513,7 +511,7 @@ public class ContractRenewalScreen implements Screen {
         long projected = club.getFinance().getAnnualPayroll() - player.getAnnualSalary() + annualSalary;
         if (player.getCurrentClub() != club || annualSalary <= 0 || years < 1 || years > 5
             || !club.getFinance().isWithinHardCap(projected)) {
-            Dialog blocked = new Dialog("RENOVAÇÃO BLOQUEADA", game.skin);
+            Dialog blocked = new GameDialog("RENOVAÇÃO BLOQUEADA", game.skin);
             blocked.text("O vínculo ou o espaço no Hard Cap mudou. Revise a proposta.").button("OK").show(stage);
             return;
         }
@@ -524,11 +522,11 @@ public class ContractRenewalScreen implements Screen {
     }
 
     private Dialog createDialog() {
-        Dialog dialog = new Dialog("", game.skin);
+        Dialog dialog = new GameDialog("", game.skin);
         dialog.setModal(true);
         dialog.setMovable(false);
         dialog.setResizable(false);
-        dialog.getContentTable().background(StyleFactory.createMetallicBoard(920, 720, Color.valueOf("091813")));
+        dialog.getContentTable().background(StyleFactory.createDialogBoard());
         dialog.getContentTable().pad(20f, 26f, 16f, 26f);
         return dialog;
     }
@@ -536,7 +534,7 @@ public class ContractRenewalScreen implements Screen {
     private void ensureSliderTextures() {
         if (sliderBackgroundTexture == null) {
             Pixmap background = new Pixmap(120, 6, Pixmap.Format.RGBA8888);
-            background.setColor(Color.valueOf("4B504C"));
+            background.setColor(StyleFactory.BORDER_SOFT);
             background.fill();
             sliderBackgroundTexture = new Texture(background);
             background.dispose();
@@ -626,7 +624,6 @@ public class ContractRenewalScreen implements Screen {
     @Override
     public void dispose() {
         stage.dispose();
-        backgroundTexture.dispose();
         if (sliderBackgroundTexture != null) sliderBackgroundTexture.dispose();
         if (sliderKnobTexture != null) sliderKnobTexture.dispose();
     }

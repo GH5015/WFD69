@@ -22,17 +22,19 @@ public final class IconTextButton {
         Texture texture = ICONS.get(iconPath);
         if (texture == null) {
             try {
-                texture = new Texture(Gdx.files.internal(iconPath));
+                texture = ScreenUI.loadTintableIcon(iconPath);
             } catch (Exception e) {
                 texture = new Texture(Gdx.files.internal("libgdx.png"));
             }
             ICONS.put(iconPath, texture);
         }
-        style.imageUp = new TextureRegionDrawable(texture);
-        style.imageOver = style.imageUp;
+        TextureRegionDrawable icon = new TextureRegionDrawable(texture);
+        style.imageUp = icon.tint(StyleFactory.SOFT_YELLOW);
+        style.imageOver = icon.tint(StyleFactory.TEXT_PRIMARY);
         style.imageDown = style.imageUp;
+        style.imageDisabled = icon.tint(StyleFactory.TEXT_DISABLED);
         ImageTextButton button = new AdaptiveImageTextButton(text, style);
-        button.getLabel().setFontScale(0.52f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.padLeft(14f);
         button.padRight(18f);
         return button;

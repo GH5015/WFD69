@@ -32,7 +32,7 @@ public final class ExpansionSelectionLayoutRegression extends ApplicationAdapter
         try {
             game = new Main();
             Method setup = Main.class.getDeclaredMethod("setupSkin"); setup.setAccessible(true); setup.invoke(game);
-            game.background = StyleFactory.createCheckerboard();
+            game.background = StyleFactory.createBackdrop();
             game.database = new GameDatabase(); game.league = new League("WFL", 1969);
             game.database.getClubs().forEach(game.league::addClub);
             game.playerClub = game.league.getClubs().get(0);

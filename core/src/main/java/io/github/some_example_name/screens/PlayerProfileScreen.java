@@ -2,7 +2,6 @@ package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
@@ -16,6 +15,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.LeagueHistory;
@@ -79,9 +79,7 @@ public final class PlayerProfileScreen implements Screen {
         for (String tab : TABS) {
             TextButton button = ScreenUI.createInteractiveButton(tab, game.skin, "toggle");
             button.setChecked(tab.equals(activeTab));
-            button.getLabel().setFontScale(.56f);
-            button.getLabel().setColor(tab.equals(activeTab)
-                ? StyleFactory.SOFT_YELLOW : StyleFactory.CREME_AGED);
+            button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
             button.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) {
                     activeTab = tab;
@@ -307,7 +305,7 @@ public final class PlayerProfileScreen implements Screen {
     }
 
     private void showNumberEditor() {
-        Dialog dialog = new Dialog("NÚMERO DA CAMISA", game.skin);
+        Dialog dialog = new GameDialog("NÚMERO DA CAMISA", game.skin);
         dialog.setModal(true);
         TextField number = new TextField(String.valueOf(player.getSquadNumber()), game.skin);
         number.setTextFieldFilter(new TextField.TextFieldFilter.DigitsOnlyFilter());
@@ -373,7 +371,7 @@ public final class PlayerProfileScreen implements Screen {
         row.add(ScreenUI.createSubtitle(game.skin, name)).width(245f).left().padLeft(12f);
         Label detail = ScreenUI.createBoldValue(game.skin, value, StyleFactory.CREME_AGED, Align.left);
         detail.setWrap(true);
-        detail.setFontScale(.55f);
+        detail.setFontScale(ScreenUI.TEXT_BODY);
         row.add(detail).growX().left().padRight(10f);
         content.add(row).growX().height(55f).padBottom(5f).row();
     }

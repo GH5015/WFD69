@@ -6,6 +6,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Player;
@@ -17,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-public class SubstitutionDialog extends Dialog {
+public class SubstitutionDialog extends GameDialog {
 
     private static final int MAX_SUBSTITUTIONS =
         5;
@@ -81,13 +82,7 @@ public class SubstitutionDialog extends Dialog {
             getContentTable();
 
         root.background(
-            StyleFactory.createMetallicBoard(
-                1000,
-                690,
-                Color.valueOf(
-                    "151A17"
-                )
-            )
+            StyleFactory.createDialogBoard()
         );
 
         root.pad(
@@ -123,9 +118,7 @@ public class SubstitutionDialog extends Dialog {
 
         close
             .getLabel()
-            .setFontScale(
-                0.60f
-            );
+            .setFontScale(ScreenUI.TEXT_VALUE);
 
         button(
             close,
@@ -152,9 +145,7 @@ public class SubstitutionDialog extends Dialog {
                 "font-title"
             );
 
-        title.setFontScale(
-            0.72f
-        );
+        title.setFontScale(ScreenUI.TEXT_HEADING);
 
         title.setColor(
             StyleFactory.GOLD
@@ -464,9 +455,7 @@ public class SubstitutionDialog extends Dialog {
 
             row.background(
                 StyleFactory.createRoundedPanel(
-                    Color.valueOf(
-                        "302604"
-                    ),
+                    StyleFactory.SELECTED,
                     StyleFactory.GOLD
                 )
             );

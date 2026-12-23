@@ -2,7 +2,6 @@ package io.github.some_example_name.utils;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
-import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
@@ -18,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Tela de acompanhamento e escolha de foco individual do atleta. */
-public class PlayerDevelopmentDialog extends Dialog {
+public class PlayerDevelopmentDialog extends GameDialog {
     private final Skin skin;
     private final Player player;
     private final Club club;
@@ -38,7 +37,7 @@ public class PlayerDevelopmentDialog extends Dialog {
     private void buildUI() {
         Table content = getContentTable();
         content.clear();
-        content.background(StyleFactory.createMetallicBoard(1240, 825, Color.valueOf("141A16")));
+        content.background(StyleFactory.createDialogBoard());
         content.pad(16f, 22f, 12f, 22f);
 
         content.add(ScreenUI.createSectionTitle(skin, "DESENVOLVIMENTO DO ATLETA"))
@@ -55,18 +54,17 @@ public class PlayerDevelopmentDialog extends Dialog {
         content.add(body).width(1160f).height(640f).top().row();
 
         TextButton close = ScreenUI.createPrimaryButton(skin, "VOLTAR");
-        close.getLabel().setFontScale(0.55f);
+        close.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button(close, true);
         refreshBody();
     }
 
     private TextButton createTab(String label, boolean historyTab) {
         TextButton tab = ScreenUI.createInteractiveButton(label, skin, "toggle");
-        tab.getLabel().setFontScale(0.52f);
+        tab.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         boolean active = showHistory == historyTab;
         tab.setChecked(active);
         tab.setColor(Color.WHITE);
-        tab.getLabel().setColor(active ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_PRIMARY);
         tab.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 showHistory = historyTab;
@@ -93,7 +91,7 @@ public class PlayerDevelopmentDialog extends Dialog {
         Table identity = ScreenUI.createPanel();
         Table playerInfo = new Table();
         Label name = new Label(player.getName().toUpperCase(), skin, "font-bold");
-        name.setFontScale(0.82f);
+        name.setFontScale(ScreenUI.TEXT_SUBTITLE);
         name.setColor(StyleFactory.GOLD);
         playerInfo.add(name).left().row();
         Label details = ScreenUI.createSubtitle(skin, player.getPosition() + "  •  " + player.getAge() + " ANOS  •  " + player.getDevelopmentCurve().getLabel().toUpperCase());
@@ -154,7 +152,7 @@ public class PlayerDevelopmentDialog extends Dialog {
         }
         if (values.length() == 0) values.append(player.getOverall());
         Label sequence = new Label(values.toString(), skin, "font-bold");
-        sequence.setFontScale(0.66f);
+        sequence.setFontScale(ScreenUI.TEXT_HEADING);
         sequence.setColor(StyleFactory.SOFT_YELLOW);
         panel.add(sequence).left().padTop(4f).row();
 
@@ -168,7 +166,7 @@ public class PlayerDevelopmentDialog extends Dialog {
         panel.top();
         panel.add(ScreenUI.createSectionTitle(skin, "FOCO DE DESENVOLVIMENTO")).left().expandX();
         Label active = ScreenUI.createBoldValue(skin, "FOCO ATUAL: " + player.getDevelopmentFocus().getLabel().toUpperCase(), StyleFactory.SOFT_YELLOW, Align.right);
-        active.setFontScale(0.50f);
+        active.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(active).right().row();
 
         Table options = new Table();
@@ -181,11 +179,10 @@ public class PlayerDevelopmentDialog extends Dialog {
 
     private TextButton createFocusButton(final DevelopmentFocus focus) {
         TextButton button = ScreenUI.createInteractiveButton((player.getDevelopmentFocus() == focus ? "● " : "○ ") + focus.getLabel(), skin, "toggle");
-        button.getLabel().setFontScale(0.50f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         boolean selected = player.getDevelopmentFocus() == focus;
         button.setChecked(selected);
         button.setColor(Color.WHITE);
-        button.getLabel().setColor(selected ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_PRIMARY);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 player.setDevelopmentFocus(focus);

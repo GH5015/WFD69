@@ -8,6 +8,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.FreeAgencyService;
 import io.github.some_example_name.utils.ScreenUI;
@@ -31,7 +32,7 @@ public final class FreeAgencyDecisionDialog {
         // A resposta já mudou elenco ou negociação; não depende da próxima partida.
         game.requestAutosave();
 
-        Dialog dialog = new Dialog("RESULTADO DAS NEGOCIAÇÕES", game.skin);
+        Dialog dialog = new GameDialog("RESULTADO DAS NEGOCIAÇÕES", game.skin);
         Table content = new Table();
         content.top().pad(12f);
 
@@ -88,7 +89,7 @@ public final class FreeAgencyDecisionDialog {
                     @Override public void clicked(com.badlogic.gdx.scenes.scene2d.InputEvent event, float x, float y) {
                         FreeAgencyService.Submission submission = game.freeAgencyService.submitOffer(
                             game.playerClub, offer.getPlayer(), offer.getCounterAnnualSalary(), offer.getCounterYears());
-                        new Dialog("NEGOCIAÇÃO", game.skin).text(submission.getMessage()).button("OK").show(stage);
+                        new GameDialog("NEGOCIAÇÃO", game.skin).text(submission.getMessage()).button("OK").show(stage);
                         if (submission.isAccepted()) {
                             respond.setDisabled(true);
                             game.requestAutosave();

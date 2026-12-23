@@ -19,6 +19,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubNeedEvaluator;
@@ -50,7 +51,6 @@ public class TradePlayerSearchScreen implements Screen {
     private final Main game;
     private final Club userClub;
     private final Stage stage;
-    private final Texture backgroundTexture;
 
     private String query = "";
     private String positionFilter = "TODOS";
@@ -66,7 +66,6 @@ public class TradePlayerSearchScreen implements Screen {
         this.game = game;
         this.userClub = userClub;
         this.stage = new Stage(new ResponsiveViewport());
-        this.backgroundTexture = new Texture(Gdx.files.internal("prancheta.png"));
     }
 
     @Override
@@ -97,27 +96,21 @@ public class TradePlayerSearchScreen implements Screen {
         root.setFillParent(true);
         stage.addActor(root);
 
-        Image background = new Image(new TextureRegionDrawable(backgroundTexture));
+        Image background = new Image(game.background);
         background.setFillParent(true);
         root.add(background);
 
         Table page = new Table();
         page.top();
-        page.pad(6f, 24f, 10f, 24f);
-        page.background(StyleFactory.createMetallicBoard(
-            64,
-            64,
-            Color.valueOf("07110D")
-        ));
+        page.pad(14f, 24f, 12f, 24f);
 
-        page.add(createBrandStrip()).growX().height(46f).padBottom(5f).row();
         page.add(ScreenUI.createHeader(
             game.skin,
             "TRADE FINDER",
             "BUSCA DE JOGADORES E PICKS • " + resultCount(players, picks) + " RESULTADO" + (resultCount(players, picks) == 1 ? "" : "S")
-        )).growX().height(70f).padBottom(7f).row();
+        )).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(8f).row();
 
-        page.add(createControls()).growX().height("JOGADORES".equals(assetType) ? 205f : 158f).padBottom(7f).row();
+        page.add(createControls()).growX().height("JOGADORES".equals(assetType) ? 184f : 140f).padBottom(7f).row();
 
         Table body = new Table();
         body.add("JOGADORES".equals(assetType) ? createResultsPanel(players) : createPickResultsPanel(picks))
@@ -127,7 +120,7 @@ public class TradePlayerSearchScreen implements Screen {
 
         Table footer = new Table();
         footer.background(StyleFactory.createRoundedPanel(
-            Color.valueOf("161B19"),
+            StyleFactory.SURFACE,
             StyleFactory.BORDER_SOFT
         ));
         footer.pad(4f, 12f, 4f, 12f);
@@ -154,49 +147,18 @@ public class TradePlayerSearchScreen implements Screen {
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
-    private Table createBrandStrip() {
-        Table strip = new Table();
-        strip.background(StyleFactory.createRoundedPanel(
-            StyleFactory.METAL_DARK,
-            Color.valueOf("55605B")
-        ));
-        strip.pad(2f, 28f, 2f, 28f);
-
-        Label brand = ScreenUI.createBoldValue(game.skin, "WFL", StyleFactory.YELLOW_TITLE, Align.left);
-        brand.setFontScale(.72f);
-        strip.add(brand).left();
-        Label fullName = ScreenUI.createSubtitle(game.skin, "WORLD\nFOOTBALL\nLEAGUE");
-        fullName.setFontScale(.35f);
-        strip.add(fullName).width(125f).left().padLeft(9f);
-        strip.add().expandX();
-        Label motto = ScreenUI.createSubtitle(game.skin, "MAIS QUE UM JOGO.\nUMA LIGA.");
-        motto.setAlignment(Align.center);
-        motto.setColor(StyleFactory.CREME_AGED);
-        strip.add(motto).center();
-        strip.add().expandX();
-        Label values = ScreenUI.createSubtitle(game.skin, "GERIR\nCONQUISTAR\nFAZER HISTÓRIA");
-        values.setFontScale(.36f);
-        values.setAlignment(Align.right);
-        strip.add(values).right();
-        return strip;
-    }
-
     private Table createControls() {
         Table panel = ScreenUI.createPanel();
         panel.pad(9f, 12f, 9f, 12f);
 
         Table left = new Table();
         left.top().left();
-        Table filterMark = ScreenUI.createSubtlePanel();
-        Label filterTitle = ScreenUI.createBoldValue(game.skin, "▼\nFILTROS\nDE BUSCA", StyleFactory.CREME_AGED, Align.center);
-        filterTitle.setFontScale(.45f);
-        filterMark.add(filterTitle).grow();
-
         Table filterFields = new Table();
         filterFields.top().left();
         Table scopeTabs = new Table();
         scopeTabs.add(modeButton("MERCADO DA LIGA", "LIGA", true)).width(210f).height(34f).padRight(7f);
         scopeTabs.add(modeButton("MEUS ATIVOS", "MEUS", true)).width(185f).height(34f);
+        scopeTabs.add().growX();
         filterFields.add(scopeTabs).growX().left().padBottom(7f).row();
 
         Table searchRow = new Table();
@@ -217,7 +179,7 @@ public class TradePlayerSearchScreen implements Screen {
         searchRow.add(searchField).growX().height(36f).padRight(8f);
 
         TextButton search = ScreenUI.createPrimaryButton(game.skin, "BUSCAR");
-        search.getLabel().setFontScale(.48f);
+        search.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         search.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 query = searchField.getText().trim();
@@ -227,7 +189,7 @@ public class TradePlayerSearchScreen implements Screen {
         searchRow.add(search).width(145f).height(36f).padRight(7f);
 
         TextButton clear = ScreenUI.createInteractiveButton("LIMPAR", game.skin, "toggle");
-        clear.getLabel().setFontScale(.44f);
+        clear.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         clear.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 query = "";
@@ -241,6 +203,7 @@ public class TradePlayerSearchScreen implements Screen {
             Table positionRow = new Table();
             positionRow.add(compactControlLabel("POSIÇÃO")).width(95f).left();
             Table filters = new Table();
+            filters.left();
             for (String filter : new String[]{"TODOS", "GK", "DEF", "MEI", "ATA"}) {
                 filters.add(positionButton(filter)).width(108f).height(32f).padRight(7f);
             }
@@ -250,8 +213,9 @@ public class TradePlayerSearchScreen implements Screen {
             Table profileRow = new Table();
             profileRow.add(compactControlLabel("PERFIL")).width(95f).left();
             Table profiles = new Table();
+            profiles.left();
             for (String profile : new String[]{"TODOS", "ENCAIXE", "NEGOCIÁVEIS", "OPORTUNIDADES", "JOVENS", "EXPIRANDO"}) {
-                profiles.add(profileButton(profile)).width(profile.length() > 11 ? 150f : 112f).height(32f).padRight(7f);
+                profiles.add(profileButton(profile)).width(profile.length() > 9 ? 176f : 118f).height(32f).padRight(7f);
             }
             profileRow.add(profiles).growX().left();
             filterFields.add(profileRow).growX();
@@ -262,7 +226,6 @@ public class TradePlayerSearchScreen implements Screen {
             )).left().padTop(8f);
         }
 
-        left.add(filterMark).width(145f).growY().padRight(14f);
         left.add(filterFields).grow().minWidth(0f);
 
         Table right = new Table();
@@ -284,9 +247,6 @@ public class TradePlayerSearchScreen implements Screen {
         right.add(sortRow).growX().left().padBottom(18f).row();
 
         Table hint = new Table();
-        Label infoIcon = ScreenUI.createBoldValue(game.skin, "ⓘ", StyleFactory.YELLOW_TITLE, Align.center);
-        infoIcon.setFontScale(.58f);
-        hint.add(infoIcon).width(42f).padRight(8f);
         hint.add(ScreenUI.createSubtitle(
             game.skin,
             "Use encaixe e disponibilidade para priorizar alvos realistas."
@@ -300,14 +260,14 @@ public class TradePlayerSearchScreen implements Screen {
 
     private Label compactControlLabel(String text) {
         Label label = ScreenUI.createSubtitle(game.skin, text);
-        label.setFontScale(.48f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         label.setColor(StyleFactory.CREME_AGED);
         return label;
     }
 
     private TextButton profileButton(final String profile) {
         TextButton button = ScreenUI.createInteractiveButton(profile, game.skin, "toggle");
-        button.getLabel().setFontScale(profile.length() > 11 ? .38f : .43f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.setChecked(profile.equals(marketProfile));
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -320,7 +280,7 @@ public class TradePlayerSearchScreen implements Screen {
 
     private TextButton modeButton(final String label, final String value, final boolean scope) {
         TextButton button = ScreenUI.createInteractiveButton(label, game.skin, "toggle");
-        button.getLabel().setFontScale(.44f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.setChecked(scope ? value.equals(ownerScope) : value.equals(assetType));
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -338,7 +298,7 @@ public class TradePlayerSearchScreen implements Screen {
 
     private TextButton positionButton(final String filter) {
         TextButton button = ScreenUI.createInteractiveButton(filter, game.skin, "toggle");
-        button.getLabel().setFontScale(.46f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.setChecked(filter.equals(positionFilter));
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -351,7 +311,7 @@ public class TradePlayerSearchScreen implements Screen {
 
     private TextButton sortButton(final String mode) {
         TextButton button = ScreenUI.createInteractiveButton(mode, game.skin, "toggle");
-        button.getLabel().setFontScale(.42f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.setChecked(mode.equals(sortMode));
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -367,7 +327,7 @@ public class TradePlayerSearchScreen implements Screen {
         panel.top().pad(8f, 12f, 8f, 12f);
         Table heading = new Table();
         Label icon = ScreenUI.createBoldValue(game.skin, "●", StyleFactory.YELLOW_TITLE, Align.center);
-        icon.setFontScale(.56f);
+        icon.setFontScale(ScreenUI.TEXT_BODY);
         heading.add(icon).width(30f).padRight(5f);
         heading.add(ScreenUI.createSectionTitle(game.skin, "JOGADORES ENCONTRADOS")).left();
         heading.add().expandX();
@@ -386,7 +346,7 @@ public class TradePlayerSearchScreen implements Screen {
         addHeader(header, "SALÁRIO", 115f, Align.center);
         addHeader(header, "CONTR.", 90f, Align.center);
         addHeader(header, "ENC", 60f, Align.center, fitTooltip(null));
-        addHeader(header, "MERCADO", 140f, Align.center, availabilityTooltip(null));
+        addHeader(header, "MERCADO", 165f, Align.center, availabilityTooltip(null));
         addHeader(header, "VAL", 70f, Align.center, valueTooltip(null));
         addHeader(header, "", 48f, Align.center);
         list.add(header).growX().height(38f).row();
@@ -405,6 +365,7 @@ public class TradePlayerSearchScreen implements Screen {
             }
         }
 
+        ScreenUI.alignColumns(list, 1, 2);
         ScrollPane scroll = new ScrollPane(list, game.skin);
         scroll.setName("trade-finder-player-results");
         scroll.setFadeScrollBars(false);
@@ -439,12 +400,12 @@ public class TradePlayerSearchScreen implements Screen {
             game.skin, "ENCAIXE ESPORTIVO", fit + " / 100", fitFactors())).width(60f);
         String market = marketLabel(player);
         row.add(InfoTooltips.attach(value(market, marketColor(player), Align.center),
-            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(140f);
+            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(165f);
         row.add(InfoTooltips.attach(value(String.valueOf(perceivedValue(player)), StyleFactory.SOFT_YELLOW, Align.center),
             game.skin, "VALOR PARA SEU CLUBE", String.valueOf(perceivedValue(player)), valueFactors())).width(70f);
 
         TextButton details = ScreenUI.createInteractiveButton("i", game.skin);
-        details.getLabel().setFontScale(.48f);
+        details.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         details.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 event.stop();
@@ -463,7 +424,7 @@ public class TradePlayerSearchScreen implements Screen {
 
     private Table createPlayerIdentity(Player player) {
         Table identity = new Table();
-        Table country = ScreenUI.createBadge(game.skin, countryCode(player.getNationality()), Color.valueOf("2A4D3D"));
+        Table country = ScreenUI.createBadge(game.skin, countryCode(player.getNationality()), StyleFactory.TRACK);
         identity.add(country).width(42f).height(22f).padRight(7f);
         Label name = value(player.getName(), Color.WHITE, Align.left);
         name.setEllipsis(true);
@@ -503,6 +464,7 @@ public class TradePlayerSearchScreen implements Screen {
             }
         }
 
+        ScreenUI.alignColumns(list, 2, 3);
         ScrollPane scroll = new ScrollPane(list, game.skin);
         scroll.setName("trade-finder-pick-results");
         scroll.setFadeScrollBars(false);
@@ -544,7 +506,7 @@ public class TradePlayerSearchScreen implements Screen {
         panel.top().pad(8f, 11f, 8f, 11f);
         Table heading = new Table();
         Label icon = ScreenUI.createBoldValue(game.skin, "●", StyleFactory.YELLOW_TITLE, Align.center);
-        icon.setFontScale(.54f);
+        icon.setFontScale(ScreenUI.TEXT_BODY);
         heading.add(icon).width(28f).padRight(4f);
         heading.add(ScreenUI.createSectionTitle(
             game.skin,
@@ -573,7 +535,7 @@ public class TradePlayerSearchScreen implements Screen {
             StyleFactory.YELLOW_TITLE,
             Align.left
         );
-        playerName.setFontScale(.64f);
+        playerName.setFontScale(ScreenUI.TEXT_VALUE);
         playerName.setEllipsis(true);
         identity.add(playerName).growX().left().row();
 
@@ -581,7 +543,7 @@ public class TradePlayerSearchScreen implements Screen {
         nationality.add(ScreenUI.createBadge(
             game.skin,
             countryCode(selected.getNationality()),
-            Color.valueOf("2A4D3D")
+            StyleFactory.TRACK
         )).width(48f).height(23f).padRight(7f);
         nationality.add(ScreenUI.createSubtitle(
             game.skin,
@@ -621,8 +583,8 @@ public class TradePlayerSearchScreen implements Screen {
         market.pad(8f, 10f, 8f, 10f);
         panel.add(market).growX().padBottom(7f).row();
 
-        TextButton profile = ScreenUI.createPrimaryButton(game.skin, "▤  VER PERFIL COMPLETO");
-        profile.getLabel().setFontScale(.45f);
+        TextButton profile = ScreenUI.createPrimaryButton(game.skin, "VER PERFIL COMPLETO");
+        profile.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         profile.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 showPlayerDetails(selected);
@@ -634,7 +596,7 @@ public class TradePlayerSearchScreen implements Screen {
             canSearchTrade(selected) ? "↔  BUSCAR TROCAS POSSÍVEIS" : "TRADE FINDER INDISPONÍVEL",
             game.skin
         );
-        finder.getLabel().setFontScale(.47f);
+        finder.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         finder.setDisabled(!canSearchTrade(selected));
         finder.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -644,8 +606,8 @@ public class TradePlayerSearchScreen implements Screen {
         panel.add(finder).growX().height(39f).padBottom(5f).row();
 
         if (selected.getCurrentClub() != userClub) {
-            TextButton negotiate = ScreenUI.createInteractiveButton("✎  MONTAR PROPOSTA MANUAL", game.skin);
-            negotiate.getLabel().setFontScale(.45f);
+            TextButton negotiate = ScreenUI.createInteractiveButton("MONTAR PROPOSTA MANUAL", game.skin);
+            negotiate.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
             negotiate.setDisabled(!canNegotiate(selected));
             negotiate.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) {
@@ -732,7 +694,7 @@ public class TradePlayerSearchScreen implements Screen {
             game.skin,
             canSearchTrade(selectedPick) ? "BUSCAR TROCAS POSSÍVEIS" : "TRADE FINDER INDISPONÍVEL"
         );
-        finder.getLabel().setFontScale(.47f);
+        finder.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         finder.setDisabled(!canSearchTrade(selectedPick));
         finder.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -748,18 +710,18 @@ public class TradePlayerSearchScreen implements Screen {
             ? TradeFinderService.findForPlayer(game.league, userClub, selected)
             : TradeFinderService.findForPick(game.league, userClub, selectedPick);
 
-        final Dialog dialog = new Dialog("", game.skin);
+        final Dialog dialog = new GameDialog("", game.skin);
         dialog.setModal(true);
         dialog.setMovable(false);
         dialog.getContentTable().background(
-            StyleFactory.createMetallicBoard(1120, 760, Color.valueOf("091813"))
+            StyleFactory.createDialogBoard()
         );
         dialog.getContentTable().pad(18f, 22f, 14f, 22f);
         Table heading = new Table();
         Table headingCopy = new Table();
         headingCopy.left();
         Label headingTitle = ScreenUI.createSectionTitle(game.skin, "TRADE FINDER • TROCAS POSSÍVEIS");
-        headingTitle.setFontScale(.70f);
+        headingTitle.setFontScale(ScreenUI.TEXT_HEADING);
         headingCopy.add(headingTitle).left().row();
         Label headingSubtitle = ScreenUI.createSubtitle(game.skin, "Pacotes calculados com valor, necessidade e impacto no elenco");
         headingSubtitle.setColor(StyleFactory.GOLD);
@@ -862,7 +824,7 @@ public class TradePlayerSearchScreen implements Screen {
             Align.center
         )).center().padBottom(6f).row();
         TextButton open = ScreenUI.createPrimaryButton(game.skin, "ABRIR PROPOSTA");
-        open.getLabel().setFontScale(.43f);
+        open.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         open.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 dialog.hide();
@@ -1303,6 +1265,5 @@ public class TradePlayerSearchScreen implements Screen {
     @Override
     public void dispose() {
         stage.dispose();
-        backgroundTexture.dispose();
     }
 }

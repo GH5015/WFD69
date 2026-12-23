@@ -146,7 +146,7 @@ public final class NavigationDrawer
         // =====================================================
 
         Label brand = new Label("WFL  •  " + game.league.getCurrentSeason(), game.skin, "font-bold");
-        brand.setFontScale(.72f);
+        brand.setFontScale(ScreenUI.TEXT_HEADING);
         brand.setColor(StyleFactory.SOFT_YELLOW);
         panel.add(brand).left().padLeft(12f).padBottom(14f).row();
 
@@ -377,28 +377,32 @@ public final class NavigationDrawer
         item.setName("navigation-" + label);
         item.setTouchable(Touchable.enabled);
         if (isActive) item.background(StyleFactory.createRoundedPanel(
-            Color.valueOf("272719"), StyleFactory.GOLD));
+            StyleFactory.SURFACE_RAISED, StyleFactory.GOLD)).pad(0f);
         Image icon = new Image(
             new TextureRegionDrawable(loadIcon(iconPath)).tint(isActive ? StyleFactory.GOLD : StyleFactory.CREME_AGED));
         icon.setTouchable(Touchable.disabled);
-        if ("SCOUTING".equals(label)) {
-            item.add(createScoutIconWithCounter(game, icon)).size(30f).padLeft(8f).padRight(8f);
-        } else {
-            item.add(icon).size(20f).padLeft(13f).padRight(13f);
-        }
+        item.add(icon).size(20f).padLeft(13f).padRight(13f);
         Label name = new Label(display, game.skin, "font-bold");
-        name.setFontScale(.57f);
+        name.setFontScale(ScreenUI.TEXT_BODY);
         name.setColor(isActive ? StyleFactory.SOFT_YELLOW : StyleFactory.CREME_AGED);
         name.setTouchable(Touchable.disabled);
         item.add(name).left().expandX();
         if ("CAIXA DE ENTRADA".equals(label)) {
             inboxCounter = new Label("", game.skin, "font-bold");
-            inboxCounter.setFontScale(.58f);
+            inboxCounter.setFontScale(ScreenUI.TEXT_BODY);
             inboxCounter.setColor(StyleFactory.SOFT_YELLOW);
             inboxCounter.setAlignment(com.badlogic.gdx.utils.Align.center);
             inboxCounter.setTouchable(Touchable.disabled);
             item.add(inboxCounter).width(28f).padRight(5f);
             updateInboxCounter(game);
+        } else if ("SCOUTING".equals(label) && game.draftScoutManager != null
+            && !game.draftScoutManager.getActiveTargets().isEmpty()) {
+            Label observing = new Label(String.valueOf(game.draftScoutManager.getActiveTargets().size()), game.skin, "font-bold");
+            observing.setFontScale(ScreenUI.TEXT_BODY);
+            observing.setColor(StyleFactory.SOFT_YELLOW);
+            observing.setAlignment(com.badlogic.gdx.utils.Align.center);
+            observing.setTouchable(Touchable.disabled);
+            item.add(observing).width(28f).padRight(5f);
         }
         item.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { action.run(); }
@@ -412,39 +416,6 @@ public final class NavigationDrawer
             }
         });
         panel.add(item).growX().height(43f).padBottom(2f).row();
-    }
-
-    private Stack createScoutIconWithCounter(Main game, com.badlogic.gdx.scenes.scene2d.ui.Image icon) {
-        Stack stack = new Stack();
-
-        Table iconLayer = new Table();
-        iconLayer.center();
-        iconLayer.add(icon).size(23f);
-        stack.add(iconLayer);
-
-        int activeScouting = game.draftScoutManager == null
-            ? 0
-            : game.draftScoutManager.getActiveTargets().size();
-        Label counter = new Label(String.valueOf(activeScouting), game.skin, "font-bold");
-        counter.setFontScale(activeScouting >= 10 ? .34f : .39f);
-        counter.setAlignment(com.badlogic.gdx.utils.Align.center);
-        counter.setColor(Color.WHITE);
-        counter.setTouchable(Touchable.disabled);
-        Table counterBadge = new Table();
-        counterBadge.background(StyleFactory.createRoundedPanel(
-            activeScouting > 0 ? Color.valueOf("B94A32") : Color.valueOf("4B5751"),
-            activeScouting > 0 ? StyleFactory.SOFT_YELLOW : StyleFactory.CREME_AGED
-        ));
-        counterBadge.add(counter).grow();
-        counterBadge.setTouchable(Touchable.disabled);
-
-        Table badgeLayer = new Table();
-        badgeLayer.top().right();
-        badgeLayer.add(counterBadge).minSize(17f).padTop(0f).padRight(0f);
-        badgeLayer.setTouchable(Touchable.disabled);
-        stack.add(badgeLayer);
-        stack.setTouchable(Touchable.disabled);
-        return stack;
     }
 
     private void updateInboxCounter(Main game) {
@@ -474,14 +445,14 @@ public final class NavigationDrawer
             }
 
             Label name = new Label(club.getName().toUpperCase(java.util.Locale.ROOT), game.skin, "font-bold");
-            name.setFontScale(.48f); name.setColor(StyleFactory.SOFT_YELLOW);
+            name.setFontScale(ScreenUI.TEXT_CAPTION); name.setColor(StyleFactory.SOFT_YELLOW);
             name.setWrap(true); name.setAlignment(com.badlogic.gdx.utils.Align.center);
             identity.add(name).width(WIDTH - 30f).padBottom(4f).row();
             Label reputation = ScreenUI.createSubtitle(game.skin, "REPUTAÇÃO  " + club.getReputation());
-            reputation.setFontScale(.48f);
+            reputation.setFontScale(ScreenUI.TEXT_CAPTION);
             identity.add(reputation).padBottom(2f).row();
             Label conference = ScreenUI.createSubtitle(game.skin, club.getConference());
-            conference.setFontScale(.46f);
+            conference.setFontScale(ScreenUI.TEXT_CAPTION);
             identity.add(conference).padBottom(6f).row();
         }
         panel.add(identity).growX().row();
@@ -501,7 +472,7 @@ public final class NavigationDrawer
         panel.add(utilities).growX().padBottom(5).row();
         com.badlogic.gdx.scenes.scene2d.ui.TextButton back = ScreenUI.createInteractiveButton("MENU PRINCIPAL", game.skin);
         back.setName("navigation-main-menu");
-        back.getLabel().setFontScale(.43f);
+        back.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { game.setScreen(new MenuScreen(game)); }
         });
@@ -651,32 +622,17 @@ public final class NavigationDrawer
 
         Color base =
             active
-                ? Color.valueOf("5A4510")
-                : Color.valueOf("18251F");
+                ? StyleFactory.ACTION
+                : StyleFactory.SURFACE_RAISED;
 
         style.up =
-            StyleFactory.createModernButton(
-                64,
-                64,
-                base,
-                StyleFactory.GOLD
-            );
+            StyleFactory.createButton(base, StyleFactory.GOLD);
 
         style.over =
-            StyleFactory.createModernButton(
-                64,
-                64,
-                StyleFactory.MUSGO_LIGHT,
-                StyleFactory.YELLOW_TITLE
-            );
+            StyleFactory.createButton(StyleFactory.MUSGO_LIGHT, StyleFactory.YELLOW_TITLE);
 
         style.down =
-            StyleFactory.createModernButton(
-                64,
-                64,
-                StyleFactory.DARK_GOLD,
-                Color.WHITE
-            );
+            StyleFactory.createButton(StyleFactory.DARK_GOLD, Color.WHITE);
 
         return new ImageButton(
             style

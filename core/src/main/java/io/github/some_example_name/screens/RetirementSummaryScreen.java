@@ -72,13 +72,13 @@ public class RetirementSummaryScreen implements Screen {
 
         Table identity = new Table();
         Label title = new Label("DESPEDIDAS DA TEMPORADA", game.skin, "font-title");
-        title.setFontScale(0.76f);
+        title.setFontScale(ScreenUI.TEXT_SUBTITLE);
         title.setColor(StyleFactory.GOLD);
         identity.add(title).left().row();
 
         Label subtitle = ScreenUI.createSubtitle(game.skin, "WFL • TEMPORADA " + game.league.getCurrentSeason());
         subtitle.setColor(ScreenUI.MUTED_TEXT);
-        subtitle.setFontScale(0.50f);
+        subtitle.setFontScale(ScreenUI.TEXT_CAPTION);
         identity.add(subtitle).left();
 
         header.add(identity).left().expandX();
@@ -96,7 +96,7 @@ public class RetirementSummaryScreen implements Screen {
 
         Label heading = new Label("—  APOSENTADORIAS  —", game.skin, "font-bold");
         heading.setColor(Color.WHITE);
-        heading.setFontScale(0.71f);
+        heading.setFontScale(ScreenUI.TEXT_HEADING);
 
         Label copy = ScreenUI.createSubtitle(
             game.skin,
@@ -148,7 +148,7 @@ public class RetirementSummaryScreen implements Screen {
         if (records.isEmpty()) {
             Table empty = new Table();
             Label title = ScreenUI.createBoldValue(game.skin, "SEM DESPEDIDAS NESTA TEMPORADA", ScreenUI.SUCCESS, Align.center);
-            title.setFontScale(0.62f);
+            title.setFontScale(ScreenUI.TEXT_VALUE);
             Label text = ScreenUI.createSubtitle(game.skin, "Os veteranos seguirão disponíveis para o próximo ano.");
             text.setColor(ScreenUI.MUTED_TEXT);
             empty.add(title).padBottom(8f).row();
@@ -204,7 +204,7 @@ public class RetirementSummaryScreen implements Screen {
 
     private Label value(String text, Color color, int align) {
         Label label = ScreenUI.createBoldValue(game.skin, text, color, align);
-        label.setFontScale(0.51f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         return label;
     }
 
@@ -213,10 +213,10 @@ public class RetirementSummaryScreen implements Screen {
 
         Label note = ScreenUI.createSubtitle(game.skin, "Aposentados não entram na Free Agency.");
         note.setColor(ScreenUI.MUTED_TEXT);
-        note.setFontScale(0.48f);
+        note.setFontScale(ScreenUI.TEXT_CAPTION);
 
         TextButton continueButton = ScreenUI.createPrimaryButton(game.skin, "CONTINUAR PARA OFF SEASON  ›");
-        continueButton.getLabel().setFontScale(0.58f);
+        continueButton.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         continueButton.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.setScreen(new OffSeasonScreen(game, club));

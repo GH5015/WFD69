@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -153,7 +154,7 @@ public class ClubProfileScreen implements Screen {
                 createIdentityPanel()
             )
             .growX()
-            .height(126f)
+            .height(140f)
             .padBottom(10f)
             .row();
 
@@ -299,9 +300,7 @@ public class ClubProfileScreen implements Screen {
                 game.skin
             );
 
-        sub.setFontScale(
-            0.62f
-        );
+        sub.setFontScale(ScreenUI.TEXT_VALUE);
 
         sub.setColor(
             ScreenUI.MUTED_TEXT
@@ -324,9 +323,7 @@ public class ClubProfileScreen implements Screen {
                 game.skin
             );
 
-        stadium.setFontScale(
-            0.60f
-        );
+        stadium.setFontScale(ScreenUI.TEXT_VALUE);
 
         stadium.setColor(
             StyleFactory.CREME_AGED
@@ -419,22 +416,10 @@ public class ClubProfileScreen implements Screen {
                 );
 
             button.getLabel()
-                .setFontScale(
-                    0.62f
-                );
+                .setFontScale(ScreenUI.TEXT_VALUE);
 
-            button.setColor(
-                selected
-                    ? StyleFactory.GOLD
-                    : StyleFactory.METAL_DARK
-            );
+            ScreenUI.setSelected(button, selected);
 
-            button.getLabel()
-                .setColor(
-                    selected
-                        ? Color.BLACK
-                        : Color.WHITE
-                );
 
             button.addListener(
                 new ClickListener() {
@@ -527,7 +512,7 @@ public class ClubProfileScreen implements Screen {
 
         if (uniformDrawable != null) {
             Label uniformTitle = ScreenUI.createSubtitle(game.skin, "UNIFORME PRINCIPAL");
-            uniformTitle.setFontScale(.44f);
+            uniformTitle.setFontScale(ScreenUI.TEXT_CAPTION);
             uniformTitle.setColor(ScreenUI.MUTED_TEXT);
             left.add(uniformTitle).center().padBottom(2f).row();
 
@@ -894,6 +879,7 @@ public class ClubProfileScreen implements Screen {
                 .row();
         }
 
+        ScreenUI.alignColumns(panel, 1);
         return panel;
     }
 
@@ -1115,6 +1101,7 @@ public class ClubProfileScreen implements Screen {
             );
         }
 
+        ScreenUI.alignColumns(table, 1, 2);
         ScrollPane scroll =
             new ScrollPane(
                 table,
@@ -1288,7 +1275,7 @@ public class ClubProfileScreen implements Screen {
             StyleFactory.SOFT_YELLOW,
             Align.right
         );
-        stadiumName.setFontScale(.52f);
+        stadiumName.setFontScale(ScreenUI.TEXT_CAPTION);
         stadiumHeader.add(stadiumName).right();
         stadium.add(stadiumHeader).growX().colspan(2).padBottom(10f).row();
 
@@ -1318,7 +1305,7 @@ public class ClubProfileScreen implements Screen {
         Table identity = new Table();
         identity.top().left();
         Label name = ScreenUI.createSectionTitle(game.skin, club.getStadium().toUpperCase());
-        name.setFontScale(.64f);
+        name.setFontScale(ScreenUI.TEXT_VALUE);
         identity.add(name).growX().left().row();
         Label capacity = ScreenUI.createBoldValue(
             game.skin,
@@ -1326,7 +1313,7 @@ public class ClubProfileScreen implements Screen {
             StyleFactory.CREME_AGED,
             Align.left
         );
-        capacity.setFontScale(.58f);
+        capacity.setFontScale(ScreenUI.TEXT_BODY);
         identity.add(capacity).left().padTop(4f).row();
         if (club.isStadiumRenovationInProgress()) {
             Label temporary = ScreenUI.createBoldValue(
@@ -1335,7 +1322,7 @@ public class ClubProfileScreen implements Screen {
                 ScreenUI.WARNING,
                 Align.left
             );
-            temporary.setFontScale(.40f);
+            temporary.setFontScale(ScreenUI.TEXT_CAPTION);
             identity.add(temporary).left().padTop(4f);
         } else {
             identity.add(ScreenUI.createSubtitle(
@@ -1368,15 +1355,15 @@ public class ClubProfileScreen implements Screen {
     private Table createStadiumMetric(String title, String value, Color color) {
         Table metric = new Table();
         metric.background(StyleFactory.createRoundedPanel(
-            Color.valueOf("0D1813"),
-            Color.valueOf("35483D")
+            StyleFactory.SURFACE_DEEP,
+            StyleFactory.TRACK
         ));
         metric.pad(7f, 9f, 7f, 9f);
         Label titleLabel = ScreenUI.createSubtitle(game.skin, title);
-        titleLabel.setFontScale(.40f);
+        titleLabel.setFontScale(ScreenUI.TEXT_CAPTION);
         metric.add(titleLabel).left().row();
         Label valueLabel = ScreenUI.createBoldValue(game.skin, value, color, Align.left);
-        valueLabel.setFontScale(.48f);
+        valueLabel.setFontScale(ScreenUI.TEXT_CAPTION);
         metric.add(valueLabel).left().padTop(3f);
         return metric;
     }
@@ -1395,7 +1382,7 @@ public class ClubProfileScreen implements Screen {
             stadiumConditionColor(),
             Align.left
         );
-        value.setFontScale(.62f);
+        value.setFontScale(ScreenUI.TEXT_VALUE);
         condition.add(value).growX().left().row();
         condition.add(ScreenUI.createBlockProgress(
             game.skin,
@@ -1424,7 +1411,7 @@ public class ClubProfileScreen implements Screen {
                 unmet > 0 ? ScreenUI.WARNING : ScreenUI.SUCCESS,
                 Align.left
             );
-            demandAlert.setFontScale(.42f);
+            demandAlert.setFontScale(ScreenUI.TEXT_CAPTION);
             condition.add(demandAlert).growX().height(25f).left().padTop(3f);
         }
         panel.add(condition).width(390f).growY().padRight(12f);
@@ -1450,7 +1437,7 @@ public class ClubProfileScreen implements Screen {
         card.top().left();
 
         Label title = ScreenUI.createBoldValue(game.skin, "PREÇO MÉDIO DO INGRESSO", StyleFactory.SOFT_YELLOW, Align.left);
-        title.setFontScale(.45f);
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
         card.add(title).colspan(3).growX().left().row();
 
         Label price = ScreenUI.createBoldValue(
@@ -1459,12 +1446,12 @@ public class ClubProfileScreen implements Screen {
             StyleFactory.CREME_AGED,
             Align.center
         );
-        price.setFontScale(.62f);
+        price.setFontScale(ScreenUI.TEXT_VALUE);
 
         TextButton decrease = ScreenUI.createInteractiveButton("−", game.skin);
         TextButton increase = ScreenUI.createInteractiveButton("+", game.skin);
-        decrease.getLabel().setFontScale(.62f);
-        increase.getLabel().setFontScale(.62f);
+        decrease.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
+        increase.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
         decrease.setDisabled(!club.isUserControlled() || club.getAverageTicketPrice() <= 10);
         increase.setDisabled(!club.isUserControlled() || club.getAverageTicketPrice() >= 100);
         decrease.addListener(new ClickListener() {
@@ -1490,7 +1477,7 @@ public class ClubProfileScreen implements Screen {
             ? "Demanda sem alteração"
             : "Impacto estimado no público: " + (impactPercent > 0 ? "+" : "") + impactPercent + "%";
         Label impact = ScreenUI.createBoldValue(game.skin, impactText, impactColor, Align.center);
-        impact.setFontScale(.36f);
+        impact.setFontScale(ScreenUI.TEXT_CAPTION);
         card.add(impact).colspan(3).growX().center().padTop(6f).row();
 
         Label reference = ScreenUI.createSubtitle(
@@ -1515,7 +1502,7 @@ public class ClubProfileScreen implements Screen {
         Table card = new Table();
         card.left();
         Label title = ScreenUI.createBoldValue(game.skin, titleText, StyleFactory.SOFT_YELLOW, Align.left);
-        title.setFontScale(.48f);
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
         card.add(title).growX().left().row();
         card.add(ScreenUI.createSubtitle(game.skin, description)).growX().left().padTop(2f).row();
         card.add(ScreenUI.createBoldValue(game.skin, money(cost), StyleFactory.CREME_AGED, Align.left))
@@ -1528,7 +1515,7 @@ public class ClubProfileScreen implements Screen {
             perfect ? "CONDIÇÃO MÁXIMA" : !affordable ? "SEM CAIXA" : replacement ? "TROCAR GRAMADO" : "REALIZAR TRATAMENTO",
             game.skin
         );
-        action.getLabel().setFontScale(.42f);
+        action.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         action.setDisabled(!allowed);
         action.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -1542,7 +1529,7 @@ public class ClubProfileScreen implements Screen {
     private void showPitchMaintenanceConfirmation(final boolean replacement) {
         final long cost = replacement ? club.getPitchReplacementCost() : club.getPitchTreatmentCost();
         final int target = replacement ? 100 : Math.min(100, club.getStadiumCondition() + 15);
-        final Dialog dialog = new Dialog(replacement ? "TROCAR GRAMADO" : "TRATAR GRAMADO", game.skin);
+        final Dialog dialog = new GameDialog(replacement ? "TROCAR GRAMADO" : "TRATAR GRAMADO", game.skin);
         dialog.text(
             (replacement
                 ? "A troca completa instalará um novo gramado."
@@ -1676,11 +1663,11 @@ public class ClubProfileScreen implements Screen {
     }
 
     private void showRenovationOptions() {
-        final Dialog dialog = new Dialog("", game.skin);
+        final Dialog dialog = new GameDialog("", game.skin);
         dialog.setModal(true);
         dialog.setMovable(false);
         Table content = dialog.getContentTable();
-        content.background(StyleFactory.createMetallicBoard(1220, 710, Color.valueOf("071A12")));
+        content.background(StyleFactory.createDialogBoard());
         content.pad(22f, 28f, 18f, 28f);
 
         Table heading = new Table();
@@ -1693,7 +1680,7 @@ public class ClubProfileScreen implements Screen {
         Table copy = new Table();
         copy.left();
         Label title = ScreenUI.createSectionTitle(game.skin, "REFORMAS E EXPANSÃO");
-        title.setFontScale(.84f);
+        title.setFontScale(ScreenUI.TEXT_TITLE);
         copy.add(title).left().row();
         copy.add(ScreenUI.createSubtitle(
             game.skin,
@@ -1707,7 +1694,7 @@ public class ClubProfileScreen implements Screen {
                 ? ScreenUI.SUCCESS : ScreenUI.WARNING,
             Align.right
         );
-        cash.setFontScale(.58f);
+        cash.setFontScale(ScreenUI.TEXT_BODY);
         heading.add(cash).right();
         content.add(heading).growX().padBottom(16f).row();
 
@@ -1750,7 +1737,7 @@ public class ClubProfileScreen implements Screen {
 
         Label title = ScreenUI.createBoldValue(
             game.skin, plan.getDisplayName(), StyleFactory.SOFT_YELLOW, Align.center);
-        title.setFontScale(.60f);
+        title.setFontScale(ScreenUI.TEXT_VALUE);
         title.setWrap(true);
         card.add(title).growX().height(48f).center().row();
         Label detail = ScreenUI.createSubtitle(game.skin, plan.getDescription());
@@ -1775,7 +1762,7 @@ public class ClubProfileScreen implements Screen {
             game.skin,
             !capacityAllowed ? "EXCEDE O LIMITE" : !affordable ? "CAIXA INSUFICIENTE" : "ANALISAR PROJETO"
         );
-        choose.getLabel().setFontScale(.47f);
+        choose.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         choose.setDisabled(!capacityAllowed || !affordable);
         choose.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -1790,23 +1777,23 @@ public class ClubProfileScreen implements Screen {
 
     private void addRenovationFact(Table table, String title, String value, Color color) {
         Label name = ScreenUI.createSubtitle(game.skin, title);
-        name.setFontScale(.40f);
+        name.setFontScale(ScreenUI.TEXT_CAPTION);
         table.add(name).growX().left().pad(4f, 2f, 4f, 2f);
         Label amount = ScreenUI.createBoldValue(game.skin, value, color, Align.right);
-        amount.setFontScale(.45f);
+        amount.setFontScale(ScreenUI.TEXT_CAPTION);
         table.add(amount).right().pad(4f, 2f, 4f, 2f).row();
     }
 
     private void showRenovationConfirmation(final StadiumRenovationPlan plan) {
-        final Dialog dialog = new Dialog("", game.skin);
+        final Dialog dialog = new GameDialog("", game.skin);
         dialog.setModal(true);
         dialog.setMovable(false);
         Table content = dialog.getContentTable();
-        content.background(StyleFactory.createMetallicBoard(820, 700, Color.valueOf("082017")));
+        content.background(StyleFactory.createDialogBoard());
         content.pad(26f, 50f, 24f, 50f);
 
         Label heading = ScreenUI.createSectionTitle(game.skin, "CONFIRMAR REFORMA");
-        heading.setFontScale(.88f);
+        heading.setFontScale(ScreenUI.TEXT_TITLE);
         content.add(heading).center().padBottom(14f).row();
 
         Table project = new Table();
@@ -1818,7 +1805,7 @@ public class ClubProfileScreen implements Screen {
         }
         Label projectName = ScreenUI.createBoldValue(
             game.skin, plan.getDisplayName(), StyleFactory.SOFT_YELLOW, Align.left);
-        projectName.setFontScale(.68f);
+        projectName.setFontScale(ScreenUI.TEXT_HEADING);
         project.add(projectName).left();
         content.add(project).center().padBottom(14f).row();
 
@@ -1883,10 +1870,10 @@ public class ClubProfileScreen implements Screen {
 
     private void addConfirmationRow(Table table, String title, String value, Color color) {
         Label key = ScreenUI.createBoldValue(game.skin, title, StyleFactory.SOFT_YELLOW, Align.left);
-        key.setFontScale(.50f);
+        key.setFontScale(ScreenUI.TEXT_CAPTION);
         table.add(key).width(245f).left().pad(7f, 4f, 7f, 4f);
         Label amount = ScreenUI.createBoldValue(game.skin, value, color, Align.left);
-        amount.setFontScale(.50f);
+        amount.setFontScale(ScreenUI.TEXT_CAPTION);
         table.add(amount).growX().left().pad(7f, 4f, 7f, 4f).row();
     }
 
@@ -1998,9 +1985,7 @@ public class ClubProfileScreen implements Screen {
                 "font-bold"
             );
 
-        titleLabel.setFontScale(
-            0.52f
-        );
+        titleLabel.setFontScale(ScreenUI.TEXT_CAPTION);
 
         titleLabel.setColor(
             ScreenUI.MUTED_TEXT
@@ -2013,9 +1998,7 @@ public class ClubProfileScreen implements Screen {
                 "font-title"
             );
 
-        valueLabel.setFontScale(
-            0.78f
-        );
+        valueLabel.setFontScale(ScreenUI.TEXT_SUBTITLE);
 
         valueLabel.setColor(
             valueColor

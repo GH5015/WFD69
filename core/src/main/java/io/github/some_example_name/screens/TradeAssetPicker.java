@@ -2,7 +2,6 @@ package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
-import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
@@ -10,6 +9,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.DraftPick;
@@ -25,7 +25,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /** Lista de jogadores e picks que um clube ainda pode colocar na proposta. */
-final class TradeAssetPicker extends Dialog {
+final class TradeAssetPicker extends GameDialog {
     private final Skin skin;
     private final TradeSide side;
     private final int season;
@@ -42,7 +42,7 @@ final class TradeAssetPicker extends Dialog {
 
         Club club = side.club();
         Table content = getContentTable();
-        content.background(StyleFactory.createMetallicBoard(780, 670, Color.valueOf("141A16")));
+        content.background(StyleFactory.createDialogBoard());
         content.pad(18f);
         Label title = ScreenUI.createSectionTitle(skin, "SELECIONAR ATIVO • " + club.getName().toUpperCase());
         title.setAlignment(Align.center);
@@ -60,7 +60,7 @@ final class TradeAssetPicker extends Dialog {
         content.add(scroll).width(700f).height(500f).row();
 
         TextButton cancel = ScreenUI.createInteractiveButton("CANCELAR", skin);
-        cancel.getLabel().setFontScale(0.56f);
+        cancel.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button(cancel, true);
     }
 

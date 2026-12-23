@@ -36,10 +36,10 @@ final class TradeText {
     static Color phaseColor(ClubNeedEvaluator.TeamPhase phase) {
         switch (phase) {
             case CONTENDER: return StyleFactory.DARK_GOLD;
-            case BUYER: return Color.valueOf("285B45");
-            case SELLER: return Color.valueOf("6A5324");
+            case BUYER: return StyleFactory.TRACK;
+            case SELLER: return StyleFactory.DARK_GOLD;
             case REBUILDING:
-            default: return Color.valueOf("623636");
+            default: return StyleFactory.DANGER_SURFACE;
         }
     }
 }

@@ -10,6 +10,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubNeedEvaluator;
@@ -44,7 +45,7 @@ public final class IncomingTradeOfferDialog {
         }
 
         final Club partner = offer.getTargetClub();
-        final Dialog dialog = new Dialog("OFERTA DE TROCA RECEBIDA", game.skin);
+        final Dialog dialog = new GameDialog("OFERTA DE TROCA RECEBIDA", game.skin);
         Table content = new Table();
         content.top().pad(14f);
 
@@ -54,7 +55,7 @@ public final class IncomingTradeOfferDialog {
             StyleFactory.SOFT_YELLOW,
             Align.center
         );
-        heading.setFontScale(.72f);
+        heading.setFontScale(ScreenUI.TEXT_HEADING);
         content.add(heading).colspan(2).growX().center().row();
 
         String phase = phaseLabel(ClubNeedEvaluator.getTeamPhase(partner));
@@ -116,7 +117,7 @@ public final class IncomingTradeOfferDialog {
                 if (!currentValidation.isValid) {
                     game.league.clearPendingIncomingTradeOffer(offer);
                     dialog.hide();
-                    Dialog invalid = new Dialog("OFERTA INDISPONÍVEL", game.skin);
+                    Dialog invalid = new GameDialog("OFERTA INDISPONÍVEL", game.skin);
                     invalid.text(currentValidation.reason);
                     invalid.button("OK");
                     invalid.show(stage);
@@ -127,7 +128,7 @@ public final class IncomingTradeOfferDialog {
                 game.league.clearPendingIncomingTradeOffer(offer);
                 if (completed) game.requestAutosave();
                 dialog.hide();
-                Dialog result = new Dialog(completed ? "TROCA CONCLUÍDA" : "TROCA NÃO CONCLUÍDA", game.skin);
+                Dialog result = new GameDialog(completed ? "TROCA CONCLUÍDA" : "TROCA NÃO CONCLUÍDA", game.skin);
                 result.text(completed
                     ? "A proposta foi aceita. Elencos, picks e escalações foram atualizados."
                     : "A proposta deixou de atender às regras da WFL.");
@@ -160,7 +161,7 @@ public final class IncomingTradeOfferDialog {
         Table panel = ScreenUI.createPanel();
         panel.top().pad(10f);
         Label title = ScreenUI.createBoldValue(game.skin, titleText.toUpperCase(), accent, Align.left);
-        title.setFontScale(.52f);
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(title).growX().left().padBottom(8f).row();
 
         int index = 0;

@@ -10,6 +10,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.NewsEvent;
@@ -58,7 +59,7 @@ public final class WflNewsDialog {
     private static void show(Stage stage, Main game, List<NewsEvent> edition) {
         final Texture paperTexture = new Texture("jornal.png");
         paperTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        Dialog dialog = new Dialog("", game.skin) {
+        Dialog dialog = new GameDialog("", game.skin) {
             private boolean disposed;
             @Override public boolean remove() {
                 boolean removed = super.remove();

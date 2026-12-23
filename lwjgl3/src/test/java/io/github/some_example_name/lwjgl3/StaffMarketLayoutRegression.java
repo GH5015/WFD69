@@ -32,7 +32,7 @@ public final class StaffMarketLayoutRegression extends ApplicationAdapter {
         try {
             game = new Main();
             Method setup = Main.class.getDeclaredMethod("setupSkin"); setup.setAccessible(true); setup.invoke(game);
-            game.background = StyleFactory.createCheckerboard();
+            game.background = StyleFactory.createBackdrop();
             game.league = new League("WFL", 1990); game.league.setCurrentStage("OFFSEASON");
             club = new Club("Santos Atlântico", "Brasil", "Ocidental", 80, 40_000_000, "Arena", "santos.png");
             game.league.addClub(club);

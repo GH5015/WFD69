@@ -103,6 +103,9 @@ public final class CareerOverlay
     private static final float BUTTON_HEIGHT =
         64f;
 
+    /** Largura que a tela deve deixar livre à direita do cabeçalho. */
+    public static final float MATCH_CARD_RESERVE = 400f;
+
     private static final float SCREEN_MARGIN =
         18f;
 
@@ -181,9 +184,7 @@ public final class CareerOverlay
 
         advanceButton
             .getLabel()
-            .setFontScale(
-                0.78f
-            );
+            .setFontScale(ScreenUI.TEXT_SUBTITLE);
 
         advanceButton.addListener(
             new ClickListener() {
@@ -462,9 +463,7 @@ public final class CareerOverlay
                 "font-bold"
             );
 
-        seasonLabel.setFontScale(
-            0.66f
-        );
+        seasonLabel.setFontScale(ScreenUI.TEXT_HEADING);
 
         seasonLabel.setColor(
             StyleFactory.GOLD
@@ -502,9 +501,7 @@ public final class CareerOverlay
                 game.skin
             );
 
-        dateLabel.setFontScale(
-            0.65f
-        );
+        dateLabel.setFontScale(ScreenUI.TEXT_VALUE);
 
         dateLabel.setColor(
             Color.WHITE
@@ -553,7 +550,7 @@ public final class CareerOverlay
                         ? "⚠ RESUMO DA RODADA"
                         : "⚠ CAIXA DE ENTRADA: " + game.league.getUnreadInboxCount(),
                 StyleFactory.SOFT_YELLOW, Align.center);
-            attention.setFontScale(.68f);
+            attention.setFontScale(ScreenUI.TEXT_HEADING);
             matchCard.add(attention).growX().center().row();
             matchCard.add(ScreenUI.createSubtitle(game.skin, "CONTINUAR para revisar antes de avançar"))
                 .center().padTop(6f);
@@ -607,9 +604,7 @@ public final class CareerOverlay
                     "font-bold"
                 );
 
-            status.setFontScale(
-                0.72f
-            );
+            status.setFontScale(ScreenUI.TEXT_HEADING);
 
             status.setColor(
                 StyleFactory.SOFT_YELLOW
@@ -673,9 +668,7 @@ public final class CareerOverlay
                 "font-bold"
             );
 
-        vs.setFontScale(
-            0.78f
-        );
+        vs.setFontScale(ScreenUI.TEXT_SUBTITLE);
 
         vs.setColor(
             StyleFactory.GOLD
@@ -705,9 +698,7 @@ public final class CareerOverlay
                 game.skin
             );
 
-        date.setFontScale(
-            0.48f
-        );
+        date.setFontScale(ScreenUI.TEXT_CAPTION);
 
         date.setColor(
             ScreenUI.MUTED_TEXT
@@ -783,9 +774,7 @@ public final class CareerOverlay
                 "font-bold"
             );
 
-        name.setFontScale(
-            0.58f
-        );
+        name.setFontScale(ScreenUI.TEXT_BODY);
 
         name.setAlignment(
             Align.center
@@ -803,7 +792,7 @@ public final class CareerOverlay
             .row();
 
         Label venueLabel = new Label(venue, game.skin, "font-bold");
-        venueLabel.setFontScale(.38f);
+        venueLabel.setFontScale(ScreenUI.TEXT_CAPTION);
         venueLabel.setColor(ScreenUI.MUTED_TEXT);
         venueLabel.setAlignment(Align.center);
         cell.add(venueLabel).width(145f).center().padTop(1f);

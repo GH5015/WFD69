@@ -1,18 +1,18 @@
 package io.github.some_example_name.screens;
 
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.model.DraftScoutManager;
 import io.github.some_example_name.model.ScoutTarget;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
-public class RemoveScoutTargetDialog extends Dialog {
+public class RemoveScoutTargetDialog extends GameDialog {
 
     private final Skin skin;
 
@@ -77,13 +77,7 @@ public class RemoveScoutTargetDialog extends Dialog {
             getContentTable();
 
         root.background(
-            StyleFactory.createMetallicBoard(
-                520,
-                380,
-                Color.valueOf(
-                    "151A17"
-                )
-            )
+            StyleFactory.createDialogBoard()
         );
 
         root.pad(
@@ -104,9 +98,7 @@ public class RemoveScoutTargetDialog extends Dialog {
                 "font-title"
             );
 
-        title.setFontScale(
-            0.67f
-        );
+        title.setFontScale(ScreenUI.TEXT_HEADING);
 
         title.setColor(
             ScreenUI.DANGER
@@ -140,9 +132,7 @@ public class RemoveScoutTargetDialog extends Dialog {
                 "font-title"
             );
 
-        name.setFontScale(
-            0.67f
-        );
+        name.setFontScale(ScreenUI.TEXT_HEADING);
 
         name.setColor(
             StyleFactory.GOLD
@@ -214,9 +204,7 @@ public class RemoveScoutTargetDialog extends Dialog {
                 "font-bold"
             );
 
-        warningTitle.setFontScale(
-            0.57f
-        );
+        warningTitle.setFontScale(ScreenUI.TEXT_BODY);
 
         warningTitle.setColor(
             ScreenUI.DANGER
@@ -243,9 +231,7 @@ public class RemoveScoutTargetDialog extends Dialog {
             Align.center
         );
 
-        message.setFontScale(
-            0.55f
-        );
+        message.setFontScale(ScreenUI.TEXT_BODY);
 
         message.setColor(
             StyleFactory.CREME_AGED
@@ -281,9 +267,7 @@ public class RemoveScoutTargetDialog extends Dialog {
 
         remove
             .getLabel()
-            .setFontScale(
-                0.55f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         remove
             .getLabel()
@@ -339,9 +323,7 @@ public class RemoveScoutTargetDialog extends Dialog {
 
         cancel
             .getLabel()
-            .setFontScale(
-                0.50f
-            );
+            .setFontScale(ScreenUI.TEXT_CAPTION);
 
         cancel.addListener(
             new ClickListener() {

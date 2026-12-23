@@ -37,6 +37,7 @@ import io.github.some_example_name.utils.GameAudio;
 import io.github.some_example_name.utils.GameSettings;
 import io.github.some_example_name.utils.SaveGameService;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.SymbolGlyphs;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -212,7 +213,7 @@ public class Main extends Game {
         // ==============================
 
         GameSettings.applySaved();
-        background = StyleFactory.createCheckerboard();
+        background = StyleFactory.createBackdrop();
         setupSkin();
         transitionRenderer = new ShapeRenderer();
 
@@ -336,8 +337,8 @@ public class Main extends Game {
 
         BitmapFont fontControl =
             generateFont(
-                "Roboto/static/Roboto-Regular.ttf",
-                22
+                "Roboto/static/Roboto-Bold.ttf",
+                18
             );
 
         skin.add(
@@ -442,69 +443,12 @@ public class Main extends Game {
         // BOTÕES
         // ==============================
 
-        Drawable btnNormal =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                StyleFactory.METAL_DARK,
-                StyleFactory.GOLD
-            );
-
-        Drawable btnHover =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                Color.valueOf("444444"),
-                StyleFactory.YELLOW_TITLE
-            );
-
-        Drawable btnPressed =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                StyleFactory.DARK_GOLD,
-                Color.WHITE
-            );
-
-        TextButton.TextButtonStyle textButtonStyle =
-            new TextButton.TextButtonStyle();
-
-        textButtonStyle.up = btnNormal;
-        textButtonStyle.over = btnHover;
-        textButtonStyle.down = btnPressed;
-        textButtonStyle.checked = btnPressed;
-        textButtonStyle.disabled = StyleFactory.createModernButton(220, 58,
-            Color.valueOf("17211B"), StyleFactory.BORDER_SOFT);
-        Drawable[] buttonBackgrounds = {
-            textButtonStyle.up, textButtonStyle.over, textButtonStyle.down,
-            textButtonStyle.checked, textButtonStyle.disabled
-        };
-        for (Drawable drawable : buttonBackgrounds) {
-            if (drawable == null) continue;
-            drawable.setMinWidth(150f);
-            drawable.setMinHeight(50f);
-        }
-
-        textButtonStyle.font = fontBold;
-        textButtonStyle.fontColor = Color.WHITE;
-        textButtonStyle.overFontColor =
-            StyleFactory.YELLOW_TITLE;
-
-        skin.add(
-            "default",
-            textButtonStyle
-        );
-
-        skin.add(
-            "toggle",
-            textButtonStyle
-        );
-
-        skin.add(
-            "button",
-            btnNormal,
-            Drawable.class
-        );
+        TextButton.TextButtonStyle textButtonStyle = createButtonStyle(fontBold,
+            StyleFactory.SURFACE_RAISED, StyleFactory.BORDER_STRONG);
+        skin.add("default", textButtonStyle);
+        skin.add("toggle", textButtonStyle);
+        skin.add("primary", createButtonStyle(fontBold, StyleFactory.ACTION, StyleFactory.GOLD));
+        skin.add("button", textButtonStyle.up, Drawable.class);
 
         // ==============================
         // WINDOW / DIALOG
@@ -514,18 +458,15 @@ public class Main extends Game {
             new Window.WindowStyle();
 
         windowStyle.background =
-            StyleFactory.createMetallicBoard(
-                800,
-                600,
-                StyleFactory.PRUSSIAN_GREEN
-            );
+            StyleFactory.createDialogBoard();
         // Diálogos simples não devem encolher até o tamanho mínimo do texto.
         windowStyle.background.setMinWidth(520f);
         windowStyle.background.setMinHeight(260f);
 
         windowStyle.titleFont = fontBold;
-        windowStyle.titleFontColor =
-            StyleFactory.GOLD;
+        windowStyle.titleFontColor = StyleFactory.YELLOW_TITLE;
+        // Escurece a tela por trás: o diálogo fica legível sobre qualquer fundo.
+        windowStyle.stageBackground = StyleFactory.createSolid(new Color(0f, 0.02f, 0.012f, 0.62f));
 
         skin.add(
             "default",
@@ -542,14 +483,14 @@ public class Main extends Game {
         // ==============================
 
         ScrollPane.ScrollPaneStyle scrollStyle = new ScrollPane.ScrollPaneStyle();
-        scrollStyle.vScroll = StyleFactory.createSolid(Color.valueOf("17251D"));
+        scrollStyle.vScroll = StyleFactory.createSolid(StyleFactory.SURFACE_RAISED);
         scrollStyle.vScroll.setMinWidth(9f);
-        scrollStyle.vScrollKnob = StyleFactory.createSolid(Color.valueOf("697C69"));
+        scrollStyle.vScrollKnob = StyleFactory.createSolid(StyleFactory.BORDER_STRONG);
         scrollStyle.vScrollKnob.setMinWidth(9f);
         scrollStyle.vScrollKnob.setMinHeight(34f);
-        scrollStyle.hScroll = StyleFactory.createSolid(Color.valueOf("17251D"));
+        scrollStyle.hScroll = StyleFactory.createSolid(StyleFactory.SURFACE_RAISED);
         scrollStyle.hScroll.setMinHeight(9f);
-        scrollStyle.hScrollKnob = StyleFactory.createSolid(Color.valueOf("697C69"));
+        scrollStyle.hScrollKnob = StyleFactory.createSolid(StyleFactory.BORDER_STRONG);
         scrollStyle.hScrollKnob.setMinHeight(9f);
         scrollStyle.hScrollKnob.setMinWidth(34f);
         skin.add("default", scrollStyle);
@@ -578,7 +519,7 @@ public class Main extends Game {
 
         progressStyle.knobAfter =
             StyleFactory.createRoundedPanel(
-                Color.valueOf("3B4A42"),
+                StyleFactory.TRACK,
                 StyleFactory.METAL_DARK
             );
 
@@ -601,28 +542,13 @@ public class Main extends Game {
             Color.WHITE;
 
         selectBoxStyle.background =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                Color.valueOf("17251D"),
-                StyleFactory.DARK_GOLD
-            );
+            StyleFactory.createButton(StyleFactory.SURFACE_RAISED, StyleFactory.DARK_GOLD);
 
         selectBoxStyle.backgroundOver =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                Color.valueOf("2C452F"),
-                StyleFactory.PLAYOFF_GOLD
-            );
+            StyleFactory.createButton(StyleFactory.BORDER_SUBTLE, StyleFactory.PLAYOFF_GOLD);
 
         selectBoxStyle.backgroundOpen =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                Color.valueOf("3A3113"),
-                StyleFactory.SOFT_YELLOW
-            );
+            StyleFactory.createButton(StyleFactory.SELECTED, StyleFactory.SOFT_YELLOW);
 
         selectBoxStyle.scrollStyle =
             new ScrollPane.ScrollPaneStyle();
@@ -641,13 +567,13 @@ public class Main extends Game {
 
         listStyle.selection =
             StyleFactory.createRoundedPanel(
-                Color.valueOf("493A12"),
+                StyleFactory.SELECTED,
                 StyleFactory.PLAYOFF_GOLD
             );
 
         listStyle.background =
             StyleFactory.createRoundedPanel(
-                Color.valueOf("132019"),
+                StyleFactory.SURFACE,
                 StyleFactory.BORDER_SOFT
             );
 
@@ -676,12 +602,7 @@ public class Main extends Game {
             StyleFactory.TEXT_MUTED;
 
         textFieldStyle.background =
-            StyleFactory.createModernButton(
-                220,
-                50,
-                Color.valueOf("17251D"),
-                StyleFactory.DARK_GOLD
-            );
+            StyleFactory.createButton(StyleFactory.SURFACE_RAISED, StyleFactory.DARK_GOLD);
 
         textFieldStyle.cursor =
             StyleFactory.createSolid(
@@ -690,7 +611,7 @@ public class Main extends Game {
 
         textFieldStyle.selection =
             StyleFactory.createSolid(
-                Color.valueOf("5A4A1A")
+                StyleFactory.ACTION
             );
 
         skin.add(
@@ -728,6 +649,24 @@ public class Main extends Game {
         );
     }
 
+    /** Estados iguais para todo botão; só o preenchimento de repouso muda. */
+    private TextButton.TextButtonStyle createButtonStyle(BitmapFont font, Color fill, Color border) {
+        TextButton.TextButtonStyle style = new TextButton.TextButtonStyle();
+        style.up = StyleFactory.createButton(fill, border);
+        style.over = StyleFactory.createButton(
+            fill == StyleFactory.ACTION ? StyleFactory.DARK_GOLD : StyleFactory.SURFACE_ACTIVE,
+            StyleFactory.SOFT_YELLOW);
+        style.down = StyleFactory.createButton(StyleFactory.SELECTED, StyleFactory.GOLD);
+        style.checked = StyleFactory.createButton(StyleFactory.ACTION, StyleFactory.GOLD);
+        style.disabled = StyleFactory.createButton(StyleFactory.SURFACE, StyleFactory.BORDER_SUBTLE);
+        for (Drawable drawable : new Drawable[] {style.up, style.over, style.down, style.checked, style.disabled}) {
+            drawable.setMinWidth(150f);
+            drawable.setMinHeight(48f);
+        }
+        style.font = font;
+        return style;
+    }
+
     private BitmapFont generateFont(
         String path,
         int size
@@ -746,11 +685,13 @@ public class Main extends Game {
         // glifos em todas as telas, inclusive depois de carregar uma carreira.
         StringBuilder characters = new StringBuilder(FreeTypeFontGenerator.DEFAULT_CHARS);
         for (char ch = '\u0100'; ch <= '\u024F'; ch++) characters.append(ch);
-        characters.append("–—‘’“”…•→←↑↓↔★☆✓×−");
+        characters.append("–—‘’“”…•×−‹›");
         parameter.characters = characters.toString();
 
-        parameter.minFilter =
-            Texture.TextureFilter.Linear;
+        // Textos são exibidos bem menores que o tamanho gerado: sem mipmaps os
+        // traços finos quebravam e as letras pequenas ficavam ilegíveis.
+        parameter.genMipMaps = true;
+        parameter.minFilter = Texture.TextureFilter.MipMapLinearLinear;
 
         parameter.magFilter =
             Texture.TextureFilter.Linear;
@@ -768,6 +709,7 @@ public class Main extends Game {
             generator.generateFont(parameter);
 
         font.setUseIntegerPositions(false);
+        SymbolGlyphs.addTo(font);
 
         generator.dispose();
 

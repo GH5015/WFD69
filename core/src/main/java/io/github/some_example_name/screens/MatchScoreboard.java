@@ -38,7 +38,7 @@ final class MatchScoreboard {
             new Color(0.025f, 0.085f, 0.065f, 0.98f), StyleFactory.DARK_GOLD));
         Label league = ScreenUI.createBoldValue(game.skin,
             "WFL  •  TEMPORADA " + game.league.getCurrentSeason(), StyleFactory.SOFT_YELLOW, Align.center);
-        league.setFontScale(0.58f);
+        league.setFontScale(ScreenUI.TEXT_BODY);
         leagueRibbon.add(league).expandX().center();
         view.add(leagueRibbon).growX().height(30f).row();
 
@@ -59,7 +59,7 @@ final class MatchScoreboard {
         scoreLayer.add(score).width(390f).center();
 
         state = new Label("●  EM JOGO", game.skin, "font-bold");
-        state.setFontScale(0.55f);
+        state.setFontScale(ScreenUI.TEXT_BODY);
         state.setColor(StyleFactory.SOFT_YELLOW);
         Table stateBadge = ScreenUI.createSubtlePanel();
         stateBadge.add(state).pad(7f, 14f, 7f, 14f);
@@ -74,7 +74,7 @@ final class MatchScoreboard {
         view.add(scoreArea).growX().height(130f).row();
 
         minute = new Label("00'", game.skin, "font-bold");
-        minute.setFontScale(0.80f);
+        minute.setFontScale(ScreenUI.TEXT_SUBTITLE);
         minute.setColor(StyleFactory.GOLD);
         Table minuteCard = ScreenUI.createSubtlePanel();
         minuteCard.add(minute).pad(4f, 28f, 4f, 28f);
@@ -83,7 +83,7 @@ final class MatchScoreboard {
         strip.setBackground(StyleFactory.createRoundedPanel(
             new Color(0.025f, 0.075f, 0.060f, 0.98f), StyleFactory.DARK_GOLD));
         strip.pad(2f, 18f, 2f, 18f);
-        strip.add(stripLabel("◉  " + match.getVenueName().toUpperCase(Locale.ROOT), Align.left)).width(760f).left();
+        strip.add(stripLabel(match.getVenueName().toUpperCase(Locale.ROOT), Align.left)).width(760f).left();
         strip.add(minuteCard).width(122f).center().padTop(-12f);
         strip.add(stripLabel(roundText(), Align.right)).width(760f).right();
         view.add(strip).growX().height(34f);
@@ -117,7 +117,7 @@ final class MatchScoreboard {
 
     private Label stripLabel(String text, int align) {
         Label label = ScreenUI.createBoldValue(game.skin, text, StyleFactory.CREME_AGED, align);
-        label.setFontScale(0.48f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         label.getColor().a = 0.78f;
         return label;
     }
@@ -125,10 +125,10 @@ final class MatchScoreboard {
     private String roundText() {
         if ("REGULAR".equals(match.getStage())) {
             int round = game.league.getRoundNumberForDate(match.getDate());
-            return round > 0 ? "▣  RODADA " + round : "▣  TEMPORADA REGULAR";
+            return round > 0 ? "RODADA " + round : "TEMPORADA REGULAR";
         }
         String stage = match.getStage() == null ? "PLAYOFFS" : match.getStage().replace('_', ' ');
-        return "▣  " + stage.toUpperCase(Locale.ROOT);
+        return stage.toUpperCase(Locale.ROOT);
     }
 
     private Table createTeam(Club club, Texture logoTexture, boolean home) {
@@ -137,7 +137,7 @@ final class MatchScoreboard {
         name.setFontScale(0.92f);
         name.setColor(StyleFactory.CREME_AGED);
         Label formation = ScreenUI.createBoldValue(game.skin, formationName(club), StyleFactory.SOFT_YELLOW, align);
-        formation.setFontScale(0.56f);
+        formation.setFontScale(ScreenUI.TEXT_BODY);
 
         Table identity = new Table();
         identity.add(name).expandX().align(align).row();

@@ -2,7 +2,6 @@ package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
-import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
@@ -10,6 +9,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubNeedEvaluator;
@@ -19,7 +19,7 @@ import io.github.some_example_name.utils.StyleFactory;
 import java.util.function.Consumer;
 
 /** Escolha do clube com quem negociar. */
-final class TradePartnerPicker extends Dialog {
+final class TradePartnerPicker extends GameDialog {
     TradePartnerPicker(Main game, Club userClub, Club current, Consumer<Club> onSelected) {
         super("", game.skin);
         Skin skin = game.skin;
@@ -27,7 +27,7 @@ final class TradePartnerPicker extends Dialog {
         setMovable(false);
 
         Table content = getContentTable();
-        content.background(StyleFactory.createMetallicBoard(660, 610, Color.valueOf("141A16")));
+        content.background(StyleFactory.createDialogBoard());
         content.pad(18f);
         Label title = ScreenUI.createSectionTitle(skin, "ESCOLHER CLUBE PARA NEGOCIAR");
         title.setAlignment(Align.center);
@@ -61,7 +61,7 @@ final class TradePartnerPicker extends Dialog {
         content.add(scroll).width(590f).height(410f).row();
 
         TextButton cancel = ScreenUI.createInteractiveButton("CANCELAR", skin);
-        cancel.getLabel().setFontScale(0.56f);
+        cancel.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button(cancel, true);
     }
 }

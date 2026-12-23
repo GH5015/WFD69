@@ -8,6 +8,7 @@ import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.utils.Timer;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.SaveGameService;
@@ -34,7 +35,7 @@ public final class SessionOverlay {
         open();
         boolean matchRunning = game.isMatchInProgress();
         boolean canSave = game.playerClub != null && !matchRunning;
-        Dialog confirm = new Dialog("SAIR DO JOGO", game.skin) {
+        Dialog confirm = new GameDialog("SAIR DO JOGO", game.skin) {
             @Override protected void result(Object choice) {
                 if ("save".equals(choice)) saveAndExit();
                 else if ("exit".equals(choice)) Gdx.app.exit();
@@ -59,7 +60,7 @@ public final class SessionOverlay {
     }
 
     private void notice(String title, String message) {
-        Dialog dialog = new Dialog(title, game.skin) {
+        Dialog dialog = new GameDialog(title, game.skin) {
             @Override protected void result(Object choice) { close(); }
         };
         dialog.setName("session-notice");

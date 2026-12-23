@@ -11,6 +11,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.*;
 import io.github.some_example_name.utils.*;
@@ -23,7 +24,7 @@ import java.util.Map;
 /** Television-style ceremony; animations only reveal the league's single authoritative draw. */
 public class DraftLotteryScreen implements Screen {
     private enum Phase { READY, ANTICIPATION, CELEBRATION, COMPLETE }
-    private static final Color GOLD = Color.valueOf("D8AE4F"), INK = Color.valueOf("071A13"), BORDER = Color.valueOf("75602C");
+    private static final Color GOLD = StyleFactory.GOLD, INK = StyleFactory.SURFACE_DEEP, BORDER = StyleFactory.DARK_GOLD;
     private final Main game;
     private final Club club;
     private final Stage stage;
@@ -55,8 +56,8 @@ public class DraftLotteryScreen implements Screen {
         }
         ownTopFour = DraftLotteryOdds.topFour(odds, owned);
         panelBackground = StyleFactory.createRoundedPanel(INK, BORDER);
-        rowBackground = StyleFactory.createRoundedPanel(Color.valueOf("0D2119"), Color.valueOf("23362B"));
-        mineBackground = StyleFactory.createRoundedPanel(Color.valueOf("393015"), GOLD);
+        rowBackground = StyleFactory.createRoundedPanel(StyleFactory.SURFACE, StyleFactory.SURFACE_ACTIVE);
+        mineBackground = StyleFactory.createRoundedPanel(StyleFactory.SELECTED, GOLD);
         rowBackground.setMinHeight(0); rowBackground.setMinWidth(0);
         mineBackground.setMinHeight(0); mineBackground.setMinWidth(0);
         Pixmap pixmap = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
@@ -247,7 +248,7 @@ public class DraftLotteryScreen implements Screen {
         if (!result.isEmpty()) return true;
         try { game.league.runDraftLottery(); game.requestAutosave(); result = lotteryOrder(); return true; }
         catch (IllegalStateException error) {
-            automatic = false; Dialog dialog = new Dialog("LOTERIA INDISPONÍVEL", game.skin);
+            automatic = false; Dialog dialog = new GameDialog("LOTERIA INDISPONÍVEL", game.skin);
             dialog.text(error.getMessage()); dialog.button("VOLTAR"); dialog.show(stage); return false;
         }
     }
@@ -315,7 +316,7 @@ public class DraftLotteryScreen implements Screen {
         Table row = new Table(); row.add(label(name, .38f, Color.LIGHT_GRAY)).expandX().left(); row.add(label(value, .40f, GOLD)).right(); facts.add(row).growX().height(29).row();
     }
     private TextButton button(String title, Runnable action, boolean primary) {
-        TextButton button = primary ? ScreenUI.createPrimaryButton(game.skin, title) : ScreenUI.createInteractiveButton(title, game.skin); button.getLabel().setFontScale(.43f);
+        TextButton button = primary ? ScreenUI.createPrimaryButton(game.skin, title) : ScreenUI.createInteractiveButton(title, game.skin); button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.addListener(new ChangeListener() { @Override public void changed(ChangeEvent event, Actor actor) { if (!button.isDisabled()) action.run(); } }); return button;
     }
     private Actor crest(Club team) {

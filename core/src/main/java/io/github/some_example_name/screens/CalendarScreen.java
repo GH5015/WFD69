@@ -33,7 +33,6 @@ public class CalendarScreen implements Screen {
 
     private final Stage stage;
 
-    private Texture calendarBackground;
 
     private boolean filterOnlyMyClub =
         false;
@@ -78,32 +77,6 @@ public class CalendarScreen implements Screen {
             new Stage(
                 new ResponsiveViewport()
             );
-
-        try {
-
-            if (
-                Gdx.files
-                    .internal(
-                        "calendario.png"
-                    )
-                    .exists()
-            ) {
-
-                calendarBackground =
-                    new Texture(
-                        Gdx.files.internal(
-                            "calendario.png"
-                        )
-                    );
-            }
-
-        } catch (
-            Exception ignored
-        ) {
-
-            calendarBackground =
-                null;
-        }
     }
 
     // =========================================================
@@ -144,55 +117,7 @@ public class CalendarScreen implements Screen {
         // BACKGROUND
         // =====================================================
 
-        if (
-            calendarBackground != null
-        ) {
-
-            Image bg =
-                new Image(
-                    calendarBackground
-                );
-
-            bg.setFillParent(
-                true
-            );
-
-            bg.setScaling(
-                Scaling.fill
-            );
-
-            root.add(
-                bg
-            );
-
-            Image tint =
-                new Image(
-                    StyleFactory.createSolid(
-                        new Color(
-                            0f,
-                            0.03f,
-                            0.02f,
-                            0.22f
-                        )
-                    )
-                );
-
-            tint.setFillParent(
-                true
-            );
-
-            root.add(
-                tint
-            );
-
-        } else {
-
-            root.add(
-                new Image(
-                    game.background
-                )
-            );
-        }
+        root.add(new Image(game.background));
 
         Table page =
             ScreenUI.createPage(
@@ -308,7 +233,7 @@ public class CalendarScreen implements Screen {
             annualCalendarCollapsed ? "EXPANDIR  ▼" : "RECOLHER  ▲",
             game.skin
         );
-        toggle.getLabel().setFontScale(0.42f);
+        toggle.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         toggle.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 annualCalendarCollapsed = !annualCalendarCollapsed;
@@ -364,19 +289,20 @@ public class CalendarScreen implements Screen {
             table.add(row).growX().height(18f).row();
         }
 
+        ScreenUI.alignColumns(table, 0, 1, 2, 3, 4, 5);
         panel.add(table).growX();
         return panel;
     }
 
     private void addAnnualHeader(Table table, String text, float width) {
         Label label = ScreenUI.createTableHeaderLabel(game.skin, text, Align.center);
-        label.setFontScale(0.40f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         table.add(label).width(width).center();
     }
 
     private void addAnnualValue(Table table, String text, Color color, float width) {
         Label label = ScreenUI.createBoldValue(game.skin, text, color, Align.center);
-        label.setFontScale(0.39f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         table.add(label).width(width).center();
     }
 
@@ -417,9 +343,7 @@ public class CalendarScreen implements Screen {
 
         filter
             .getLabel()
-            .setFontScale(
-                0.57f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         filter.setChecked(
             filterOnlyMyClub
@@ -446,7 +370,7 @@ public class CalendarScreen implements Screen {
         panel
             .add(filter)
             .width(180f)
-            .height(42f)
+            .height(56f)
             .padRight(12f);
 
         // =====================================================
@@ -497,7 +421,7 @@ public class CalendarScreen implements Screen {
                 )
             )
             .width(175f)
-            .height(42f)
+            .height(56f)
             .padRight(8f);
 
         panel
@@ -511,7 +435,7 @@ public class CalendarScreen implements Screen {
                 )
             )
             .width(180f)
-            .height(42f)
+            .height(56f)
             .padRight(8f);
 
         // =====================================================
@@ -531,7 +455,7 @@ public class CalendarScreen implements Screen {
                 )
             )
             .width(155f)
-            .height(42f);
+            .height(56f);
 
         panel
             .add()
@@ -544,9 +468,7 @@ public class CalendarScreen implements Screen {
                 "font-bold"
             );
 
-        legend.setFontScale(
-            0.48f
-        );
+        legend.setFontScale(ScreenUI.TEXT_CAPTION);
 
         legend.setColor(
             ScreenUI.MUTED_TEXT
@@ -650,9 +572,7 @@ public class CalendarScreen implements Screen {
                         "font-title"
                     );
 
-                month.setFontScale(
-                    0.66f
-                );
+                month.setFontScale(ScreenUI.TEXT_HEADING);
 
                 month.setColor(
                     StyleFactory.GOLD
@@ -673,9 +593,7 @@ public class CalendarScreen implements Screen {
                         "font-bold"
                     );
 
-                phase.setFontScale(
-                    0.50f
-                );
+                phase.setFontScale(ScreenUI.TEXT_CAPTION);
 
                 phase.setColor(
                     ScreenUI.MUTED_TEXT
@@ -721,9 +639,7 @@ public class CalendarScreen implements Screen {
                         "font-bold"
                     );
 
-                week.setFontScale(
-                    0.48f
-                );
+                week.setFontScale(ScreenUI.TEXT_CAPTION);
 
                 week.setColor(
                     StyleFactory.SOFT_YELLOW
@@ -882,9 +798,7 @@ public class CalendarScreen implements Screen {
                 "font-bold"
             );
 
-        home.setFontScale(
-            0.59f
-        );
+        home.setFontScale(ScreenUI.TEXT_VALUE);
 
         home.setAlignment(
             Align.right
@@ -930,9 +844,7 @@ public class CalendarScreen implements Screen {
                 "font-bold"
             );
 
-        score.setFontScale(
-            0.68f
-        );
+        score.setFontScale(ScreenUI.TEXT_HEADING);
 
         score.setAlignment(
             Align.center
@@ -964,9 +876,7 @@ public class CalendarScreen implements Screen {
                 "font-bold"
             );
 
-        away.setFontScale(
-            0.59f
-        );
+        away.setFontScale(ScreenUI.TEXT_VALUE);
 
         away.setAlignment(
             Align.left
@@ -994,7 +904,7 @@ public class CalendarScreen implements Screen {
             ScreenUI.MUTED_TEXT,
             Align.center
         );
-        attendance.setFontScale(.42f);
+        attendance.setFontScale(ScreenUI.TEXT_CAPTION);
         row.add(attendance).width(145f).center();
 
         // =====================================================
@@ -1043,9 +953,7 @@ public class CalendarScreen implements Screen {
                 statusText,
                 next
                     ? StyleFactory.DARK_GOLD
-                    : Color.valueOf(
-                    "3C4540"
-                )
+                    : StyleFactory.TRACK
             );
 
         row
@@ -1126,12 +1034,5 @@ public class CalendarScreen implements Screen {
     public void dispose() {
 
         stage.dispose();
-
-        if (
-            calendarBackground != null
-        ) {
-
-            calendarBackground.dispose();
-        }
     }
 }

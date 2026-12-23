@@ -27,7 +27,7 @@ final class MatchMomentumPanel {
     MatchMomentumPanel(Skin skin, Texture homeLogo, Texture awayLogo) {
 
         Label title = ScreenUI.createSubtitle(skin, "IMPACTO DA PARTIDA");
-        title.setFontScale(0.48f);
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
         title.setColor(StyleFactory.CREME_AGED);
         Table heading = new Table();
         heading.add(title).left().expandX();
@@ -69,7 +69,7 @@ final class MatchMomentumPanel {
         bars.clearChildren();
         for (float value : history) {
             Color color = value > 0.08f ? MatchStatsPanel.HOME
-                : value < -0.08f ? MatchStatsPanel.AWAY : Color.valueOf("7A807A");
+                : value < -0.08f ? MatchStatsPanel.AWAY : StyleFactory.TEXT_DISABLED;
             Table bar = new Table();
             bar.background(StyleFactory.createSolid(color));
             Table column = new Table();

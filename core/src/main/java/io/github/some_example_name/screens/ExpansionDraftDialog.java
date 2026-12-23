@@ -4,6 +4,7 @@ import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.*;
 import io.github.some_example_name.utils.ScreenUI;
@@ -24,7 +25,7 @@ public final class ExpansionDraftDialog {
         }
         Set<Player> protectedPlayers = new HashSet<>(LeagueExpansionService.suggestedProtection(club));
         int required = LeagueExpansionService.protectionLimit(club);
-        Dialog dialog = new Dialog("WFL EXPANSION • " + year, game.skin);
+        Dialog dialog = new GameDialog("WFL EXPANSION • " + year, game.skin);
         Table content = dialog.getContentTable();
         content.pad(16);
         String names = LeagueExpansionService.forYear(year).stream().map(f -> f.name).collect(Collectors.joining(" + "));

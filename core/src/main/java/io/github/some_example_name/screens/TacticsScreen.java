@@ -139,7 +139,7 @@ public class TacticsScreen implements Screen {
                 createHeader()
             )
             .growX()
-            .height(78f)
+            .height(ScreenUI.HEADER_HEIGHT)
             .padBottom(10f)
             .row();
 
@@ -229,72 +229,6 @@ public class TacticsScreen implements Screen {
 
     private Table createHeader() {
 
-        Table header =
-            ScreenUI.createPanel();
-
-        Table titleArea =
-            new Table();
-
-        Label title =
-            new Label(
-                "TÁTICAS E ESCALAÇÃO",
-                game.skin,
-                "font-title"
-            );
-
-        title.setFontScale(
-            0.78f
-        );
-
-        title.setColor(
-            StyleFactory.GOLD
-        );
-
-        titleArea
-            .add(title)
-            .left()
-            .row();
-
-        Label clubLabel =
-            new Label(
-                club.getName().toUpperCase(),
-                game.skin,
-                "font-bold"
-            );
-
-        clubLabel.setFontScale(
-            0.52f
-        );
-
-        clubLabel.setColor(
-            ScreenUI.MUTED_TEXT
-        );
-
-        titleArea
-            .add(clubLabel)
-            .left();
-
-        header
-            .add(titleArea)
-            .left()
-            .padRight(28f);
-
-        // =====================================================
-        // FORMATION
-        // =====================================================
-
-        Label formationLabel =
-            ScreenUI.createSubtitle(
-                game.skin,
-                "FORMAÇÃO"
-            );
-
-        formationLabel.setFontScale(0.48f);
-
-        header
-            .add(formationLabel)
-            .padRight(8f);
-
         final SelectBox<Formation> formationBox =
             
             ScreenUI.createSelectBox(
@@ -346,22 +280,6 @@ public class TacticsScreen implements Screen {
                 }
             }
         );
-        
-        
-
-        header
-            .add(formationBox)
-            .width(270f)
-            .height(52f)
-            .padRight(12f);
-
-        header
-            .add()
-            .expandX();
-
-        // =====================================================
-        // AUTO
-        // =====================================================
 
         ImageTextButton autoButton =
             IconTextButton.create(
@@ -372,9 +290,7 @@ public class TacticsScreen implements Screen {
 
         autoButton
             .getLabel()
-            .setFontScale(
-                0.58f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         autoButton.addListener(
             new ClickListener() {
@@ -407,16 +323,6 @@ public class TacticsScreen implements Screen {
             }
         );
 
-        header
-            .add(autoButton)
-            .width(195f)
-            .height(42f)
-            .padRight(8f);
-
-        // =====================================================
-        // CLEAR
-        // =====================================================
-
         ImageTextButton clearButton =
             IconTextButton.create(
                 "LIMPAR",
@@ -426,9 +332,7 @@ public class TacticsScreen implements Screen {
 
         clearButton
             .getLabel()
-            .setFontScale(
-                0.58f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         clearButton.addListener(
             new ClickListener() {
@@ -456,12 +360,11 @@ public class TacticsScreen implements Screen {
             }
         );
 
-        header
-            .add(clearButton)
-            .width(135f)
-            .height(42f);
-
-        return header;
+        formationBox.setWidth(270f);
+        autoButton.setWidth(205f);
+        clearButton.setWidth(150f);
+        return ScreenUI.createHeader(game.skin, "TÁTICAS E ESCALAÇÃO", "FORMAÇÃO", null,
+            formationBox, autoButton, clearButton);
     }
 
     // =========================================================
@@ -499,9 +402,7 @@ public class TacticsScreen implements Screen {
             ScreenUI.MUTED_TEXT
         );
 
-        desc.setFontScale(
-            0.62f
-        );
+        desc.setFontScale(ScreenUI.TEXT_VALUE);
 
         panel
             .add(desc)
@@ -582,7 +483,7 @@ public class TacticsScreen implements Screen {
                 "ESCALAÇÃO TITULAR"
             );
 
-        subtitle.setFontScale(0.48f);
+        subtitle.setFontScale(ScreenUI.TEXT_CAPTION);
         subtitle.setColor(ScreenUI.MUTED_TEXT);
 
         pitchHeader.add().expandX();
@@ -861,7 +762,7 @@ public class TacticsScreen implements Screen {
                     "font-bold"
                 );
 
-            name.setFontScale(0.46f);
+            name.setFontScale(ScreenUI.TEXT_CAPTION);
 
             name.setColor(
                 outOfPosition
@@ -905,7 +806,7 @@ public class TacticsScreen implements Screen {
                     "font-bold"
                 );
 
-            overall.setFontScale(0.56f);
+            overall.setFontScale(ScreenUI.TEXT_BODY);
 
             overall.setColor(
                 StyleFactory.SOFT_YELLOW
@@ -960,9 +861,7 @@ public class TacticsScreen implements Screen {
                     game.skin
                 );
 
-            empty.setFontScale(
-                0.52f
-            );
+            empty.setFontScale(ScreenUI.TEXT_CAPTION);
 
             empty.setColor(
                 Color.GRAY
@@ -1158,9 +1057,7 @@ public class TacticsScreen implements Screen {
                     game.skin
                 );
 
-            hint.setFontScale(
-                0.62f
-            );
+            hint.setFontScale(ScreenUI.TEXT_VALUE);
 
             hint.setColor(
                 ScreenUI.MUTED_TEXT
@@ -1204,9 +1101,7 @@ public class TacticsScreen implements Screen {
             StyleFactory.GOLD
         );
 
-        name.setFontScale(
-            0.72f
-        );
+        name.setFontScale(ScreenUI.TEXT_HEADING);
 
         info
             .add(name)
@@ -1226,9 +1121,7 @@ public class TacticsScreen implements Screen {
                 game.skin
             );
 
-        details.setFontScale(
-            0.56f
-        );
+        details.setFontScale(ScreenUI.TEXT_BODY);
 
         details.setColor(
             selectedPlayer.canPlay()
@@ -1310,43 +1203,17 @@ public class TacticsScreen implements Screen {
 
         squadButton
             .getLabel()
-            .setFontScale(
-                0.58f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         tacticsButton
             .getLabel()
-            .setFontScale(
-                0.58f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
-        squadButton.setColor(
-            !showTacticsTab
-                ? StyleFactory.GOLD
-                : StyleFactory.METAL_DARK
-        );
+        ScreenUI.setSelected(squadButton, !showTacticsTab);
 
-        tacticsButton.setColor(
-            showTacticsTab
-                ? StyleFactory.GOLD
-                : StyleFactory.METAL_DARK
-        );
+        ScreenUI.setSelected(tacticsButton, showTacticsTab);
 
-        squadButton
-            .getLabel()
-            .setColor(
-                !showTacticsTab
-                    ? Color.BLACK
-                    : Color.WHITE
-            );
 
-        tacticsButton
-            .getLabel()
-            .setColor(
-                showTacticsTab
-                    ? Color.BLACK
-                    : Color.WHITE
-            );
 
         squadButton.addListener(
             new ClickListener() {
@@ -2142,7 +2009,7 @@ public class TacticsScreen implements Screen {
             active != null ? ScreenUI.SUCCESS : ScreenUI.MUTED_TEXT,
             Align.right
         );
-        current.setFontScale(.36f);
+        current.setFontScale(ScreenUI.TEXT_CAPTION);
         heading.add(current).right();
         panel.add(heading).growX().padBottom(3f).row();
 
@@ -2150,7 +2017,7 @@ public class TacticsScreen implements Screen {
             game.skin,
             "RIT • MEN • PAS • AMP • PRE"
         );
-        legend.setFontScale(.40f);
+        legend.setFontScale(ScreenUI.TEXT_CAPTION);
         legend.setColor(ScreenUI.MUTED_TEXT);
         panel.add(legend).growX().left().padBottom(5f).row();
 
@@ -2177,9 +2044,8 @@ public class TacticsScreen implements Screen {
         );
         button.getLabel().setWrap(true);
         button.getLabel().setAlignment(Align.center);
-        button.getLabel().setFontScale(.36f);
-        button.setColor(active ? StyleFactory.GOLD : StyleFactory.METAL_DARK);
-        button.getLabel().setColor(active ? Color.BLACK : StyleFactory.CREME_AGED);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
+        ScreenUI.setSelected(button, active);
         button.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -2210,7 +2076,7 @@ public class TacticsScreen implements Screen {
             StyleFactory.SOFT_YELLOW,
             Align.right
         );
-        label.setFontScale(.42f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         return label;
     }
 
@@ -2278,7 +2144,7 @@ public class TacticsScreen implements Screen {
             ? "DESGASTE NORMAL"
             : "DESGASTE " + (physicalLoad > 0 ? "+" : "") + physicalLoad + "%";
         Label load = ScreenUI.createBoldValue(game.skin, loadText, riskColor, Align.right);
-        load.setFontScale(.46f);
+        load.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(load).right().row();
 
         String pressureText = pressureLoad == 0
@@ -2306,7 +2172,7 @@ public class TacticsScreen implements Screen {
         );
         details.setWrap(true);
         details.setColor(highestSetting >= 75f ? riskColor : ScreenUI.MUTED_TEXT);
-        details.setFontScale(.49f);
+        details.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(details).colspan(2).growX().minWidth(0f).minHeight(68f).left().padTop(5f);
         return panel;
     }
@@ -2326,7 +2192,7 @@ public class TacticsScreen implements Screen {
         Label fitValue = ScreenUI.createBoldValue(
             game.skin, overallFit + "%", suitabilityColor(overallFit), Align.right
         );
-        fitValue.setFontScale(.48f);
+        fitValue.setFontScale(ScreenUI.TEXT_CAPTION);
         heading.add(fitValue).right();
         panel.add(heading).growX().padBottom(3f).row();
         panel.add(ScreenUI.createBlockProgress(game.skin, overallFit, 18, suitabilityColor(overallFit)))
@@ -2385,7 +2251,7 @@ public class TacticsScreen implements Screen {
 
         if (opponent == null) {
             Label empty = ScreenUI.createSubtitle(game.skin, "O próximo adversário ainda não está definido.");
-            empty.setFontScale(.48f);
+            empty.setFontScale(ScreenUI.TEXT_CAPTION);
             panel.add(empty).growX().left();
             return panel;
         }
@@ -2399,7 +2265,7 @@ public class TacticsScreen implements Screen {
         }
         Label analysis = ScreenUI.createSubtitle(game.skin, String.join("\n", insights));
         analysis.setWrap(true);
-        analysis.setFontScale(.50f);
+        analysis.setFontScale(ScreenUI.TEXT_CAPTION);
         analysis.setColor(ScreenUI.MUTED_TEXT);
         panel.add(analysis).growX().minWidth(0f).left();
         return panel;
@@ -2411,17 +2277,17 @@ public class TacticsScreen implements Screen {
         Table copy = new Table();
         copy.left();
         Label title = ScreenUI.createBoldValue(game.skin, titleText, StyleFactory.CREME_AGED, Align.left);
-        title.setFontScale(.42f);
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
         title.setWrap(true);
         copy.add(title).growX().left().row();
         Label details = ScreenUI.createSubtitle(game.skin, detailText);
         details.setWrap(true);
-        details.setFontScale(.47f);
+        details.setFontScale(ScreenUI.TEXT_CAPTION);
         copy.add(details).growX().minWidth(0f).left().padTop(2f);
         row.add(copy).growX().minWidth(0f).left().padRight(8f);
 
         Label status = ScreenUI.createBoldValue(game.skin, statusText, color, Align.right);
-        status.setFontScale(.36f);
+        status.setFontScale(ScreenUI.TEXT_CAPTION);
         status.setWrap(true);
         row.add(status).width(105f).right();
         return row;
@@ -2482,7 +2348,7 @@ public class TacticsScreen implements Screen {
             );
 
         summary.setWrap(true);
-        summary.setFontScale(0.52f);
+        summary.setFontScale(ScreenUI.TEXT_CAPTION);
         summary.setColor(ScreenUI.MUTED_TEXT);
 
         panel
@@ -2574,7 +2440,7 @@ public class TacticsScreen implements Screen {
                 name
             );
 
-        label.setFontScale(0.46f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         label.setColor(Color.WHITE);
 
         Table blocks =
@@ -2593,7 +2459,7 @@ public class TacticsScreen implements Screen {
                 StyleFactory.createSolid(
                     index <= score
                         ? accent
-                        : Color.valueOf("37413B")
+                        : StyleFactory.TRACK
                 )
             );
 
@@ -2741,17 +2607,13 @@ public class TacticsScreen implements Screen {
             );
 
         pixmap.setColor(
-            Color.valueOf(
-                "173C20"
-            )
+            StyleFactory.SURFACE_ACTIVE
         );
 
         pixmap.fill();
 
         pixmap.setColor(
-            Color.valueOf(
-                "1D4926"
-            )
+            StyleFactory.SURFACE_ACTIVE
         );
 
         int stripe =
@@ -2894,9 +2756,7 @@ public class TacticsScreen implements Screen {
                 );
 
             background.setColor(
-                Color.valueOf(
-                    "4B504C"
-                )
+                StyleFactory.BORDER_SOFT
             );
 
             background.fill();
@@ -2969,9 +2829,7 @@ public class TacticsScreen implements Screen {
 
         container.background(
             StyleFactory.createSolid(
-                Color.valueOf(
-                    "303532"
-                )
+                StyleFactory.BORDER_SUBTLE
             )
         );
 

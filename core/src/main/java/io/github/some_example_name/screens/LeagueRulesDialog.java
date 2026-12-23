@@ -1,6 +1,5 @@
 package io.github.some_example_name.screens;
 
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.ButtonGroup;
@@ -11,6 +10,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -34,7 +34,7 @@ public final class LeagueRulesDialog {
     public static void show(Stage stage, Main game) {
         if (stage == null || game == null) return;
 
-        final Dialog dialog = new Dialog("", game.skin);
+        final Dialog dialog = new GameDialog("", game.skin);
         dialog.setName("league-rules-dialog");
         dialog.setModal(true);
         dialog.setMovable(false);
@@ -42,7 +42,7 @@ public final class LeagueRulesDialog {
         dialog.getTitleTable().clear();
         dialog.setBackground(
             StyleFactory.createRoundedPanel(
-                Color.valueOf("07140E"),
+                StyleFactory.SURFACE_DEEP,
                 StyleFactory.GOLD
             )
         );
@@ -54,8 +54,8 @@ public final class LeagueRulesDialog {
         Table header = new Table();
         header.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf("0B1D14"),
-                Color.valueOf("6E591C")
+                StyleFactory.SURFACE,
+                StyleFactory.ACTION
             )
         );
         header.pad(12f, 18f, 12f, 18f);
@@ -63,7 +63,7 @@ public final class LeagueRulesDialog {
         Table titleArea = new Table();
         titleArea.left();
         Label title = new Label("REGRAS DA WFL", game.skin, "font-title");
-        title.setFontScale(0.82f);
+        title.setFontScale(ScreenUI.TEXT_SUBTITLE);
         title.setColor(StyleFactory.SOFT_YELLOW);
         titleArea.add(title).left().row();
         titleArea.add(
@@ -80,7 +80,7 @@ public final class LeagueRulesDialog {
             StyleFactory.GOLD,
             Align.right
         );
-        season.setFontScale(0.58f);
+        season.setFontScale(ScreenUI.TEXT_BODY);
         header.add(season).right();
         root.add(header).colspan(2).growX().height(86f).padBottom(10f).row();
 
@@ -95,8 +95,8 @@ public final class LeagueRulesDialog {
         navigation.top();
         navigation.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf("0B1711"),
-                Color.valueOf("35443B")
+                StyleFactory.SURFACE_DEEP,
+                StyleFactory.TRACK
             )
         );
         navigation.pad(10f);
@@ -106,7 +106,7 @@ public final class LeagueRulesDialog {
             StyleFactory.GOLD,
             Align.left
         );
-        navTitle.setFontScale(0.54f);
+        navTitle.setFontScale(ScreenUI.TEXT_BODY);
         navigation.add(navTitle).growX().left().pad(5f, 7f, 10f, 7f).row();
 
         ButtonGroup<TextButton> group = new ButtonGroup<>();
@@ -118,7 +118,7 @@ public final class LeagueRulesDialog {
             final int selectedIndex = index;
             TextButton button = ScreenUI.createSecondaryButton(game.skin, CATEGORIES[index]);
             button.getLabel().setAlignment(Align.left);
-            button.getLabel().setFontScale(0.49f);
+            button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
             button.addListener(new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
@@ -136,8 +136,8 @@ public final class LeagueRulesDialog {
         Table readingArea = new Table();
         readingArea.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf("0D1913"),
-                Color.valueOf("35443B")
+                StyleFactory.SURFACE_DEEP,
+                StyleFactory.TRACK
             )
         );
         readingArea.add(contentScroll).grow();
@@ -178,7 +178,7 @@ public final class LeagueRulesDialog {
         content.clearChildren();
 
         Label categoryTitle = ScreenUI.createSectionTitle(game.skin, CATEGORIES[category]);
-        categoryTitle.setFontScale(0.82f);
+        categoryTitle.setFontScale(ScreenUI.TEXT_SUBTITLE);
         content.add(categoryTitle).width(1060f).left().padBottom(10f).row();
 
         switch (category) {
@@ -305,13 +305,13 @@ public final class LeagueRulesDialog {
         card.top().left();
         card.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf("30270B"),
+                StyleFactory.SELECTED,
                 StyleFactory.GOLD
             )
         );
         card.pad(14f, 18f, 14f, 18f);
         Label title = ScreenUI.createSectionTitle(game.skin, "WFL EM 5 REGRAS");
-        title.setFontScale(0.67f);
+        title.setFontScale(ScreenUI.TEXT_HEADING);
         card.add(title).growX().left().padBottom(8f).row();
         String[] rules = {
             "1. Liga fechada, de 20 a 30 franquias, sem rebaixamento.",
@@ -327,7 +327,7 @@ public final class LeagueRulesDialog {
                 StyleFactory.CREME_AGED,
                 Align.left
             );
-            line.setFontScale(0.53f);
+            line.setFontScale(ScreenUI.TEXT_BODY);
             card.add(line).growX().left().height(30f).row();
         }
         content.add(card).width(1060f).growX().padBottom(10f).row();
@@ -342,13 +342,13 @@ public final class LeagueRulesDialog {
             StyleFactory.SOFT_YELLOW,
             Align.left
         );
-        title.setFontScale(0.61f);
+        title.setFontScale(ScreenUI.TEXT_VALUE);
         card.add(title).growX().left().padBottom(7f).row();
         card.add(ScreenUI.createDivider()).growX().height(1f).padBottom(8f).row();
 
         Label body = ScreenUI.createSubtitle(game.skin, bodyText);
         body.setColor(StyleFactory.TEXT_SECONDARY);
-        body.setFontScale(0.54f);
+        body.setFontScale(ScreenUI.TEXT_BODY);
         body.setWrap(true);
         body.setAlignment(Align.topLeft);
         card.add(body).width(1015f).growX().left().padBottom(2f);

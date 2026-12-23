@@ -11,6 +11,8 @@ import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.ui.Button;
+import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.SelectBox;
@@ -25,13 +27,21 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public final class ScreenUI {
 
-    /** Escala base legível, com ajuste automático caso o botão seja estreito. */
-    private static final float DEFAULT_BUTTON_FONT_SCALE = 0.58f;
+    // Escala tipográfica. Todo texto usa um destes degraus; abaixo de
+    // TEXT_CAPTION a leitura falha em 1280x720.
+    public static final float TEXT_CAPTION = 0.50f;
+    public static final float TEXT_BODY = 0.56f;
+    public static final float TEXT_VALUE = 0.62f;
+    public static final float TEXT_HEADING = 0.70f;
+    public static final float TEXT_SUBTITLE = 0.80f;
+    public static final float TEXT_TITLE = 0.86f;
 
-    private static final Color HOVER_TINT =
-        Color.valueOf("FFF4C9");
+    private static final Color HOVER_TINT = Color.valueOf("FFF4C9");
 
     private ScreenUI() {
     }
@@ -68,9 +78,9 @@ public final class ScreenUI {
                 star.setColor(StyleFactory.GOLD);
             } else if (index < safeRating) {
                 // A estrela intermediária recebe bronze para ser inequivocamente parcial.
-                star.setColor(Color.valueOf("A9822E"));
+                star.setColor(StyleFactory.DARK_GOLD);
             } else {
-                star.setColor(Color.valueOf("4D5750"));
+                star.setColor(StyleFactory.BORDER_SOFT);
             }
             stars.add(star).size(size).padRight(Math.max(1f, size * .12f));
         }
@@ -132,35 +142,17 @@ public final class ScreenUI {
     // PALETA
     // =========================================================
 
-    public static final Color PANEL =
-        Color.valueOf(
-            "111A15"
-        );
+    public static final Color PANEL = StyleFactory.SURFACE;
 
-    public static final Color PANEL_ALT =
-        Color.valueOf(
-            "17211B"
-        );
+    public static final Color PANEL_ALT = StyleFactory.SURFACE_RAISED;
 
-    public static final Color PANEL_SOFT =
-        Color.valueOf(
-            "1B2720"
-        );
+    public static final Color PANEL_SOFT = StyleFactory.SURFACE_RAISED;
 
-    public static final Color TABLE_HEADER =
-        Color.valueOf(
-            "0D1712"
-        );
+    public static final Color TABLE_HEADER = StyleFactory.SURFACE_DEEP;
 
-    public static final Color ROW_EVEN =
-        Color.valueOf(
-            "131C17"
-        );
+    public static final Color ROW_EVEN = StyleFactory.SURFACE;
 
-    public static final Color ROW_ODD =
-        Color.valueOf(
-            "18231C"
-        );
+    public static final Color ROW_ODD = StyleFactory.SURFACE_RAISED;
 
     public static final Color MUTED_TEXT =
         StyleFactory.TEXT_MUTED;
@@ -275,9 +267,7 @@ public final class ScreenUI {
         panel.background(
             StyleFactory.createRoundedPanel(
                 PANEL_ALT,
-                Color.valueOf(
-                    "334139"
-                )
+                StyleFactory.TRACK
             )
         );
 
@@ -295,9 +285,7 @@ public final class ScreenUI {
 
         panel.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf(
-                    "0C1410"
-                ),
+                StyleFactory.SURFACE_DEEP,
                 StyleFactory.DARK_GOLD
             )
         );
@@ -313,86 +301,42 @@ public final class ScreenUI {
     // HEADER
     // =========================================================
 
-    public static Table createHeader(
-        Skin skin,
-        String title,
-        String rightText
-    ) {
+    public static Table createHeader(Skin skin, String title, String rightText) {
+        return createHeader(skin, title, rightText, null);
+    }
 
-        prepare(
-            skin
-        );
-
-        Table header =
-            new Table();
-
-        header.background(
-            StyleFactory.createRoundedPanel(
-                StyleFactory.MUSGO_DEEP,
-                StyleFactory.GOLD
-            )
-        );
-
-        header.pad(
-            12f,
-            20f,
-            12f,
-            20f
-        );
-
-        Label titleLabel =
-            createLabel(
-                skin,
-                title,
-                "font-title"
-            );
-
-        titleLabel.setFontScale(
-            0.86f
-        );
-
-        titleLabel.setColor(
-            StyleFactory.YELLOW_TITLE
-        );
-
-        titleLabel.setAlignment(
-            Align.left
-        );
-
-        header
-            .add(titleLabel)
-            .left()
-            .expandX();
-
-        if (
-            rightText != null &&
-            !rightText.trim().isEmpty()
-        ) {
-
-            Label right =
-                createLabel(
-                    skin,
-                    rightText,
-                    "font-bold"
-                );
-
-            right.setFontScale(
-                0.62f
-            );
-
-            right.setColor(
-                StyleFactory.SOFT_YELLOW
-            );
-
-            right.setAlignment(
-                Align.right
-            );
-
-            header
-                .add(right)
-                .right();
+    /**
+     * Cabeçalho único das telas: escudo opcional, título, informação à direita
+     * e controles no fim. Use sempre com a altura HEADER_HEIGHT.
+     */
+    public static Table createHeader(Skin skin, String title, String rightText, Texture emblem, Actor... controls) {
+        prepare(skin);
+        Table header = new Table();
+        header.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.GOLD));
+        header.pad(8f, 20f, 8f, 20f);
+        if (emblem != null) {
+            Image image = new Image(new TextureRegionDrawable(emblem));
+            image.setScaling(Scaling.fit);
+            header.add(image).size(50f).padRight(14f);
         }
 
+        Label titleLabel = createLabel(skin, title, "font-title");
+        titleLabel.setFontScale(TEXT_TITLE);
+        titleLabel.setColor(StyleFactory.YELLOW_TITLE);
+        titleLabel.setAlignment(Align.left);
+        titleLabel.setEllipsis(true);
+        header.add(titleLabel).left().growX().minWidth(0f).padRight(16f);
+
+        if (rightText != null && !rightText.trim().isEmpty()) {
+            Label right = createLabel(skin, rightText, "font-bold");
+            right.setFontScale(TEXT_VALUE);
+            right.setColor(StyleFactory.SOFT_YELLOW);
+            right.setAlignment(Align.right);
+            header.add(right).right();
+        }
+        for (Actor control : controls) {
+            header.add(control).height(46f).minWidth(Math.max(120f, control.getWidth())).padLeft(12f);
+        }
         return header;
     }
 
@@ -416,9 +360,7 @@ public final class ScreenUI {
                 "font-bold"
             );
 
-        label.setFontScale(
-            0.70f
-        );
+        label.setFontScale(TEXT_HEADING);
 
         label.setColor(
             StyleFactory.YELLOW_TITLE
@@ -447,9 +389,7 @@ public final class ScreenUI {
                 "default"
             );
 
-        label.setFontScale(
-            0.58f
-        );
+        label.setFontScale(TEXT_BODY);
 
         label.setColor(
             MUTED_TEXT
@@ -476,9 +416,7 @@ public final class ScreenUI {
                 "font-bold"
             );
 
-        label.setFontScale(
-            0.64f
-        );
+        label.setFontScale(TEXT_VALUE);
 
         label.setColor(
             color != null
@@ -511,9 +449,7 @@ public final class ScreenUI {
                 "default"
             );
 
-        label.setFontScale(
-            0.62f
-        );
+        label.setFontScale(TEXT_VALUE);
 
         label.setColor(
             color != null
@@ -545,9 +481,7 @@ public final class ScreenUI {
                 "font-bold"
             );
 
-        label.setFontScale(
-            0.56f
-        );
+        label.setFontScale(TEXT_BODY);
 
         label.setColor(
             StyleFactory.SOFT_YELLOW
@@ -604,9 +538,7 @@ public final class ScreenUI {
         row.background(
             StyleFactory.createRoundedPanel(
                 TABLE_HEADER,
-                Color.valueOf(
-                    "39453D"
-                )
+                StyleFactory.TRACK
             )
         );
 
@@ -635,9 +567,7 @@ public final class ScreenUI {
         row.background(
             StyleFactory.createRoundedPanel(
                 background,
-                Color.valueOf(
-                    "28352D"
-                )
+                StyleFactory.BORDER_SUBTLE
             )
         );
 
@@ -668,7 +598,7 @@ public final class ScreenUI {
         prepare(skin);
 
         SelectBox.SelectBoxStyle style = createVisibleSelectBoxStyle(skin);
-        SelectBox<T> selectBox = new VisibleSelectBox<>(style, style.font);
+        SelectBox<T> selectBox = new VisibleSelectBox<>(style);
 
         selectBox.setSize(240f, 52f);
         selectBox.setMaxListCount(7);
@@ -719,33 +649,13 @@ public final class ScreenUI {
         style.font = font;
         style.fontColor = new Color(StyleFactory.CREME_AGED);
         style.disabledFontColor = new Color(StyleFactory.TEXT_DISABLED);
-        style.background = StyleFactory.createModernButton(
-            240,
-            52,
-            Color.valueOf("17251D"),
-            StyleFactory.GOLD
-        );
-        style.backgroundOver = StyleFactory.createModernButton(
-            240,
-            52,
-            Color.valueOf("294230"),
-            StyleFactory.PLAYOFF_GOLD
-        );
-        style.backgroundOpen = StyleFactory.createModernButton(
-            240,
-            52,
-            Color.valueOf("382E12"),
-            StyleFactory.SOFT_YELLOW
-        );
-        style.backgroundDisabled = StyleFactory.createModernButton(
-            240,
-            52,
-            Color.valueOf("18211C"),
-            Color.valueOf("3E4A43")
-        );
+        style.background = StyleFactory.createButton(StyleFactory.SURFACE_RAISED, StyleFactory.GOLD);
+        style.backgroundOver = StyleFactory.createButton(StyleFactory.BORDER_SUBTLE, StyleFactory.PLAYOFF_GOLD);
+        style.backgroundOpen = StyleFactory.createButton(StyleFactory.SELECTED, StyleFactory.SOFT_YELLOW);
+        style.backgroundDisabled = StyleFactory.createButton(StyleFactory.SURFACE_RAISED, StyleFactory.TRACK);
         style.scrollStyle = new ScrollPane.ScrollPaneStyle();
         style.scrollStyle.background = StyleFactory.createRoundedPanel(
-            Color.valueOf("09130E"),
+            StyleFactory.SURFACE_DEEP,
             StyleFactory.GOLD
         );
 
@@ -755,11 +665,11 @@ public final class ScreenUI {
         listStyle.fontColorUnselected = new Color(StyleFactory.CREME_AGED);
         listStyle.fontColorSelected = new Color(StyleFactory.SOFT_YELLOW);
         listStyle.selection = StyleFactory.createRoundedPanel(
-            Color.valueOf("403414"),
+            StyleFactory.SELECTED,
             StyleFactory.GOLD
         );
         listStyle.background = StyleFactory.createRoundedPanel(
-            Color.valueOf("0C1711"),
+            StyleFactory.SURFACE_DEEP,
             StyleFactory.GOLD
         );
         style.listStyle = listStyle;
@@ -781,12 +691,17 @@ public final class ScreenUI {
             skin
         );
 
+        // Selos usam sempre letra clara; cores muito vivas são escurecidas até
+        // dar contraste, porque letra escura fica borrada em tamanho pequeno.
         Color safeBackground =
-            background != null
-                ? background
-                : Color.valueOf(
-                    "445047"
-                );
+            new Color(
+                background != null
+                    ? background
+                    : StyleFactory.BORDER_SOFT
+            );
+        while (safeBackground.r * .299f + safeBackground.g * .587f + safeBackground.b * .114f > .44f) {
+            safeBackground.mul(.95f, .95f, .95f, 1f);
+        }
 
         Table badge =
             new Table();
@@ -811,20 +726,9 @@ public final class ScreenUI {
                 "font-bold"
             );
 
-        label.setFontScale(
-            0.56f
-        );
+        label.setFontScale(TEXT_BODY);
 
-        /*
-         * Esta é uma das partes mais importantes da correção:
-         * o texto do badge escolhe automaticamente entre
-         * tinta escura e clara conforme o fundo.
-         */
-        label.setColor(
-            StyleFactory.getReadableTextColor(
-                safeBackground
-            )
-        );
+        label.setColor(StyleFactory.TEXT_PRIMARY);
 
         label.setAlignment(
             Align.center
@@ -835,6 +739,39 @@ public final class ScreenUI {
             .center();
 
         return badge;
+    }
+
+    /**
+     * Alinha uma lista montada com uma Table por linha: todas passam a usar as
+     * larguras e margens da primeira linha de dados, e as colunas indicadas
+     * absorvem o espaço que sobra. Chame depois de adicionar todas as linhas.
+     */
+    public static void alignColumns(Table list, int... flexible) {
+        List<Table> rows = new ArrayList<>();
+        for (Actor child : list.getChildren()) {
+            if (child instanceof Table && ((Table) child).getCells().size > 1) rows.add((Table) child);
+        }
+        if (rows.isEmpty()) return;
+        int columns = rows.get(rows.size() - 1).getCells().size;
+        for (int index = rows.size() - 1; index >= 0; index--) {
+            if (rows.get(index).getCells().size != columns) rows.remove(index);
+        }
+        Table header = rows.get(0);
+        Table model = rows.get(Math.min(1, rows.size() - 1));
+        float left = model.getPadLeft(), right = model.getPadRight();
+        for (int column = 0; column < columns; column++) {
+            Cell<?> reference = model.getCells().get(column);
+            float width = Math.max(reference.getPrefWidth(), header.getCells().get(column).getPrefWidth());
+            float padLeft = reference.getPadLeft(), padRight = reference.getPadRight();
+            boolean grows = false;
+            for (int candidate : flexible) grows |= candidate == column;
+            for (Table row : rows) {
+                Cell<?> cell = row.getCells().get(column);
+                cell.width(width).padLeft(padLeft).padRight(padRight);
+                if (grows) cell.maxWidth(0f).expandX().fillX();
+            }
+        }
+        for (Table row : rows) row.padLeft(left).padRight(right);
     }
 
     // =========================================================
@@ -869,9 +806,7 @@ public final class ScreenUI {
                 "font-bold"
             );
 
-        titleLabel.setFontScale(
-            0.50f
-        );
+        titleLabel.setFontScale(TEXT_CAPTION);
 
         titleLabel.setColor(
             MUTED_TEXT
@@ -893,9 +828,7 @@ public final class ScreenUI {
                 "font-bold"
             );
 
-        valueLabel.setFontScale(
-            0.67f
-        );
+        valueLabel.setFontScale(TEXT_HEADING);
 
         valueLabel.setColor(
             valueColor != null
@@ -919,186 +852,28 @@ public final class ScreenUI {
     // BUTTONS
     // =========================================================
 
-    public static TextButton createPrimaryButton(
-        Skin skin,
-        String text
-    ) {
+    public static TextButton createPrimaryButton(Skin skin, String text) {
+        return createStyledButton(skin, text, "primary");
+    }
 
-        prepare(
-            skin
-        );
+    public static TextButton createSecondaryButton(Skin skin, String text) {
+        return createStyledButton(skin, text, "default");
+    }
 
-        TextButton.TextButtonStyle base =
-            getButtonStyle(
-                skin
-            );
-
-        TextButton.TextButtonStyle style =
-            new TextButton.TextButtonStyle(
-                base
-            );
-
-        style.up =
-            StyleFactory.createModernButton(
-                178,
-                48,
-                Color.valueOf(
-                    "6E5816"
-                ),
-                StyleFactory.GOLD
-            );
-
-        style.over =
-            StyleFactory.createModernButton(
-                178,
-                48,
-                Color.valueOf(
-                    "846A1B"
-                ),
-                StyleFactory.PLAYOFF_GOLD
-            );
-
-        style.down =
-            StyleFactory.createModernButton(
-                178,
-                48,
-                Color.valueOf(
-                    "4F4012"
-                ),
-                StyleFactory.DARK_GOLD
-            );
-
-        style.checked =
-            style.down;
-
-        style.fontColor =
-            new Color(
-                StyleFactory.CREME_AGED
-            );
-
-        style.overFontColor =
-            new Color(
-                Color.WHITE
-            );
-
-        style.downFontColor =
-            new Color(
-                StyleFactory.SOFT_YELLOW
-            );
-
-        style.checkedFontColor =
-            new Color(
-                StyleFactory.SOFT_YELLOW
-            );
-
-        style.disabledFontColor =
-            new Color(
-                StyleFactory.TEXT_DISABLED
-            );
-
-        applyButtonMinimumSize(style, 150f, 48f);
-
-        TextButton button = new AdaptiveTextButton(
-            text,
-            style
-        );
-
-        button.getLabel().setFontScale(DEFAULT_BUTTON_FONT_SCALE);
-
-        addHoverAnimation(button, 1.035f);
-
+    private static TextButton createStyledButton(Skin skin, String text, String style) {
+        prepare(skin);
+        TextButton button = new AdaptiveTextButton(text, skin, style);
+        button.getLabel().setFontScale(TEXT_BODY);
+        addHoverAnimation(button, 1.03f);
         return button;
     }
 
-    public static TextButton createSecondaryButton(
-        Skin skin,
-        String text
-    ) {
-
-        prepare(
-            skin
-        );
-
-        TextButton.TextButtonStyle base =
-            getButtonStyle(
-                skin
-            );
-
-        TextButton.TextButtonStyle style =
-            new TextButton.TextButtonStyle(
-                base
-            );
-
-        style.up =
-            StyleFactory.createModernButton(
-                168,
-                46,
-                Color.valueOf(
-                    "1C2922"
-                ),
-                Color.valueOf(
-                    "526159"
-                )
-            );
-
-        style.over =
-            StyleFactory.createModernButton(
-                168,
-                46,
-                StyleFactory.PANEL_HOVER,
-                StyleFactory.DARK_GOLD
-            );
-
-        style.down =
-            StyleFactory.createModernButton(
-                168,
-                46,
-                Color.valueOf(
-                    "121B16"
-                ),
-                StyleFactory.DARK_GOLD
-            );
-
-        style.checked =
-            style.down;
-
-        style.fontColor =
-            new Color(
-                StyleFactory.TEXT_PRIMARY
-            );
-
-        style.overFontColor =
-            new Color(
-                StyleFactory.SOFT_YELLOW
-            );
-
-        style.downFontColor =
-            new Color(
-                StyleFactory.CREME_AGED
-            );
-
-        style.checkedFontColor =
-            new Color(
-                StyleFactory.SOFT_YELLOW
-            );
-
-        style.disabledFontColor =
-            new Color(
-                StyleFactory.TEXT_DISABLED
-            );
-
-        applyButtonMinimumSize(style, 140f, 46f);
-
-        TextButton button = new AdaptiveTextButton(
-            text,
-            style
-        );
-
-        button.getLabel().setFontScale(DEFAULT_BUTTON_FONT_SCALE);
-
-        addHoverAnimation(button, 1.03f);
-
-        return button;
+    /**
+     * Marca uma aba, filtro ou predefinição como ativa. É a única forma de
+     * indicar seleção em botões: tingir o fundo com setColor escurecia o texto.
+     */
+    public static void setSelected(Button button, boolean selected) {
+        button.setChecked(selected);
     }
 
     /** Aplica o mesmo hover animado aos botões usados por telas legadas. */
@@ -1109,24 +884,9 @@ public final class ScreenUI {
 
         prepare(skin);
         TextButton button = new AdaptiveTextButton(text, skin);
-        button.getLabel().setFontScale(DEFAULT_BUTTON_FONT_SCALE);
+        button.getLabel().setFontScale(TEXT_BODY);
         addHoverAnimation(button, 1.03f);
         return button;
-    }
-
-    private static void applyButtonMinimumSize(
-        TextButton.TextButtonStyle style,
-        float minWidth,
-        float minHeight
-    ) {
-        Drawable[] backgrounds = {
-            style.up, style.over, style.down, style.checked, style.disabled
-        };
-        for (Drawable drawable : backgrounds) {
-            if (drawable == null) continue;
-            drawable.setMinWidth(Math.max(drawable.getMinWidth(), minWidth));
-            drawable.setMinHeight(Math.max(drawable.getMinHeight(), minHeight));
-        }
     }
 
     /** Variante para botões que utilizam um estilo específico do Skin. */
@@ -1138,7 +898,7 @@ public final class ScreenUI {
 
         prepare(skin);
         TextButton button = new AdaptiveTextButton(text, skin, styleName);
-        button.getLabel().setFontScale(DEFAULT_BUTTON_FONT_SCALE);
+        button.getLabel().setFontScale(TEXT_BODY);
         addHoverAnimation(button, 1.03f);
         return button;
     }
@@ -1248,29 +1008,6 @@ public final class ScreenUI {
         );
     }
 
-    private static TextButton.TextButtonStyle getButtonStyle(
-        Skin skin
-    ) {
-
-        if (
-            skin != null &&
-            skin.has(
-                "default",
-                TextButton.TextButtonStyle.class
-            )
-        ) {
-
-            return skin.get(
-                "default",
-                TextButton.TextButtonStyle.class
-            );
-        }
-
-        return skin.get(
-            TextButton.TextButtonStyle.class
-        );
-    }
-
     // =========================================================
     // DIVIDER
     // =========================================================
@@ -1280,9 +1017,7 @@ public final class ScreenUI {
         Image divider =
             new Image(
                 StyleFactory.createSolid(
-                    Color.valueOf(
-                        "465248"
-                    )
+                    StyleFactory.BORDER_SOFT
                 )
             );
 
@@ -1343,9 +1078,7 @@ public final class ScreenUI {
             Color color =
                 i < filled
                     ? active
-                    : Color.valueOf(
-                        "344038"
-                    );
+                    : StyleFactory.TRACK;
 
             Image block =
                 new Image(

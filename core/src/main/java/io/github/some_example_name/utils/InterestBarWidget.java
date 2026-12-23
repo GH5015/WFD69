@@ -18,13 +18,13 @@ public class InterestBarWidget {
 
         // Título ex: "INTERESSE DO BAVARIA"
         Label titleLabel = new Label("INTERESSE DO " + targetClub.getName().toUpperCase(), skin, "font-bold");
-        titleLabel.setFontScale(0.65f);
+        titleLabel.setFontScale(ScreenUI.TEXT_VALUE);
         titleLabel.setColor(Color.WHITE);
         container.add(titleLabel).left().expandX();
 
         // Status numérico ex: "78 / 100"
         Label scoreLabel = new Label(interestScore + " / 100", skin, "font-bold");
-        scoreLabel.setFontScale(0.65f);
+        scoreLabel.setFontScale(ScreenUI.TEXT_VALUE);
         scoreLabel.setColor(level.getColor());
         container.add(scoreLabel).right().row();
 
@@ -38,13 +38,13 @@ public class InterestBarWidget {
         }
 
         Label barLabel = new Label(barText.toString(), skin, "font-bold");
-        barLabel.setFontScale(0.70f);
+        barLabel.setFontScale(ScreenUI.TEXT_HEADING);
         barLabel.setColor(level.getColor());
         container.add(barLabel).colspan(2).left().padTop(2).padBottom(4).row();
 
         // Classificação ex: "🟢 Interessado"
         Label statusLabel = new Label("● " + level.getLabel(), skin, "font-bold");
-        statusLabel.setFontScale(0.60f);
+        statusLabel.setFontScale(ScreenUI.TEXT_VALUE);
         statusLabel.setColor(level.getColor());
         container.add(statusLabel).colspan(2).left().row();
 

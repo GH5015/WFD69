@@ -9,6 +9,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.ScreenUI;
 
@@ -17,7 +18,7 @@ public final class GameHelpDialog {
     private GameHelpDialog() { }
 
     public static void show(Main game, Stage stage) {
-        Dialog dialog = new Dialog("COMO JOGAR • WFL", game.skin);
+        Dialog dialog = new GameDialog("COMO JOGAR • WFL", game.skin);
         dialog.setName("game-help-dialog");
         dialog.setModal(true);
         dialog.setMovable(false);
@@ -52,7 +53,7 @@ public final class GameHelpDialog {
         content.add(ScreenUI.createSectionTitle(game.skin, title)).growX().left().padBottom(7).row();
         Label body = ScreenUI.createSubtitle(game.skin, text);
         body.setWrap(true);
-        body.setFontScale(.67f);
+        body.setFontScale(ScreenUI.TEXT_HEADING);
         content.add(body).growX().padBottom(22).row();
     }
 }

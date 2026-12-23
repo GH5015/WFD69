@@ -38,7 +38,7 @@ final class MatchControlBar {
     MatchControlBar(Skin skin, Actions actions) {
         this.skin = skin;
         tactics = IconTextButton.create("TÁTICAS", skin, "Icons8/icons8-estrutura-em-árvore-50.png");
-        tactics.getLabel().setFontScale(0.58f);
+        tactics.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         onClick(tactics, actions::openTactics);
         view.add(tactics).width(155f).height(42f).padRight(8f);
 
@@ -58,7 +58,7 @@ final class MatchControlBar {
         view.add(automatic).width(92f).height(42f);
 
         Label keys = ScreenUI.createSubtitle(skin, "ESPAÇO pausa  •  1, 2 e 3 ritmo  •  T táticas");
-        keys.setFontScale(.52f);
+        keys.setFontScale(ScreenUI.TEXT_CAPTION);
         keys.setColor(ScreenUI.MUTED_TEXT);
         view.add(keys).expandX().left().padLeft(16f);
 
@@ -67,7 +67,7 @@ final class MatchControlBar {
         view.add(substitutions).padRight(15f);
 
         ImageTextButton simulate = IconTextButton.create("SIMULAR RESTANTE", skin, "Icons8/icons8-ativa-modo-rápido-50.png");
-        simulate.getLabel().setFontScale(0.58f);
+        simulate.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         onClick(simulate, actions::simulateRemaining);
         view.add(simulate).width(220f).height(42f);
     }

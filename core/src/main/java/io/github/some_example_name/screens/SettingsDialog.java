@@ -1,6 +1,5 @@
 package io.github.some_example_name.screens;
 
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
@@ -11,6 +10,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Array;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.GameSettings;
 import io.github.some_example_name.utils.ScreenUI;
@@ -26,14 +26,14 @@ final class SettingsDialog {
     private SettingsDialog() { }
 
     static void show(Main game, Stage stage) {
-        Dialog dialog = new Dialog("", game.skin);
+        Dialog dialog = new GameDialog("", game.skin);
         dialog.setName("settings-dialog");
         dialog.setModal(true);
         dialog.setMovable(false);
 
         Table content = dialog.getContentTable();
         content.pad(28f, 34f, 22f, 34f);
-        content.setBackground(StyleFactory.createMetallicBoard(760, 660, Color.valueOf("081611")));
+        content.setBackground(StyleFactory.createDialogBoard());
 
         Label title = ScreenUI.createSectionTitle(game.skin, "CONFIGURAÇÕES");
         title.setAlignment(Align.center);
@@ -115,7 +115,7 @@ final class SettingsDialog {
             );
             if (applied) dialog.hide();
             else {
-                Dialog error = new Dialog("CONFIGURAÇÃO NÃO APLICADA", game.skin);
+                Dialog error = new GameDialog("CONFIGURAÇÃO NÃO APLICADA", game.skin);
                 error.text("O modo de vídeo solicitado não está disponível.\nEscolha outra resolução ou use o modo janela.");
                 error.button("VOLTAR");
                 error.show(stage);

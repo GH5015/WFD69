@@ -56,7 +56,7 @@ final class MatchStatsPanel {
     private Label[] addPair(String title, String initial) {
         Label[] pair = {value(initial, HOME), value(initial, AWAY)};
         Label category = ScreenUI.createSubtitle(skin, title);
-        category.setFontScale(0.48f);
+        category.setFontScale(ScreenUI.TEXT_CAPTION);
         category.setColor(StyleFactory.CREME_AGED);
         category.setAlignment(Align.center);
 
@@ -70,7 +70,7 @@ final class MatchStatsPanel {
 
     private Label value(String text, Color color) {
         Label label = new Label(text, skin, "font-bold");
-        label.setFontScale(0.58f);
+        label.setFontScale(ScreenUI.TEXT_BODY);
         label.setColor(color);
         label.setAlignment(Align.center);
         return label;

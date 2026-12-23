@@ -1,6 +1,7 @@
 package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.Input;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.KeyboardShortcuts;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
@@ -56,13 +57,11 @@ public class OffSeasonScreen implements Screen {
     private final Main game;
     private final Club club;
     private final Stage stage;
-    private final Texture backgroundTexture;
 
     public OffSeasonScreen(Main game, Club club) {
         this.game = game;
         this.club = club;
         this.stage = new Stage(new ResponsiveViewport());
-        this.backgroundTexture = new Texture(Gdx.files.internal("prancheta.png"));
     }
 
     @Override
@@ -79,29 +78,22 @@ public class OffSeasonScreen implements Screen {
         io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName());
         stage.clear();
         Table page = ScreenUI.createPage(true);
-        page.setFillParent(true); page.padBottom(22f);
-        page.background(StyleFactory.createRoundedPanel(Color.valueOf("071411"), StyleFactory.DARK_GOLD));
+        page.setFillParent(true);
+        page.background(game.background);
         stage.addActor(page);
         OffseasonPhase phase = currentPhase();
-        Table header = new Table();
-        Table title = new Table(); title.left();
-        Label heading = ScreenUI.createSectionTitle(game.skin, "OFF SEASON");
-        heading.setFontScale(1.35f);
-        title.add(heading).left().row();
-        title.add(ScreenUI.createSubtitle(game.skin, "PLANEJE O FUTURO. CONSTRUA UMA ERA.")).left().padTop(6);
-        header.add(title).growX().left();
-        header.add(ScreenUI.createStatusBox(game.skin, "PRÓXIMA ETAPA",
-            nextPhase(phase).title + " • " + nextPhase(phase).date, StyleFactory.SOFT_YELLOW)).width(380).height(76).padRight(12);
         TextButton advance = ScreenUI.createPrimaryButton(game.skin,
             phase == OffseasonPhase.NEW_SEASON ? "INICIAR TEMPORADA" : "AVANÇAR À PRÓXIMA ETAPA");
-        advance.getLabel().setFontScale(.5f);
+        advance.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         advance.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) { advanceToNextPhase(phase); } });
-        header.add(advance).width(315).height(56);
-        page.add(header).growX().height(94).padBottom(10).row();
-        page.add(createPhaseTimeline(phase)).growX().height(104).padBottom(12).row();
+        advance.setWidth(315f);
+        page.add(ScreenUI.createHeader(game.skin, "OFF SEASON",
+            "PRÓXIMA ETAPA: " + nextPhase(phase).title + " • " + nextPhase(phase).date, null, advance))
+            .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10).row();
+        page.add(createPhaseTimeline(phase)).growX().height(122).padBottom(12).row();
         Table hero = ScreenUI.createPanel();
         Label season = ScreenUI.createSectionTitle(game.skin, "OFF SEASON " + (game.league.getCurrentSeason() + 1));
-        season.setFontScale(1f);
+        season.setFontScale(ScreenUI.TEXT_SUBTITLE);
         hero.add(season).left().expandX();
         hero.add(ScreenUI.createBoldValue(game.skin, club.getName().toUpperCase(Locale.ROOT), StyleFactory.SOFT_YELLOW, Align.right)).right().row();
         hero.add(ScreenUI.createSubtitle(game.skin, "Prepare o elenco, organize suas escolhas e defina o próximo ciclo do clube."))
@@ -128,7 +120,7 @@ public class OffSeasonScreen implements Screen {
             if (phase == OffseasonPhase.EXPANSION && !LeagueExpansionService.isExpansionYear(game.league.getCurrentSeason() + 1)) continue;
             boolean current = phase == active;
             Table row = new Table(); row.pad(10);
-            row.background(StyleFactory.createRoundedPanel(Color.valueOf("0D1B16"), current ? StyleFactory.GOLD : Color.valueOf("304137")));
+            row.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, current ? StyleFactory.GOLD : StyleFactory.BORDER_SUBTLE));
             row.add(ScreenUI.createBoldValue(game.skin, phase.date, StyleFactory.SOFT_YELLOW, Align.center)).width(118).padRight(12);
             Table copy = new Table(); copy.left();
             copy.add(ScreenUI.createBoldValue(game.skin, phase.title, current ? StyleFactory.SOFT_YELLOW : Color.WHITE, Align.left)).left().row();
@@ -137,7 +129,7 @@ public class OffSeasonScreen implements Screen {
             row.add(copy).growX().minWidth(0).padRight(12);
             TextButton action = ScreenUI.createSecondaryButton(game.skin, current ? actionLabel(phase)
                 : phase.ordinal() < active.ordinal() ? "ETAPA ANTERIOR" : "EM BREVE");
-            action.getLabel().setFontScale(.43f);
+            action.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
             action.setDisabled(!current || phase == OffseasonPhase.NEW_SEASON || !phaseAvailable(phase));
             action.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) {
                 if (!action.isDisabled()) openPhase(phase);
@@ -171,7 +163,7 @@ public class OffSeasonScreen implements Screen {
         scroll.setScrollingDisabled(true, false); scroll.setFadeScrollBars(false);
         panel.add(scroll).grow().row();
         TextButton contracts = ScreenUI.createSecondaryButton(game.skin, "GERENCIAR CONTRATOS");
-        contracts.getLabel().setFontScale(.48f);
+        contracts.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         contracts.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) {
             game.setScreen(new ContractRenewalScreen(game, club));
         } });
@@ -207,13 +199,13 @@ public class OffSeasonScreen implements Screen {
             boolean current = phase == active;
             boolean complete = phase.ordinal() < active.ordinal();
             Table item = new Table();
-            item.background(StyleFactory.createRoundedPanel(Color.valueOf("18201C"), current ? StyleFactory.GOLD : Color.valueOf("3C4A43")));
+            item.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, current ? StyleFactory.GOLD : StyleFactory.TRACK));
             item.pad(5f, 7f, 5f, 7f);
             item.add(ScreenUI.createSubtitle(game.skin, current ? "ATIVO" : complete ? "CONCLUÍDO" : "PRÓXIMO")).center().row();
             item.add(ScreenUI.createBoldValue(game.skin, phase.date, current ? StyleFactory.SOFT_YELLOW : Color.WHITE, Align.center)).center().padTop(2f).row();
-            Label label = ScreenUI.createSubtitle(game.skin, phase.title); label.setAlignment(Align.center); label.setWrap(true); label.setFontScale(.52f);
-            item.add(label).width(118f).center().padTop(2f);
-            panel.add(item).growX().uniformX().height(80f).padRight(3f);
+            Label label = ScreenUI.createSubtitle(game.skin, phase.title); label.setAlignment(Align.center); label.setWrap(true); label.setFontScale(ScreenUI.TEXT_CAPTION);
+            item.add(label).growX().minWidth(0f).center().padTop(2f);
+            panel.add(item).growX().uniformX().minWidth(0f).height(104f).padRight(3f);
         }
         return panel;
     }
@@ -253,9 +245,9 @@ public class OffSeasonScreen implements Screen {
         for (OffseasonPhase phase : OffseasonPhase.values()) {
             if (phase == OffseasonPhase.EXPANSION && !LeagueExpansionService.isExpansionYear(game.league.getCurrentSeason() + 1)) continue;
             Table card = new Table(); boolean current=phase==active, complete=phase.ordinal()<active.ordinal();
-            card.background(StyleFactory.createRoundedPanel(Color.valueOf("18201C"), current?ScreenUI.SUCCESS:Color.valueOf("3C4A43"))); card.pad(7f);
+            card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, current?ScreenUI.SUCCESS:StyleFactory.TRACK)); card.pad(7f);
             card.add(ScreenUI.createSubtitle(game.skin, phase.date)).center().row();
-            Label title=ScreenUI.createBoldValue(game.skin, phase.title, current?StyleFactory.SOFT_YELLOW:StyleFactory.CREME_AGED,Align.center); title.setWrap(true); title.setFontScale(.56f);
+            Label title=ScreenUI.createBoldValue(game.skin, phase.title, current?StyleFactory.SOFT_YELLOW:StyleFactory.CREME_AGED,Align.center); title.setWrap(true); title.setFontScale(ScreenUI.TEXT_BODY);
             card.add(title).width(125f).height(38f).center().row();
             card.add(ScreenUI.createSubtitle(game.skin,current?"ATIVO":complete?"CONCLUÍDO":"BLOQUEADO")).center().padTop(3f);
             panel.add(card).growX().uniformX().height(126f).padRight(4f);
@@ -285,7 +277,7 @@ public class OffSeasonScreen implements Screen {
 
     private Label createFlowStep(String label, boolean current) {
         Label step = ScreenUI.createBoldValue(
-            game.skin, label, current ? StyleFactory.SOFT_YELLOW : Color.valueOf("9BA39A"), Align.center
+            game.skin, label, current ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_DISABLED, Align.center
         );
         step.setAlignment(Align.center);
         return step;
@@ -294,7 +286,7 @@ public class OffSeasonScreen implements Screen {
     private Label createFlowArrow() {
         Label arrow = new Label("→", game.skin, "font-title");
         arrow.setColor(StyleFactory.GOLD);
-        arrow.setFontScale(0.55f);
+        arrow.setFontScale(ScreenUI.TEXT_BODY);
         return arrow;
     }
 
@@ -324,14 +316,14 @@ public class OffSeasonScreen implements Screen {
     }
 
     private Table createEventCard(String month, String detail, boolean unlocked) {
-        Color accent = unlocked ? StyleFactory.GOLD : Color.valueOf("53665B");
+        Color accent = unlocked ? StyleFactory.GOLD : StyleFactory.BORDER_STRONG;
         Table card = new Table();
-        card.background(StyleFactory.createRoundedPanel(Color.valueOf("18201C"), accent));
+        card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, accent));
         card.pad(4f, 10f, 4f, 10f);
-        card.add(ScreenUI.createBoldValue(game.skin, month, unlocked ? StyleFactory.SOFT_YELLOW : Color.valueOf("AAB0A8"), Align.left)).left();
+        card.add(ScreenUI.createBoldValue(game.skin, month, unlocked ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_MUTED, Align.left)).left();
         card.add(ScreenUI.createSubtitle(game.skin, detail)).left().padLeft(14f).expandX();
         card.add(ScreenUI.createBoldValue(
-            game.skin, unlocked ? "DESBLOQUEADO" : "BLOQUEADO", unlocked ? ScreenUI.SUCCESS : Color.valueOf("89918A"), Align.left
+            game.skin, unlocked ? "DESBLOQUEADO" : "BLOQUEADO", unlocked ? ScreenUI.SUCCESS : StyleFactory.TEXT_DISABLED, Align.left
         )).right();
         return card;
     }
@@ -398,14 +390,14 @@ public class OffSeasonScreen implements Screen {
 
     private Table createOperationCard(String title, String description, String action, boolean unlocked, Runnable callback) {
         Table card = new Table();
-        card.background(StyleFactory.createRoundedPanel(Color.valueOf("18201C"), unlocked ? Color.valueOf("53665B") : Color.valueOf("344139")));
+        card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, unlocked ? StyleFactory.BORDER_STRONG : StyleFactory.TRACK));
         card.pad(10f, 12f, 9f, 12f);
         card.add(ScreenUI.createSectionTitle(game.skin, title)).left().padBottom(5f).row();
         Label text = ScreenUI.createSubtitle(game.skin, description);
         text.setWrap(true);
         card.add(text).growX().expandY().top().left().padBottom(6f).row();
         TextButton button = ScreenUI.createInteractiveButton(unlocked ? action : "BLOQUEADO", game.skin);
-        button.getLabel().setFontScale(0.55f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button.setDisabled(!unlocked);
         button.addListener(new ClickListener() {
             @Override
@@ -425,7 +417,7 @@ public class OffSeasonScreen implements Screen {
         panel.add(ScreenUI.createStatusBox(game.skin, "ELENCO", club.getSquad().size() + "/" + 26, StyleFactory.CREME_AGED)).growX().uniformX().padRight(7f);
         long firstRound = club.getDraftPicks().stream().filter(p -> p.getYear() == game.league.getCurrentSeason() + 1 && p.getRound() == 1 && p.isAvailableForTrade(game.league)).count();
         long secondRound = club.getDraftPicks().stream().filter(p -> p.getYear() == game.league.getCurrentSeason() + 1 && p.getRound() == 2 && p.isAvailableForTrade(game.league)).count();
-        panel.add(ScreenUI.createStatusBox(game.skin, "ESCOLHAS NO DRAFT", "R1: " + firstRound + "  •  R2: " + secondRound, Color.valueOf("9DC8F0"))).growX().uniformX().padRight(7f);
+        panel.add(ScreenUI.createStatusBox(game.skin, "ESCOLHAS NO DRAFT", "R1: " + firstRound + "  •  R2: " + secondRound, StyleFactory.INFO)).growX().uniformX().padRight(7f);
         panel.add(ScreenUI.createStatusBox(game.skin, "REPUTAÇÃO", String.valueOf(club.getReputation()), StyleFactory.SOFT_YELLOW)).growX().uniformX();
         return panel;
     }
@@ -471,7 +463,7 @@ public class OffSeasonScreen implements Screen {
             long secondRound = club.getDraftPicks().stream().filter(p -> p.getYear() == club.getStartYear() && p.getRound() == 2).count();
             picks = "R1: " + firstRound + " / R2: " + secondRound;
         }
-        addSituationRow(panel, "PICKS", picks, Color.valueOf("9DC8F0"));
+        addSituationRow(panel, "PICKS", picks, StyleFactory.INFO);
         addSituationRow(panel, "SCOUTING", game.draftScoutManager.getActiveTargets().size() + " / " + game.draftScoutManager.getMaxScoutedPlayers(), StyleFactory.SOFT_YELLOW);
         addSituationRow(panel, "REPUTAÇÃO", String.valueOf(club.getReputation()), StyleFactory.SOFT_YELLOW);
 
@@ -492,9 +484,9 @@ public class OffSeasonScreen implements Screen {
 
     private void addSituationRow(Table panel, String label, String value, Color color) {
         Label name = ScreenUI.createSubtitle(game.skin, label);
-        name.setFontScale(0.54f);
+        name.setFontScale(ScreenUI.TEXT_BODY);
         Label amount = ScreenUI.createBoldValue(game.skin, value, color, Align.right);
-        amount.setFontScale(0.58f);
+        amount.setFontScale(ScreenUI.TEXT_BODY);
         amount.setAlignment(Align.right);
         panel.add(name).width(102f).left().height(21f);
         panel.add(amount).width(168f).right().height(21f).row();
@@ -502,8 +494,8 @@ public class OffSeasonScreen implements Screen {
 
     private void addPending(Table panel, String message, boolean active) {
         Label item = ScreenUI.createSubtitle(game.skin, (active ? "⚠ " : "✓ ") + message);
-        item.setFontScale(0.53f);
-        item.setColor(active ? ScreenUI.WARNING : Color.valueOf("879188"));
+        item.setFontScale(ScreenUI.TEXT_BODY);
+        item.setColor(active ? ScreenUI.WARNING : StyleFactory.TEXT_DISABLED);
         item.setWrap(true);
         panel.add(item).colspan(2).growX().left().padBottom(2f).row();
     }
@@ -636,7 +628,7 @@ public class OffSeasonScreen implements Screen {
             return;
         }
         if (phase == OffseasonPhase.LOTTERY && !game.league.isDraftLotteryCompleted()) {
-            Dialog dialog = new Dialog("LOTERIA OBRIGATÓRIA", game.skin) {
+            Dialog dialog = new GameDialog("LOTERIA OBRIGATÓRIA", game.skin) {
                 @Override protected void result(Object object) {
                     if (Boolean.TRUE.equals(object)) game.setScreen(new DraftLotteryScreen(game, club));
                 }
@@ -647,7 +639,7 @@ public class OffSeasonScreen implements Screen {
             return;
         }
         if (phase == OffseasonPhase.DRAFT && !game.league.isDraftFinalized()) {
-            Dialog dialog = new Dialog("DRAFT OBRIGATÓRIO", game.skin) {
+            Dialog dialog = new GameDialog("DRAFT OBRIGATÓRIO", game.skin) {
                 @Override protected void result(Object object) {
                     if (Boolean.TRUE.equals(object)) game.setScreen(new DraftScreen(game, club, game.draftScoutManager));
                 }
@@ -690,7 +682,7 @@ public class OffSeasonScreen implements Screen {
     }
 
     private void showFinalSummary() {
-        Dialog dialog = new Dialog("FINAL DA WFL", game.skin);
+        Dialog dialog = new GameDialog("FINAL DA WFL", game.skin);
         dialog.text("Campeão da temporada " + game.league.getCurrentSeason() + ": " + getChampionName());
         dialog.button("OK");
         dialog.show(stage);
@@ -751,5 +743,5 @@ public class OffSeasonScreen implements Screen {
     @Override public void pause() { }
     @Override public void resume() { }
     @Override public void hide() { io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName()); }
-    @Override public void dispose() { stage.dispose(); backgroundTexture.dispose(); }
+    @Override public void dispose() { stage.dispose(); }
 }

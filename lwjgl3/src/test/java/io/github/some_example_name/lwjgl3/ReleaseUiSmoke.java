@@ -12,7 +12,6 @@ import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Button;
-import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import io.github.some_example_name.Main;
@@ -77,7 +76,7 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
             game = new Main();
             Method setup = Main.class.getDeclaredMethod("setupSkin");
             setup.setAccessible(true); setup.invoke(game);
-            game.background = StyleFactory.createCheckerboard();
+            game.background = StyleFactory.createBackdrop();
             game.initializeNewCareer();
             add("menu", () -> new MenuScreen(game));
             add("selecao", () -> new ClubSelectionScreen(game));
@@ -281,6 +280,7 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
         try {
             Stage stage = stage();
             inspect(stage.getRoot(), stage, false);
+            for (String issue : LayoutAudit.inspect(stage)) { report.append("  ").append(names.get(index)).append(" | ").append(issue).append('\n'); warnings++; }
             Actor menu = stage.getRoot().findActor("navigation-main-menu");
             boolean modal = false;
             for (Actor actor : stage.getActors()) if (actor instanceof com.badlogic.gdx.scenes.scene2d.ui.Window
@@ -320,12 +320,6 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
                 report.append("  FORA DA TELA: ").append(actor instanceof TextButton ? ((TextButton) actor).getText() : actor.getName())
                     .append(" @ ").append(position).append('\n');
                 warnings++;
-            }
-        }
-        if (actor instanceof Label && !scrollContent) {
-            Label label = (Label) actor;
-            if (!label.getWrap() && label.getWidth() > 0 && label.getGlyphLayout().width > label.getWidth() + 3) {
-                report.append("  TEXTO EXCEDENTE: ").append(label.getText()).append('\n'); warnings++;
             }
         }
         if (actor instanceof Group) for (Actor child : ((Group) actor).getChildren())

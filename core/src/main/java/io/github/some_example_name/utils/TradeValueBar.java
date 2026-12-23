@@ -18,11 +18,11 @@ public class TradeValueBar {
 
         // Rótulo numérico ex: "TRADE VALUE  74"
         Label titleLabel = new Label("TRADE VALUE ", skin, "font-bold");
-        titleLabel.setFontScale(0.60f);
+        titleLabel.setFontScale(ScreenUI.TEXT_VALUE);
         titleLabel.setColor(Color.WHITE);
 
         Label valueLabel = new Label(String.valueOf(tradeValue), skin, "font-bold");
-        valueLabel.setFontScale(0.65f);
+        valueLabel.setFontScale(ScreenUI.TEXT_VALUE);
         valueLabel.setColor(getTradeValueColor(tradeValue));
 
         container.add(titleLabel).left();
@@ -38,7 +38,7 @@ public class TradeValueBar {
         }
 
         Label barLabel = new Label(barText.toString(), skin, "font-bold");
-        barLabel.setFontScale(0.55f);
+        barLabel.setFontScale(ScreenUI.TEXT_BODY);
         barLabel.setColor(getTradeValueColor(tradeValue));
 
         container.add(barLabel).left();
@@ -48,8 +48,8 @@ public class TradeValueBar {
 
     private static Color getTradeValueColor(int value) {
         if (value >= 85) return StyleFactory.GOLD;           // Elite / Innegociável
-        if (value >= 70) return Color.valueOf("2ECC71");      // Alto Valor (Verde)
+        if (value >= 70) return StyleFactory.SUCCESS;      // Alto Valor (Verde)
         if (value >= 50) return StyleFactory.SOFT_YELLOW;     // Média Mercado (Amarelo)
-        return Color.valueOf("E74C3C");                       // Baixo Valor (Vermelho)
+        return StyleFactory.DANGER;                       // Baixo Valor (Vermelho)
     }
 }

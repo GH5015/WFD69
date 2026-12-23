@@ -100,7 +100,7 @@ public class UnemployedScreen implements Screen {
             StyleFactory.SOFT_YELLOW,
             Align.left
         );
-        rep.setFontScale(.58f);
+        rep.setFontScale(ScreenUI.TEXT_BODY);
         reputation.add(rep).left().padTop(7f).row();
         reputation.add(ScreenUI.createSubtitle(
             game.skin,
@@ -181,7 +181,7 @@ public class UnemployedScreen implements Screen {
         Table identity = new Table();
         identity.left();
         Label name = ScreenUI.createSectionTitle(game.skin, club.getName().toUpperCase());
-        name.setFontScale(.62f);
+        name.setFontScale(ScreenUI.TEXT_VALUE);
         identity.add(name).growX().left().row();
         identity.add(ScreenUI.createSubtitle(
             game.skin,
@@ -194,7 +194,7 @@ public class UnemployedScreen implements Screen {
             StyleFactory.SOFT_YELLOW,
             Align.left
         );
-        contract.setFontScale(.48f);
+        contract.setFontScale(ScreenUI.TEXT_CAPTION);
         identity.add(contract).left().padTop(7f);
         card.add(identity).width(365f).growY().left().padRight(16f);
 
@@ -213,7 +213,7 @@ public class UnemployedScreen implements Screen {
 
         Table actions = new Table();
         TextButton accept = ScreenUI.createPrimaryButton(game.skin, "ACEITAR");
-        accept.getLabel().setFontScale(.48f);
+        accept.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         accept.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.selectPlayerClub(club);
@@ -224,7 +224,7 @@ public class UnemployedScreen implements Screen {
             }
         });
         TextButton reject = ScreenUI.createInteractiveButton("RECUSAR", game.skin);
-        reject.getLabel().setFontScale(.45f);
+        reject.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         reject.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.managerCareer.rejectOffer(club);

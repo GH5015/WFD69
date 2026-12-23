@@ -4,7 +4,6 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
-import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
@@ -13,6 +12,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Match;
@@ -31,7 +31,7 @@ import java.util.Map;
  * regular forem concluídos. A League deixa a rodada pendente e este diálogo
  * só a consome quando o usuário usa novamente o botão "Avançar dia".
  */
-public final class RoundSummaryDialog extends Dialog {
+public final class RoundSummaryDialog extends GameDialog {
 
     private final Main game;
     private final Club playerClub;
@@ -99,11 +99,7 @@ public final class RoundSummaryDialog extends Dialog {
         Table root = getContentTable();
 
         root.background(
-            StyleFactory.createMetallicBoard(
-                1280,
-                790,
-                Color.valueOf("101713")
-            )
+            StyleFactory.createDialogBoard()
         );
 
         root.pad(16f, 20f, 16f, 20f);
@@ -181,7 +177,7 @@ public final class RoundSummaryDialog extends Dialog {
             "Todos os jogos foram concluídos",
             game.skin
         );
-        subtitle.setFontScale(0.52f);
+        subtitle.setFontScale(ScreenUI.TEXT_CAPTION);
         subtitle.setColor(ScreenUI.MUTED_TEXT);
 
         titleBlock.add(title)
@@ -200,7 +196,7 @@ public final class RoundSummaryDialog extends Dialog {
             game.skin,
             "font-bold"
         );
-        season.setFontScale(0.49f);
+        season.setFontScale(ScreenUI.TEXT_CAPTION);
         season.setColor(StyleFactory.SOFT_YELLOW);
         season.setAlignment(Align.right);
 
@@ -212,7 +208,7 @@ public final class RoundSummaryDialog extends Dialog {
             "X",
             game.skin
         );
-        close.getLabel().setFontScale(0.56f);
+        close.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         close.addListener(new ClickListener() {
             @Override
             public void clicked(
@@ -261,7 +257,7 @@ public final class RoundSummaryDialog extends Dialog {
         Table banner = new Table();
         banner.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf("0F2B1C"),
+                StyleFactory.SURFACE_ACTIVE,
                 accent
             )
         );
@@ -272,7 +268,7 @@ public final class RoundSummaryDialog extends Dialog {
             game.skin,
             "font-bold"
         );
-        marker.setFontScale(0.45f);
+        marker.setFontScale(ScreenUI.TEXT_CAPTION);
         marker.setColor(StyleFactory.SOFT_YELLOW);
 
         Label text = new Label(
@@ -280,7 +276,7 @@ public final class RoundSummaryDialog extends Dialog {
             game.skin,
             "font-bold"
         );
-        text.setFontScale(0.69f);
+        text.setFontScale(ScreenUI.TEXT_HEADING);
         text.setColor(Color.WHITE);
 
         banner.add(marker)
@@ -321,7 +317,7 @@ public final class RoundSummaryDialog extends Dialog {
             if (playerMatch) {
                 line.background(
                     StyleFactory.createRoundedPanel(
-                        Color.valueOf("183A25"),
+                        StyleFactory.SURFACE_ACTIVE,
                         StyleFactory.DARK_GOLD
                     )
                 );
@@ -413,7 +409,7 @@ public final class RoundSummaryDialog extends Dialog {
             if (playerRow) {
                 line.background(
                     StyleFactory.createRoundedPanel(
-                        Color.valueOf("183A25"),
+                        StyleFactory.SURFACE_ACTIVE,
                         StyleFactory.DARK_GOLD
                     )
                 );
@@ -507,7 +503,7 @@ public final class RoundSummaryDialog extends Dialog {
 
         panel.add(createHighlightCard(
             "Icons8/icons8-alta-prioridade-50.png",
-            Color.valueOf("E5A84B"),
+            StyleFactory.WARNING,
             "MAIOR SURPRESA",
             surpriseText,
             surpriseDetail
@@ -627,7 +623,7 @@ public final class RoundSummaryDialog extends Dialog {
             "VER TABELA COMPLETA",
             game.skin
         );
-        standings.getLabel().setFontScale(0.56f);
+        standings.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         standings.addListener(new ClickListener() {
             @Override
             public void clicked(
@@ -649,7 +645,7 @@ public final class RoundSummaryDialog extends Dialog {
             game.skin,
             "CONTINUAR  >"
         );
-        continueButton.getLabel().setFontScale(0.62f);
+        continueButton.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
 
         button(standings, false);
         button(continueButton, true);

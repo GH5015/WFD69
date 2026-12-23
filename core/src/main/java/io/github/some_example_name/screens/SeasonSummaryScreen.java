@@ -107,7 +107,7 @@ public class SeasonSummaryScreen implements Screen {
             game.skin,
             "font-title"
         );
-        season.setFontScale(0.82f);
+        season.setFontScale(ScreenUI.TEXT_SUBTITLE);
         season.setColor(StyleFactory.GOLD);
 
         Label clubName = ScreenUI.createBoldValue(
@@ -116,7 +116,7 @@ public class SeasonSummaryScreen implements Screen {
             StyleFactory.SOFT_YELLOW,
             Align.right
         );
-        clubName.setFontScale(0.67f);
+        clubName.setFontScale(ScreenUI.TEXT_HEADING);
 
         header.add(season).left().expandX();
         header.add(clubName).right().padRight(10f);
@@ -139,7 +139,7 @@ public class SeasonSummaryScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        summary.setFontScale(0.70f);
+        summary.setFontScale(ScreenUI.TEXT_HEADING);
         summary.setColor(Color.WHITE);
 
         Label completed = ScreenUI.createBoldValue(
@@ -148,7 +148,7 @@ public class SeasonSummaryScreen implements Screen {
             ScreenUI.SUCCESS,
             Align.center
         );
-        completed.setFontScale(0.43f);
+        completed.setFontScale(ScreenUI.TEXT_CAPTION);
 
         title.add(summary).center().row();
         title.add(completed).center().padTop(3f);
@@ -206,7 +206,7 @@ public class SeasonSummaryScreen implements Screen {
         block.add(main).center().row();
 
         Label note = ScreenUI.createSubtitle(game.skin, hint);
-        note.setFontScale(0.43f);
+        note.setFontScale(ScreenUI.TEXT_CAPTION);
         block.add(note).center().padTop(3f);
         return block;
     }
@@ -239,7 +239,7 @@ public class SeasonSummaryScreen implements Screen {
         card.add(ScreenUI.createSubtitle(game.skin, title)).center().padTop(8f).row();
 
         Label number = ScreenUI.createBoldValue(game.skin, value, Color.WHITE, Align.center);
-        number.setFontScale(0.82f);
+        number.setFontScale(ScreenUI.TEXT_SUBTITLE);
         card.add(number).center().padTop(2f).row();
 
         Table underline = new Table();
@@ -413,7 +413,7 @@ public class SeasonSummaryScreen implements Screen {
         flow.add(ScreenUI.createBoldValue(game.skin, "›", ScreenUI.MUTED_TEXT, Align.center)).width(30f);
         flow.add(progressStep(playoffResult().equals("CAMPEÃO") ? "✓" : "○", "PLAYOFFS", playoffResult(), StyleFactory.SOFT_YELLOW)).growX().padRight(12f);
         flow.add(ScreenUI.createBoldValue(game.skin, "›", ScreenUI.MUTED_TEXT, Align.center)).width(30f);
-        flow.add(progressStep("◷", "OFF SEASON", "Próxima etapa", StyleFactory.GOLD)).growX();
+        flow.add(progressStep("○", "OFF SEASON", "Próxima etapa", StyleFactory.GOLD)).growX();
         return flow;
     }
 
@@ -426,7 +426,7 @@ public class SeasonSummaryScreen implements Screen {
 
         Table step = new Table();
         Label icon = ScreenUI.createBoldValue(game.skin, marker, color, Align.center);
-        icon.setFontScale(0.86f);
+        icon.setFontScale(ScreenUI.TEXT_TITLE);
         step.add(icon).width(38f).padRight(6f);
         Table copy = new Table();
         copy.add(ScreenUI.createSubtitle(game.skin, title)).left().row();
@@ -440,7 +440,7 @@ public class SeasonSummaryScreen implements Screen {
         Table actions = new Table();
 
         TextButton standings = ScreenUI.createSecondaryButton(game.skin, "VER TABELA FINAL");
-        standings.getLabel().setFontScale(0.48f);
+        standings.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         standings.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.setScreen(new StandingsScreen(game, club));
@@ -448,7 +448,7 @@ public class SeasonSummaryScreen implements Screen {
         });
 
         TextButton enter = ScreenUI.createPrimaryButton(game.skin, "VER PRÊMIOS WFL  ›");
-        enter.getLabel().setFontScale(0.64f);
+        enter.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
         enter.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.setScreen(new WflAwardsScreen(game, club));

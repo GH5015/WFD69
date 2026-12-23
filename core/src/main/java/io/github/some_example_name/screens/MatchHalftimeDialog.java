@@ -2,12 +2,12 @@ package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -15,7 +15,7 @@ import io.github.some_example_name.utils.StyleFactory;
 import java.util.Locale;
 
 /** Resumo do primeiro tempo, com passagem obrigatória pela escalação. */
-final class MatchHalftimeDialog extends Dialog {
+final class MatchHalftimeDialog extends GameDialog {
     private final Runnable onLineup;
 
     MatchHalftimeDialog(Skin skin, Match match, Runnable onLineup) {
@@ -44,7 +44,7 @@ final class MatchHalftimeDialog extends Dialog {
         content.add(instruction).width(640f).padBottom(4f).row();
 
         TextButton lineup = ScreenUI.createPrimaryButton(skin, "VER ESCALAÇÃO");
-        lineup.getLabel().setFontScale(0.58f);
+        lineup.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button(lineup, true);
         key(Input.Keys.ENTER, true);
     }

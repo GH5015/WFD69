@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.*;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.*;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.*;
 import io.github.some_example_name.utils.ScreenUI;
@@ -35,7 +36,7 @@ final class ExpansionRosterDialog {
     private ExpansionRosterDialog(Stage stage, Main game, Club club, Collection<Player> protectedPlayers, Runnable completed) {
         this.game = game; user = club; this.completed = completed;
         session = LeagueExpansionService.beginSession(game.league, club, protectedPlayers);
-        dialog = new Dialog("", game.skin) {
+        dialog = new GameDialog("", game.skin) {
             @Override public boolean remove() {
                 boolean removed = super.remove();
                 if (removed) { for (com.badlogic.gdx.graphics.Texture t : logos.values()) t.dispose(); logos.clear(); }
@@ -43,7 +44,7 @@ final class ExpansionRosterDialog {
             }
         };
         dialog.setName("expansion-roster-dialog"); dialog.setMovable(false); dialog.setModal(true);
-        dialog.setBackground(StyleFactory.createRoundedPanel(Color.valueOf("071610"), StyleFactory.GOLD));
+        dialog.setBackground(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.GOLD));
         Table content = dialog.getContentTable(); content.pad(18);
         Table heading = new Table();
         Label title = ScreenUI.createSectionTitle(game.skin, "WFL EXPANSION DRAFT"); title.setFontScale(1.3f);
@@ -154,7 +155,7 @@ final class ExpansionRosterDialog {
             if (!"TODOS".equals(filter.getSelected()) && !group(p).equals(filter.getSelected())) continue;
             Table row = ScreenUI.createRow(rows.getRows());
             row.setName("expansion-player-" + p.getId()); row.setTouchable(Touchable.enabled);
-            if (p == selected) row.background(StyleFactory.createRoundedPanel(Color.valueOf("302B13"), StyleFactory.GOLD));
+            if (p == selected) row.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.GOLD));
             Table identity = new Table();
             Label name = text(p.getName(), .56f, Color.WHITE); name.setEllipsis(true);
             identity.add(name).width(325).left().row();
@@ -202,11 +203,11 @@ final class ExpansionRosterDialog {
         if (texture == null) { texture = io.github.some_example_name.utils.ClubLogoAssets.load(path); logos.put(path, texture); }
         Image image = new Image(texture); image.setScaling(com.badlogic.gdx.utils.Scaling.fit); return image;
     }
-    private Table panel(String title) { Table p = ScreenUI.createPanel(); p.background(StyleFactory.createRoundedPanel(Color.valueOf("0A1712"), StyleFactory.DARK_GOLD)); p.top().left(); p.add(ScreenUI.createSectionTitle(game.skin, title)).growX().left().padBottom(12).row(); return p; }
+    private Table panel(String title) { Table p = ScreenUI.createPanel(); p.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.DARK_GOLD)); p.top().left(); p.add(ScreenUI.createSectionTitle(game.skin, title)).growX().left().padBottom(12).row(); return p; }
     private ScrollPane scroll(Table table) { ScrollPane s = new ScrollPane(table, game.skin); s.setScrollingDisabled(true, false); s.setFadeScrollBars(false); return s; }
     private Label text(String value, float scale, Color color) { Label l = new Label(value, game.skin); l.setFontScale(scale); l.setColor(color); return l; }
     private void addCell(Table row, String value, float width, Color color) { Label l = text(value, .5f, color); l.setEllipsis(true); row.add(l).width(width).left(); }
-    private TextButton button(String title, Runnable action) { TextButton b = ScreenUI.createSecondaryButton(game.skin, title); b.getLabel().setFontScale(.52f); b.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) { if (!b.isDisabled()) action.run(); } }); return b; }
+    private TextButton button(String title, Runnable action) { TextButton b = ScreenUI.createSecondaryButton(game.skin, title); b.getLabel().setFontScale(ScreenUI.TEXT_CAPTION); b.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) { if (!b.isDisabled()) action.run(); } }); return b; }
     private String money(long amount) { return String.format(Locale.US, "WFL$ %.2fM", amount / 1_000_000d); }
     private String group(Player p) { String pos = p.getPrimaryPosition().name(); return "GK".equals(pos) ? "GK" : pos.endsWith("B") || "SW".equals(pos) ? "DEF" : pos.contains("M") ? "MEI" : "ATA"; }
 }

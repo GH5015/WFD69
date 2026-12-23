@@ -89,7 +89,7 @@ final class MatchGoalOverlay {
         Player assister = event.getGoalAssister();
 
         Table banner = new Table();
-        banner.setBackground(StyleFactory.createRoundedPanel(Color.valueOf("07150F"), StyleFactory.PLAYOFF_GOLD));
+        banner.setBackground(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.PLAYOFF_GOLD));
         banner.pad(18f, 58f, 20f, 58f);
         banner.add(rule(StyleFactory.PLAYOFF_GOLD)).width(650f).height(2f).padBottom(12f).row();
         banner.add(label("GOOOOOL", "font-title", 1.36f, StyleFactory.PLAYOFF_GOLD)).center().padBottom(5f).row();
@@ -104,7 +104,7 @@ final class MatchGoalOverlay {
         banner.add(score).width(740f).center().padBottom(8f).row();
         banner.add(label(assister != null ? "Assistência: " + assister.getName() : "Gol sem assistência",
             "default", 0.52f, StyleFactory.TEXT_SECONDARY)).center().padBottom(11f).row();
-        banner.add(rule(Color.valueOf("7C6421"))).width(520f).height(1f).padBottom(10f).row();
+        banner.add(rule(StyleFactory.DARK_GOLD)).width(520f).height(1f).padBottom(10f).row();
         banner.add(createScorerStat(event, scorerName, seasonGoals)).center().padBottom(11f).row();
         banner.add(rule(StyleFactory.PLAYOFF_GOLD)).width(650f).height(2f).row();
         return banner;
@@ -117,7 +117,7 @@ final class MatchGoalOverlay {
         stat.add(label(seasonGoals + (seasonGoals == 1 ? " gol na temporada" : " gols na temporada"),
             "default", 0.53f, ScreenUI.SUCCESS)).center().padTop(2f).row();
         if (event.hasCareerGoalMilestone()) {
-            Label milestone = label("⚽  " + event.getScorerCareerGoals() + "º GOL NA WFL",
+            Label milestone = label("★  " + event.getScorerCareerGoals() + "º GOL NA WFL",
                 "font-bold", 0.62f, StyleFactory.PLAYOFF_GOLD);
             stat.add(milestone).center().padTop(8f).row();
             milestone.addAction(Actions.forever(Actions.sequence(
@@ -129,10 +129,10 @@ final class MatchGoalOverlay {
 
     private Table createControls() {
         ImageTextButton tactics = IconTextButton.create("TÁTICAS", skin, "Icons8/icons8-estrutura-em-árvore-50.png");
-        tactics.getLabel().setFontScale(0.56f);
+        tactics.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         tactics.addListener(onClick(onTactics));
         pauseButton = ScreenUI.createInteractiveButton(MatchControlBar.pauseLabel(paused), skin);
-        pauseButton.getLabel().setFontScale(0.56f);
+        pauseButton.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         pauseButton.addListener(onClick(onPause));
 
         Table controls = new Table();

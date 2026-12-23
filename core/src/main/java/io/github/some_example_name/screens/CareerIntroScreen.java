@@ -83,7 +83,7 @@ public class CareerIntroScreen implements Screen {
         controls.setFillParent(true);
         controls.bottom().right().pad(0f, 38f, 32f, 0f);
         skipButton = ScreenUI.createPrimaryButton(game.skin, "PULAR INTRODUÇÃO  ›");
-        skipButton.getLabel().setFontScale(.58f);
+        skipButton.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         skipButton.setVisible(false);
         skipButton.getColor().a = 0f;
         skipButton.addListener(new ClickListener() {

@@ -38,17 +38,17 @@ final class TradeOfferSummary {
         TradeSide target = user.opposite();
 
         Label arrow = new Label("⇄", skin, "font-title");
-        arrow.setFontScale(0.70f);
+        arrow.setFontScale(ScreenUI.TEXT_HEADING);
         arrow.setColor(StyleFactory.GOLD);
 
         Table panel = ScreenUI.createPanel();
-        panel.add(createAssetCount(user)).width(260f).height(44f).padRight(8f);
+        panel.add(createAssetCount(user)).width(260f).height(56f).padRight(8f);
         panel.add(arrow).width(52f).center();
-        panel.add(createAssetCount(target)).width(260f).height(44f).padRight(20f);
+        panel.add(createAssetCount(target)).width(260f).height(56f).padRight(20f);
         panel.add().expandX();
         if (!validation.isValid) {
             Label error = new Label(validation.reason, skin, "font-bold");
-            error.setFontScale(0.48f);
+            error.setFontScale(ScreenUI.TEXT_CAPTION);
             error.setColor(ScreenUI.DANGER);
             error.setWrap(true);
             error.setAlignment(Align.right);
@@ -64,7 +64,7 @@ final class TradeOfferSummary {
         });
         panel.add(send).width(225f).height(46f);
         panel.row();
-        panel.add(createImpact(user, target)).colspan(6).growX().height(74f).padTop(9f);
+        panel.add(createImpact(user, target)).colspan(6).growX().height(120f).padTop(9f);
         return panel;
     }
 
@@ -95,7 +95,7 @@ final class TradeOfferSummary {
             : projected > finance.getSalaryCap() ? StyleFactory.SOFT_YELLOW : ScreenUI.SUCCESS;
 
         Table card = new Table();
-        card.background(StyleFactory.createRoundedPanel(Color.valueOf("18201C"), capColor));
+        card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, capColor));
         card.pad(7f, 12f, 7f, 12f);
         card.add(ScreenUI.createBoldValue(skin, ScreenUI.shorten(club.getName(), 24), StyleFactory.CREME_AGED, Align.left))
             .left().expandX();

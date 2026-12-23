@@ -6,6 +6,7 @@ import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.screens.ConfirmAddScoutDialog;
 
 import io.github.some_example_name.model.DraftScoutManager;
@@ -17,7 +18,7 @@ import io.github.some_example_name.utils.StyleFactory;
 import java.util.ArrayList;
 import java.util.List;
 
-public class DraftSelectionDialog extends Dialog {
+public class DraftSelectionDialog extends GameDialog {
 
     private final Skin skin;
 
@@ -95,13 +96,7 @@ public class DraftSelectionDialog extends Dialog {
             getContentTable();
 
         root.background(
-            StyleFactory.createMetallicBoard(
-                780,
-                650,
-                Color.valueOf(
-                    "151A17"
-                )
-            )
+            StyleFactory.createDialogBoard()
         );
 
         root.pad(
@@ -183,9 +178,7 @@ public class DraftSelectionDialog extends Dialog {
 
         close
             .getLabel()
-            .setFontScale(
-                0.56f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         close.setName("draft-candidate-bank-close");
         // O ImageTextButton customizado nem sempre propaga o ChangeEvent que
@@ -225,9 +218,7 @@ public class DraftSelectionDialog extends Dialog {
                 "font-title"
             );
 
-        title.setFontScale(
-            0.72f
-        );
+        title.setFontScale(ScreenUI.TEXT_HEADING);
 
         title.setColor(
             StyleFactory.GOLD
@@ -457,6 +448,8 @@ public class DraftSelectionDialog extends Dialog {
                 .row();
         }
 
+        ScreenUI.alignColumns(listContainer, 1);
+
         if (
             rowIndex ==
                 0
@@ -594,9 +587,7 @@ public class DraftSelectionDialog extends Dialog {
 
         observe
             .getLabel()
-            .setFontScale(
-                0.49f
-            );
+            .setFontScale(ScreenUI.TEXT_CAPTION);
 
         observe.setDisabled(
             scoutManager == null ||

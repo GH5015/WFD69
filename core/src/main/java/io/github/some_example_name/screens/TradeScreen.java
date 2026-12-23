@@ -15,6 +15,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.DraftOrderService;
@@ -41,7 +42,6 @@ public class TradeScreen implements Screen {
     private final Club userClub;
     private Club targetClub;
     private final Stage stage;
-    private final Texture backgroundTexture;
     private TradeOffer currentOffer;
 
     public TradeScreen(Main game, Club userClub) {
@@ -62,7 +62,6 @@ public class TradeScreen implements Screen {
         this.userClub = userClub;
         this.targetClub = targetClub != null ? targetClub : findDefaultPartner(game, userClub);
         this.stage = new Stage(new ResponsiveViewport());
-        this.backgroundTexture = new Texture(Gdx.files.internal("prancheta.png"));
         if (this.targetClub == null) return;
         this.currentOffer = new TradeOffer(userClub, this.targetClub);
         if (requestedPlayer != null && requestedPlayer.getCurrentClub() == this.targetClub
@@ -98,7 +97,7 @@ public class TradeScreen implements Screen {
         Stack root = new Stack();
         root.setFillParent(true);
         stage.addActor(root);
-        Image background = new Image(new TextureRegionDrawable(backgroundTexture));
+        Image background = new Image(game.background);
         background.setFillParent(true);
         root.add(background);
 
@@ -125,14 +124,14 @@ public class TradeScreen implements Screen {
         columns.add(new TradeClubPanel(game, stage, user.opposite(), this::refreshUI, this::choosePartner).build())
             .grow().uniformX();
 
-        page.add(createInterestHeader()).growX().height(84f).padBottom(10f).row();
+        page.add(createInterestHeader()).growX().height(100f).padBottom(10f).row();
         page.add(columns).grow().padBottom(10f).row();
-        page.add(new TradeOfferSummary(game, currentOffer, this::analyzeOffer).build()).growX().height(174f).row();
+        page.add(new TradeOfferSummary(game, currentOffer, this::analyzeOffer).build()).growX().height(212f).row();
     }
 
     private Table createOffseasonReturn() {
         TextButton back = ScreenUI.createInteractiveButton("← MERCADO DE TROCAS", game.skin);
-        back.getLabel().setFontScale(.45f);
+        back.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.setScreen(new TradeHubScreen(game, userClub));
@@ -162,7 +161,7 @@ public class TradeScreen implements Screen {
         Color color = interest >= 80 ? ScreenUI.SUCCESS : interest >= 60 ? StyleFactory.SOFT_YELLOW
             : interest >= 40 ? ScreenUI.WARNING : ScreenUI.DANGER;
         Label statusLabel = new Label(targetClub.getName() + " • " + status, game.skin, "font-bold");
-        statusLabel.setFontScale(0.60f);
+        statusLabel.setFontScale(ScreenUI.TEXT_VALUE);
         statusLabel.setColor(color);
 
         Table info = new Table();
@@ -217,7 +216,7 @@ public class TradeScreen implements Screen {
     }
 
     private void showMessage(String title, String text) {
-        Dialog dialog = new Dialog(title, game.skin);
+        Dialog dialog = new GameDialog(title, game.skin);
         dialog.text(text);
         dialog.button("OK");
         dialog.show(stage);
@@ -249,6 +248,5 @@ public class TradeScreen implements Screen {
     @Override
     public void dispose() {
         stage.dispose();
-        backgroundTexture.dispose();
     }
 }

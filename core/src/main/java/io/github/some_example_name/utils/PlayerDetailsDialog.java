@@ -1,7 +1,6 @@
 package io.github.some_example_name.utils;
 
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
@@ -14,7 +13,7 @@ import io.github.some_example_name.model.TechnicalAttributes;
 import java.util.Locale;
 
 /** Perfil completo de atleta reutilizável em telas de elenco e negociações. */
-public class PlayerDetailsDialog extends Dialog {
+public class PlayerDetailsDialog extends GameDialog {
     private final Skin skin;
     private final Player player;
     private final int currentYear;
@@ -31,7 +30,7 @@ public class PlayerDetailsDialog extends Dialog {
 
     private void buildUI() {
         Table content = getContentTable();
-        content.background(StyleFactory.createMetallicBoard(1040, 760, Color.valueOf("141A16")));
+        content.background(StyleFactory.createDialogBoard());
         content.pad(18f, 24f, 14f, 24f);
         content.add(ScreenUI.createSectionTitle(skin, "PERFIL DO JOGADOR")).center().padBottom(5f).row();
         content.add(ScreenUI.createBoldValue(skin, player.getName(), Color.WHITE, Align.center)).center().padBottom(2f).row();
@@ -58,7 +57,7 @@ public class PlayerDetailsDialog extends Dialog {
         content.add(attributes).width(910f).height(112f).padBottom(6f).row();
 
         TextButton close = ScreenUI.createPrimaryButton(skin, "FECHAR");
-        close.getLabel().setFontScale(0.55f);
+        close.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button(close, true);
     }
 

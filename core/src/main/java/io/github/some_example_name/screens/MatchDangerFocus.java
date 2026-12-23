@@ -44,6 +44,7 @@ final class MatchDangerFocus {
         this.stage = stage;
         this.field = field;
         this.narrationArea = narrationArea;
+        layer.setName("match-danger-focus");
         layer.setTouchable(Touchable.disabled);
         layer.setVisible(false);
         layer.getColor().a = 0f;
@@ -55,7 +56,7 @@ final class MatchDangerFocus {
 
         banner.setBackground(StyleFactory.createRoundedPanel(
             new Color(0.035f, 0.10f, 0.065f, 0.98f), StyleFactory.PLAYOFF_GOLD));
-        banner.add(bold(skin, "⚠  ATAQUE PERIGOSO", StyleFactory.SOFT_YELLOW, Align.center, .62f)).pad(9f, 22f, 9f, 22f);
+        banner.add(bold(skin, "⚠  ATAQUE PERIGOSO", StyleFactory.SOFT_YELLOW, Align.center, ScreenUI.TEXT_VALUE)).pad(9f, 22f, 9f, 22f);
         layer.addActor(banner);
 
         narration.setTransform(true);
@@ -64,22 +65,23 @@ final class MatchDangerFocus {
             new Color(0.018f, 0.055f, 0.04f, 0.98f), StyleFactory.PLAYOFF_GOLD));
         narration.pad(9f, 12f, 10f, 12f);
 
-        clubLabel = bold(skin, "●  TRANSMISSÃO AO VIVO", ScreenUI.SUCCESS, Align.left, .42f);
-        phaseLabel = bold(skin, "PERIGO 1/3", StyleFactory.SOFT_YELLOW, Align.right, .42f);
+        clubLabel = bold(skin, "●  TRANSMISSÃO AO VIVO", ScreenUI.SUCCESS, Align.left, ScreenUI.TEXT_CAPTION);
+        phaseLabel = bold(skin, "PERIGO 1/3", StyleFactory.SOFT_YELLOW, Align.right, ScreenUI.TEXT_CAPTION);
         Table header = new Table();
-        header.add(clubLabel).growX().left();
-        header.add(phaseLabel).right();
+        clubLabel.setEllipsis(true);
+        header.add(clubLabel).growX().minWidth(0f).left();
+        header.add(phaseLabel).right().padLeft(10f);
         narration.add(header).growX().padBottom(5f).row();
 
-        headlineLabel = bold(skin, "A JOGADA GANHA PERIGO", StyleFactory.SOFT_YELLOW, Align.left, .44f);
+        headlineLabel = bold(skin, "A JOGADA GANHA PERIGO", StyleFactory.SOFT_YELLOW, Align.left, ScreenUI.TEXT_CAPTION);
         narration.add(headlineLabel).growX().left().padBottom(3f).row();
 
         commentaryLabel = new Label("", skin, "font-bold");
-        commentaryLabel.setFontScale(.55f);
+        commentaryLabel.setFontScale(ScreenUI.TEXT_BODY);
         commentaryLabel.setColor(Color.WHITE);
         commentaryLabel.setAlignment(Align.left);
         commentaryLabel.setWrap(true);
-        narration.add(commentaryLabel).growX().height(49f).left();
+        narration.add(commentaryLabel).growX().height(66f).left();
         layer.addActor(narration);
 
         stage.addActor(layer);
@@ -166,7 +168,7 @@ final class MatchDangerFocus {
     }
 
     private void layoutNarration(float worldWidth, float left, float bottom, float right, float width, float height) {
-        float boxHeight = 120f;
+        float boxHeight = 148f;
         float boxWidth = Math.min(418f, Math.max(300f, worldWidth - right - 28f));
         float x = right + 12f;
         float y = bottom + Math.max(12f, height - boxHeight - 54f);

@@ -1,18 +1,18 @@
 package io.github.some_example_name.screens;
 
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.model.DraftScoutManager;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
-public class ConfirmAddScoutDialog extends Dialog {
+public class ConfirmAddScoutDialog extends GameDialog {
 
     private final Skin skin;
 
@@ -77,13 +77,7 @@ public class ConfirmAddScoutDialog extends Dialog {
             getContentTable();
 
         root.background(
-            StyleFactory.createMetallicBoard(
-                520,
-                370,
-                Color.valueOf(
-                    "151A17"
-                )
-            )
+            StyleFactory.createDialogBoard()
         );
 
         root.pad(
@@ -105,9 +99,7 @@ public class ConfirmAddScoutDialog extends Dialog {
                 "font-title"
             );
 
-        name.setFontScale(
-            0.70f
-        );
+        name.setFontScale(ScreenUI.TEXT_HEADING);
 
         name.setColor(
             StyleFactory.GOLD
@@ -204,9 +196,7 @@ public class ConfirmAddScoutDialog extends Dialog {
             Align.center
         );
 
-        description.setFontScale(
-            0.58f
-        );
+        description.setFontScale(ScreenUI.TEXT_BODY);
 
         description.setColor(
             StyleFactory.CREME_AGED
@@ -269,9 +259,7 @@ public class ConfirmAddScoutDialog extends Dialog {
 
         confirm
             .getLabel()
-            .setFontScale(
-                0.54f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         confirm.setDisabled(
             scoutManager == null ||
@@ -329,9 +317,7 @@ public class ConfirmAddScoutDialog extends Dialog {
 
         cancel
             .getLabel()
-            .setFontScale(
-                0.54f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         cancel.addListener(
             new ClickListener() {

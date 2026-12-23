@@ -89,7 +89,7 @@ public class LeagueHistoryScreen implements Screen {
         TextButton button = activeTab == tab
             ? ScreenUI.createPrimaryButton(game.skin, text)
             : ScreenUI.createSecondaryButton(game.skin, text);
-        button.getLabel().setFontScale(.52f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 activeTab = tab;
@@ -161,7 +161,7 @@ public class LeagueHistoryScreen implements Screen {
             Table row = ScreenUI.createRow(index++);
             Color color = playerId.equals(selectedPlayerId) ? StyleFactory.SOFT_YELLOW : Color.WHITE;
             if (playerId.equals(selectedPlayerId)) row.background(StyleFactory.createRoundedPanel(
-                Color.valueOf("263524"), StyleFactory.GOLD));
+                StyleFactory.SURFACE_ACTIVE, StyleFactory.GOLD));
             Label name = ScreenUI.createBoldValue(game.skin, career.getPlayerName(), color, Align.left);
             name.setEllipsis(true);
             row.add(name).minWidth(0f).growX().left();

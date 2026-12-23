@@ -33,14 +33,12 @@ public class CompletedScoutingScreen implements Screen {
     private final Club club;
     private final DraftScoutManager scoutManager;
     private final Stage stage;
-    private final Texture backgroundTexture;
 
     public CompletedScoutingScreen(Main game, Club club, DraftScoutManager scoutManager) {
         this.game = game;
         this.club = club;
         this.scoutManager = scoutManager;
         this.stage = new Stage(new ResponsiveViewport());
-        this.backgroundTexture = new Texture(Gdx.files.internal("prancheta.png"));
     }
 
     @Override
@@ -55,7 +53,7 @@ public class CompletedScoutingScreen implements Screen {
         Stack root = new Stack();
         root.setFillParent(true);
         stage.addActor(root);
-        Image background = new Image(new TextureRegionDrawable(backgroundTexture));
+        Image background = new Image(game.background);
         background.setFillParent(true);
         root.add(background);
 
@@ -75,7 +73,7 @@ public class CompletedScoutingScreen implements Screen {
         page.add(createCompletedTable()).grow().padBottom(10f).row();
 
         TextButton back = ScreenUI.createPrimaryButton(game.skin, "VOLTAR AO SCOUTING");
-        back.getLabel().setFontScale(0.55f);
+        back.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.setScreen(new DraftScoutingScreen(game, club, scoutManager));
@@ -130,7 +128,7 @@ public class CompletedScoutingScreen implements Screen {
         row.add(ScreenUI.createBoldValue(game.skin, target.getDisplayOverall(), StyleFactory.SOFT_YELLOW, Align.center)).width(120f);
         row.add(ScreenUI.createBoldValue(game.skin, target.getDisplayPotential(), ScreenUI.SUCCESS, Align.center)).width(140f);
         TextButton view = ScreenUI.createInteractiveButton("VER RELATÓRIO", game.skin);
-        view.getLabel().setFontScale(0.5f);
+        view.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         view.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { openReport(target); }
         });
@@ -151,5 +149,5 @@ public class CompletedScoutingScreen implements Screen {
     @Override public void pause() { }
     @Override public void resume() { }
     @Override public void hide() { io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName()); }
-    @Override public void dispose() { stage.dispose(); backgroundTexture.dispose(); }
+    @Override public void dispose() { stage.dispose(); }
 }

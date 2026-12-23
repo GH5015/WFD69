@@ -81,7 +81,7 @@ public class WflAwardsScreen implements Screen {
         Table copy = new Table();
         copy.add(ScreenUI.createSubtitle(game.skin, title)).left().row();
         com.badlogic.gdx.scenes.scene2d.ui.Label name = ScreenUI.createBoldValue(game.skin, player, Color.WHITE, Align.left);
-        name.setFontScale(.68f);
+        name.setFontScale(ScreenUI.TEXT_HEADING);
         copy.add(name).left().padTop(4f).row();
         copy.add(ScreenUI.createBoldValue(game.skin, detail, StyleFactory.SOFT_YELLOW, Align.left)).left().padTop(3f);
         card.add(copy).growX().left();
@@ -169,7 +169,7 @@ public class WflAwardsScreen implements Screen {
             Color.WHITE,
             Align.left
         );
-        name.setFontScale(.56f);
+        name.setFontScale(ScreenUI.TEXT_BODY);
         name.setEllipsis(true);
         copy.add(name).width(copyWidth).left().row();
 

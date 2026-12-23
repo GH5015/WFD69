@@ -99,15 +99,15 @@ public class BoardFinalEvaluationScreen implements Screen {
         panel.pad(15f, 24f, 15f, 24f);
 
         Table scoreBox = new Table();
-        scoreBox.background(StyleFactory.createRoundedPanel(Color.valueOf("122019"), color));
+        scoreBox.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, color));
         scoreBox.pad(10f, 28f, 10f, 28f);
         Label scoreLabel = new Label(score + " / 100", game.skin, "font-title");
-        scoreLabel.setFontScale(0.88f);
+        scoreLabel.setFontScale(ScreenUI.TEXT_TITLE);
         scoreLabel.setColor(color);
         scoreBox.add(scoreLabel).center().row();
         scoreBox.add(finalStars(score)).center().padTop(4f).row();
         Label grade = new Label(finalGrade(score), game.skin, "font-bold");
-        grade.setFontScale(0.48f);
+        grade.setFontScale(ScreenUI.TEXT_CAPTION);
         grade.setColor(color);
         scoreBox.add(grade).center().padTop(4f);
         panel.add(scoreBox).width(280f).growY().padRight(26f);
@@ -130,7 +130,7 @@ public class BoardFinalEvaluationScreen implements Screen {
             color,
             Align.left
         );
-        current.setFontScale(0.59f);
+        current.setFontScale(ScreenUI.TEXT_VALUE);
         overview.add(current).left().padTop(5f).row();
         Label explanation = ScreenUI.createSubtitle(game.skin, finalExplanation(score));
         explanation.setWrap(true);
@@ -168,22 +168,22 @@ public class BoardFinalEvaluationScreen implements Screen {
 
         Table copy = new Table();
         Label title = new Label(objective.getTitle(), game.skin, "font-bold");
-        title.setFontScale(0.49f);
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
         title.setColor(Color.WHITE);
         title.setWrap(true);
         copy.add(title).growX().left().row();
         Label detail = new Label(progress.getDetail(), game.skin);
-        detail.setFontScale(0.42f);
+        detail.setFontScale(ScreenUI.TEXT_CAPTION);
         detail.setColor(ScreenUI.MUTED_TEXT);
         copy.add(detail).growX().left().padTop(2f);
         row.add(copy).growX().padRight(12f);
 
         Label state = new Label(progress.getState(), game.skin, "font-bold");
-        state.setFontScale(0.40f);
+        state.setFontScale(ScreenUI.TEXT_CAPTION);
         state.setColor(color);
         row.add(state).width(185f).right();
         Label percent = new Label(pct + "%", game.skin, "font-bold");
-        percent.setFontScale(0.59f);
+        percent.setFontScale(ScreenUI.TEXT_VALUE);
         percent.setColor(color);
         row.add(percent).width(72f).right();
         return row;
@@ -194,7 +194,7 @@ public class BoardFinalEvaluationScreen implements Screen {
         boolean dismissed = club.isFinalBoardDismissed();
         Color color = dismissed ? ScreenUI.DANGER : score < 50 ? ScreenUI.WARNING : ScreenUI.SUCCESS;
         Table panel = new Table();
-        panel.background(StyleFactory.createRoundedPanel(Color.valueOf("111D17"), color));
+        panel.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, color));
         panel.pad(12f, 22f, 12f, 22f);
         Table copy = new Table();
         copy.add(ScreenUI.createSubtitle(game.skin, "DECISÃO DA DIRETORIA")).left().row();
@@ -203,12 +203,12 @@ public class BoardFinalEvaluationScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        decision.setFontScale(0.63f);
+        decision.setFontScale(ScreenUI.TEXT_VALUE);
         decision.setColor(color);
         copy.add(decision).left().padTop(3f);
         panel.add(copy).left().expandX();
         Label quote = new Label(decisionMessage(score, dismissed), game.skin);
-        quote.setFontScale(0.48f);
+        quote.setFontScale(ScreenUI.TEXT_CAPTION);
         quote.setColor(StyleFactory.CREME_AGED);
         quote.setWrap(true);
         quote.setAlignment(Align.right);
@@ -219,7 +219,7 @@ public class BoardFinalEvaluationScreen implements Screen {
     private TextButton createContinue() {
         String text = club.isFinalBoardDismissed() ? "PROCURAR NOVA FRANQUIA  ›" : "CONTINUAR  ›";
         TextButton button = ScreenUI.createPrimaryButton(game.skin, text);
-        button.getLabel().setFontScale(0.58f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 completeSeasonTransition();

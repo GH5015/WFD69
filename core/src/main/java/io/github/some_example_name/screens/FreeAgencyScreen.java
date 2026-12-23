@@ -1,6 +1,7 @@
 package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.Input;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.KeyboardShortcuts;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
@@ -80,26 +81,8 @@ public class FreeAgencyScreen implements Screen {
         root.add(new Image(game.background));
 
         Table page = ScreenUI.createPage(true);
-        boolean marketOpen = SeasonCalendar.isFreeAgentSigningOpen(game.league);
-        Table headerLine = new Table();
-        headerLine.add(ScreenUI.createHeader(game.skin, "FREE AGENCY", "AGENTES LIVRES DISPONÍVEIS • WFL " + game.league.getCurrentSeason())).left().expandX();
-        page.add(headerLine).growX().height(70f).padBottom(6f).row();
-        page.add(createCompactFinanceStrip()).growX().height(58f).padBottom(8f).row();
-        if (marketOpen || "HISTÓRICO".equals(tab)) {
-            page.add(createToolbar()).growX().height(82f).padBottom(8f).row();
-            page.add("HISTÓRICO".equals(tab) ? createSigningHistory() : createMarketBody()).grow().row();
-        } else {
-            page.add(createToolbar()).growX().height(82f).padBottom(8f).row();
-            page.add(createMarketClosedPanel()).grow();
-        }
-        root.add(page);
-
-        Table actionOverlay = new Table();
-        actionOverlay.setFillParent(true);
-        actionOverlay.bottom().pad(18f);
-        actionOverlay.add().expandX();
         TextButton advance = ScreenUI.createPrimaryButton(game.skin, "AVANÇAR DIA");
-        advance.getLabel().setFontScale(.52f);
+        advance.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         advance.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 DayAdvanceTransition.play(stage, game, 1, new Runnable() {
@@ -120,8 +103,20 @@ public class FreeAgencyScreen implements Screen {
             }
         });
         KeyboardShortcuts.bind(stage, Input.Keys.SPACE, advance);
-        actionOverlay.add(advance).width(220f).height(44f).right();
-        root.add(actionOverlay);
+        advance.setWidth(200f);
+        boolean marketOpen = SeasonCalendar.isFreeAgentSigningOpen(game.league);
+        page.add(ScreenUI.createHeader(game.skin, "FREE AGENCY", "AGENTES LIVRES DISPONÍVEIS • WFL " + game.league.getCurrentSeason(), null, advance))
+            .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(8f).row();
+        page.add(createCompactFinanceStrip()).growX().height(78f).padBottom(8f).row();
+        if (marketOpen || "HISTÓRICO".equals(tab)) {
+            page.add(createToolbar()).growX().height(98f).padBottom(8f).row();
+            page.add("HISTÓRICO".equals(tab) ? createSigningHistory() : createMarketBody()).grow().row();
+        } else {
+            page.add(createToolbar()).growX().height(98f).padBottom(8f).row();
+            page.add(createMarketClosedPanel()).grow();
+        }
+        root.add(page);
+
 
         NavigationDrawer.attach(stage, game, club, "AGENTES", true);
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
@@ -197,7 +192,7 @@ public class FreeAgencyScreen implements Screen {
         tabs.add(tabButton("JOGADORES", "AGENTES LIVRES")).width(145f).height(34f).padRight(5f);
         tabs.add(targetsButton()).width(130f).height(34f).padRight(5f);
         tabs.add(tabButton("HISTÓRICO", "HISTÓRICO")).width(130f).height(34f);
-        panel.add(tabs).left().padBottom(5f).row();
+        panel.add(tabs).expandX().left().padBottom(5f).row();
 
         if ("JOGADORES".equals(tab)) {
             Table controls = new Table();
@@ -213,14 +208,14 @@ public class FreeAgencyScreen implements Screen {
             });
             controls.add(field).width(165f).height(32f).padRight(4f);
             TextButton searchButton = ScreenUI.createInteractiveButton("BUSCAR", game.skin, "toggle");
-            searchButton.getLabel().setFontScale(0.42f);
+            searchButton.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
             searchButton.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) {
                     search = field.getText();
                     refreshUI();
                 }
             });
-            controls.add(searchButton).width(65f).height(30f).padRight(10f);
+            controls.add(searchButton).width(84f).height(32f).padRight(10f);
             controls.add(ScreenUI.createSubtitle(game.skin, "ORDENAR")).padRight(4f);
             SelectBox<String> sortBox = ScreenUI.createSelectBox(game.skin);
             sortBox.setItems("OVR", "POTENCIAL", "IDADE", "SALÁRIO", "INTERESSE");
@@ -233,7 +228,7 @@ public class FreeAgencyScreen implements Screen {
                 }
             });
             controls.add(sortBox).width(135f).height(32f);
-            panel.add(controls).left().padTop(8f);
+            panel.add(controls).expandX().left().padTop(8f);
         } else {
             panel.add(ScreenUI.createSubtitle(game.skin, "Contratações concluídas por todos os clubes • Temporada "
                 + game.league.getCurrentSeason())).left().padTop(10f);
@@ -250,7 +245,7 @@ public class FreeAgencyScreen implements Screen {
             .growX().left().padBottom(12f).row();
         Table list = new Table();
         list.top();
-        Table header = new Table();
+        Table header = ScreenUI.createTableHeaderRow();
         String[] headings = {"DATA", "JOGADOR", "CLUBE", "POS", "OVR", "SALÁRIO ANUAL", "DURAÇÃO"};
         float[] widths = {105f, 290f, 320f, 65f, 65f, 170f, 110f};
         for (int i = 0; i < headings.length; i++)
@@ -272,6 +267,7 @@ public class FreeAgencyScreen implements Screen {
         }
         if (history.isEmpty()) list.add(ScreenUI.createSubtitle(game.skin,
             "Nenhuma contratação registrada nesta temporada.")).pad(24f).row();
+        ScreenUI.alignColumns(list, 1, 2);
         ScrollPane scroll = new ScrollPane(list, game.skin);
         scroll.setScrollingDisabled(true, false);
         scroll.setFadeScrollBars(false);
@@ -283,9 +279,8 @@ public class FreeAgencyScreen implements Screen {
         TextButton button = ScreenUI.createInteractiveButton(label, game.skin, "toggle");
         boolean active = value.equals(tab);
         button.setChecked(active);
-        button.getLabel().setFontScale(0.48f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.setColor(Color.WHITE);
-        button.getLabel().setColor(active ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_PRIMARY);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 tab = value;
@@ -298,8 +293,7 @@ public class FreeAgencyScreen implements Screen {
     private TextButton targetsButton() {
         TextButton button = ScreenUI.createInteractiveButton("MEUS ALVOS", game.skin, "toggle");
         boolean active = "JOGADORES".equals(tab) && "★".equals(filter);
-        button.setChecked(active); button.getLabel().setFontScale(.44f);
-        button.getLabel().setColor(active ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_PRIMARY);
+        button.setChecked(active); button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.addListener(new ClickListener() { @Override public void clicked(InputEvent event, float x, float y) {
             tab = "JOGADORES"; filter = "★"; refreshUI();
         }});
@@ -310,9 +304,8 @@ public class FreeAgencyScreen implements Screen {
         TextButton button = ScreenUI.createInteractiveButton(value, game.skin, "toggle");
         boolean active = value.equals(filter);
         button.setChecked(active);
-        button.getLabel().setFontScale(0.44f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.setColor(Color.WHITE);
-        button.getLabel().setColor(active ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_PRIMARY);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 filter = value;
@@ -342,7 +335,7 @@ public class FreeAgencyScreen implements Screen {
         header.add(head("IDADE", Align.center)).width(48f);
         header.add(head("OVR", Align.center)).width(48f);
         header.add(head("POT", Align.center)).width(48f);
-        header.add(head("NACIONALIDADE", Align.left)).width(105f);
+        header.add(head("PAÍS", Align.left)).width(105f);
         header.add(head("PEDIDO SALARIAL", Align.center)).width(125f);
         header.add(InfoTooltips.attach(head("INT", Align.center), game.skin,
             "INTERESSE DO JOGADOR", "1 a 5 estrelas",
@@ -360,6 +353,7 @@ public class FreeAgencyScreen implements Screen {
             empty.setAlignment(Align.center);
             list.add(empty).growX().height(70f);
         }
+        ScreenUI.alignColumns(list, 1);
         ScrollPane scroll = new ScrollPane(list, game.skin);
         scroll.setFadeScrollBars(false);
         panel.add(scroll).grow();
@@ -369,7 +363,7 @@ public class FreeAgencyScreen implements Screen {
     private Table createPlayerRow(final Player player, int index) {
         Table row = ScreenUI.createRow(index);
         TextButton favourite = ScreenUI.createInteractiveButton(game.freeAgencyService.isFavourite(player) ? "★" : String.valueOf(index + 1), game.skin, "toggle");
-        favourite.getLabel().setFontScale(0.62f);
+        favourite.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
         favourite.getLabel().setColor(game.freeAgencyService.isFavourite(player) ? StyleFactory.SOFT_YELLOW : ScreenUI.MUTED_TEXT);
         favourite.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -406,7 +400,7 @@ public class FreeAgencyScreen implements Screen {
         Table title = new Table();
         title.add(ScreenUI.createSectionTitle(game.skin, "ALVO PRINCIPAL")).left().expandX();
         TextButton favourite = ScreenUI.createInteractiveButton(game.freeAgencyService.isFavourite(player) ? "★ FAVORITO" : "☆ FAVORITAR", game.skin, "toggle");
-        favourite.getLabel().setFontScale(0.43f);
+        favourite.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         favourite.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.freeAgencyService.toggleFavourite(player);
@@ -417,7 +411,7 @@ public class FreeAgencyScreen implements Screen {
         panel.add(title).growX().row();
 
         Label name = ScreenUI.createBoldValue(game.skin, player.getName().toUpperCase(), StyleFactory.SOFT_YELLOW, Align.left);
-        name.setFontScale(0.74f);
+        name.setFontScale(ScreenUI.TEXT_HEADING);
         panel.add(name).left().padTop(10f).row();
         panel.add(ScreenUI.createSubtitle(game.skin, player.getPosition() + " • " + player.getAge() + " anos • " + player.getNationality())).left().padTop(2f).row();
         panel.add(ScreenUI.createSubtitle(game.skin, "Agente livre • negociações podem alterar a pedida")).left().padTop(3f).row();
@@ -454,7 +448,7 @@ public class FreeAgencyScreen implements Screen {
             panel.add(status).growX().padTop(14f).row();
         } else {
             TextButton makeOffer = ScreenUI.createInteractiveButton("FAZER PROPOSTA", game.skin);
-            makeOffer.getLabel().setFontScale(0.55f);
+            makeOffer.getLabel().setFontScale(ScreenUI.TEXT_BODY);
             makeOffer.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) {
                     showOfferDialog(player);
@@ -565,7 +559,7 @@ public class FreeAgencyScreen implements Screen {
         years.addListener(listener);
         updatePreview.run();
 
-        Dialog dialog = new Dialog("", game.skin) {
+        Dialog dialog = new GameDialog("", game.skin) {
             @Override protected void result(Object object) {
                 if (!Boolean.TRUE.equals(object)) return;
                 FreeAgencyService.Submission submission = game.freeAgencyService.submitOffer(
@@ -582,7 +576,7 @@ public class FreeAgencyScreen implements Screen {
         dialog.setModal(true);
         dialog.setMovable(false);
         dialog.setName("contract-negotiation");
-        dialog.setBackground(StyleFactory.createRoundedPanel(Color.valueOf("091411"), StyleFactory.GOLD));
+        dialog.setBackground(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.GOLD));
         Table content = dialog.getContentTable();
         content.pad(24f);
 
@@ -603,7 +597,7 @@ public class FreeAgencyScreen implements Screen {
         Table playerCopy = new Table();
         playerCopy.left();
         Label playerName = ScreenUI.createBoldValue(game.skin, player.getName().toUpperCase(), Color.WHITE, Align.left);
-        playerName.setFontScale(.68f);
+        playerName.setFontScale(ScreenUI.TEXT_HEADING);
         playerCopy.add(playerName).left().row();
         playerCopy.add(ScreenUI.createSubtitle(game.skin,
             player.getAge() + " anos • " + player.getNationality() + " • " + player.getPosition())).left().padTop(3f);
@@ -693,7 +687,7 @@ public class FreeAgencyScreen implements Screen {
     }
 
     private void showMessage(String title, String message) {
-        Dialog dialog = new Dialog(title, game.skin);
+        Dialog dialog = new GameDialog(title, game.skin);
         Label text = new Label(message, game.skin);
         text.setWrap(true);
         text.setAlignment(Align.center);
@@ -733,13 +727,13 @@ public class FreeAgencyScreen implements Screen {
 
     private Label head(String value, int align) {
         Label label = ScreenUI.createTableHeaderLabel(game.skin, value, align);
-        label.setFontScale(0.47f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         return label;
     }
 
     private Label value(String value, Color color, int align) {
         Label label = ScreenUI.createBoldValue(game.skin, value, color, align);
-        label.setFontScale(0.48f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         return label;
     }
 

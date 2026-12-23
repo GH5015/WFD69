@@ -2,7 +2,6 @@ package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
@@ -38,13 +37,11 @@ public class TradeHubScreen implements Screen {
     private final Main game;
     private final Club userClub;
     private final Stage stage;
-    private final Texture backgroundTexture;
 
     public TradeHubScreen(Main game, Club userClub) {
         this.game = game;
         this.userClub = userClub;
         this.stage = new Stage(new ResponsiveViewport());
-        this.backgroundTexture = new Texture(Gdx.files.internal("prancheta.png"));
     }
 
     @Override
@@ -62,7 +59,7 @@ public class TradeHubScreen implements Screen {
         root.setFillParent(true);
         stage.addActor(root);
 
-        Image background = new Image(new TextureRegionDrawable(backgroundTexture));
+        Image background = new Image(game.background);
         background.setFillParent(true);
         root.add(background);
 
@@ -178,7 +175,7 @@ public class TradeHubScreen implements Screen {
     private Label createAssetText(String prefix, List<String> assets) {
         Label label = ScreenUI.createSubtitle(game.skin, prefix + joinAssets(assets));
         label.setWrap(true);
-        label.setColor(Color.valueOf("B8C0B6"));
+        label.setColor(StyleFactory.TEXT_MUTED);
         return label;
     }
 
@@ -221,6 +218,5 @@ public class TradeHubScreen implements Screen {
     @Override
     public void dispose() {
         stage.dispose();
-        backgroundTexture.dispose();
     }
 }

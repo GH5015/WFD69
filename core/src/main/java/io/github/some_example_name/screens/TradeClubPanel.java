@@ -68,10 +68,10 @@ final class TradeClubPanel {
 
     private Table createIdentity(Club club) {
         Label caption = new Label("SEU CLUBE", skin, "font-bold");
-        caption.setFontScale(0.48f);
+        caption.setFontScale(ScreenUI.TEXT_CAPTION);
         caption.setColor(ScreenUI.MUTED_TEXT);
         Label name = new Label(club.getName().toUpperCase(), skin, "font-bold");
-        name.setFontScale(0.70f);
+        name.setFontScale(ScreenUI.TEXT_HEADING);
         name.setColor(StyleFactory.GOLD);
         Table identity = new Table();
         identity.add(caption).left().row();
@@ -81,8 +81,8 @@ final class TradeClubPanel {
 
     private TextButton createPartnerSelector(Club club) {
         TextButton selector = ScreenUI.createInteractiveButton(
-            "NEGOCIAR COM: " + ScreenUI.shorten(club.getName(), 22) + "  ▾", skin);
-        selector.getLabel().setFontScale(0.54f);
+            "NEGOCIAR COM: " + ScreenUI.shorten(club.getName(), 22) + "  ▼", skin);
+        selector.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         selector.addListener(onClick(onChoosePartner));
         return selector;
     }
@@ -127,7 +127,7 @@ final class TradeClubPanel {
         info.add(ScreenUI.createSubtitle(skin, "TV " + value + " • Nec. " + ScreenUI.formatStars(need))).right();
 
         TextButton details = ScreenUI.createInteractiveButton("i", skin);
-        details.getLabel().setFontScale(0.5f);
+        details.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         details.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 event.stop();
@@ -136,7 +136,7 @@ final class TradeClubPanel {
         });
 
         Table slot = new Table();
-        slot.background(StyleFactory.createRoundedPanel(Color.valueOf("25220F"), StyleFactory.GOLD));
+        slot.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.GOLD));
         slot.add(ScreenUI.createBadge(skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition())))
             .width(55f).height(25f).padLeft(8f);
         slot.add(info).growX().padLeft(8f).padRight(8f);
@@ -160,8 +160,8 @@ final class TradeClubPanel {
             + DraftPickEvaluator.getPerceivedPickValue(side.receiver(), pick, season))).left();
 
         Table slot = new Table();
-        slot.background(StyleFactory.createRoundedPanel(Color.valueOf("1B2731"), Color.valueOf("6E9CC5")));
-        slot.add(ScreenUI.createBoldValue(skin, pick.getRound() + "ª", Color.valueOf("9DC8F0"), Align.center))
+        slot.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, StyleFactory.INFO));
+        slot.add(ScreenUI.createBoldValue(skin, pick.getRound() + "ª", StyleFactory.INFO, Align.center))
             .width(55f).padLeft(8f);
         slot.add(info).minWidth(0f).growX().padLeft(8f).padRight(8f);
         slot.add(createSymbol("×", 0.75f, ScreenUI.DANGER)).width(38f).center();
@@ -178,7 +178,7 @@ final class TradeClubPanel {
         info.add(ScreenUI.createSubtitle(skin, "Espaço " + number + " • jogador ou escolha de draft")).left();
 
         Table slot = new Table();
-        slot.background(StyleFactory.createRoundedPanel(Color.valueOf("18201C"), Color.valueOf("53665B")));
+        slot.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, StyleFactory.BORDER_STRONG));
         slot.add(createSymbol("+", 0.84f, StyleFactory.GOLD)).width(55f).center();
         slot.add(info).growX().padLeft(8f);
         slot.addListener(onClick(() -> new TradeAssetPicker(game, side, onChange).show(stage)));

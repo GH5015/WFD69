@@ -96,7 +96,7 @@ public final class InboxScreen implements Screen {
         Table heading = new Table();
         heading.add(ScreenUI.createSectionTitle(game.skin, "MENSAGENS")).left().expandX();
         TextButton markAll = ScreenUI.createInteractiveButton("MARCAR LIDAS", game.skin);
-        markAll.getLabel().setFontScale(.44f);
+        markAll.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         markAll.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 for (InboxMessage message : game.league.getInbox()) message.markRead();
@@ -126,7 +126,7 @@ public final class InboxScreen implements Screen {
             Table row = ScreenUI.createRow(i);
             if (message.getId().equals(selectedId)) {
                 row.background(StyleFactory.createRoundedPanel(
-                    Color.valueOf("263320"), StyleFactory.GOLD));
+                    StyleFactory.SURFACE_ACTIVE, StyleFactory.GOLD));
             }
             Label marker = ScreenUI.createBoldValue(game.skin,
                 message.isRead() ? "○" : "●", message.isRead()
@@ -139,7 +139,7 @@ public final class InboxScreen implements Screen {
             Label title = ScreenUI.createBoldValue(game.skin, message.getTitle(),
                 StyleFactory.CREME_AGED, Align.left);
             title.setEllipsis(true);
-            title.setFontScale(.55f);
+            title.setFontScale(ScreenUI.TEXT_BODY);
             text.add(title).growX().left().padTop(3f);
             row.add(text).growX().pad(7f);
             row.addListener(new ClickListener() {
@@ -171,7 +171,7 @@ public final class InboxScreen implements Screen {
         Label title = ScreenUI.createBoldValue(game.skin, message.getTitle(),
             StyleFactory.SOFT_YELLOW, Align.left);
         title.setWrap(true);
-        title.setFontScale(.88f);
+        title.setFontScale(ScreenUI.TEXT_TITLE);
         panel.add(title).growX().left().padBottom(18f).row();
         Label body = ScreenUI.createSubtitle(game.skin, message.getBody());
         body.setWrap(true);

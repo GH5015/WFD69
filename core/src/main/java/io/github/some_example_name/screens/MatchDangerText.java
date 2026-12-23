@@ -34,9 +34,9 @@ final class MatchDangerText {
     }
 
     static Color color(Phase phase) {
-        if (phase == Phase.FINALIZACAO) return Color.valueOf("FF5A3D");
+        if (phase == Phase.FINALIZACAO) return StyleFactory.DANGER;
         if (phase == Phase.RESULTADO) return StyleFactory.CREME_AGED;
-        if (phase == Phase.CRIACAO) return Color.valueOf("FF962E");
+        if (phase == Phase.CRIACAO) return StyleFactory.WARNING;
         return StyleFactory.SOFT_YELLOW;
     }
 

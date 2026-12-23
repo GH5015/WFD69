@@ -11,6 +11,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.Timer;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.engine.AiMatchManager;
 import io.github.some_example_name.engine.PenaltyShootoutScript;
@@ -666,7 +667,7 @@ public class MatchScreen implements Screen {
             }
         }.show(stage);
         if (saved) return;
-        Dialog warning = new Dialog("SALVAMENTO AUTOMÁTICO NÃO CONCLUÍDO", game.skin);
+        Dialog warning = new GameDialog("SALVAMENTO AUTOMÁTICO NÃO CONCLUÍDO", game.skin);
         warning.text("O resultado está preservado nesta sessão, mas não foi salvo no disco.\n"
             + "Volte ao elenco e use Salvar jogo antes de fechar o jogo.");
         warning.button("ENTENDI");
@@ -742,7 +743,6 @@ public class MatchScreen implements Screen {
         try {
             if (!Gdx.files.internal(club.getLogoPath()).exists()) return null;
             Texture texture = ClubLogoAssets.load(club.getLogoPath());
-            texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
             return texture;
         } catch (Exception ignored) {
             return null;
