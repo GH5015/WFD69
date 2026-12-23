@@ -11,7 +11,7 @@ public final class AiRenewalRegressionTest {
         league.addClub(ai); league.addClub(user); league.addClub(capped);
         for (int i = 0; i < 23; i++) add(ai, "Atleta " + i, i == 22 ? 36 : 25, 90 - i, 300_000, 1971);
         Player star = ai.getSquad().get(0), surplus = ai.getSquad().get(22);
-        ai.getStartingXI().add(star);
+        guaranteeWillingness(ai, star);
         Player own = add(user, "Decisão manual", 25, 85, 400_000, 1971);
         Player longTerm = add(ai, "Contrato longo", 22, 82, 300_000, 1975);
         Player blocked = add(capped, "Renovação inviável", 24, 85, 100_000, 1971);
@@ -35,10 +35,21 @@ public final class AiRenewalRegressionTest {
         require(ai.getFinance().getAnnualPayroll() <= ai.getFinance().getHardCap(), "Renewals exceeded cap");
         League automatic = new League("WFL", 1970); Club auto = club("Renovação na transição"); automatic.addClub(auto);
         Player veteran = add(auto, "Veterano", 36, 85, 300_000, 1971);
+        guaranteeWillingness(auto, veteran);
         automatic.setCurrentStage("OFFSEASON"); new FreeAgencyService(automatic);
         require(veteran.getCurrentClub() == auto && veteran.getContractEndYear() > 1971,
             "Automatic transition/short veteran extension failed");
         System.out.println("AI renewals: retention before release, negotiated terms, user control, hard cap, surplus, veterans and idempotence OK.");
+    }
+    /**
+     * A vontade de renovar depende de um hash do id, que é aleatório. Titular,
+     * moral máxima e campanha vencedora passam de 95 pontos mesmo no pior caso,
+     * e a partir daí a regra dispensa o sorteio.
+     */
+    private static void guaranteeWillingness(Club club, Player player) {
+        club.getStartingXI().add(player);
+        player.setMorale(100);
+        for (int game = 0; game < 8; game++) club.recordMatchResult(1, 0);
     }
     private static Club club(String name) { return new Club(name, "Brasil", "Ocidental", 80, 50_000_000, "Arena", "santos.png"); }
     private static Player add(Club club, String name, int age, int quality, long salary, int end) {
