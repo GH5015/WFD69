@@ -305,7 +305,12 @@ public class SeasonSummaryScreen implements Screen {
         addFinanceLine(lines, "TV", money(tv), Color.WHITE);
         addFinanceLine(lines, "Camisas", money(shirts), Color.WHITE);
         addFinanceLine(lines, "Folha e despesas", "-" + money(expenses), ScreenUI.DANGER);
-        addFinanceLine(lines, "RESULTADO", signedMoney(revenue - expenses), revenue >= expenses ? ScreenUI.SUCCESS : ScreenUI.DANGER);
+        long solidarity = finance.getLastSolidarityAdjustment();
+        if (solidarity != 0L) {
+            addFinanceLine(lines, "Fundo de Solidariedade", signedMoney(solidarity),
+                solidarity > 0L ? ScreenUI.SUCCESS : ScreenUI.DANGER);
+        }
+        addFinanceLine(lines, "RESULTADO", signedMoney(revenue - expenses + solidarity), revenue + solidarity >= expenses ? ScreenUI.SUCCESS : ScreenUI.DANGER);
 
         content.add(lines).growX().padRight(18f);
         content.add(createRevenueBars(ticket, tv, shirts, prizes)).width(185f).growY();

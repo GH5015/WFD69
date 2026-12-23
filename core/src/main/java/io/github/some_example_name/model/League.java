@@ -728,12 +728,14 @@ public class League implements java.io.Serializable {
         this.tradeHistory.clear();
         this.pendingIncomingTradeOffer = null;
 
+        AiStaffService.renewExpiredStaff(this);
         // Limpa cartões e estatísticas da temporada passada
         for (Club club : clubs) {
             // Sem decisão do usuário até o início da temporada: a diretoria
             // contrata automaticamente uma opção básica para não quebrar sistemas.
             club.replaceExpiredStaff(this.currentSeason);
             club.getFinance().resetSeasonTicketRevenue();
+            club.getFinance().resetSeasonPrizes();
             club.resetSquadMorale();
             for (Player p : club.getSquad()) {
                 p.resetSeasonStats();
@@ -784,6 +786,7 @@ public class League implements java.io.Serializable {
                 retirePlayer(club, player);
             }
         }
+        SolidarityFundService.closeSeason(this);
         // Caixa, envelhecimento, saídas e o resultado recém-encerrado podem
         // mudar completamente a janela de uma franquia.
         ClubNeedEvaluator.refreshLeagueStrategies(this, true);

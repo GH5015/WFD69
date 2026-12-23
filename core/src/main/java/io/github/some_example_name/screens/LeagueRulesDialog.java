@@ -234,6 +234,9 @@ public final class LeagueRulesDialog {
                 addRule(content, game, "REVENUE SHARING",
                     "Parte das receitas comerciais da liga é distribuída entre as franquias. " +
                     "A divisão combina uma parcela igualitária com reputação e desempenho, evitando domínio financeiro permanente.");
+                addRule(content, game, "FUNDO DE SOLIDARIEDADE",
+                    "No fim da temporada, cada clube contribui com 25% do caixa que passar de WFL$ 60,0M. " +
+                    "Clubes sem dívida abaixo desse valor recebem até WFL$ 4,0M, começando pelos mais pobres.");
                 addRule(content, game, "INFRAESTRUTURA",
                     "Cada clube administra estádio, centro de treinamento, academia, departamento médico e scouting. " +
                     "Os níveis vão de uma a cinco estrelas e afetam somente seus sistemas correspondentes.");

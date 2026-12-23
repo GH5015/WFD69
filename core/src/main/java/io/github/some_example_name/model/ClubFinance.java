@@ -28,6 +28,10 @@ public class ClubFinance implements java.io.Serializable {
 
     // Acumulador de premiações conquistadas no ano esportivo
     private long seasonPrizeEarnings = 0;
+    /** Prêmios do mês, já creditados no caixa no dia do jogo. */
+    private long currentMonthPrizeEarnings;
+    /** Fundo de Solidariedade da última temporada: negativo paga, positivo recebe. */
+    private long lastSolidarityAdjustment;
     private long currentMonthTicketRevenue;
     private long previousMonthTicketRevenue;
     private long seasonTicketRevenue;
@@ -72,11 +76,22 @@ public class ClubFinance implements java.io.Serializable {
 
     public void addPrizeMoney(long amount) {
         this.seasonPrizeEarnings += amount;
+        this.currentMonthPrizeEarnings += amount;
         this.balance += amount;
     }
 
     public long getSeasonPrizeEarnings() { return seasonPrizeEarnings; }
-    public void resetSeasonPrizes() { this.seasonPrizeEarnings = 0; }
+    public void resetSeasonPrizes() {
+        this.seasonPrizeEarnings = 0;
+        this.currentMonthPrizeEarnings = 0;
+    }
+
+    public long getLastSolidarityAdjustment() { return lastSolidarityAdjustment; }
+
+    void applySolidarityAdjustment(long amount) {
+        lastSolidarityAdjustment = amount;
+        balance += amount;
+    }
 
     // --- RECEITAS MENSAIS (WFL$) ---
     public long getTicketRevenue() {
@@ -101,14 +116,14 @@ public class ClubFinance implements java.io.Serializable {
 
     /**
      * Retorna a receita mensal de direitos de TV (em WFL$).
-     * Pool mensal total de WFL$ 8.333.333 (~WFL$ 100M anuais na liga).
+     * Cota de referência: WFL$ 500M anuais divididos por 20 clubes.
      * 70% dividido igualmente + 30% baseado na reputação do clube.
      */
     public long getTvRevenue() {
         int totalLeagueClubs = 20;
-        long totalTvPoolMensal = 500_000_000L / 12; // ~WFL$ 8.333.333/mês
+        long totalTvPoolMensal = 500_000_000L / 12; // ~WFL$ 41,7M/mês
 
-        // Cota Igualitária (70%): ~WFL$ 291.666/mês para cada clube
+        // Cota Igualitária (70%): ~WFL$ 1,46M/mês para cada clube
         long equalShare = (long) ((totalTvPoolMensal * 0.70) / totalLeagueClubs);
 
         // Cota de Mérito/Reputação (30%): Escala conforme o nível do clube
@@ -124,7 +139,7 @@ public class ClubFinance implements java.io.Serializable {
     }
 
     public long getPrizeMoneyRevenue() {
-        return seasonPrizeEarnings > 0 ? seasonPrizeEarnings / 12 : 0;
+        return currentMonthPrizeEarnings;
     }
 
     public long getTotalMonthlyRevenue() {
@@ -132,8 +147,8 @@ public class ClubFinance implements java.io.Serializable {
     }
 
     public long getTotalAnnualRevenue() {
-        return seasonTicketRevenue
-            + (getTvRevenue() + getShirtSalesRevenue() + getPrizeMoneyRevenue()) * 12;
+        return seasonTicketRevenue + seasonPrizeEarnings
+            + (getTvRevenue() + getShirtSalesRevenue()) * 12;
     }
 
     // --- DESPESAS (WFL$) ---
@@ -256,7 +271,9 @@ public class ClubFinance implements java.io.Serializable {
     public void setBalance(long balance) { this.balance = balance; }
     public void applyMonthlyBalance() {
         club.autoMaintainStadiumPitch();
-        this.balance += getMonthlyNetResult();
+        // O prêmio aparece no resultado do mês, mas já entrou no caixa no dia do jogo.
+        this.balance += getMonthlyNetResult() - currentMonthPrizeEarnings;
+        currentMonthPrizeEarnings = 0L;
         previousMonthTicketRevenue = currentMonthTicketRevenue;
         currentMonthTicketRevenue = 0L;
     }
