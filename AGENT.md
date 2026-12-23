@@ -16,7 +16,8 @@ A prioridade é preservar uma carreira consistente: mudanças na interface devem
   - `screens/`: telas e diálogos LibGDX/Scene2D.
   - `utils/`: componentes reutilizáveis, estilos e responsividade.
 - `lwjgl3/`: launcher desktop LWJGL3.
-- `assets/`: fontes, ícones, logos e demais recursos carregados em runtime.
+- `assets/`: fontes, ícones, logos, sons (`audio/`) e demais recursos carregados em runtime.
+- `tools/`: scripts auxiliares de geração de recursos.
 
 O ponto de entrada da aplicação é `io.github.some_example_name.lwjgl3.Lwjgl3Launcher`; `Main` cria e mantém os objetos compartilhados da carreira.
 
@@ -56,6 +57,9 @@ Ao adicionar estado de longa duração, inicialize-o uma vez em `Main.create()` 
 - Preserve o padrão visual verde escuro, dourado e creme e reutilize estilos/ícones existentes antes de criar novos.
 - Use `Stage`, `Table` e listeners Scene2D de forma consistente; descarte recursos de tela (`Stage`, texturas próprias etc.) quando aplicável.
 - Ao criar uma nova tela de carreira, inclua integração coerente com `NavigationDrawer` e `CareerOverlay` quando fizer sentido.
+- `MatchScreen` conduz relógio, pausas e momentos da partida; cada parte visível é uma classe `Match*` (placar, estatísticas, narração, barra de controles, auxiliar, banner de gol, diálogos). `TradeScreen` guarda a proposta e o fluxo; as partes são `Trade*` e a troca é executada por `TradeExecutionService`. Acrescente novas partes como classes, não dentro das telas.
+- Som passa por `game.getAudio()` (`GameAudio`), que fica mudo sem dispositivo ou arquivo. `MatchSoundscape` decide o que se ouve na partida; a música toca só no menu e na escolha de clube, controlada em `Main.setScreen`. Os arquivos vêm de `tools/gerar_audio.py`. Ao mexer nisso ou no roteiro de pênaltis, execute `matchBroadcastRegression`.
+- Atalhos usam `KeyboardShortcuts.bind(stage, tecla, botão)`, que só aciona um botão alcançável pelo mouse; em diálogos, use `Dialog.key`. Registre a tecla em `GameHelpDialog` e execute `keyboardShortcutRegression`.
 - Não carregue/crie `Texture` repetidamente a cada frame. Cacheie recursos estáticos e descarte-os no ciclo de vida adequado.
 
 ## Simulação e calendário

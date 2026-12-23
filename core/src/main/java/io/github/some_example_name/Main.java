@@ -25,6 +25,7 @@ import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.ManagerCareer;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.screens.CareerOverlay;
+import io.github.some_example_name.screens.ClubSelectionScreen;
 import io.github.some_example_name.screens.MenuScreen;
 import io.github.some_example_name.screens.MatchScreen;
 import io.github.some_example_name.screens.NavigationDrawer;
@@ -32,6 +33,7 @@ import io.github.some_example_name.screens.SessionOverlay;
 import io.github.some_example_name.simulation.PlayoffSimulator;
 import io.github.some_example_name.simulation.SeasonSimulator;
 import io.github.some_example_name.utils.IconTextButton;
+import io.github.some_example_name.utils.GameAudio;
 import io.github.some_example_name.utils.GameSettings;
 import io.github.some_example_name.utils.SaveGameService;
 import io.github.some_example_name.utils.StyleFactory;
@@ -60,6 +62,7 @@ public class Main extends Game {
     public Club playerClub;
     private boolean careerStarted;
     private final SessionOverlay sessionOverlay = new SessionOverlay(this);
+    private final GameAudio audio = new GameAudio();
     private boolean autosaveRequested;
     private boolean autosaveFailureReported;
     /** Slot de disco associado à sessão; zero enquanto a carreira ainda não foi salva. */
@@ -97,6 +100,7 @@ public class Main extends Game {
     public void markCareerLoaded() { careerStarted = true; autosaveRequested = false; }
 
     public SessionOverlay getSessionOverlay() { return sessionOverlay; }
+    public GameAudio getAudio() { return audio; }
 
     public boolean isMatchInProgress() {
         return getScreen() instanceof MatchScreen && ((MatchScreen) getScreen()).isMatchInProgress();
@@ -780,6 +784,8 @@ public class Main extends Game {
         Screen previous =
             getScreen();
 
+        // Trocar o tema antes: a tela nova pode pedir seus próprios sons no show().
+        audio.setMenuMusic(screen instanceof MenuScreen || screen instanceof ClubSelectionScreen);
         super.setScreen(screen);
         screenTransitionAlpha = screen != null ? 0.72f : 0f;
 
@@ -797,6 +803,19 @@ public class Main extends Game {
         renderTransition();
         flushAutosave();
         sessionOverlay.render();
+        audio.update(Gdx.graphics.getDeltaTime());
+    }
+
+    @Override
+    public void pause() {
+        super.pause();
+        audio.suspend();
+    }
+
+    @Override
+    public void resume() {
+        super.resume();
+        audio.resume();
     }
 
     @Override
@@ -844,6 +863,7 @@ public class Main extends Game {
             screen = null;
         }
 
+        audio.dispose();
         sessionOverlay.dispose();
         NavigationDrawer.disposeIcons();
         CareerOverlay.disposeAssets();

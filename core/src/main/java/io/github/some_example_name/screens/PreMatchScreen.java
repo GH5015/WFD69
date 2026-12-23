@@ -1,5 +1,7 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
+import io.github.some_example_name.utils.KeyboardShortcuts;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -1677,6 +1679,7 @@ public class PreMatchScreen implements Screen {
             }
         );
 
+        KeyboardShortcuts.bind(stage, Input.Keys.ENTER, play);
         bar
             .add(play)
             .width(235f)

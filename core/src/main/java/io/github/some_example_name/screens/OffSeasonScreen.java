@@ -1,5 +1,7 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
+import io.github.some_example_name.utils.KeyboardShortcuts;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
@@ -548,6 +550,7 @@ public class OffSeasonScreen implements Screen {
                 });
             }
         });
+        KeyboardShortcuts.bind(stage, Input.Keys.SPACE, button);
         return button;
     }
 

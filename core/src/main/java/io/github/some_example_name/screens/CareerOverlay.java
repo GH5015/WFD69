@@ -1,5 +1,7 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
+import io.github.some_example_name.utils.KeyboardShortcuts;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -218,6 +220,14 @@ public final class CareerOverlay
         updatePositions();
 
         refresh();
+    }
+
+    /** Espaço avança o dia em toda tela que mostra este painel. */
+    @Override
+    protected void setStage(Stage stage) {
+        boolean entering = stage != null && stage != getStage();
+        super.setStage(stage);
+        if (entering && advanceButton != null) KeyboardShortcuts.bind(stage, Input.Keys.SPACE, advanceButton);
     }
 
     private void advanceFromButton() {

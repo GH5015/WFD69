@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
@@ -128,6 +129,7 @@ public final class BoardReviewDialog {
         content.add(message).width(820f).center().padTop(7f);
 
         dialog.button("CONTINUAR", true);
+        dialog.key(Input.Keys.ENTER, true);
         dialog.show(stage);
     }
 

@@ -6,10 +6,6 @@ buildscript {
     google()
     maven { url = 'https://central.sonatype.com/repository/maven-snapshots/' }
   }
-  dependencies {
-    classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlinVersion"
-
-  }
 }
 
 allprojects {
@@ -40,7 +36,6 @@ tasks.register('generateAssetList') {
 
 configure(subprojects) {
   apply plugin: 'java-library'
-  apply plugin: 'kotlin'
   java.sourceCompatibility = 8
   java.targetCompatibility = 8
 
@@ -49,9 +44,6 @@ configure(subprojects) {
   compileJava {
     options.incremental = true
   }
-  compileKotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
-  compileTestKotlin.compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
-  
 }
 
 subprojects {

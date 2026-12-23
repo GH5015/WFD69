@@ -33,13 +33,13 @@ final class SettingsDialog {
 
         Table content = dialog.getContentTable();
         content.pad(28f, 34f, 22f, 34f);
-        content.setBackground(StyleFactory.createMetallicBoard(760, 610, Color.valueOf("081611")));
+        content.setBackground(StyleFactory.createMetallicBoard(760, 660, Color.valueOf("081611")));
 
         Label title = ScreenUI.createSectionTitle(game.skin, "CONFIGURAÇÕES");
         title.setAlignment(Align.center);
         title.setFontScale(1.18f);
         content.add(title).colspan(2).growX().padBottom(5f).row();
-        Label subtitle = ScreenUI.createSubtitle(game.skin, "Ajuste a exibição e o desempenho do jogo.");
+        Label subtitle = ScreenUI.createSubtitle(game.skin, "Ajuste a exibição, o desempenho e o som do jogo.");
         subtitle.setAlignment(Align.center);
         content.add(subtitle).colspan(2).growX().padBottom(22f).row();
 
@@ -67,18 +67,15 @@ final class SettingsDialog {
         fps.setItems(fpsOptions);
         selectFps(fps, GameSettings.getFpsLimit());
 
-        SelectBox<VolumeOption> volume = new SelectBox<>(game.skin);
-        volume.setName("settings-volume");
-        Array<VolumeOption> volumeOptions = new Array<>();
-        for (int value : GameSettings.VOLUME_LEVELS) volumeOptions.add(new VolumeOption(value));
-        volume.setItems(volumeOptions);
-        selectVolume(volume, GameSettings.getVolumePercent());
+        SelectBox<VolumeOption> volume = volumeSelect(game, "settings-volume", GameSettings.getVolumePercent());
+        SelectBox<VolumeOption> music = volumeSelect(game, "settings-music", GameSettings.getMusicVolumePercent());
 
         addRow(game, content, "MODO DE EXIBIÇÃO", displayMode);
         addRow(game, content, "RESOLUÇÃO DA JANELA", resolution);
         addRow(game, content, "SINCRONIZAÇÃO VERTICAL", vsync);
         addRow(game, content, "LIMITE DE QUADROS", fps);
-        addRow(game, content, "VOLUME DA INTRODUÇÃO", volume);
+        addRow(game, content, "VOLUME GERAL", volume);
+        addRow(game, content, "MÚSICA DO MENU", music);
 
         Label note = ScreenUI.createSubtitle(
             game.skin,
@@ -96,6 +93,7 @@ final class SettingsDialog {
             vsync.setSelected(ENABLED);
             selectFps(fps, 120);
             selectVolume(volume, 100);
+            selectVolume(music, 50);
         }));
 
         TextButton cancel = ScreenUI.createInteractiveButton("CANCELAR", game.skin);
@@ -112,7 +110,8 @@ final class SettingsDialog {
                 selectedResolution.width,
                 selectedResolution.height,
                 fps.getSelected().value,
-                volume.getSelected().value
+                volume.getSelected().value,
+                music.getSelected().value
             );
             if (applied) dialog.hide();
             else {
@@ -128,13 +127,23 @@ final class SettingsDialog {
         dialog.getButtonTable().add(apply).width(185f).height(48f).pad(10f, 8f, 12f, 8f);
         dialog.key(com.badlogic.gdx.Input.Keys.ESCAPE, false);
         dialog.show(stage);
-        dialog.setSize(760f, 610f);
+        dialog.setSize(760f, 660f);
         dialog.setPosition((stage.getWidth() - dialog.getWidth()) / 2f, (stage.getHeight() - dialog.getHeight()) / 2f);
     }
 
     private static SelectBox<String> select(Main game, String... options) {
         SelectBox<String> select = new SelectBox<>(game.skin);
         select.setItems(options);
+        return select;
+    }
+
+    private static SelectBox<VolumeOption> volumeSelect(Main game, String name, int percent) {
+        SelectBox<VolumeOption> select = new SelectBox<>(game.skin);
+        select.setName(name);
+        Array<VolumeOption> options = new Array<>();
+        for (int value : GameSettings.VOLUME_LEVELS) options.add(new VolumeOption(value));
+        select.setItems(options);
+        selectVolume(select, percent);
         return select;
     }
 

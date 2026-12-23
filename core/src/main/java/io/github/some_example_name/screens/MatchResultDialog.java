@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -152,6 +153,7 @@ public class MatchResultDialog extends Dialog {
             continueButton,
             true
         );
+        key(Input.Keys.ENTER, true);
     }
 
     // =========================================================

@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
@@ -652,6 +653,7 @@ public final class RoundSummaryDialog extends Dialog {
 
         button(standings, false);
         button(continueButton, true);
+        key(Input.Keys.ENTER, true);
     }
 
     private Match findPlayerClubMatch() {

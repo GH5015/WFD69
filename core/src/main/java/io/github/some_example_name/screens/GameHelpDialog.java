@@ -29,6 +29,7 @@ public final class GameHelpDialog {
         section(game, content, "4. COMANDE DURANTE O JOGO", "Pause para ajustar táticas e substituições. O modo AUTO acelera os momentos tranquilos e destaca lances importantes. Simular restante conclui a partida rapidamente.");
         section(game, content, "5. CONSTRUA O FUTURO", "Observe prospectos no scouting, escolha focos de desenvolvimento e dê minutos aos jovens. Negocie trocas, agentes livres e renovações dentro do orçamento; jogadores podem recusar renovar.");
         section(game, content, "6. COMPLETE A TEMPORADA", "Dispute a classificação para os playoffs e siga as etapas da offseason: mercado, staff, loteria e draft. Resolva as pendências para começar o próximo ano.");
+        section(game, content, "ATALHOS DE TECLADO", "Espaço avança o dia e, na partida, pausa ou continua. Durante o jogo, 1, 2 e 3 escolhem o ritmo (1x, 2.5x e AUTO) e T abre as táticas. Enter confirma o botão principal do pré-jogo, do intervalo e dos resumos. Esc fecha as janelas de menu.");
         section(game, content, "SALVAMENTO E CONTINUIDADE", "Use Salvar jogo no menu lateral e escolha um dos seis slots. Ao concluir sua partida, o jogo salva automaticamente no slot associado àquela carreira. Carregar partida permite escolher outra carreira; Continuar carreira retoma a sessão atual. Cada slot mantém sua própria cópia de segurança.");
         ScrollPane scroll = new ScrollPane(content, game.skin);
         scroll.setScrollingDisabled(true, false);
