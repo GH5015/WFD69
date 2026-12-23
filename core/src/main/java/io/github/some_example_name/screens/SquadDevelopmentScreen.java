@@ -430,7 +430,7 @@ public class SquadDevelopmentScreen implements Screen {
 
     private void addSortHeader(Table header, String label, String field, float width) {
         String suffix = field.equals(sortField) ? (sortAscending ? " ↑" : " ↓") : "";
-        TextButton button = ScreenUI.createInteractiveButton(label + suffix, game.skin, "toggle");
+        TextButton button = ScreenUI.createColumnButton(game.skin, label + suffix, field.equals(sortField));
         button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {

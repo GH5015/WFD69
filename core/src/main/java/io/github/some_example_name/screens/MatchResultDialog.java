@@ -38,6 +38,7 @@ public class MatchResultDialog extends GameDialog {
 
     private Table contentContainer;
 
+    private final TextButton[] tabButtons = new TextButton[4];
     private int currentTab =
         0;
 
@@ -487,6 +488,8 @@ public class MatchResultDialog extends GameDialog {
                     tabs[i],
                     game.skin
                 );
+            tabButtons[i] = button;
+            ScreenUI.setSelected(button, i == currentTab);
 
             button
                 .getLabel()
@@ -531,6 +534,9 @@ public class MatchResultDialog extends GameDialog {
 
         currentTab =
             tab;
+        for (int index = 0; index < tabButtons.length; index++) {
+            if (tabButtons[index] != null) ScreenUI.setSelected(tabButtons[index], index == tab);
+        }
 
         contentContainer.clear();
 
@@ -598,7 +604,6 @@ public class MatchResultDialog extends GameDialog {
                     "ESTATÍSTICAS DA PARTIDA"
                 )
             )
-            .growX()
             .center()
             .padBottom(16f)
             .row();
@@ -735,6 +740,8 @@ public class MatchResultDialog extends GameDialog {
 
         Table row =
             new Table();
+        Label caption = ScreenUI.createSubtitle(game.skin, label);
+        caption.setAlignment(Align.center);
 
         row
             .add(
@@ -751,10 +758,7 @@ public class MatchResultDialog extends GameDialog {
 
         row
             .add(
-                ScreenUI.createSubtitle(
-                    game.skin,
-                    label
-                )
+                caption
             )
             .width(210f)
             .center();

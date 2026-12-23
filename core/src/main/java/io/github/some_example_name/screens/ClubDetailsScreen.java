@@ -983,12 +983,7 @@ public class ClubDetailsScreen implements Screen {
         }
 
         TextButton button =
-            ScreenUI.createInteractiveButton(
-                label +
-                    arrow,
-                game.skin,
-                "toggle"
-            );
+            ScreenUI.createColumnButton(game.skin, label + arrow, sortType.equals(type));
 
         button
             .getLabel()

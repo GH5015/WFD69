@@ -138,7 +138,7 @@ public final class PlayerProfileScreen implements Screen {
             player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).growX();
         content.add(headline).growX().height(95f).padBottom(12f).row();
 
-        content.add(attributeSummary()).growX().height(160f).padBottom(12f).row();
+        content.add(attributeSummary()).growX().height(186f).padBottom(12f).row();
         section(content, "FORMA RECENTE");
         Table form = ScreenUI.createSubtlePanel();
         List<Double> ratings = player.getRecentMatchRatings();

@@ -3,7 +3,7 @@ eclipse.project.name = appName + '-core'
 
 dependencies {
   api "com.badlogicgames.gdx:gdx:$gdxVersion"
-  api "com.badlogicgames.gdx:gdx-freetype:$gdxVersion" // Adicionado para Roboto Real
+  api "com.badlogicgames.gdx:gdx-freetype:$gdxVersion" // Gera as fontes a partir dos TTF
   api "com.badlogicgames.gdx-video:gdx-video:1.3.4"
 
   if(enableGraalNative == 'true') {

@@ -4,7 +4,8 @@ Inventário técnico inicial, 11/09/2026. Este documento registra evidências pr
 
 | Grupo | Local | Evidência / pendência |
 | --- | --- | --- |
-| Fonte Roboto | assets/Roboto | Arquivo OFL.txt presente. Preservar o texto na distribuição e conferir a versão da fonte utilizada. |
+| Fontes Barlow e Barlow Condensed | assets/Barlow | Licença SIL OFL 1.1 (OFL.txt presente), obtidas do repositório google/fonts. Preservar o texto na distribuição. |
+| Fonte Roboto (sem uso no jogo atual) | assets/Roboto | Arquivo OFL.txt presente. Preservar o texto na distribuição e conferir a versão da fonte utilizada. |
 | Ícones | assets/Icons8 | A pasta identifica a origem nominal, mas não foi localizado comprovante do plano/licença adquirido nem registro de atribuição aplicável. Confirmar antes de distribuição pública. |
 | Escudos e uniformes | assets/*.png, assets/uniforms | Há arquivos e instruções de uso, mas não um inventário de autoria, origem e permissões. Preencher por recurso. |
 | Fundos e arte das telas | assets/*.png | Mesma pendência de procedência. A existência de um arquivo não comprova permissão comercial. |

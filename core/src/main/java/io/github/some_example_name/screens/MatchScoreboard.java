@@ -31,11 +31,11 @@ final class MatchScoreboard {
     MatchScoreboard(Main game, Match match, Texture homeLogo, Texture awayLogo) {
         this.game = game;
         this.match = match;
-        view.pad(0f);
+        view.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.DARK_GOLD));
+        view.pad(2f);
 
         Table leagueRibbon = new Table();
-        leagueRibbon.setBackground(StyleFactory.createRoundedPanel(
-            new Color(0.025f, 0.085f, 0.065f, 0.98f), StyleFactory.DARK_GOLD));
+        leagueRibbon.setBackground(StyleFactory.createBadge(StyleFactory.SURFACE_RAISED));
         Label league = ScreenUI.createBoldValue(game.skin,
             "WFL  •  TEMPORADA " + game.league.getCurrentSeason(), StyleFactory.SOFT_YELLOW, Align.center);
         league.setFontScale(ScreenUI.TEXT_BODY);
@@ -43,8 +43,6 @@ final class MatchScoreboard {
         view.add(leagueRibbon).growX().height(30f).row();
 
         Table teams = new Table();
-        teams.setBackground(StyleFactory.createRoundedPanel(
-            new Color(0.018f, 0.075f, 0.055f, 0.99f), StyleFactory.GOLD));
         teams.pad(5f, 20f, 5f, 20f);
         teams.add(createTeam(match.getHomeTeam(), homeLogo, true)).width(650f).right();
         teams.add().width(300f);
@@ -80,8 +78,7 @@ final class MatchScoreboard {
         minuteCard.add(minute).pad(4f, 28f, 4f, 28f);
 
         Table strip = new Table();
-        strip.setBackground(StyleFactory.createRoundedPanel(
-            new Color(0.025f, 0.075f, 0.060f, 0.98f), StyleFactory.DARK_GOLD));
+        strip.setBackground(StyleFactory.createBadge(StyleFactory.SURFACE_RAISED));
         strip.pad(2f, 18f, 2f, 18f);
         strip.add(stripLabel(match.getVenueName().toUpperCase(Locale.ROOT), Align.left)).width(760f).left();
         strip.add(minuteCard).width(122f).center().padTop(-12f);
@@ -133,8 +130,8 @@ final class MatchScoreboard {
 
     private Table createTeam(Club club, Texture logoTexture, boolean home) {
         int align = home ? Align.right : Align.left;
-        Label name = new Label(ScreenUI.shorten(club.getName().toUpperCase(), 25), game.skin, "font-bold");
-        name.setFontScale(0.92f);
+        Label name = new Label(ScreenUI.shorten(club.getName().toUpperCase(), 25), game.skin, "font-heading");
+        name.setFontScale(1.05f);
         name.setColor(StyleFactory.CREME_AGED);
         Label formation = ScreenUI.createBoldValue(game.skin, formationName(club), StyleFactory.SOFT_YELLOW, align);
         formation.setFontScale(ScreenUI.TEXT_BODY);

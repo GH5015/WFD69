@@ -121,13 +121,13 @@ public final class ScreenUI {
 
 
     public static final float PAGE_LEFT_OPEN =
-        NAV_WIDTH;
+        NAV_WIDTH + 20f;
 
     public static final float PAGE_LEFT_CLOSED =
         NAV_VISIBLE_CLOSED;
 
     public static final float PAGE_RIGHT =
-        46f;
+        28f;
 
     public static final float PAGE_TOP =
         36f;
@@ -286,7 +286,7 @@ public final class ScreenUI {
         panel.background(
             StyleFactory.createRoundedPanel(
                 StyleFactory.SURFACE_DEEP,
-                StyleFactory.DARK_GOLD
+                StyleFactory.BORDER_SOFT
             )
         );
 
@@ -312,8 +312,8 @@ public final class ScreenUI {
     public static Table createHeader(Skin skin, String title, String rightText, Texture emblem, Actor... controls) {
         prepare(skin);
         Table header = new Table();
-        header.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.GOLD));
-        header.pad(8f, 20f, 8f, 20f);
+        header.background(StyleFactory.createAccent(StyleFactory.SURFACE_DEEP));
+        header.pad(8f, 24f, 8f, 20f);
         if (emblem != null) {
             Image image = new Image(new TextureRegionDrawable(emblem));
             image.setScaling(Scaling.fit);
@@ -357,7 +357,7 @@ public final class ScreenUI {
             createLabel(
                 skin,
                 text,
-                "font-bold"
+                "font-heading"
             );
 
         label.setFontScale(TEXT_HEADING);
@@ -536,10 +536,7 @@ public final class ScreenUI {
             new Table();
 
         row.background(
-            StyleFactory.createRoundedPanel(
-                TABLE_HEADER,
-                StyleFactory.TRACK
-            )
+            StyleFactory.createBadge(TABLE_HEADER)
         );
 
         row.pad(
@@ -565,10 +562,7 @@ public final class ScreenUI {
                 : ROW_ODD;
 
         row.background(
-            StyleFactory.createRoundedPanel(
-                background,
-                StyleFactory.BORDER_SUBTLE
-            )
+            StyleFactory.createBadge(background)
         );
 
         row.pad(
@@ -793,10 +787,7 @@ public final class ScreenUI {
             createSubtlePanel();
 
         box.pad(
-            6f,
-            11f,
-            6f,
-            11f
+            4f, 11f, 4f, 11f
         );
 
         Label titleLabel =
@@ -825,7 +816,7 @@ public final class ScreenUI {
             createLabel(
                 skin,
                 value,
-                "font-bold"
+                "font-heading"
             );
 
         valueLabel.setFontScale(TEXT_HEADING);
@@ -900,6 +891,14 @@ public final class ScreenUI {
         TextButton button = new AdaptiveTextButton(text, skin, styleName);
         button.getLabel().setFontScale(TEXT_BODY);
         addHoverAnimation(button, 1.03f);
+        return button;
+    }
+
+    /** Título de coluna clicável, com a mesma cor dos títulos comuns. */
+    public static TextButton createColumnButton(Skin skin, String text, boolean active) {
+        TextButton button = createInteractiveButton(text, skin, "column");
+        button.getLabel().setColor(StyleFactory.SOFT_YELLOW);
+        setSelected(button, active);
         return button;
     }
 

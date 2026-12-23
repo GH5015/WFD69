@@ -853,7 +853,7 @@ public class StandingsScreen implements Screen {
                         28
                     ),
                     game.skin,
-                    "toggle"
+                    "column"
                 );
 
             clubButton
@@ -866,12 +866,7 @@ public class StandingsScreen implements Screen {
                     Align.left
                 );
 
-            if (
-                userClub
-            ) {
-
-                ScreenUI.setSelected(clubButton, true);
-            }
+            if (userClub) clubButton.getLabel().setColor(StyleFactory.SOFT_YELLOW);
 
             final Club selectedClub =
                 standings.club;

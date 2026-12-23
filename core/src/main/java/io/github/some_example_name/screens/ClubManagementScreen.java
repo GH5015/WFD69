@@ -315,13 +315,12 @@ public class ClubManagementScreen implements Screen {
 
     private void summaryLine(Table panel, String key, String detail) {
         Table row = new Table();
-        Label label = ScreenUI.createSubtitle(game.skin, key);
-        label.setFontScale(ScreenUI.TEXT_CAPTION);
-        row.add(label).left().padRight(8f);
-        Label value = ScreenUI.createSubtitle(game.skin, detail);
-        value.setFontScale(ScreenUI.TEXT_CAPTION); value.setEllipsis(true);
-        row.add(value).growX().right();
-        panel.add(row).growX().height(27f).row();
+        row.add(ScreenUI.createSubtitle(game.skin, key)).left().padRight(8f);
+        Label value = ScreenUI.createBoldValue(game.skin, detail, StyleFactory.TEXT_PRIMARY, Align.right);
+        value.setFontScale(ScreenUI.TEXT_BODY);
+        value.setEllipsis(true);
+        row.add(value).growX().minWidth(0f);
+        panel.add(row).growX().height(29f).row();
     }
     private Table createHeader() {
         return ScreenUI.createHeader(game.skin, "ELENCO", club.getName().toUpperCase(), clubLogoTexture);
@@ -500,8 +499,8 @@ public class ClubManagementScreen implements Screen {
         Table panel = new Table();
         panel.background(
             StyleFactory.createRoundedPanel(
-                StyleFactory.SURFACE_DEEP,
-                StyleFactory.DARK_GOLD
+                StyleFactory.SURFACE,
+                StyleFactory.BORDER_SOFT
             )
         );
         panel.pad(10f);
@@ -555,8 +554,7 @@ public class ClubManagementScreen implements Screen {
         int confidence = Math.min(100, evaluation.getConfidence() + historyBonus);
         Color statusColor = boardStatusColor(confidence);
         Table summary = new Table();
-        summary.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, statusColor));
-        summary.pad(7f, 13f, 7f, 13f);
+        summary.pad(0f, 6f, 0f, 6f);
 
         Label title = new Label("DIRETORIA", game.skin, "font-bold");
         title.setFontScale(ScreenUI.TEXT_CAPTION);
@@ -1916,11 +1914,7 @@ public class ClubManagementScreen implements Screen {
         }
 
         TextButton button =
-            ScreenUI.createInteractiveButton(
-                label + arrow,
-                game.skin,
-                "toggle"
-            );
+            ScreenUI.createColumnButton(game.skin, label + arrow, sortType.equals(type));
         if ("NOME".equals(type)) button.getLabel().setAlignment(com.badlogic.gdx.utils.Align.left);
 
         button

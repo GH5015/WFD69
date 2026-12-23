@@ -54,7 +54,7 @@ public class ClubSelectionScreen implements Screen {
     private static final Color CARD = StyleFactory.SURFACE_DEEP;
     private static final Color CARD_ALT = StyleFactory.SURFACE;
     private static final Color CARD_SELECTED = StyleFactory.SELECTED;
-    private static final Color DIVIDER = StyleFactory.ACTION;
+    private static final Color DIVIDER = StyleFactory.BORDER_SOFT;
 
     private final Main game;
     private final Stage stage;
@@ -579,7 +579,9 @@ public class ClubSelectionScreen implements Screen {
     private Table sectionPanel(String title) {
         Table panel = contentPanel();
         panel.top().left().pad(11f, 12f, 11f, 12f);
-        panel.add(bold(title, StyleFactory.GOLD, Align.left, ScreenUI.TEXT_CAPTION)).colspan(2).growX().left().padBottom(7f).row();
+        Label heading = ScreenUI.createSectionTitle(game.skin, title);
+        heading.setFontScale(ScreenUI.TEXT_BODY);
+        panel.add(heading).colspan(2).growX().left().padBottom(7f).row();
         panel.add(line()).colspan(2).growX().height(1f).padBottom(7f).row();
         return panel;
     }

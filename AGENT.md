@@ -59,7 +59,9 @@ Ao adicionar estado de longa duração, inicialize-o uma vez em `Main.create()` 
 - Toda tela usa `game.background`, `ScreenUI.createPage` e `ScreenUI.createHeader` na altura `HEADER_HEIGHT`. Há uma ação principal dourada (`createPrimaryButton`); as demais usam `createSecondaryButton`.
 - Abas e filtros marcam a seleção com `ScreenUI.setSelected`/`setChecked`, sem recolorir o rótulo. O clique não alterna mais `checked`, e o evento de mudança dos botões não pode ser cancelado, pois `Dialog` depende dele para responder.
 - Diálogos estendem `GameDialog`. Tabelas em lista chamam `ScreenUI.alignColumns` depois de montadas para alinhar cabeçalho e linhas.
-- Símbolos fora da Roboto são desenhados por `SymbolGlyphs`; adicione o caractere lá e nos caracteres de fonte do `Main` antes de usá-lo.
+- Fontes: Barlow no corpo e nos valores, `font-heading` (Barlow Condensed) em títulos de painel e números de destaque, `font-title` em títulos de tela e placares. Os algarismos têm largura igual (`Main.alignDigits`).
+- Molduras só separam blocos: linhas de tabela usam `createRow` (sem borda), colunas ordenáveis usam `ScreenUI.createColumnButton`, e contorno dourado indica seleção ou destaque.
+- Símbolos fora da Barlow são desenhados por `SymbolGlyphs`; adicione o caractere lá e nos caracteres de fonte do `Main` antes de usá-lo.
 - `LayoutAudit` (usado por `ReleaseUiSmoke`) lista textos fora do painel, sobrepostos ou pequenos demais; confira o relatório após mudar uma tela.
 - Use `Stage`, `Table` e listeners Scene2D de forma consistente; descarte recursos de tela (`Stage`, texturas próprias etc.) quando aplicável.
 - Ao criar uma nova tela de carreira, inclua integração coerente com `NavigationDrawer` e `CareerOverlay` quando fizer sentido.

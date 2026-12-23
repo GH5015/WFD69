@@ -921,7 +921,7 @@ public class PreMatchScreen implements Screen {
                     Align.left
                 )
             )
-            .expandX();
+            .expandX().left();
 
         header
             .add(

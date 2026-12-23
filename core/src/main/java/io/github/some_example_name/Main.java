@@ -319,27 +319,37 @@ public class Main extends Game {
 
         BitmapFont fontRegular =
             generateFont(
-                "Roboto/static/Roboto-Regular.ttf",
-                28
+                "Barlow/Barlow-Medium.ttf",
+                30
             );
 
         BitmapFont fontBold =
             generateFont(
-                "Roboto/static/Roboto-Bold.ttf",
-                31
+                "Barlow/Barlow-SemiBold.ttf",
+                33
             );
 
         BitmapFont fontBlack =
             generateFont(
-                "Roboto/static/Roboto-Black.ttf",
-                60
+                "Barlow/BarlowCondensed-ExtraBold.ttf",
+                64
             );
 
         BitmapFont fontControl =
             generateFont(
-                "Roboto/static/Roboto-Bold.ttf",
-                18
+                "Barlow/Barlow-SemiBold.ttf",
+                19
             );
+
+        // Títulos de painel e números de destaque: condensada, como em placares.
+        BitmapFont fontHeading =
+            generateFont(
+                "Barlow/BarlowCondensed-Bold.ttf",
+                37
+            );
+
+        skin.add("font-heading", fontHeading);
+        skin.add("font-heading", new Label.LabelStyle(fontHeading, Color.WHITE));
 
         skin.add(
             "default",
@@ -449,6 +459,13 @@ public class Main extends Game {
         skin.add("toggle", textButtonStyle);
         skin.add("primary", createButtonStyle(fontBold, StyleFactory.ACTION, StyleFactory.GOLD));
         skin.add("button", textButtonStyle.up, Drawable.class);
+        // Cabeçalho de coluna ordenável: sem moldura até receber o mouse.
+        TextButton.TextButtonStyle columnStyle = new TextButton.TextButtonStyle(textButtonStyle);
+        columnStyle.up = null;
+        columnStyle.over = StyleFactory.createBadge(StyleFactory.SURFACE_ACTIVE);
+        columnStyle.down = columnStyle.over;
+        columnStyle.checked = StyleFactory.createBadge(StyleFactory.SELECTED);
+        skin.add("column", columnStyle);
 
         // ==============================
         // WINDOW / DIALOG
@@ -463,7 +480,7 @@ public class Main extends Game {
         windowStyle.background.setMinWidth(520f);
         windowStyle.background.setMinHeight(260f);
 
-        windowStyle.titleFont = fontBold;
+        windowStyle.titleFont = fontHeading;
         windowStyle.titleFontColor = StyleFactory.YELLOW_TITLE;
         // Escurece a tela por trás: o diálogo fica legível sobre qualquer fundo.
         windowStyle.stageBackground = StyleFactory.createSolid(new Color(0f, 0.02f, 0.012f, 0.62f));
@@ -667,6 +684,18 @@ public class Main extends Game {
         return style;
     }
 
+    /** Dá a mesma largura a todos os algarismos, para os números não dançarem nas colunas. */
+    private static void alignDigits(BitmapFont font) {
+        int width = 0;
+        for (char digit = '0'; digit <= '9'; digit++) width = Math.max(width, font.getData().getGlyph(digit).xadvance);
+        for (char digit = '0'; digit <= '9'; digit++) {
+            BitmapFont.Glyph glyph = font.getData().getGlyph(digit);
+            glyph.xoffset += (width - glyph.xadvance) / 2;
+            glyph.xadvance = width;
+            glyph.kerning = null;
+        }
+    }
+
     private BitmapFont generateFont(
         String path,
         int size
@@ -709,6 +738,7 @@ public class Main extends Game {
             generator.generateFont(parameter);
 
         font.setUseIntegerPositions(false);
+        alignDigits(font);
         SymbolGlyphs.addTo(font);
 
         generator.dispose();

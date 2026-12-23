@@ -158,6 +158,7 @@ final class MatchTacticalAssistant {
         copy.setColor(StyleFactory.CREME_AGED);
 
         Table card = ScreenUI.createSubtlePanel();
+        card.setName("match-tactical-assistant");
         card.pad(9f, 12f, 9f, 12f);
         card.setTouchable(Touchable.disabled);
         card.add(header).growX().padBottom(5f).row();

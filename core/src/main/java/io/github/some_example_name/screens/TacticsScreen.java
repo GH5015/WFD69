@@ -754,7 +754,7 @@ public class TacticsScreen implements Screen {
 
             Label name =
                 new Label(
-                    "#" + player.getSquadNumber() + "  " + ScreenUI.shorten(
+                    "#" + player.getSquadNumber() + " " + ScreenUI.shorten(
                         player.getName(),
                         9
                     ),
@@ -1509,10 +1509,11 @@ public class TacticsScreen implements Screen {
                 Align.left
             );
 
+        name.setEllipsis(true);
         row
             .add(name)
             .left()
-            .expandX()
+            .growX().minWidth(0f)
             .padLeft(8f);
 
         Label ovr =

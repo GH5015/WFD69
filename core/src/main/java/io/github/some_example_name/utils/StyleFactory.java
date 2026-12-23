@@ -70,9 +70,19 @@ public class StyleFactory {
         return cachedDrawable("backdrop", StyleFactory::generateBackdrop);
     }
 
+    /** Superfície com filete dourado à esquerda: cabeçalhos e item ativo do menu. */
+    public static Drawable createAccent(Color fill) {
+        return cachedDrawable("accent:" + Color.rgba8888(fill), () -> generateAccent(fill));
+    }
+
+    /** Fundo do menu lateral, separado da página só por uma linha. */
+    public static Drawable createSidebar() {
+        return cachedDrawable("sidebar", StyleFactory::generateSidebar);
+    }
+
     /** Moldura única dos diálogos. */
     public static Drawable createDialogBoard() {
-        return cachedDrawable("dialog", () -> generateRounded(SURFACE_DEEP, GOLD, 12, 2f));
+        return cachedDrawable("dialog", () -> generateRounded(SURFACE_DEEP, GOLD, 12, 2f, .03f));
     }
 
     public static boolean isDialogBoard(Drawable drawable) {
@@ -184,7 +194,7 @@ public class StyleFactory {
         Color.valueOf("102018");
 
     public static final Color BORDER_SOFT =
-        Color.valueOf("45534A");
+        Color.valueOf("36453C");
 
     public static final Color PANEL_HOVER =
         Color.valueOf("24362B");
@@ -757,7 +767,7 @@ public class StyleFactory {
     }
 
     private static Drawable generateButton(Color baseColor, Color borderColor) {
-        NinePatchDrawable drawable = (NinePatchDrawable) generateRounded(baseColor, borderColor, 8, 1.5f);
+        NinePatchDrawable drawable = (NinePatchDrawable) generateRounded(baseColor, borderColor, 8, 1.35f, .075f);
         drawable.setLeftWidth(10f);
         drawable.setRightWidth(10f);
         drawable.setTopHeight(4f);
@@ -766,11 +776,11 @@ public class StyleFactory {
     }
 
     /** Retângulo arredondado esticável, com cantos suavizados. */
-    private static Drawable generateRounded(Color background, Color border, int radius, float thickness) {
+    private static Drawable generateRounded(Color background, Color border, int radius, float thickness, float depth) {
         int size = radius * 2 + 8;
         Pixmap pixmap = new Pixmap(size, size, Pixmap.Format.RGBA8888);
         pixmap.setBlending(Pixmap.Blending.None);
-        Color pixel = new Color();
+        Color pixel = new Color(), fill = new Color();
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 float dx = Math.max(0f, Math.max(radius - x - .5f, x + .5f - (size - radius)));
@@ -778,8 +788,11 @@ public class StyleFactory {
                 float edge = dx > 0f && dy > 0f
                     ? radius - (float) Math.sqrt(dx * dx + dy * dy)
                     : Math.min(Math.min(x, size - 1 - x), Math.min(y, size - 1 - y)) + .5f;
+                // Luz de cima para baixo; o miolo esticado do nine-patch faz o degradê.
+                float light = .5f - y / (float) (size - 1);
+                fill.set(background).add(light * depth, light * depth, light * depth, 0f);
                 float inside = Math.max(0f, Math.min(1f, edge - thickness + .5f));
-                pixel.set(border).lerp(background, inside);
+                pixel.set(border).lerp(fill, inside);
                 pixel.a *= Math.max(0f, Math.min(1f, edge + .5f));
                 pixmap.drawPixel(x, y, Color.rgba8888(pixel));
             }
@@ -792,11 +805,48 @@ public class StyleFactory {
     }
 
     private static Drawable generateRoundedPanel(Color background, Color border) {
-        return generateRounded(background, border, 12, 1.75f);
+        return generateRounded(background, border, 10, 1.35f, .032f);
+    }
+
+    private static Drawable generateAccent(Color fill) {
+        int width = 24, height = 24, radius = 6;
+        Pixmap pixmap = new Pixmap(width, height, Pixmap.Format.RGBA8888);
+        pixmap.setBlending(Pixmap.Blending.None);
+        Color pixel = new Color();
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                float dx = Math.max(0f, Math.max(radius - x - .5f, x + .5f - (width - radius)));
+                float dy = Math.max(0f, Math.max(radius - y - .5f, y + .5f - (height - radius)));
+                float light = (.5f - y / (float) (height - 1)) * .035f;
+                if (x < 5) pixel.set(GOLD);
+                else pixel.set(fill).add(light, light, light, 0f);
+                pixel.a *= Math.max(0f, Math.min(1f, radius - (float) Math.sqrt(dx * dx + dy * dy) + .5f));
+                pixmap.drawPixel(x, y, Color.rgba8888(pixel));
+            }
+        }
+        return ninePatch(pixmap, 8, 8, 8, 8);
+    }
+
+    private static Drawable generateSidebar() {
+        Pixmap pixmap = new Pixmap(8, 8, Pixmap.Format.RGBA8888);
+        pixmap.setBlending(Pixmap.Blending.None);
+        pixmap.setColor(SURFACE_DEEP);
+        pixmap.fill();
+        pixmap.setColor(BORDER_SOFT);
+        pixmap.drawLine(7, 0, 7, 7);
+        return ninePatch(pixmap, 2, 2, 2, 2);
+    }
+
+    private static Drawable ninePatch(Pixmap pixmap, int left, int right, int top, int bottom) {
+        Texture texture = new Texture(pixmap);
+        texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        pixmap.dispose();
+        GENERATED_TEXTURES.add(texture);
+        return new NinePatchDrawable(new NinePatch(texture, left, right, top, bottom));
     }
 
     private static Drawable generateBadge(Color color) {
-        return generateRounded(color, color, 6, 0f);
+        return generateRounded(color, color, 6, 0f, 0f);
     }
 
     // =========================================================

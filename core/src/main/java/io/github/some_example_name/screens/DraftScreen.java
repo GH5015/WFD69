@@ -274,7 +274,7 @@ public class DraftScreen implements Screen {
 
     private Table styledPanel(String title) {
         Table panel = ScreenUI.createPanel(); panel.top();
-        panel.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.DARK_GOLD));
+        panel.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, StyleFactory.BORDER_SOFT));
         Label heading = ScreenUI.createSectionTitle(game.skin, title); heading.setFontScale(ScreenUI.TEXT_HEADING);
         panel.add(heading).growX().left().padBottom(9f).row();
         return panel;

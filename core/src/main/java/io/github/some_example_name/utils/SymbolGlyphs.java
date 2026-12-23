@@ -7,7 +7,7 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
 
 /**
- * Desenha os símbolos que a Roboto não possui (estrelas, setas, marcadores).
+ * Desenha os símbolos que a Barlow não possui (estrelas, setas, marcadores).
  * Sem isso eles simplesmente desaparecem do texto, sem erro nenhum.
  */
 public final class SymbolGlyphs {

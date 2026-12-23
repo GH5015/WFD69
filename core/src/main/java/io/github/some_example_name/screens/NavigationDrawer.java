@@ -107,17 +107,7 @@ public final class NavigationDrawer
             getHeight()
         );
 
-        panel.background(
-            StyleFactory.createRoundedPanel(
-                new Color(
-                    0.018f,
-                    0.060f,
-                    0.043f,
-                    0.985f
-                ),
-                    StyleFactory.GOLD
-            )
-        );
+        panel.background(StyleFactory.createSidebar());
 
         panel.top();
 
@@ -145,8 +135,8 @@ public final class NavigationDrawer
         // NAVEGAÇÃO
         // =====================================================
 
-        Label brand = new Label("WFL  •  " + game.league.getCurrentSeason(), game.skin, "font-bold");
-        brand.setFontScale(ScreenUI.TEXT_HEADING);
+        Label brand = new Label("WFL  •  " + game.league.getCurrentSeason(), game.skin, "font-title");
+        brand.setFontScale(ScreenUI.TEXT_CAPTION);
         brand.setColor(StyleFactory.SOFT_YELLOW);
         panel.add(brand).left().padLeft(12f).padBottom(14f).row();
 
@@ -376,8 +366,7 @@ public final class NavigationDrawer
         Table item = new Table();
         item.setName("navigation-" + label);
         item.setTouchable(Touchable.enabled);
-        if (isActive) item.background(StyleFactory.createRoundedPanel(
-            StyleFactory.SURFACE_RAISED, StyleFactory.GOLD)).pad(0f);
+        if (isActive) item.background(StyleFactory.createAccent(StyleFactory.SURFACE_ACTIVE)).pad(0f);
         Image icon = new Image(
             new TextureRegionDrawable(loadIcon(iconPath)).tint(isActive ? StyleFactory.GOLD : StyleFactory.CREME_AGED));
         icon.setTouchable(Touchable.disabled);
@@ -626,7 +615,7 @@ public final class NavigationDrawer
                 : StyleFactory.SURFACE_RAISED;
 
         style.up =
-            StyleFactory.createButton(base, StyleFactory.GOLD);
+            StyleFactory.createButton(base, StyleFactory.BORDER_STRONG);
 
         style.over =
             StyleFactory.createButton(StyleFactory.MUSGO_LIGHT, StyleFactory.YELLOW_TITLE);

@@ -389,12 +389,12 @@ public class DraftScoutingScreen implements Screen {
         }
 
         ScoutTarget target = targetFor(selectedPlayer);
-        panel.add(createIdentity(target)).growX().minWidth(0).height(155f).padBottom(6f).row();
+        panel.add(createIdentity(target)).growX().minWidth(0).height(140f).padBottom(6f).row();
         Table analysis = new Table();
         analysis.add(createAttributes(target)).grow().uniformX().padRight(6f);
         analysis.add(createPositionAndStyle(target)).grow().uniformX();
-        panel.add(analysis).growX().minWidth(0).height(280f).padBottom(6f).row();
-        panel.add(createScoutReport(target)).grow().minHeight(200f).padBottom(6f).row();
+        panel.add(analysis).growX().minWidth(0).height(268f).padBottom(6f).row();
+        panel.add(createScoutReport(target)).grow().minHeight(0f).padBottom(6f).row();
         panel.add(createDetailActions(target)).growX().height(47f);
         return panel;
     }

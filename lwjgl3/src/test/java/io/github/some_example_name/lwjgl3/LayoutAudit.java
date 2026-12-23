@@ -92,7 +92,7 @@ final class LayoutAudit {
         for (int first = 0; first < texts.size(); first++) {
             for (int second = first + 1; second < texts.size(); second++) {
                 Text a = texts.get(first), b = texts.get(second);
-                // O destaque de lance perigoso cobre a narração de propósito.
+                // O lance perigoso e o auxiliar tático cobrem a tela de propósito.
                 if (a.floating != b.floating) continue;
                 float width = Math.min(a.bounds.x + a.bounds.width, b.bounds.x + b.bounds.width) - Math.max(a.bounds.x, b.bounds.x);
                 float height = Math.min(a.bounds.y + a.bounds.height, b.bounds.y + b.bounds.height) - Math.max(a.bounds.y, b.bounds.y);
@@ -106,7 +106,7 @@ final class LayoutAudit {
 
     private static boolean isFloating(Actor actor) {
         for (Actor parent = actor; parent != null; parent = parent.getParent()) {
-            if ("match-danger-focus".equals(parent.getName())) return true;
+            if ("match-danger-focus".equals(parent.getName()) || "match-tactical-assistant".equals(parent.getName())) return true;
         }
         return false;
     }
