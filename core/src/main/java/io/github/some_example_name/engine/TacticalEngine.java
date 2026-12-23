@@ -37,7 +37,7 @@ public class TacticalEngine {
             - extremeExposurePenalty(width, .12d);
 
         // Posse de Bola: favorecida por Passe Curto, Tempo baixo e Mentalidade Equilibrada
-        mod.possessionMultiplier = 1.0 - (dPassing * 0.30) - (dTempo * 0.20)
+        mod.possessionMultiplier = 1.0 - (dPassing * 0.18) - (dTempo * 0.20)
             - (Math.abs(dMentality) * 0.10)
             - extremeExposurePenalty(passing, .12d)
             - extremeExposurePenalty(tempo, .08d);
@@ -63,8 +63,10 @@ public class TacticalEngine {
         // Ritmo muda a quantidade e a natureza das ações, com aceleração
         // perceptível acima de 75 em vez de apenas aumentar a força ofensiva.
         mod.eventFrequencyMultiplier = eventFrequencyMultiplier(tempo);
-        mod.turnoverRiskMultiplier = 1d + dTempo * .16d
-            + extremeExposurePenalty(tempo, .32d);
+        // Passe curto ao extremo fica previsível e convida o bote do rival.
+        mod.turnoverRiskMultiplier = 1d + dTempo * .30d
+            + extremeExposurePenalty(tempo, .32d)
+            + extremeExposurePenalty(100f - passing, .45d);
         mod.transitionSpeedMultiplier = 1d + dTempo * .28d
             + extremeExposurePenalty(tempo, .30d);
 
@@ -96,7 +98,7 @@ public class TacticalEngine {
         mod.crossingMultiplier = clamp(mod.crossingMultiplier, .50d, 1.60d);
         mod.pressingEfficiency = clamp(mod.pressingEfficiency, .50d, 1.65d);
         mod.cardRiskMultiplier = clamp(mod.cardRiskMultiplier, .55d, 2.25d);
-        mod.turnoverRiskMultiplier = clamp(mod.turnoverRiskMultiplier, .72d, 1.55d);
+        mod.turnoverRiskMultiplier = clamp(mod.turnoverRiskMultiplier, .70d, 1.85d);
         mod.transitionSpeedMultiplier = clamp(mod.transitionSpeedMultiplier, .65d, 1.65d);
         mod.boxPresenceMultiplier = clamp(mod.boxPresenceMultiplier, .68d, 1.55d);
         mod.defensiveCoverageMultiplier = clamp(mod.defensiveCoverageMultiplier, .55d, 1.35d);

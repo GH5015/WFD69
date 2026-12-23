@@ -2049,7 +2049,9 @@ public class PreMatchScreen implements Screen {
         Club home,
         Club away
     ) {
-        return MatchOddsService.calculate(home, away).asPercentages();
+        return MatchOddsService.calculate(
+            home, away, match != null && match.isFinalMatch()
+        ).asPercentages();
     }
 
     // =========================================================

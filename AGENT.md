@@ -63,6 +63,7 @@ Ao adicionar estado de longa duração, inicialize-o uma vez em `Main.create()` 
 - `League` é a fonte de verdade para temporada, rodada, agenda, estágio e chave de playoffs.
 - `SeasonSimulator` cria/processa calendário; `PlayoffSimulator` e `League` coordenam a fase eliminatória.
 - `MatchEngine` prepara escalações e simula a partida. Mudanças nele precisam respeitar jogadores lesionados/suspensos, fadiga, moral, táticas, estatísticas e finanças.
+- Mando, treinador e exposição tática entram nos duelos por `MatchEngine.contextDuelEdge`; a posse é proporcional à força dos meios-campos em `PossessionEngine`. Todo ajuste tático precisa ter custo e benefício: após mexer nessas fórmulas, execute `matchBalanceRegression`.
 - Não marque uma partida como concluída, avance o índice/calendário ou atualize estatísticas duas vezes.
 - Quando a última partida de uma rodada regular terminar, a `League` registra o resumo como pendente. `CareerOverlay` o apresenta apenas no próximo clique em **Avançar dia**, por meio de `RoundSummaryDialog`; não mostre o painel novamente ao trocar de tela.
 - Lesões são medidas em dias restantes: CareerOverlay reduz um dia por avanço de data e médicos podem conceder recuperação adicional. O fim de uma partida não reduz a lesão. MatchEngine sorteia diagnósticos ponderados, de contusões de 1–4 dias a fraturas de 60–120 dias; fadiga torna os casos graves um pouco mais prováveis.

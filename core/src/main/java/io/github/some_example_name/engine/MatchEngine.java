@@ -30,6 +30,16 @@ public class MatchEngine {
     private static final double INJURY_CHECK_CHANCE = 0.0115d;
     static final int POSSESSION_DUEL_STAGE_COUNT = 6;
     private static final int DUEL_VARIATION_LIMIT = 4;
+    /** Pontos de duelo do mando: o mandante ataca melhor e o visitante, pior. */
+    private static final double HOME_DUEL_EDGE = 2.5d;
+    /** Treinador 5 estrelas contra 1 estrela (6%) vale cerca de 3 pontos por duelo. */
+    private static final double COACH_DUEL_WEIGHT = 50d;
+    /** Espaço cedido por quem se lança ao ataque e sofre o contragolpe. */
+    private static final double COUNTER_EXPOSURE_WEIGHT = 10d;
+    /** Espaço às costas de uma pressão que foi superada. */
+    private static final double BROKEN_PRESS_WEIGHT = 40d;
+    /** Taxa de acerto de referência, calibrada para os gols da liga acompanharem o xG. */
+    static final double REFERENCE_ON_TARGET_RATE = .60d;
 
     private final Random random = new Random();
     private final League league;
@@ -190,17 +200,20 @@ public class MatchEngine {
         if (awayInjury != null) return awayInjury;
 
         // 3. Determinação de Posse de Bola delegada à PossessionEngine
-        Club possessionClub = PossessionEngine.determinePossession(home, hMods, away, aMods);
+        // A final tem sede sorteada: ninguém joga em casa.
+        boolean neutralVenue = match.isFinalMatch();
+        double homeSupport = neutralVenue ? 1d : PossessionEngine.HOME_POSSESSION_FACTOR;
+        double homePossessionChance = PossessionEngine.homePossessionChance(
+            home, hMods, coachMultiplier(home) * calculateLineupCondition(hStarters) * homeSupport,
+            away, aMods, coachMultiplier(away) * calculateLineupCondition(aStarters)
+        );
+        Club possessionClub = PossessionEngine.determinePossession(home, away, homePossessionChance);
         boolean homeAttacking = possessionClub.equals(home);
 
-        // Atualização do Momentum e da Posse no objeto Match
-        double hMidPower = calculateSectorPower(hStarters, "passe") * 1.08 * hMods.possessionMultiplier * coachMultiplier(home);
-        double aMidPower = calculateSectorPower(aStarters, "passe") * aMods.possessionMultiplier * coachMultiplier(away);
-        double totalMid = Math.max(1, hMidPower + aMidPower);
-
-        float momentum = (float) (hMidPower / totalMid) + (random.nextFloat() * 0.2f - 0.10f);
+        // A posse exibida usa a mesma chance que decide quem fica com a bola.
+        float momentum = (float) homePossessionChance + (random.nextFloat() * 0.2f - 0.10f);
         match.setMomentum(Math.max(0.05f, Math.min(0.95f, momentum)));
-        match.setPossession((int) (match.getHomeMomentum() * 100));
+        match.setPossession(Math.round(match.getHomeMomentum() * 100f));
 
         Club attacker = homeAttacking ? home : away;
         Club defender = homeAttacking ? away : home;
@@ -305,16 +318,14 @@ public class MatchEngine {
         /* Fadiga, moral e mando de campo influenciam todos os lances. */
         atkPower *= calculateLineupCondition(attStarters);
         defPower *= calculateLineupCondition(defStarters);
-        if (homeAttacking) {
-            atkPower *= 1.04;
-        } else {
-            defPower *= 1.04;
+        if (!neutralVenue) {
+            if (homeAttacking) atkPower *= 1.04; else defPower *= 1.04;
         }
 
         double actionRoll = random.nextDouble();
         double shotActionEnd = clamp(
             .35d + (attMods.eventFrequencyMultiplier - 1d) * .08d
-                + (attMods.playersCommittedForward - 6) * .025d,
+                + (attMods.playersCommittedForward - 6) * .015d,
             .27d,
             .52d
         );
@@ -328,7 +339,9 @@ public class MatchEngine {
         if (actionRoll < shotActionEnd) {
             return processShotSequence(match, minute, homeAttacking, attacker, defender,
                 attStarters, defStarters, atkPower, defPower, attMods, defMods,
-                isCounterAttack, highRegain);
+                isCounterAttack, highRegain,
+                contextDuelEdge(neutralVenue, homeAttacking, attacker, defender, defMods,
+                    isCounterAttack, pressBroken));
         }
 
         // --- MÓDULO B: DISPUTAS FÍSICAS, FALTAS E CARTÕES ---
@@ -806,7 +819,8 @@ public class MatchEngine {
                                            List<Player> attStarters, List<Player> defStarters,
                                            double atkPower, double defPower, TacticalModifiers attMods,
                                            TacticalModifiers defMods,
-                                           boolean counterAttack, boolean highRegain) {
+                                           boolean counterAttack, boolean highRegain,
+                                           int contextEdge) {
 
         FieldSectorProfile attackingShape = FieldSectorProfile.from(attacker);
         FieldSector.Lane attackingLane = attackingShape.chooseLane(attMods.widthSetting, random);
@@ -831,7 +845,7 @@ public class MatchEngine {
         int shooterAtkAttr = shooter.getTechnicalAttributes().getAtaque();
         PossessionResolution possession = resolvePossessionSequence(
             attacker, defender, attStarters, defStarters, shooter, attMods, defMods,
-            attackingLane, counterAttack, highRegain
+            attackingLane, counterAttack, highRegain, contextEdge
         );
 
         if (!possession.reachedShot()) {
@@ -884,10 +898,7 @@ public class MatchEngine {
                 0.72,
                 1.12 - ((gkReflexes - 60) / 180.0)
             );
-            double goalProbability = Math.min(
-                0.62,
-                Math.max(0.03, xGValue * goalkeeperFactor)
-            );
+            double goalProbability = goalProbabilityOnTarget(xGValue, goalkeeperFactor);
 
             if (random.nextDouble() < goalProbability) {
                 if (homeAttacking) match.setHomeGoals(match.getHomeGoals() + 1);
@@ -964,6 +975,34 @@ public class MatchEngine {
     }
 
     /**
+     * O xG vale para todo chute, inclusive os que vão para fora. Como este
+     * sorteio só acontece depois de o chute acertar o alvo, a chance é
+     * condicionada a isso; do contrário o placar ficaria bem abaixo do xG.
+     */
+    static double goalProbabilityOnTarget(double xG, double goalkeeperFactor) {
+        return Math.min(.92d, Math.max(.03d, xG * goalkeeperFactor / REFERENCE_ON_TARGET_RATE));
+    }
+
+    /**
+     * Vantagem de contexto do ataque em pontos de duelo. Sem ela, mando,
+     * treinador e riscos táticos só mudariam a qualidade do chute, e não quem
+     * consegue chegar até ele.
+     */
+    private int contextDuelEdge(
+        boolean neutralVenue, boolean homeAttacking, Club attacker, Club defender,
+        TacticalModifiers defenseModifiers, boolean counterAttack, boolean pressBroken
+    ) {
+        double edge = neutralVenue ? 0d : homeAttacking ? HOME_DUEL_EDGE : -HOME_DUEL_EDGE;
+        edge += (coachMultiplier(attacker) - coachMultiplier(defender)) * COACH_DUEL_WEIGHT;
+        if (counterAttack) {
+            edge += (defenseModifiers.counterVulnerabilityMultiplier - 1d) * COUNTER_EXPOSURE_WEIGHT;
+        }
+        if (pressBroken) edge += defenseModifiers.pressBreakDefensePenalty * BROKEN_PRESS_WEIGHT;
+        // Arredondamento sorteado: preserva diferenças menores que um ponto.
+        return (int) Math.floor(edge + random.nextDouble());
+    }
+
+    /**
      * Resolve as pequenas disputas que formam o ataque usando somente os
      * atributos e modificadores já existentes. Cada vantagem ou desvantagem
      * altera a qualidade da chance que chega à finalização.
@@ -979,6 +1018,24 @@ public class MatchEngine {
         FieldSector.Lane attackingLane,
         boolean counterAttack,
         boolean highRegain
+    ) {
+        return resolvePossessionSequence(attackingClub, defendingClub, attackers, defenders, shooter,
+            attackModifiers, defenseModifiers, attackingLane, counterAttack, highRegain, 0);
+    }
+
+    /** @param contextEdge pontos de mando, treinador e exposição somados a todos os duelos do ataque */
+    PossessionResolution resolvePossessionSequence(
+        Club attackingClub,
+        Club defendingClub,
+        List<Player> attackers,
+        List<Player> defenders,
+        Player shooter,
+        TacticalModifiers attackModifiers,
+        TacticalModifiers defenseModifiers,
+        FieldSector.Lane attackingLane,
+        boolean counterAttack,
+        boolean highRegain,
+        int contextEdge
     ) {
         FieldSectorProfile attackingShape = FieldSectorProfile.from(attackingClub);
         FieldSectorProfile defendingShape = FieldSectorProfile.from(defendingClub);
@@ -1015,19 +1072,23 @@ public class MatchEngine {
         int pressureScore = press != null
             ? (press.getDefesa() * 2 + press.getFisico()) / 3
             : 60;
-        pressureScore += Math.round((defenseModifiers.pressureSetting - 50f) * .14f);
-        pressureScore += Math.round((float) ((defenseModifiers.pressingEfficiency - 1d) * 22d));
+        pressureScore += Math.round((defenseModifiers.pressureSetting - 50f) * .06f);
+        pressureScore += Math.round((float) ((defenseModifiers.pressingEfficiency - 1d) * 10d));
         pressureScore = conditionedSequenceScore(pressureScore, presser);
 
         int defensiveScore = defend != null
             ? (defend.getDefesa() * 2 + defend.getFisico()) / 3
             : 60;
         defensiveScore = conditionedSequenceScore(defensiveScore, marker);
+        int lastLineScore = defensiveScore + lastLineProtection(defenseModifiers);
 
         boolean directPlay = attackModifiers.passingSetting >= 60f;
         int passingStyleControl = directPlay
             ? -Math.round((attackModifiers.passingSetting - 50f) * .10f)
             : Math.round((50f - attackModifiers.passingSetting) * .08f);
+        // A bola longa sobrevoa a primeira pressão: perde controle, ganha saída.
+        int directPlayPressEscape = directPlay
+            ? Math.round((attackModifiers.passingSetting - 50f) * .22f) : 0;
         int tacticalPassing = passingStyleControl
             + Math.round((float) ((attackModifiers.passRetentionMultiplier - 1d) * 30d));
         int tacticalTempo = counterAttack
@@ -1082,13 +1143,17 @@ public class MatchEngine {
                 finish.getAtaque() + finalThirdAttackSupport + mentalitySupport, shooter)
         };
         int[] defenseScores = {
-            pressureScore + buildDefensePressure,
-            pressureScore + buildDefensePressure,
+            pressureScore + buildDefensePressure - directPlayPressEscape,
+            pressureScore + buildDefensePressure - directPlayPressEscape,
             (pressureScore + defensiveScore) / 2 + midfieldDefenseCoverage,
-            defensiveScore + finalThirdDefenseCoverage,
-            defensiveScore + finalThirdDefenseCoverage,
-            defensiveScore + finalThirdDefenseCoverage
+            lastLineScore + finalThirdDefenseCoverage,
+            lastLineScore + finalThirdDefenseCoverage,
+            lastLineScore + finalThirdDefenseCoverage
         };
+
+        for (int index = 0; index < attackScores.length; index++) {
+            attackScores[index] = Math.max(1, attackScores[index] + contextEdge);
+        }
 
         int[] attackBaseScores = attackScores.clone();
         int[] defenseBaseScores = defenseScores.clone();
@@ -1165,6 +1230,18 @@ public class MatchEngine {
             defendingPlayers,
             attackingLane
         );
+    }
+
+    /**
+     * Pressionar alto deixa campo às costas da defesa; recuar a equipe protege
+     * a área. São os custos e benefícios que equilibram pressão e mentalidade.
+     */
+    static int lastLineProtection(TacticalModifiers defense) {
+        double highLineSpace = Math.max(0d, defense.pressureSetting - 55d) * .12d;
+        double deepBlock = Math.max(0d, 50d - defense.mentalitySetting) * .12d
+            + Math.max(0d, 50d - defense.pressureSetting) * .05d;
+        double abandonedLine = Math.max(0d, defense.mentalitySetting - 70d) * .10d;
+        return (int) Math.round(deepBlock - highLineSpace - abandonedLine);
     }
 
     int conditionedSequenceScore(int score, Player player) {
@@ -2239,8 +2316,17 @@ public class MatchEngine {
                 );
             }
 
-            boolean isGoalFromFreeKick = random.nextDouble() <
-                (0.035 + (taker.getTechnicalAttributes().getAtaque() / 1200.0));
+            double freeKickChance = 0.035 + (taker.getTechnicalAttributes().getAtaque() / 1200.0);
+            boolean isGoalFromFreeKick = random.nextDouble() < freeKickChance;
+
+            // A cobrança direta também é finalização: entra em chutes e xG.
+            if (homeAttacking) {
+                match.addHomeShot(isGoalFromFreeKick);
+                match.addHomeXG((float) freeKickChance);
+            } else {
+                match.addAwayShot(isGoalFromFreeKick);
+                match.addAwayXG((float) freeKickChance);
+            }
 
             if (isGoalFromFreeKick) {
                 if (homeAttacking) match.setHomeGoals(match.getHomeGoals() + 1);
@@ -2634,18 +2720,6 @@ public class MatchEngine {
         if ("Amarelo".equalsIgnoreCase(card) || "YELLOW".equalsIgnoreCase(card)) rating -= 0.6;
         if ("Vermelho".equalsIgnoreCase(card) || "RED".equalsIgnoreCase(card)) rating -= 2.2;
         return Math.max(1.0, Math.min(10.0, rating));
-    }
-
-    private double calculateSectorPower(List<Player> starters, String sectorAttr) {
-        return starters.stream()
-            .filter(p -> p.getMatchRedCards() == 0 && !p.isInjured())
-            .mapToDouble(p -> {
-                TechnicalAttributes t = p.getTechnicalAttributes();
-                int baseVal = t != null ? t.getOrDefault(sectorAttr, 50) : 50;
-                double fatigueImpact = 0.70 + (0.30 * (p.getFatigue() / 100.0));
-                return baseVal * fatigueImpact;
-            })
-            .average().orElse(50.0);
     }
 
     private double calculateLineupCondition(List<Player> starters) {
