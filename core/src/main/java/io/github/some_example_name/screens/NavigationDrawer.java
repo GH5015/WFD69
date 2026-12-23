@@ -299,6 +299,9 @@ public final class NavigationDrawer
                 )
         );
 
+        addItem(game, "CONQUISTAS", "Icons8/icons8-estrela-48.png", active,
+            () -> game.setScreen(new AchievementsScreen(game, club)));
+
         addItem(
             game,
             "SALVAR",
@@ -386,6 +389,14 @@ public final class NavigationDrawer
                 io.github.some_example_name.utils.Motion.pulse(inboxCounter);
             item.add(inboxCounter).width(28f).padRight(5f);
             updateInboxCounter(game);
+        } else if ("CONQUISTAS".equals(label) && game.managerCareer.getBook().getUnseenCount() > 0) {
+            Label fresh = new Label(String.valueOf(game.managerCareer.getBook().getUnseenCount()), game.skin, "font-bold");
+            fresh.setFontScale(ScreenUI.TEXT_BODY);
+            fresh.setColor(StyleFactory.SOFT_YELLOW);
+            fresh.setAlignment(com.badlogic.gdx.utils.Align.center);
+            fresh.setTouchable(Touchable.disabled);
+            io.github.some_example_name.utils.Motion.pulse(fresh);
+            item.add(fresh).width(28f).padRight(5f);
         } else if ("SCOUTING".equals(label) && game.draftScoutManager != null
             && !game.draftScoutManager.getActiveTargets().isEmpty()) {
             Label observing = new Label(String.valueOf(game.draftScoutManager.getActiveTargets().size()), game.skin, "font-bold");

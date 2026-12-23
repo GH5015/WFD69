@@ -32,6 +32,13 @@ public final class ManagerCareer implements java.io.Serializable {
     private int unemployedDays;
     private String currentClubName;
     private String lastDismissedClubName;
+    private CareerBook book;
+
+    /** Conquistas; nasce vazio em carreiras salvas antes de elas existirem. */
+    public CareerBook getBook() {
+        if (book == null) book = new CareerBook();
+        return book;
+    }
 
     public int getReputation() { return Math.max(0, Math.min(100, reputation)); }
     public int getReputationStars() {
@@ -105,6 +112,9 @@ public final class ManagerCareer implements java.io.Serializable {
         for (ManagerSeasonRecord record : history) {
             if (record.getSeason() == season && club.getName().equals(record.getClubName())) return;
         }
+
+        // Conta os últimos jogos antes que uma demissão encerre o vínculo.
+        getBook().sync(league, club, this);
 
         boolean champion = false;
         boolean playoffs = false;

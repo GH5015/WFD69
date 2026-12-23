@@ -16,6 +16,30 @@ public class LeagueHistory implements java.io.Serializable {
     private final Map<Integer, DraftRecord> firstOverallPicks = new LinkedHashMap<>();
     private final List<HallOfFameEntry> hallOfFame = new ArrayList<>();
 
+    /** Melhores campanhas arquivadas; null em saves sem temporada encerrada desde esta versão. */
+    private ClubSeasonMark bestPoints;
+    private ClubSeasonMark bestGoals;
+
+    public ClubSeasonMark getBestPoints() { return bestPoints; }
+    public ClubSeasonMark getBestGoals() { return bestGoals; }
+
+    /** O recorde só muda de mãos quando é superado; empate mantém o dono. */
+    static ClubSeasonMark better(ClubSeasonMark current, Club club, int value, int year) {
+        if (value <= 0 || current != null && current.value >= value) return current;
+        return new ClubSeasonMark(club.getName(), value, year);
+    }
+
+    public static final class ClubSeasonMark implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private final String clubName;
+        private final int value;
+        private final int year;
+        private ClubSeasonMark(String clubName, int value, int year) { this.clubName = clubName; this.value = value; this.year = year; }
+        public String getClubName() { return clubName; }
+        public int getValue() { return value; }
+        public int getYear() { return year; }
+    }
+
     public void captureSeason(League league) {
         if (league == null || findSeason(league.getCurrentSeason()) != null) return;
 
@@ -33,6 +57,11 @@ public class LeagueHistory implements java.io.Serializable {
         if (runnerUp == null && standings.size() > 1) runnerUp = standings.get(1).club;
         if (champion != null) champion.applySeasonMoraleEvent(10, "Título da WFL");
         if (runnerUp != null) runnerUp.applySeasonMoraleEvent(-4, "Derrota na decisão da WFL");
+
+        for (StandingsRow row : standings) {
+            bestPoints = better(bestPoints, row.club, row.points, year);
+            bestGoals = better(bestGoals, row.club, row.goalsFor, year);
+        }
 
         List<Player> players = new ArrayList<>();
         for (Club club : league.getClubs()) players.addAll(club.getSquad());
@@ -192,7 +221,7 @@ public class LeagueHistory implements java.io.Serializable {
         return player == null ? PlayerCareer.EMPTY : playerCareers.getOrDefault(playerKey(player), PlayerCareer.EMPTY);
     }
 
-    private static String playerKey(Player player) {
+    static String playerKey(Player player) {
         if (player == null) return "";
         return player.getId() != null ? player.getId() : player.getName();
     }
@@ -223,10 +252,6 @@ public class LeagueHistory implements java.io.Serializable {
 
     public PlayerCareer getPlayerCareer(String playerId) { return playerCareers.get(playerId); }
 
-    public PlayerCareer leaderByGoals() { return getPlayerCareers().stream().max(Comparator.comparingInt(PlayerCareer::getGoals)).orElse(null); }
-    public PlayerCareer leaderByAssists() { return getPlayerCareers().stream().max(Comparator.comparingInt(PlayerCareer::getAssists)).orElse(null); }
-    public PlayerCareer leaderByTitles() { return getPlayerCareers().stream().max(Comparator.comparingInt(PlayerCareer::getTitles)).orElse(null); }
-    public PlayerCareer leaderByAppearances() { return getPlayerCareers().stream().max(Comparator.comparingInt(PlayerCareer::getAppearances)).orElse(null); }
 
     public static final class SeasonRecord implements java.io.Serializable {
         private static final long serialVersionUID = 1L;

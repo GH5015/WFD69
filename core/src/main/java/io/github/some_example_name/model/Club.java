@@ -1715,6 +1715,7 @@ public class Club implements java.io.Serializable {
     }
 
     public int getMaxUnbeatenStreak() { return maxUnbeatenStreak; }
+    public int getMaxWinMargin() { return maxWinMargin; }
     public String getBiggestWin() { return biggestWin; }
 
     public String getTopScorerName() { return topScorerName; }

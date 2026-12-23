@@ -1045,6 +1045,8 @@ public final class CareerOverlay
             if (game.freeAgencyService != null) {
                 game.freeAgencyService.enforceRosterLimitsForNewSeason();
             }
+            // A virada apaga jogos, trocas e Draft: conta antes o que faltar.
+            game.syncCareerBook();
             game.league.startNewSeason();
             // A nova temporada abre o ciclo de scouting do Draft seguinte.
             game.loadDraftClassForYear(game.league.getCurrentSeason() + 1);

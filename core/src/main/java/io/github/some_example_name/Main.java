@@ -98,7 +98,15 @@ public class Main extends Game {
 
     public boolean hasActiveCareer() { return careerStarted; }
 
-    public void markCareerLoaded() { careerStarted = true; autosaveRequested = false; }
+    public void markCareerLoaded() { careerStarted = true; careerToast.clear(); autosaveRequested = false; }
+
+    private final io.github.some_example_name.screens.CareerToast careerToast = new io.github.some_example_name.screens.CareerToast(this);
+    public io.github.some_example_name.screens.CareerToast getCareerToast() { return careerToast; }
+
+    /** Atualiza conquistas e recordes com o que a carreira já registrou. */
+    public void syncCareerBook() {
+        if (careerStarted) managerCareer.getBook().sync(league, playerClub, managerCareer);
+    }
 
     public SessionOverlay getSessionOverlay() { return sessionOverlay; }
     public GameAudio getAudio() { return audio; }
@@ -111,7 +119,10 @@ public class Main extends Game {
      * Pede um salvamento depois de uma decisão do usuário. A gravação ocorre no
      * fim do quadro, com a operação já concluída, e uma única vez por quadro.
      */
-    public void requestAutosave() { autosaveRequested = true; }
+    public void requestAutosave() {
+        syncCareerBook();
+        autosaveRequested = true;
+    }
 
     /** Grava o pedido pendente. Nunca salva uma partida pela metade. */
     public void flushAutosave() {
@@ -243,6 +254,7 @@ public class Main extends Game {
         currentSaveSlot = 0;
         playerClub = null;
         managerCareer = new ManagerCareer();
+        careerToast.clear();
         pendingSquadAlerts.clear();
         pendingSignings.clear();
         draftClass = null;
@@ -776,6 +788,7 @@ public class Main extends Game {
         // Trocar o tema antes: a tela nova pode pedir seus próprios sons no show().
         audio.setMenuMusic(screen instanceof MenuScreen || screen instanceof ClubSelectionScreen);
         io.github.some_example_name.utils.Motion.screenOpened();
+        syncCareerBook();
         super.setScreen(screen);
         screenTransitionAlpha = screen != null ? 0.72f : 0f;
 
@@ -793,6 +806,7 @@ public class Main extends Game {
         io.github.some_example_name.utils.Motion.tick(Gdx.graphics.getDeltaTime());
         renderTransition();
         flushAutosave();
+        careerToast.render(Gdx.graphics.getDeltaTime());
         sessionOverlay.render();
         audio.update(Gdx.graphics.getDeltaTime());
     }
@@ -812,6 +826,7 @@ public class Main extends Game {
     @Override
     public void resize(int width, int height) {
         super.resize(width, height);
+        careerToast.resize(width, height);
         sessionOverlay.resize(width, height);
     }
 
@@ -855,6 +870,7 @@ public class Main extends Game {
         }
 
         audio.dispose();
+        careerToast.dispose();
         sessionOverlay.dispose();
         NavigationDrawer.disposeIcons();
         CareerOverlay.disposeAssets();

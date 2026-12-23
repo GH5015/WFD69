@@ -63,6 +63,8 @@ public final class MomentMotionRegression extends ApplicationAdapter {
             signingArrives();
             Motion.setEnabled(true);
             play("configuracoes", true, false, () -> openSettings());
+            achievementToast(true);
+            achievementToast(false);
             System.out.println("Moments: every reveal ends visible and callbacks fire once.");
             Gdx.app.exit();
         } catch (Exception failure) { throw new RuntimeException(failure); }
@@ -113,6 +115,39 @@ public final class MomentMotionRegression extends ApplicationAdapter {
         Motion.setEnabled(true);
         play("contratacao", true, true, () -> Moments.showPendingSignings(stage, game, club));
         require(game.pollPendingSigning() == null, "A contratação seria anunciada duas vezes.");
+    }
+
+    /** O aviso mostra uma conquista por vez, nunca prende a entrada e some sozinho. */
+    private void achievementToast(boolean motion) {
+        Motion.setEnabled(motion);
+        Club club = game.playerClub;
+        game.managerCareer = new io.github.some_example_name.model.ManagerCareer();
+        game.selectPlayerClub(club);
+        Match win = new Match(club, longestName());
+        win.setStage("REGULAR");
+        win.setDate(game.league.getCurrentDate());
+        win.setResult(5, 0);
+        game.league.getSchedule().add(win);
+        game.syncCareerBook();
+        game.league.getSchedule().remove(win);
+        com.badlogic.gdx.InputProcessor input = Gdx.input.getInputProcessor();
+        game.getCareerToast().render(0f);
+        require(game.getCareerToast().isShowing(), "A conquista não foi anunciada.");
+        stage = game.getCareerToast().getStage();
+        for (int step = 0; step < 60; step++) stage.act(1f / 60f);
+        Actor card = stage.getRoot().findActor("career-toast");
+        require(card.getX() > 0f && card.getTop() <= stage.getHeight() && card.getColor().a == 1f, "O aviso ficou fora da tela.");
+        capture("conquista" + (motion ? "" : "-reduzido"));
+        require(Gdx.input.getInputProcessor() == input, "O aviso não pode capturar a entrada.");
+        int shown = 1;
+        boolean was = true;
+        for (int step = 0; step < 400; step++) {
+            game.getCareerToast().render(0.05f);
+            boolean now = game.getCareerToast().isShowing();
+            if (now && !was) shown++;
+            was = now;
+        }
+        require(shown == game.managerCareer.getBook().getUnlockedCount() && !was && stage.getActors().size == 0, "Cada conquista aparece uma vez e sai: " + shown);
     }
 
     private void openSettings() {

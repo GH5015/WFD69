@@ -624,7 +624,16 @@ public final class RoundSummaryDialog extends GameDialog {
         detailLabel.setWrap(true);
 
         panel.add(headlineLabel).left().row();
-        panel.add(detailLabel).width(420f).left().padTop(4f);
+        panel.add(detailLabel).width(420f).left().padTop(4f).row();
+        java.util.List<io.github.some_example_name.model.CareerBook.Goal> closest =
+            game.managerCareer.getBook().closest(game.managerCareer, 1);
+        if (!closest.isEmpty()) {
+            Label goal = valueLabel("CONQUISTA PRÓXIMA  •  " + closest.get(0).getTitle() + "\n"
+                + game.managerCareer.getBook().remaining(game.managerCareer, closest.get(0)),
+                StyleFactory.SOFT_YELLOW, Align.left, 0.50f);
+            goal.setWrap(true);
+            panel.add(goal).width(420f).left().padTop(8f);
+        }
 
         return panel;
     }
