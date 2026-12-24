@@ -53,6 +53,23 @@ public final class DraftClass1983 {
         players.add(createPlayer("Neil McDonald", "Inglaterra", Position.RB, Position.CM, 18, 41, 55, 58, 72, 54, 71));
         players.add(createPlayer("John Moshoeu", "África do Sul", Position.CAM, Position.CM, 18, 56, 65, 36, 68, 69, 76));
         players.add(createPlayer("Mika Aaltonen", "Finlândia", Position.CM, Position.CAM, 18, 47, 58, 43, 65, 59, 70));
+        players.add(createPlayer("Manolo Sanchís", "Espanha", Position.CB, Position.CDM, 18, 36, 67, 75, 87, 54, 86));
+        players.add(createPlayer("Rafael Martín Vázquez", "Espanha", Position.CAM, Position.CM, 18, 66, 74, 35, 73, 85, 84));
+        players.add(createPlayer("Marc Degryse", "Bélgica", Position.CAM, Position.CF, 18, 66, 72, 36, 70, 84, 83));
+        players.add(createPlayer("Zetti", "Brasil", Position.GK, null, 18, 9, 37, 71, 81, 16, 83));
+        players.add(createPlayer("Evair", "Brasil", Position.ST, Position.CF, 18, 67, 63, 29, 82, 73, 83));
+        players.add(createPlayer("Aljoša Asanović", "Iugoslávia", Position.CM, Position.CAM, 18, 56, 74, 58, 78, 69, 82));
+        players.add(createPlayer("Tomáš Skuhravý", "Tchecoslováquia", Position.ST, null, 18, 69, 51, 26, 87, 64, 82));
+        players.add(createPlayer("Ľubomír Moravčík", "Tchecoslováquia", Position.CAM, Position.LM, 18, 62, 74, 33, 69, 81, 82));
+        players.add(createPlayer("Andreas Thom", "Alemanha Oriental", Position.CF, Position.ST, 18, 72, 71, 29, 72, 84, 82));
+        players.add(createPlayer("Jon Andoni Goikoetxea", "Espanha", Position.RW, Position.LW, 18, 60, 69, 31, 77, 76, 82));
+        players.add(createPlayer("Rui Barros", "Portugal", Position.CF, Position.CAM, 18, 65, 65, 26, 70, 80, 80));
+        players.add(createPlayer("John Bosman", "Holanda", Position.ST, null, 18, 70, 54, 32, 89, 65, 81));
+        players.add(createPlayer("Oliver Reck", "Alemanha Ocidental", Position.GK, null, 18, 12, 38, 72, 80, 17, 81));
+        players.add(createPlayer("Pablo Bengoechea", "Uruguai", Position.CAM, null, 18, 59, 75, 36, 67, 77, 80));
+        players.add(createPlayer("Johnny Ekström", "Suécia", Position.ST, null, 18, 67, 49, 28, 86, 64, 79));
+        players.add(createPlayer("Silas", "Brasil", Position.CAM, Position.CM, 18, 63, 74, 33, 69, 84, 80));
+        players.add(createPlayer("Manfred Binz", "Alemanha Ocidental", Position.CB, Position.SW, 18, 33, 62, 70, 77, 50, 80));
 
         return players;
     }

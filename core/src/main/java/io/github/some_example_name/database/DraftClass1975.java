@@ -45,6 +45,23 @@ public final class DraftClass1975 {
         players.add(createPlayer("Reinhold Hintermaier", "Áustria", Position.CM, null, 19, 51, 64, 52, 71, 64, 76));
         players.add(createPlayer("Faouzi Mansouri", "Argélia", Position.LB, Position.CB, 19, 38, 54, 62, 73, 52, 73));
         players.add(createPlayer("Kiyoshi Okuma", "Japão", Position.CB, null, 21, 32, 52, 63, 74, 45, 68));
+        players.add(createPlayer("Rafael Gordillo", "Espanha", Position.LB, Position.LM, 18, 52, 65, 70, 91, 68, 86));
+        players.add(createPlayer("Klaus Augenthaler", "Alemanha Ocidental", Position.CB, Position.SW, 18, 34, 63, 70, 83, 52, 86));
+        players.add(createPlayer("Joël Bats", "França", Position.GK, null, 18, 12, 37, 71, 86, 15, 84));
+        players.add(createPlayer("Hansi Müller", "Alemanha Ocidental", Position.CAM, Position.CM, 18, 64, 83, 37, 76, 83, 84));
+        players.add(createPlayer("Ramaz Shengelia", "URSS", Position.ST, null, 18, 70, 49, 27, 88, 66, 83));
+        players.add(createPlayer("Víctor Muñoz", "Espanha", Position.CDM, Position.CM, 18, 49, 61, 68, 87, 60, 83));
+        players.add(createPlayer("Włodzimierz Smolarek", "Polônia", Position.LW, Position.ST, 18, 62, 59, 33, 87, 72, 82));
+        players.add(createPlayer("Andrade", "Brasil", Position.CDM, Position.CM, 18, 45, 70, 65, 79, 62, 83));
+        players.add(createPlayer("Vitaly Daraselia", "URSS", Position.CM, Position.LM, 18, 59, 69, 62, 89, 70, 81));
+        players.add(createPlayer("Hipólito Rincón", "Espanha", Position.ST, null, 18, 69, 48, 29, 85, 61, 80));
+        players.add(createPlayer("Renato Frederico", "Brasil", Position.CF, Position.CAM, 18, 65, 68, 27, 69, 82, 79));
+        players.add(createPlayer("Manuel Sarabia", "Espanha", Position.CF, Position.ST, 18, 68, 64, 27, 69, 81, 79));
+        players.add(createPlayer("Piet Wildschut", "Holanda", Position.RB, Position.CDM, 18, 43, 55, 67, 88, 58, 78));
+        players.add(createPlayer("Paulo Victor", "Brasil", Position.GK, null, 18, 11, 38, 66, 80, 17, 78));
+        players.add(createPlayer("Paul Steiner", "Alemanha Ocidental", Position.CB, null, 18, 33, 46, 65, 80, 45, 78));
+        players.add(createPlayer("Robbie James", "País de Gales", Position.CM, Position.RB, 18, 57, 63, 60, 85, 65, 76));
+        players.add(createPlayer("Petr Janečka", "Tchecoslováquia", Position.ST, null, 18, 66, 50, 24, 82, 61, 77));
 
         return players;
     }

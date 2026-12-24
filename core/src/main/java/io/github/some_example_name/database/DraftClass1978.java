@@ -47,6 +47,25 @@ public final class DraftClass1978 {
         players.add(createPlayer("Garth Crooks", "Inglaterra", Position.ST, null, 20, 69, 52, 28, 82, 64, 77));
         players.add(createPlayer("Luther Blissett", "Inglaterra", Position.ST, null, 20, 70, 51, 27, 86, 64, 77));
         players.add(createPlayer("Victor Diogo", "Uruguai", Position.RB, null, 20, 48, 63, 71, 83, 64, 81));
+        players.add(createPlayer("Jan Wouters", "Holanda", Position.CDM, Position.CM, 18, 49, 61, 68, 84, 57, 86));
+        players.add(createPlayer("Mauro Tassotti", "Itália", Position.RB, Position.CB, 18, 46, 71, 70, 84, 68, 85));
+        players.add(createPlayer("Eike Immel", "Alemanha Ocidental", Position.GK, null, 18, 9, 37, 75, 85, 19, 83));
+        players.add(createPlayer("Glenn Strömberg", "Suécia", Position.CM, Position.CDM, 18, 57, 69, 62, 87, 68, 82));
+        players.add(createPlayer("Hans Pflügler", "Alemanha Ocidental", Position.LB, Position.CB, 18, 46, 58, 67, 83, 61, 81));
+        players.add(createPlayer("Mohamed Timoumi", "Marrocos", Position.CAM, Position.CM, 18, 63, 73, 34, 70, 80, 82));
+        players.add(createPlayer("Aziz Bouderbala", "Marrocos", Position.RW, Position.CAM, 18, 63, 60, 28, 72, 81, 82));
+        players.add(createPlayer("Mehmed Baždarević", "Iugoslávia", Position.CM, Position.CDM, 18, 54, 76, 59, 79, 67, 82));
+        players.add(createPlayer("Ivan Gudelj", "Iugoslávia", Position.CDM, Position.CM, 18, 49, 65, 66, 90, 58, 82));
+        players.add(createPlayer("Jozef Chovanec", "Tchecoslováquia", Position.CB, Position.CDM, 18, 35, 58, 69, 79, 51, 81));
+        players.add(createPlayer("Gabriel Calderón", "Argentina", Position.LM, Position.LW, 18, 65, 71, 44, 78, 78, 81));
+        players.add(createPlayer("Juan Simón", "Argentina", Position.CB, Position.SW, 18, 35, 64, 70, 82, 53, 81));
+        players.add(createPlayer("Graeme Sharp", "Escócia", Position.ST, null, 18, 65, 51, 28, 85, 66, 80));
+        players.add(createPlayer("Robert Prytz", "Suécia", Position.CM, Position.CAM, 18, 52, 74, 54, 76, 68, 79));
+        players.add(createPlayer("Pat Bonner", "Irlanda", Position.GK, null, 18, 11, 37, 69, 82, 18, 80));
+        players.add(createPlayer("Alain Geiger", "Suíça", Position.CB, Position.CDM, 18, 30, 58, 67, 77, 48, 79));
+        players.add(createPlayer("Pedro Pasculli", "Argentina", Position.ST, null, 18, 68, 50, 29, 82, 60, 79));
+        players.add(createPlayer("Rui Águas", "Portugal", Position.ST, null, 18, 65, 45, 28, 80, 59, 79));
+        players.add(createPlayer("Pablo Larios", "México", Position.GK, null, 18, 9, 37, 67, 78, 14, 77));
 
         return players;
     }

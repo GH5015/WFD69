@@ -66,6 +66,10 @@ public final class DraftClass1988 {
         add(players, "Guido Alvarenga", "Paraguai", "CAM", "CM", 52, 62, 38, 67, 64, 73);
         add(players, "Kim Byung-ji", "Coreia do Sul", "GK", null, 11, 37, 65, 78, 18, 76);
         add(players, "Daniel Borimirov", "Bulgária", "CM", "RM", 51, 61, 48, 73, 61, 75);
+        add(players, "Óscar Córdoba", "Colômbia", "GK", null, 9, 37, 72, 83, 19, 84);
+        add(players, "Albert Ferrer", "Espanha", "RB", null, 52, 60, 73, 90, 61, 84);
+        add(players, "Florin Răducioiu", "Romênia", "ST", null, 72, 55, 29, 89, 68, 81);
+        add(players, "Bryan Roy", "Holanda", "LW", null, 64, 64, 31, 78, 83, 81);
         return players;
     }
 

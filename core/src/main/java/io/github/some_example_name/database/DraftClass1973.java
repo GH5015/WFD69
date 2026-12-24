@@ -42,6 +42,22 @@ public final class DraftClass1973 {
         players.add(createPlayer("Jean-Paul Bertrand-Demanes", "França", Position.GK, null, 21, 13, 40, 81, 82, 18, 79));
         players.add(createPlayer("João Alves", "Portugal", Position.CAM, Position.CM, 20, 62, 76, 43, 71, 79, 83));
         players.add(createPlayer("Shéu Han", "Portugal", Position.CM, Position.CDM, 20, 53, 68, 62, 77, 65, 79));
+        players.add(createPlayer("Jean Tigana", "França", Position.CM, Position.CDM, 18, 61, 68, 63, 89, 69, 87));
+        players.add(createPlayer("Bruno Conti", "Itália", Position.RW, Position.RM, 18, 67, 65, 30, 77, 84, 88));
+        players.add(createPlayer("Dominique Rocheteau", "França", Position.RW, Position.ST, 18, 69, 66, 33, 78, 87, 86));
+        players.add(createPlayer("Claudio Gentile", "Itália", Position.CB, Position.RB, 20, 40, 60, 78, 91, 52, 87));
+        players.add(createPlayer("Harald Schumacher", "Alemanha Ocidental", Position.GK, null, 19, 12, 43, 79, 90, 17, 88));
+        players.add(createPlayer("Luis Arconada", "Espanha", Position.GK, null, 19, 14, 41, 78, 91, 18, 87));
+        players.add(createPlayer("Trevor Francis", "Inglaterra", Position.ST, Position.CF, 19, 78, 62, 27, 88, 81, 85));
+        players.add(createPlayer("Cha Bum-kun", "Coreia do Sul", Position.ST, Position.RW, 20, 77, 62, 29, 92, 76, 86));
+        players.add(createPlayer("Tibor Nyilasi", "Hungria", Position.CM, Position.ST, 18, 63, 73, 66, 90, 70, 85));
+        players.add(createPlayer("András Törőcsik", "Hungria", Position.CF, Position.ST, 18, 71, 70, 29, 71, 88, 83));
+        players.add(createPlayer("Aleksandr Chivadze", "URSS", Position.CB, Position.SW, 18, 34, 62, 69, 82, 52, 84));
+        players.add(createPlayer("Alberto Tarantini", "Argentina", Position.LB, Position.CB, 18, 51, 62, 69, 88, 67, 83));
+        players.add(createPlayer("Américo Gallego", "Argentina", Position.CDM, null, 18, 47, 71, 66, 82, 60, 84));
+        players.add(createPlayer("Jesús María Zamora", "Espanha", Position.CM, Position.CAM, 18, 55, 76, 59, 79, 71, 83));
+        players.add(createPlayer("Alessandro Altobelli", "Itália", Position.ST, null, 18, 72, 50, 32, 87, 66, 86));
+        players.add(createPlayer("Ásgeir Sigurvinsson", "Islândia", Position.CAM, Position.CM, 18, 64, 79, 41, 73, 83, 85));
 
         return players;
     }

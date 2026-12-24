@@ -66,6 +66,10 @@ public final class DraftClass1989 {
         add(players, "Juan Carlos Plata", "Guatemala", "ST", null, 60, 46, 23, 69, 57, 71);
         add(players, "Slobodan Komljenović", "Iugoslávia", "CB", "RB", 34, 53, 62, 76, 50, 73);
         add(players, "Elivélton", "Brasil", "LW", "LM", 61, 63, 32, 75, 74, 77);
+        add(players, "João Vieira Pinto", "Portugal", "CF", "CAM", 76, 76, 30, 76, 90, 84);
+        add(players, "Dino Baggio", "Itália", "CM", "CDM", 59, 71, 62, 92, 75, 83);
+        add(players, "Brad Friedel", "EUA", "GK", null, 12, 36, 71, 82, 17, 84);
+        add(players, "Lee Sharpe", "Inglaterra", "LW", "LB", 64, 63, 35, 90, 75, 79);
         return players;
     }
 

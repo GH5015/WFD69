@@ -10,7 +10,7 @@ public final class DraftClass1993RegressionTest {
     public static void main(String[] args) {
         require(DraftClassRepository.hasHistoricalClass(1993), "1993 not registered as historical");
         List<Player> historical = DraftClass1993.getPlayers();
-        require(historical.size() == 59, "1993 should contain 59 unique supplied historical prospects");
+        require(historical.size() == 60, "1993 should contain 60 unique supplied historical prospects");
 
         Set<String> earlierNames = new HashSet<>();
         for (int year = 1970; year <= 1992; year++) {

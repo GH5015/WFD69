@@ -47,6 +47,21 @@ public final class DraftClass1974 {
         players.add(createPlayer("Rodolfo Rodríguez", "Uruguai", Position.GK, null, 18, 12, 39, 78, 85, 17, 86));
         players.add(createPlayer("Darío Pereyra", "Uruguai", Position.CB, null, 18, 39, 62, 76, 84, 56, 86));
         players.add(createPlayer("Jorge Valdano", "Argentina", Position.ST, null, 18, 67, 57, 28, 78, 68, 86));
+        players.add(createPlayer("Fernando Gomes", "Portugal", Position.ST, null, 18, 76, 59, 33, 90, 68, 86));
+        players.add(createPlayer("Franky Vercauteren", "Bélgica", Position.LM, Position.LW, 18, 63, 73, 44, 79, 80, 84));
+        players.add(createPlayer("Velimir Zajec", "Iugoslávia", Position.CDM, Position.CB, 18, 46, 70, 66, 82, 64, 84));
+        players.add(createPlayer("Ilie Balaci", "Romênia", Position.CAM, Position.CM, 18, 69, 78, 38, 75, 89, 85));
+        players.add(createPlayer("Nenad Stojković", "Iugoslávia", Position.CB, null, 18, 38, 51, 69, 86, 46, 81));
+        players.add(createPlayer("Simon Tahamata", "Holanda", Position.LW, null, 18, 62, 61, 30, 72, 81, 81));
+        players.add(createPlayer("Ernie Brandts", "Holanda", Position.CB, null, 18, 36, 49, 71, 81, 48, 81));
+        players.add(createPlayer("Frank Arnesen", "Dinamarca", Position.CAM, Position.RM, 18, 64, 74, 36, 68, 86, 84));
+        players.add(createPlayer("Thomas N'Kono", "Camarões", Position.GK, null, 18, 13, 38, 75, 86, 19, 86));
+        players.add(createPlayer("Andoni Goikoetxea", "Espanha", Position.CB, null, 18, 35, 50, 69, 84, 48, 82));
+        players.add(createPlayer("José Ramón Alexanko", "Espanha", Position.CB, null, 18, 33, 51, 67, 86, 49, 82));
+        players.add(createPlayer("Ivan Nielsen", "Dinamarca", Position.CB, null, 18, 37, 49, 68, 80, 44, 80));
+        players.add(createPlayer("Mahmoud El-Khatib", "Egito", Position.CF, Position.CAM, 20, 78, 73, 30, 77, 88, 84));
+        players.add(createPlayer("Alfredo Tena", "México", Position.CB, null, 18, 34, 47, 68, 81, 44, 78));
+        players.add(createPlayer("Adílio", "Brasil", Position.CM, Position.CAM, 18, 58, 73, 54, 79, 73, 82));
 
         return players;
     }

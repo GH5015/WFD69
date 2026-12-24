@@ -58,6 +58,18 @@ public final class DraftClass1984 {
         players.add(createPlayer("Dražen Ladić", "Iugoslávia", Position.GK, null, 21, 11, 40, 78, 85, 18, 81));
         players.add(createPlayer("Stan Valckx", "Holanda", Position.CB, Position.RB, 21, 38, 60, 71, 84, 55, 77));
         players.add(createPlayer("Mario Been", "Holanda", Position.CAM, Position.CM, 21, 58, 69, 40, 73, 74, 74));
+        players.add(createPlayer("Dejan Savićević", "Iugoslávia", Position.CAM, Position.CF, 18, 72, 78, 39, 76, 89, 89));
+        players.add(createPlayer("Paulo Futre", "Portugal", Position.LW, Position.ST, 18, 73, 73, 34, 84, 89, 88));
+        players.add(createPlayer("Enzo Scifo", "Bélgica", Position.CAM, Position.CM, 18, 67, 87, 44, 82, 86, 87));
+        players.add(createPlayer("Krasimir Balakov", "Bulgária", Position.CAM, Position.CM, 18, 60, 80, 38, 74, 79, 86));
+        players.add(createPlayer("Anthony Yeboah", "Gana", Position.ST, null, 18, 72, 52, 29, 89, 70, 85));
+        players.add(createPlayer("Abel Balbo", "Argentina", Position.ST, null, 18, 70, 51, 29, 88, 66, 84));
+        players.add(createPlayer("Miroslav Đukić", "Iugoslávia", Position.CB, null, 18, 34, 62, 67, 80, 52, 84));
+        players.add(createPlayer("Les Ferdinand", "Inglaterra", Position.ST, null, 18, 65, 51, 28, 86, 63, 84));
+        players.add(createPlayer("Wim Jonk", "Holanda", Position.CM, Position.CDM, 18, 54, 74, 57, 79, 72, 84));
+        players.add(createPlayer("Martin Keown", "Inglaterra", Position.CB, Position.CDM, 18, 35, 49, 71, 85, 49, 83));
+        players.add(createPlayer("François Omam-Biyik", "Camarões", Position.ST, null, 18, 67, 53, 27, 90, 64, 81));
+        players.add(createPlayer("Kim Joo-sung", "Coreia do Sul", Position.LW, Position.CB, 18, 64, 58, 35, 83, 75, 81));
 
         return players;
     }

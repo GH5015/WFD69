@@ -58,6 +58,18 @@ public final class DraftClass1985 {
         players.add(createPlayer("Stuart Ripley", "Inglaterra", Position.RW, Position.RM, 18, 57, 59, 35, 78, 68, 76));
         players.add(createPlayer("Ian Woan", "Inglaterra", Position.LM, Position.LW, 18, 55, 60, 34, 71, 65, 73));
         players.add(createPlayer("Nando", "Espanha", Position.CB, Position.LB, 18, 36, 57, 64, 76, 54, 76));
+        players.add(createPlayer("Gheorghe Popescu", "Romênia", Position.CB, Position.CDM, 18, 33, 64, 73, 84, 56, 86));
+        players.add(createPlayer("Basile Boli", "França", Position.CB, null, 18, 37, 57, 74, 89, 51, 84));
+        players.add(createPlayer("Dan Petrescu", "Romênia", Position.RB, Position.RM, 18, 47, 67, 67, 84, 64, 83));
+        players.add(createPlayer("Jonas Thern", "Suécia", Position.CM, Position.CDM, 18, 61, 70, 61, 90, 71, 83));
+        players.add(createPlayer("Emil Kostadinov", "Bulgária", Position.RW, Position.ST, 18, 61, 58, 34, 88, 76, 83));
+        players.add(createPlayer("Igor Dobrovolski", "URSS", Position.CAM, Position.RM, 18, 67, 76, 37, 73, 86, 82));
+        players.add(createPlayer("Yordan Letchkov", "Bulgária", Position.CAM, Position.CM, 18, 63, 73, 33, 68, 81, 82));
+        players.add(createPlayer("Zinho", "Brasil", Position.LM, Position.CM, 18, 57, 73, 47, 75, 74, 82));
+        players.add(createPlayer("Meho Kodro", "Iugoslávia", Position.ST, null, 18, 70, 52, 28, 83, 62, 82));
+        players.add(createPlayer("Alberto García Aspe", "México", Position.CM, Position.CDM, 18, 56, 73, 59, 79, 71, 81));
+        players.add(createPlayer("Lorenzo Minotti", "Itália", Position.CB, Position.SW, 18, 31, 61, 70, 78, 53, 81));
+        players.add(createPlayer("Alain Roche", "França", Position.CB, null, 18, 35, 51, 70, 86, 49, 81));
 
         return players;
     }

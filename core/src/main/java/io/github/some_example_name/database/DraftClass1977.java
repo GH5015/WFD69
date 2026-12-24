@@ -34,6 +34,34 @@ public final class DraftClass1977 {
         players.add(createPlayer("Zé Sérgio", "Brasil", Position.LW, null, 20, 68, 66, 32, 80, 83, 83));
         players.add(createPlayer("Jorginho Putinatti", "Brasil", Position.CAM, Position.LW, 18, 57, 67, 35, 71, 75, 80));
         players.add(createPlayer("Baltazar", "Brasil", Position.ST, null, 18, 67, 50, 26, 80, 63, 80));
+        players.add(createPlayer("Michel Preud'homme", "Bélgica", Position.GK, null, 18, 14, 41, 77, 89, 18, 88));
+        players.add(createPlayer("Fernando Chalana", "Portugal", Position.LW, Position.LM, 18, 71, 71, 32, 80, 89, 86));
+        players.add(createPlayer("Fyodor Cherenkov", "URSS", Position.CAM, Position.CM, 18, 67, 75, 37, 74, 86, 85));
+        players.add(createPlayer("Badou Zaki", "Marrocos", Position.GK, null, 18, 10, 40, 73, 81, 17, 84));
+        players.add(createPlayer("Erwin Vandenbergh", "Bélgica", Position.ST, null, 18, 72, 54, 31, 89, 66, 83));
+        players.add(createPlayer("Glenn Hysén", "Suécia", Position.CB, null, 18, 36, 54, 70, 85, 48, 83));
+        players.add(createPlayer("Blaž Slišković", "Iugoslávia", Position.CAM, Position.CM, 18, 64, 75, 34, 70, 84, 82));
+        players.add(createPlayer("Francisco José Carrasco", "Espanha", Position.RW, Position.LW, 18, 64, 65, 28, 73, 83, 82));
+        players.add(createPlayer("Ricardo Gallego", "Espanha", Position.CM, Position.CDM, 18, 55, 75, 58, 78, 69, 82));
+        players.add(createPlayer("Thomas Ravelli", "Suécia", Position.GK, null, 18, 9, 34, 71, 80, 19, 82));
+        players.add(createPlayer("Gilmar Rinaldi", "Brasil", Position.GK, null, 18, 12, 38, 71, 80, 16, 81));
+        players.add(createPlayer("Kevin Sheedy", "Irlanda", Position.LM, Position.CM, 18, 56, 71, 48, 77, 76, 82));
+        players.add(createPlayer("Marcos Alonso", "Espanha", Position.RW, Position.LW, 18, 60, 59, 33, 86, 74, 80));
+        players.add(createPlayer("Viktor Chanov", "URSS", Position.GK, null, 18, 10, 38, 71, 81, 18, 81));
+        players.add(createPlayer("Andrzej Buncol", "Polônia", Position.CM, Position.CAM, 18, 55, 75, 59, 74, 66, 80));
+        players.add(createPlayer("Juary", "Brasil", Position.ST, Position.RW, 18, 68, 52, 25, 87, 64, 79));
+        players.add(createPlayer("Derek Statham", "Inglaterra", Position.LB, null, 18, 48, 61, 65, 88, 66, 79));
+        players.add(createPlayer("Manuel Negrete", "México", Position.LM, Position.CAM, 18, 59, 67, 43, 76, 76, 80));
+        players.add(createPlayer("Wolfgang Rolff", "Alemanha Ocidental", Position.CDM, Position.CM, 18, 43, 58, 64, 82, 55, 79));
+        players.add(createPlayer("Biro-Biro", "Brasil", Position.CDM, Position.CM, 18, 46, 58, 66, 83, 58, 78));
+        players.add(createPlayer("Marcel Coraș", "Romênia", Position.ST, Position.LW, 18, 66, 49, 27, 85, 62, 79));
+        players.add(createPlayer("Sergei Gotsmanov", "URSS", Position.RM, Position.CM, 18, 57, 58, 47, 82, 68, 78));
+        players.add(createPlayer("René Müller", "Alemanha Oriental", Position.GK, null, 18, 8, 34, 69, 77, 14, 79));
+        players.add(createPlayer("Andrzej Iwan", "Polônia", Position.ST, Position.CAM, 18, 72, 57, 25, 76, 71, 78));
+        players.add(createPlayer("Chaabane Merzekane", "Argélia", Position.RB, Position.RWB, 18, 46, 54, 67, 87, 61, 78));
+        players.add(createPlayer("Ramón Calderé", "Espanha", Position.RM, Position.CM, 18, 55, 60, 44, 81, 66, 77));
+        players.add(createPlayer("Michel Valke", "Holanda", Position.CM, null, 18, 52, 72, 54, 75, 66, 77));
+        players.add(createPlayer("Daniel Xuereb", "França", Position.ST, null, 18, 65, 49, 31, 80, 56, 76));
 
         return players;
     }

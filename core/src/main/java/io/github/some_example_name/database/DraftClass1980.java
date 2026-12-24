@@ -39,6 +39,33 @@ public final class DraftClass1980 {
         players.add(createPlayer("Juan Barbas", "Argentina", Position.CM, Position.CAM, 21, 59, 72, 52, 78, 72, 79));
         players.add(createPlayer("Jean-Louis Zanon", "França", Position.CM, null, 20, 48, 63, 56, 73, 60, 73));
         players.add(createPlayer("Philippe Anziani", "França", Position.ST, null, 19, 62, 50, 26, 74, 59, 73));
+        players.add(createPlayer("Andreas Köpke", "Alemanha Ocidental", Position.GK, null, 18, 9, 39, 72, 85, 19, 86));
+        players.add(createPlayer("Stuart Pearce", "Inglaterra", Position.LB, null, 18, 48, 61, 65, 85, 63, 85));
+        players.add(createPlayer("Michael Zorc", "Alemanha Ocidental", Position.CDM, Position.CM, 18, 48, 70, 68, 80, 62, 83));
+        players.add(createPlayer("Stefan Kuntz", "Alemanha Ocidental", Position.ST, Position.CF, 18, 69, 50, 28, 87, 64, 82));
+        players.add(createPlayer("Richard Gough", "Escócia", Position.CB, Position.RB, 18, 38, 54, 69, 88, 51, 83));
+        players.add(createPlayer("Georges Grün", "Bélgica", Position.CB, Position.RB, 18, 35, 55, 69, 88, 49, 82));
+        players.add(createPlayer("Rıdvan Dilmen", "Turquia", Position.RW, Position.ST, 18, 64, 59, 30, 73, 79, 82));
+        players.add(createPlayer("Oceano", "Portugal", Position.CDM, Position.CM, 18, 46, 59, 64, 85, 57, 81));
+        players.add(createPlayer("Nasko Sirakov", "Bulgária", Position.ST, Position.CAM, 18, 70, 49, 29, 85, 64, 81));
+        players.add(createPlayer("Wynton Rufer", "Nova Zelândia", Position.ST, Position.CF, 18, 69, 51, 26, 88, 68, 81));
+        players.add(createPlayer("Sergey Rodionov", "URSS", Position.ST, null, 18, 69, 55, 30, 88, 64, 80));
+        players.add(createPlayer("Jan Urban", "Polônia", Position.RW, Position.CAM, 18, 63, 61, 30, 70, 79, 80));
+        players.add(createPlayer("Berry van Aerle", "Holanda", Position.RB, null, 18, 48, 55, 69, 87, 59, 80));
+        players.add(createPlayer("Michael Konsel", "Áustria", Position.GK, null, 18, 10, 36, 69, 78, 15, 80));
+        players.add(createPlayer("Jean-Marc Ferreri", "França", Position.CAM, Position.RM, 18, 63, 73, 35, 68, 85, 80));
+        players.add(createPlayer("Philippe Vercruysse", "França", Position.CAM, Position.LM, 18, 63, 70, 35, 66, 80, 79));
+        players.add(createPlayer("Leo Van der Elst", "Bélgica", Position.CM, null, 18, 57, 66, 55, 85, 68, 78));
+        players.add(createPlayer("Nico Claesen", "Bélgica", Position.ST, Position.RW, 18, 69, 55, 25, 73, 71, 79));
+        players.add(createPlayer("Roberto Fernández", "Espanha", Position.CM, null, 18, 54, 74, 58, 80, 70, 80));
+        players.add(createPlayer("Dariusz Dziekanowski", "Polônia", Position.CF, Position.ST, 18, 69, 68, 26, 70, 85, 79));
+        players.add(createPlayer("Ryszard Tarasiewicz", "Polônia", Position.CM, Position.CAM, 18, 52, 74, 60, 75, 71, 79));
+        players.add(createPlayer("Erik Thorstvedt", "Noruega", Position.GK, null, 18, 10, 38, 67, 77, 17, 80));
+        players.add(createPlayer("Choi Soon-ho", "Coreia do Sul", Position.ST, Position.CAM, 18, 73, 56, 25, 77, 74, 79));
+        players.add(createPlayer("Mircea Rednic", "Romênia", Position.RB, Position.CB, 18, 47, 57, 69, 85, 60, 79));
+        players.add(createPlayer("Nelson Gutiérrez", "Uruguai", Position.CB, null, 18, 38, 55, 69, 82, 44, 80));
+        players.add(createPlayer("Maurice Malpas", "Escócia", Position.LB, null, 18, 48, 67, 66, 80, 67, 80));
+        players.add(createPlayer("Gerardo Martino", "Argentina", Position.CM, Position.CAM, 18, 54, 73, 57, 77, 71, 79));
 
         return players;
     }

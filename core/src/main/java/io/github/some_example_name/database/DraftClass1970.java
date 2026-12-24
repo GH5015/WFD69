@@ -52,6 +52,8 @@ public class DraftClass1970 {
         players.add(createPlayer("António Oliveira", "Portugal", Position.CAM, Position.CM, 17, 41, 63, 30, 56, 63, 80, 9000));
         players.add(createPlayer("Morena", "Uruguai", Position.ST, Position.CF, 18, 65, 49, 26, 72, 64, 85, 11000));
         players.add(createPlayer("Caszely", "Chile", Position.ST, Position.CF, 20, 75, 53, 30, 85, 71, 83, 14000));
+        players.add(createPlayer("Oleg Blokhin", "URSS", Position.LW, Position.ST, 18, 70, 67, 35, 90, 84, 90, 17600));
+        players.add(createPlayer("Marinho Chagas", "Brasil", Position.LB, Position.LWB, 18, 52, 65, 69, 91, 71, 85, 13600));
 
         return players;
     }

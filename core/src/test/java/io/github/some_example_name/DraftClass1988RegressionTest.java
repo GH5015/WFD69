@@ -22,7 +22,7 @@ public final class DraftClass1988RegressionTest {
         for (String name : new String[]{"Cafu", "Alan Shearer", "Edwin van der Sar", "Viola"}) {
             if (byName.containsKey(name)) require(byName.get(name).getAge() == 18, "Age convention broken for " + name);
         }
-        System.out.println("Draft class 1988: 52 historical prospects, attributes, positions, registration and supplementation OK.");
+        System.out.println("Draft class 1988: 56 historical prospects, attributes, positions, registration and supplementation OK.");
     }
     private static void expect(Map<String, Player> players, String name, Position pos, int a, int p, int d, int f, int dr, int potential) {
         Player player = players.get(name);

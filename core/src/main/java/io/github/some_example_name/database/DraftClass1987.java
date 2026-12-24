@@ -66,6 +66,10 @@ public final class DraftClass1987 {
         add(players, "Motohiro Yamaguchi", "Japão", "CM", "CDM", 46, 59, 53, 68, 57, 72);
         add(players, "Wagner Lopes", "Brasil", "ST", "CF", 59, 50, 24, 70, 61, 71);
         add(players, "Viola", "Brasil", "ST", null, 63, 47, 24, 77, 59, 76);
+        add(players, "Vítor Baía", "Portugal", "GK", null, 11, 42, 78, 90, 19, 87);
+        add(players, "Vladimir Jugović", "Iugoslávia", "CM", "CDM", 58, 72, 65, 90, 73, 85);
+        add(players, "Faustino Asprilla", "Colômbia", "ST", "LW", 74, 59, 24, 81, 74, 84);
+        add(players, "Fernando Couto", "Portugal", "CB", null, 39, 57, 69, 90, 50, 84);
         return players;
     }
 

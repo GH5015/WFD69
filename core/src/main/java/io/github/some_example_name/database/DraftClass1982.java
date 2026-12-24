@@ -53,6 +53,23 @@ public final class DraftClass1982 {
         players.add(createPlayer("Mark Bright", "Inglaterra", Position.ST, null, 20, 68, 51, 28, 84, 63, 76));
         players.add(createPlayer("Paul Walsh", "Inglaterra", Position.ST, Position.CF, 20, 67, 58, 28, 75, 71, 75));
         players.add(createPlayer("Bruno Martini", "França", Position.GK, null, 20, 11, 39, 77, 84, 17, 79));
+        players.add(createPlayer("Jorginho", "Brasil", Position.RB, Position.CM, 18, 48, 71, 74, 86, 68, 87));
+        players.add(createPlayer("Miodrag Belodedici", "Romênia", Position.CB, Position.SW, 18, 35, 68, 75, 85, 54, 86));
+        players.add(createPlayer("Toni Polster", "Áustria", Position.ST, null, 18, 72, 55, 34, 89, 65, 84));
+        players.add(createPlayer("Branco", "Brasil", Position.LB, null, 18, 49, 60, 70, 90, 67, 84));
+        players.add(createPlayer("Ricardo Gomes", "Brasil", Position.CB, null, 18, 33, 65, 71, 83, 52, 84));
+        players.add(createPlayer("Paul McStay", "Escócia", Position.CM, null, 18, 60, 80, 63, 83, 75, 83));
+        players.add(createPlayer("Dieter Eilts", "Alemanha Ocidental", Position.CDM, null, 18, 45, 58, 65, 86, 54, 83));
+        players.add(createPlayer("Carlos Aguilera", "Uruguai", Position.ST, Position.CF, 18, 71, 60, 26, 77, 76, 81));
+        players.add(createPlayer("Geovani Silva", "Brasil", Position.CM, Position.CAM, 18, 57, 75, 62, 79, 74, 82));
+        players.add(createPlayer("Miroslav Kadlec", "Tchecoslováquia", Position.CB, Position.SW, 18, 31, 59, 70, 78, 51, 82));
+        players.add(createPlayer("Lorenzo Staelens", "Bélgica", Position.CB, Position.CDM, 18, 36, 49, 65, 85, 47, 82));
+        players.add(createPlayer("Michael Rummenigge", "Alemanha Ocidental", Position.CF, Position.CAM, 18, 68, 67, 25, 70, 84, 79));
+        players.add(createPlayer("Pavlo Yakovenko", "URSS", Position.CDM, Position.CM, 18, 47, 67, 66, 78, 62, 79));
+        players.add(createPlayer("Ahmed Radhi", "Iraque", Position.ST, null, 18, 67, 52, 30, 81, 62, 78));
+        players.add(createPlayer("Paul Parker", "Inglaterra", Position.RB, Position.CB, 18, 49, 57, 66, 88, 60, 80));
+        players.add(createPlayer("Carlos Hermosillo", "México", Position.ST, null, 18, 67, 50, 31, 83, 61, 79));
+        players.add(createPlayer("Jacques Songo'o", "Camarões", Position.GK, null, 18, 11, 36, 71, 81, 17, 82));
 
         return players;
     }

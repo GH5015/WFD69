@@ -36,6 +36,7 @@ public final class DraftPotentialBalanceRegressionTest {
             Map<String, Player> delivered = new HashMap<>();
             List<Player> complete = DraftClassRepository.getClassForYear(year);
             requireSorted(year, complete);
+            require(complete.size() == real.size(), "Fictional prospects are filling the " + year + " class");
             for (Player player : complete) delivered.put(player.getName(), player);
             int stars = 0;
             for (Player player : real) {

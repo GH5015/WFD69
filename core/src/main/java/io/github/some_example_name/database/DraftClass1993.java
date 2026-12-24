@@ -73,6 +73,7 @@ public final class DraftClass1993 {
         add(players, "Fabio Celestini", "Suíça", "CM", "CDM", 18, 47, 62, 56, 72, 59, 75);
         add(players, "José Manuel Pinto", "Espanha", "GK", null, 18, 10, 36, 68, 77, 16, 77);
         add(players, "Henrique Hilário", "Portugal", "GK", null, 18, 10, 33, 63, 75, 15, 74);
+        add(players, "Marc Overmars", "Holanda", "LW", "RW", 20, 71, 69, 38, 90, 85, 87);
         return players;
     }
 

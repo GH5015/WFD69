@@ -73,6 +73,7 @@ public final class DraftClass1990 {
         add(players, "Christos Kiourkos", "Grécia", "CB", null, 32, 49, 58, 70, 45, 68);
         add(players, "Gytis Padimanskas", "URSS", "GK", null, 9, 29, 56, 67, 13, 66);
         add(players, "Roberto Baldassari", "Suíça", "CB", null, 31, 48, 57, 69, 44, 67);
+        add(players, "Daniel Amokachi", "Nigéria", "ST", "CF", 72, 55, 29, 88, 70, 81);
         return players;
     }
 

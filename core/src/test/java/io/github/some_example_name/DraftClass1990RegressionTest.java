@@ -20,7 +20,7 @@ public final class DraftClass1990RegressionTest {
         require(byName.get("Zinedine Zidane").getSecondaryPosition() == Position.CM, "Zidane secondary position");
         require(byName.get("Richard Sosa").getPrimaryPosition() == Position.CB, "Generic DF should map to CB");
         require(!byName.containsKey("Daniel Borimirov"), "Borimirov already belongs to 1988");
-        System.out.println("Draft class 1990: 59 historical prospects, no Borimirov duplicate, DF mapping, registration and 60-pick supplementation OK.");
+        System.out.println("Draft class 1990: 60 historical prospects, no Borimirov duplicate, DF mapping, registration and 60-pick supplementation OK.");
     }
     private static void expect(Map<String, Player> players, String name, Position pos, int a, int p, int d, int f, int dr, int potential) {
         Player player = players.get(name);

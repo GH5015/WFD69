@@ -55,6 +55,9 @@ public final class DraftClass1972 {
         players.add(createPlayer("Christian Lopez", "França", Position.CB, null, 19, 37, 59, 73, 80, 53, 80));
         players.add(createPlayer("Franco Selvaggi", "Itália", Position.ST, null, 19, 64, 50, 26, 75, 63, 77));
         players.add(createPlayer("Jean-Louis Gasset", "França", Position.CM, null, 18, 44, 56, 45, 61, 57, 70));
+        players.add(createPlayer("Alain Giresse", "França", Position.CAM, Position.CM, 20, 66, 83, 43, 80, 85, 88));
+        players.add(createPlayer("Roger Milla", "Camarões", Position.ST, Position.CF, 20, 76, 62, 26, 84, 81, 86));
+        players.add(createPlayer("Eric Gerets", "Bélgica", Position.RB, null, 18, 52, 63, 75, 88, 64, 86));
 
         return players;
     }

@@ -56,6 +56,16 @@ public final class DraftClass1981 {
         players.add(createPlayer("Ivan Hašek", "Tchecoslováquia", Position.CM, Position.CDM, 18, 49, 63, 59, 76, 62, 80));
         players.add(createPlayer("Kalusha Bwalya", "Zâmbia", Position.RW, Position.CF, 18, 66, 62, 29, 79, 77, 82));
         players.add(createPlayer("Stanislav Cherchesov", "URSS", Position.GK, null, 18, 11, 34, 68, 78, 15, 79));
+        players.add(createPlayer("Oleksiy Mykhaylychenko", "URSS", Position.CM, Position.CAM, 18, 62, 71, 61, 91, 73, 85));
+        players.add(createPlayer("Lajos Détári", "Hungria", Position.CAM, Position.CM, 18, 67, 75, 38, 73, 87, 84));
+        players.add(createPlayer("Trevor Steven", "Inglaterra", Position.RM, Position.CM, 18, 60, 72, 48, 80, 76, 83));
+        players.add(createPlayer("Raimond Aumann", "Alemanha Ocidental", Position.GK, null, 18, 12, 38, 71, 85, 18, 83));
+        players.add(createPlayer("Oleh Kuznetsov", "URSS", Position.CB, null, 18, 34, 50, 69, 85, 47, 83));
+        players.add(createPlayer("Hennadiy Lytovchenko", "URSS", Position.CM, Position.RM, 18, 54, 79, 59, 79, 71, 83));
+        players.add(createPlayer("Casagrande", "Brasil", Position.ST, null, 18, 70, 54, 27, 89, 68, 81));
+        players.add(createPlayer("Sergio Goycochea", "Argentina", Position.GK, null, 18, 12, 39, 68, 80, 16, 82));
+        players.add(createPlayer("Mark Wright", "Inglaterra", Position.CB, Position.SW, 18, 36, 52, 70, 88, 53, 82));
+        players.add(createPlayer("Tanju Çolak", "Turquia", Position.ST, null, 18, 68, 50, 31, 86, 59, 80));
 
         return players;
     }

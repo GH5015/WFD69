@@ -58,6 +58,22 @@ public final class DraftClass1986 {
         players.add(createPlayer("Massimo Crippa", "Itália", Position.CM, Position.CDM, 21, 52, 67, 64, 85, 63, 79));
         players.add(createPlayer("John Harkes", "EUA", Position.CM, Position.RM, 19, 51, 62, 50, 74, 63, 74));
         players.add(createPlayer("Osmar Donizete", "Brasil", Position.ST, Position.LW, 18, 64, 53, 26, 80, 68, 77));
+        players.add(createPlayer("Mauro Silva", "Brasil", Position.CDM, null, 18, 48, 62, 71, 87, 59, 86));
+        players.add(createPlayer("Aleksandr Mostovoi", "URSS", Position.CAM, null, 18, 65, 78, 38, 74, 84, 85));
+        players.add(createPlayer("Matt Le Tissier", "Inglaterra", Position.CAM, Position.CF, 18, 69, 76, 38, 73, 87, 85));
+        players.add(createPlayer("Robert Jarni", "Iugoslávia", Position.LB, Position.LWB, 18, 54, 62, 69, 90, 70, 83));
+        players.add(createPlayer("Paul Merson", "Inglaterra", Position.CAM, Position.CF, 18, 67, 74, 36, 68, 83, 82));
+        players.add(createPlayer("Antonio Benarrivo", "Itália", Position.LB, Position.RB, 18, 45, 56, 66, 85, 63, 82));
+        players.add(createPlayer("Rafael Alkorta", "Espanha", Position.CB, Position.RB, 18, 37, 53, 72, 85, 48, 82));
+        players.add(createPlayer("Claudio Suárez", "México", Position.CB, null, 18, 35, 50, 69, 85, 46, 82));
+        players.add(createPlayer("Álex Aguinaga", "Equador", Position.CAM, Position.CM, 18, 63, 79, 39, 73, 78, 82));
+        players.add(createPlayer("Slaviša Jokanović", "Iugoslávia", Position.CDM, null, 18, 46, 67, 64, 81, 62, 81));
+        players.add(createPlayer("Pavel Kuka", "Tchecoslováquia", Position.ST, null, 18, 66, 52, 28, 83, 62, 80));
+        players.add(createPlayer("Hwang Sun-hong", "Coreia do Sul", Position.ST, null, 18, 68, 52, 30, 84, 61, 80));
+        players.add(createPlayer("Dmitri Kharine", "URSS", Position.GK, null, 18, 12, 38, 74, 86, 16, 80));
+        players.add(createPlayer("Ioan Lupescu", "Romênia", Position.CM, Position.CDM, 18, 54, 75, 59, 79, 69, 80));
+        players.add(createPlayer("Igor Kolyvanov", "URSS", Position.ST, Position.RW, 18, 72, 57, 27, 79, 71, 80));
+        players.add(createPlayer("Adolfo Valencia", "Colômbia", Position.ST, null, 18, 67, 46, 24, 81, 64, 79));
 
         return players;
     }
