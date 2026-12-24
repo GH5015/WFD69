@@ -1250,7 +1250,7 @@ public final class CareerOverlay
             ) {
 
                 team.getFinance()
-                    .applyMonthlyBalance();
+                    .applyMonthlyBalance(game.league.getCurrentDate());
             }
         }
     }

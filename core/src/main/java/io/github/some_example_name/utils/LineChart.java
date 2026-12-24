@@ -27,6 +27,7 @@ public final class LineChart extends WidgetGroup {
     private final List<Label> captions = new ArrayList<>();
     private final List<Label> numbers = new ArrayList<>();
     private double low, high;
+    private int projectedFrom = Integer.MAX_VALUE;
     private float progress = Motion.isEnabled() ? 0f : 1f;
 
     /** Os valores e as legendas têm o mesmo tamanho; a escala nunca fica menor que minimumRange. */
@@ -49,6 +50,13 @@ public final class LineChart extends WidgetGroup {
             captions.add(label(skin, labels.get(index), ScreenUI.MUTED_TEXT));
             numbers.add(label(skin, format.apply(values[index]), StyleFactory.TEXT_PRIMARY));
         }
+    }
+
+    /** Do ponto index em diante é previsão: aparece mais apagado. */
+    public LineChart projectedFrom(int index) {
+        projectedFrom = index;
+        for (int point = index; point < values.length; point++) numbers.get(point).setColor(ScreenUI.MUTED_TEXT);
+        return this;
     }
 
     private Label label(Skin skin, String text, Color tint) {
@@ -112,13 +120,14 @@ public final class LineChart extends WidgetGroup {
         float limit = getWidth() * progress;
         for (int index = 0; index + 1 < values.length; index++) {
             float x1 = pointX(index), x2 = pointX(index + 1), y1 = pointY(index), y2 = pointY(index + 1);
+            float strength = index + 1 >= projectedFrom ? .4f : 1f;
             for (float column = x1; column < Math.min(x2, limit); column += 3f) {
                 float top = MathUtils.lerp(y1, y2, (column - x1) / (x2 - x1));
-                fill(batch, color, alpha * .16f, x + column, y + floor, Math.min(3f, x2 - column), top - floor);
+                fill(batch, color, alpha * .16f * strength, x + column, y + floor, Math.min(3f, x2 - column), top - floor);
             }
             if (x1 >= limit) continue;
             float part = Math.min(1f, (limit - x1) / (x2 - x1));
-            segment(batch, pixel, color, alpha, x + x1, y + y1, x + MathUtils.lerp(x1, x2, part), y + MathUtils.lerp(y1, y2, part), 3f);
+            segment(batch, pixel, color, alpha * strength, x + x1, y + y1, x + MathUtils.lerp(x1, x2, part), y + MathUtils.lerp(y1, y2, part), 3f);
         }
         batch.setColor(1f, 1f, 1f, alpha);
         for (int index = 0; index < values.length; index++) {

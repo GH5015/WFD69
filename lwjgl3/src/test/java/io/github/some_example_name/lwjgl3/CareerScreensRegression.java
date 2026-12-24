@@ -131,6 +131,11 @@ public final class CareerScreensRegression extends Main {
         add("caixa", () -> setScreen(new InboxScreen(this, playerClub)));
         add("tabela", () -> setScreen(new StandingsScreen(this, playerClub)));
         add("calendario", () -> setScreen(new CalendarScreen(this, playerClub)));
+        add("calendario-ano", () -> {
+            CalendarScreen year = new CalendarScreen(this, playerClub);
+            tab(year, "yearView", true);
+            setScreen(year);
+        });
         add("financas", () -> setScreen(new FinancesScreen(this, playerClub)));
         add("jogador", () -> setScreen(new PlayerProfileScreen(this, playerClub, playerClub.getSquad().get(9))));
         for (String tab : new String[] {"CARREIRA", "DESENVOLVIMENTO", "CONTRATO"}) {

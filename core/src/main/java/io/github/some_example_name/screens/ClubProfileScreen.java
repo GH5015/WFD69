@@ -63,6 +63,13 @@ public class ClubProfileScreen implements Screen {
     private final ClubHonours honours;
     private final Map<String, Texture> trophyTextures = new HashMap<>();
 
+    /** Abre direto na aba do estádio, para quem vem das finanças. */
+    static ClubProfileScreen stadium(Main game, Club club) {
+        ClubProfileScreen screen = new ClubProfileScreen(game, club);
+        screen.activeTab = "INFRAESTRUTURA";
+        return screen;
+    }
+
     public ClubProfileScreen(
         Main game,
         Club club

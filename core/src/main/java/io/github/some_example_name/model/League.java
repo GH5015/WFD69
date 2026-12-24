@@ -808,7 +808,7 @@ public class League implements java.io.Serializable {
         seasonRetirements.clear();
 
         for (Club club : clubs) {
-            club.getFinance().applyMonthlyBalance();
+            club.getFinance().applyMonthlyBalance(currentDate);
             financialSanctionFreeAgents.addAll(FinancialSanctionService.closeSeason(club, currentSeason));
             List<Player> retiring = new ArrayList<>();
 

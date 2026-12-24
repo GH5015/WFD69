@@ -5,1034 +5,419 @@ import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
-import io.github.some_example_name.utils.ResponsiveViewport;
-
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
-import io.github.some_example_name.model.AttendanceService;
+import io.github.some_example_name.model.LeagueExpansionService;
 import io.github.some_example_name.model.Match;
-import io.github.some_example_name.utils.IconTextButton;
+import io.github.some_example_name.model.SeasonCalendar;
+import io.github.some_example_name.utils.ClubLogoAssets;
+import io.github.some_example_name.utils.Motion;
+import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
-import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 
+/** Um mês por vez, com os jogos do clube em destaque e o dia escolhido ao lado. */
 public class CalendarScreen implements Screen {
+    private static final String[] MONTHS = {"JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO", "JULHO",
+        "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO"};
+    private static final String[] WEEKDAYS = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"};
+    /** Competição, trocas, renovações, free agency e draft em cada mês. */
+    private static final String[][] WINDOWS = {
+        {"Temporada regular", "Abertas", "Abertas", "Fechada", "Scouting"},
+        {"Playoffs", "Encerradas", "Encerradas", "Fechada", "Scouting"},
+        {"Offseason", "Abertas", "Só jogadores próprios", "Abre dia 6", "Scouting"},
+        {"Draft e offseason", "Abertas", "Abertas", "Aberta", "Draft"}
+    };
 
     private final Main game;
     private final Club playerClub;
+    private final Stage stage = new Stage(new ResponsiveViewport());
+    private final Map<String, Texture> logos = new HashMap<>();
+    private final int today, currentYear;
+    /** Jogos por dia do ano, para não percorrer a agenda inteira a cada célula. */
+    private final Map<Integer, List<Match>> matches = new HashMap<>();
+    private int month, selectedDay;
+    private boolean yearView;
 
-    private final Stage stage;
-
-
-    private boolean filterOnlyMyClub =
-        false;
-
-    private boolean annualCalendarCollapsed =
-        true;
-
-    private final SimpleDateFormat dateFormat =
-        new SimpleDateFormat(
-            "EEE, dd/MM",
-            new Locale(
-                "pt",
-                "BR"
-            )
-        );
-
-    private final SimpleDateFormat monthFormat =
-        new SimpleDateFormat(
-            "MMMM yyyy",
-            new Locale(
-                "pt",
-                "BR"
-            )
-        );
-
-    // =========================================================
-    // CONSTRUTOR
-    // =========================================================
-
-    public CalendarScreen(
-        Main game,
-        Club playerClub
-    ) {
-
-        this.game =
-            game;
-
-        this.playerClub =
-            playerClub;
-
-        this.stage =
-            new Stage(
-                new ResponsiveViewport()
-            );
+    public CalendarScreen(Main game, Club playerClub) {
+        this.game = game;
+        this.playerClub = playerClub;
+        currentYear = game.league.getCurrentSeason();
+        Calendar calendar = Calendar.getInstance();
+        for (Match match : game.league.getSchedule()) {
+            if (match.getDate() == null) continue;
+            calendar.setTime(match.getDate());
+            matches.computeIfAbsent(calendar.get(Calendar.DAY_OF_YEAR), day -> new ArrayList<>()).add(match);
+        }
+        Date date = game.league.getCurrentDate();
+        if (date != null) calendar.setTime(date);
+        else calendar.set(currentYear, Calendar.JANUARY, 1);
+        today = calendar.get(Calendar.DAY_OF_YEAR);
+        month = calendar.get(Calendar.MONTH);
+        selectedDay = today;
+        Match next = nextOwnMatch();
+        if (next != null) {
+            // Abre no próximo compromisso, que é o que se procura aqui.
+            calendar.setTime(next.getDate());
+            month = calendar.get(Calendar.MONTH);
+            selectedDay = calendar.get(Calendar.DAY_OF_YEAR);
+        }
     }
 
-    // =========================================================
-    // SHOW
-    // =========================================================
-
-    @Override
-    public void show() {
-
-        Gdx.input.setInputProcessor(
-            stage
-        );
-
+    @Override public void show() {
+        Gdx.input.setInputProcessor(stage);
         refreshUI();
     }
 
-    // =========================================================
-    // UI
-    // =========================================================
-
     private void refreshUI() {
-        io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName());
-
         stage.clear();
-
-        Stack root =
-            new Stack();
-
-        root.setFillParent(
-            true
-        );
-
-        stage.addActor(
-            root
-        );
-
-        // =====================================================
-        // BACKGROUND
-        // =====================================================
-
+        Stack root = new Stack();
+        root.setFillParent(true);
+        stage.addActor(root);
         root.add(new Image(game.background));
 
-        Table page =
-            ScreenUI.createPage(
-                true
-            );
-
-        // =====================================================
-        // HEADER
-        // =====================================================
-
-        String rightInfo =
-            "TEMPORADA " +
-                game.league
-                    .getCurrentSeason();
-
-        page
-            .add(
-                ScreenUI.createHeader(
-                    game.skin,
-                    "CALENDÁRIO DA TEMPORADA",
-                    rightInfo
-                )
-            )
-            .growX()
-            .height(
-                ScreenUI.HEADER_HEIGHT
-            )
-            .padBottom(10f)
-            .row();
-
-        page
-            .add(
-                createAnnualLeagueCalendar()
-            )
-            .growX()
-            .height(annualCalendarCollapsed ? 62f : 320f)
-            .padBottom(10f)
-            .row();
-
-        // =====================================================
-        // CONTROLES / RESUMO
-        // =====================================================
-
-        page
-            .add(
-                createControlPanel()
-            )
-            .growX()
-            .height(64f)
-            .padBottom(10f)
-            .row();
-
-        // =====================================================
-        // FIXTURES
-        // =====================================================
-
-        Table calendarPanel =
-            ScreenUI.createPanel();
-
-        calendarPanel.top();
-
-        Table matches =
-            createMatchTable();
-
-        ScrollPane scroll =
-            new ScrollPane(
-                matches,
-                game.skin
-            );
-
-        scroll.setFadeScrollBars(
-            false
-        );
-
-        calendarPanel
-            .add(scroll)
-            .grow();
-
-        page
-            .add(calendarPanel)
-            .grow()
-            .row();
-
-        root.add(
-            page
-        );
-
-        NavigationDrawer.attach(
-            stage,
-            game,
-            playerClub,
-            "CALENDÁRIO",
-            true
-        );
-
-        io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
+        Table page = ScreenUI.createPage(true);
+        page.add(ScreenUI.createHeader(game.skin, "CALENDÁRIO", "TEMPORADA " + currentYear + "  •  RODADA " + game.league.getCurrentRound()))
+            .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
+        page.add(createControls()).growX().height(66f).padBottom(10f).row();
+        if (yearView) {
+            page.add(createYear()).grow().minHeight(0f);
+        } else {
+            Table body = new Table();
+            body.add(createMonth()).grow().minWidth(0f).padRight(10f);
+            body.add(createSide()).width(440f).growY();
+            page.add(body).grow().minHeight(0f);
+        }
+        root.add(page);
+        NavigationDrawer.attach(stage, game, playerClub, "CALENDÁRIO", true);
     }
 
-    // =========================================================
-    // CALENDÁRIO ANUAL DA WFL
-    // =========================================================
-
-    private Table createAnnualLeagueCalendar() {
-        Table panel = ScreenUI.createPanel();
-        panel.top();
-
-        Table heading = new Table();
-        heading.add(ScreenUI.createSectionTitle(game.skin, "CALENDÁRIO ANUAL DA WFL")).left().expandX();
-        Label deadline = ScreenUI.createSubtitle(game.skin, "TRADE DEADLINE • 15 DE SETEMBRO");
-        deadline.setColor(ScreenUI.WARNING);
-        heading.add(deadline).right().padRight(10f);
-        TextButton toggle = ScreenUI.createInteractiveButton(
-            annualCalendarCollapsed ? "EXPANDIR  ▼" : "RECOLHER  ▲",
-            game.skin
-        );
-        toggle.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        toggle.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                annualCalendarCollapsed = !annualCalendarCollapsed;
+    private Table createControls() {
+        Table bar = ScreenUI.createPanel();
+        bar.pad(8f, 14f, 8f, 14f);
+        if (!yearView) {
+            bar.add(button("<", month == 0, () -> openMonth(month - 1))).size(56f, 46f);
+            Label name = new Label(MONTHS[month], game.skin, "font-title");
+            name.setFontScale(ScreenUI.TEXT_HEADING);
+            name.setColor(StyleFactory.GOLD);
+            name.setAlignment(Align.center);
+            bar.add(name).width(230f);
+            bar.add(button(">", month == 11, () -> openMonth(month + 1))).size(56f, 46f).padRight(14f);
+            bar.add(button("HOJE", false, () -> {
+                Calendar calendar = dayOfYear(today);
+                month = calendar.get(Calendar.MONTH);
+                selectedDay = today;
                 refreshUI();
-            }
+            })).size(110f, 46f);
+        } else {
+            bar.add(ScreenUI.createSectionTitle(game.skin, "O ANO DA WFL")).left();
+        }
+        bar.add().expandX();
+        if (!yearView) {
+            legend(bar, ScreenUI.SUCCESS, "Vitória");
+            legend(bar, StyleFactory.SOFT_YELLOW, "Empate");
+            legend(bar, ScreenUI.DANGER, "Derrota");
+            legend(bar, StyleFactory.GOLD, "Próximo jogo");
+        }
+        bar.add(button(yearView ? "VER O MÊS" : "VER O ANO", false, () -> { yearView = !yearView; refreshUI(); })).size(170f, 46f).padLeft(10f);
+        return bar;
+    }
+
+    private void legend(Table bar, Color color, String text) {
+        bar.add(new Image(StyleFactory.createSolid(color))).size(12f).padRight(7f);
+        bar.add(ScreenUI.createSubtitle(game.skin, text)).padRight(18f);
+    }
+
+    private TextButton button(String text, boolean blocked, Runnable action) {
+        TextButton button = ScreenUI.createSecondaryButton(game.skin, text);
+        button.setDisabled(blocked);
+        button.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { if (!button.isDisabled()) action.run(); }
         });
-        heading.add(toggle).width(128f).height(30f).right();
-        panel.add(heading).growX().padBottom(5f).row();
-
-        if (annualCalendarCollapsed) {
-            return panel;
-        }
-
-        Table table = new Table();
-        Table header = ScreenUI.createTableHeaderRow();
-        addAnnualHeader(header, "PERÍODO", 145f);
-        addAnnualHeader(header, "COMPETIÇÃO", 205f);
-        addAnnualHeader(header, "TROCAS", 155f);
-        addAnnualHeader(header, "RENOVAÇÃO", 195f);
-        addAnnualHeader(header, "FREE AGENCY", 185f);
-        addAnnualHeader(header, "DRAFT / SCOUTING", 205f);
-        table.add(header).growX().height(29f).row();
-
-        String[][] rows = {
-            { "JANEIRO", "REGULAR", "ABERTAS", "ABERTAS", "FECHADA", "SCOUTING" },
-            { "FEVEREIRO", "REGULAR", "ABERTAS", "ABERTAS", "FECHADA", "SCOUTING" },
-            { "MARÇO", "REGULAR", "ABERTAS", "ABERTAS", "FECHADA", "SCOUTING" },
-            { "ABRIL", "REGULAR", "ABERTAS", "ABERTAS", "FECHADA", "SCOUTING" },
-            { "MAIO", "REGULAR", "ABERTAS", "ABERTAS", "FECHADA", "SCOUTING" },
-            { "JUNHO", "REGULAR", "ABERTAS", "ABERTAS", "FECHADA", "SCOUTING" },
-            { "JULHO", "REGULAR", "ABERTAS", "ABERTAS", "FECHADA", "SCOUTING" },
-            { "AGOSTO", "REGULAR", "ABERTAS", "ABERTAS", "FECHADA", "SCOUTING" },
-            { "1 - 15 SETEMBRO", "REGULAR", "ABERTAS", "ABERTAS", "FECHADA", "SCOUTING" },
-            { "16 - 30 SETEMBRO", "REGULAR", "ENCERRADAS", "ABERTAS", "FECHADA", "SCOUTING" },
-            { "OUTUBRO", "PLAYOFFS", "ENCERRADAS", "ENCERRADA", "FECHADA", "SCOUTING" },
-            { "NOVEMBRO", "OFFSEASON", "ABERTAS", "PRÓPRIOS FA", "ABERTA", "SCOUTING" },
-            { "DEZEMBRO", "DRAFT / OFFSEASON", "ABERTAS", "ABERTAS", "ABERTA", "DRAFT + SCOUTING" }
-        };
-
-        if (io.github.some_example_name.model.LeagueExpansionService.isExpansionYear(game.league.getCurrentSeason() + 1)) {
-            rows[11][1] = "WFL EXPANSION • 1 NOV";
-            rows[11][5] = "EXPANSION + SCOUTING";
-        }
-
-        for (int index = 0; index < rows.length; index++) {
-            Table row = ScreenUI.createRow(index);
-            addAnnualValue(row, rows[index][0], Color.WHITE, 145f);
-            addAnnualValue(row, rows[index][1], competitionColor(rows[index][1]), 205f);
-            addAnnualValue(row, rows[index][2], calendarStatusColor(rows[index][2]), 155f);
-            addAnnualValue(row, rows[index][3], calendarStatusColor(rows[index][3]), 195f);
-            addAnnualValue(row, rows[index][4], calendarStatusColor(rows[index][4]), 185f);
-            addAnnualValue(row, rows[index][5], calendarStatusColor(rows[index][5]), 205f);
-            table.add(row).growX().height(18f).row();
-        }
-
-        ScreenUI.alignColumns(table, 0, 1, 2, 3, 4, 5);
-        panel.add(table).growX();
-        return panel;
+        return button;
     }
 
-    private void addAnnualHeader(Table table, String text, float width) {
-        Label label = ScreenUI.createTableHeaderLabel(game.skin, text, Align.center);
-        label.setFontScale(ScreenUI.TEXT_CAPTION);
-        table.add(label).width(width).center();
+    private void openMonth(int target) {
+        month = target;
+        Calendar first = Calendar.getInstance();
+        first.clear();
+        first.set(currentYear, month, 1);
+        int start = first.get(Calendar.DAY_OF_YEAR), length = first.getActualMaximum(Calendar.DAY_OF_MONTH);
+        selectedDay = start;
+        for (int day = start + length - 1; day >= start; day--) if (ownMatch(day) != null) selectedDay = day;
+        refreshUI();
     }
 
-    private void addAnnualValue(Table table, String text, Color color, float width) {
-        Label label = ScreenUI.createBoldValue(game.skin, text, color, Align.center);
-        label.setFontScale(ScreenUI.TEXT_CAPTION);
-        table.add(label).width(width).center();
-    }
+    // ---------------------------------------------------------------- mês
 
-    private Color calendarStatusColor(String status) {
-        if (status.contains("ENCERR") || status.contains("FECHADA")) return ScreenUI.DANGER;
-        if (status.contains("SCOUT") || status.contains("DRAFT")) return StyleFactory.SOFT_YELLOW;
-        if (status.contains("PRÓPRIOS")) return ScreenUI.WARNING;
-        return ScreenUI.SUCCESS;
-    }
-
-    private Color competitionColor(String competition) {
-        if (competition.contains("PLAYOFF")) return StyleFactory.SOFT_YELLOW;
-        if (competition.contains("OFFSEASON") || competition.contains("DRAFT")) return ScreenUI.WARNING;
-        return ScreenUI.SUCCESS;
-    }
-
-    // =========================================================
-    // CONTROLS
-    // =========================================================
-
-    private Table createControlPanel() {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        // =====================================================
-        // FILTER
-        // =====================================================
-
-        ImageTextButton filter =
-            IconTextButton.create(
-                filterOnlyMyClub
-                    ? "MOSTRAR TODOS"
-                    : "MEUS JOGOS",
-                game.skin,
-                "Icons8/icons8-binóculos-50.png"
-            );
-
-        filter
-            .getLabel()
-            .setFontScale(ScreenUI.TEXT_BODY);
-
-        filter.setChecked(
-            filterOnlyMyClub
-        );
-
-        filter.addListener(
-            new ClickListener() {
-
-                @Override
-                public void clicked(
-                    InputEvent event,
-                    float x,
-                    float y
-                ) {
-
-                    filterOnlyMyClub =
-                        !filterOnlyMyClub;
-
-                    refreshUI();
-                }
-            }
-        );
-
-        panel
-            .add(filter)
-            .width(180f)
-            .height(56f)
-            .padRight(12f);
-
-        // =====================================================
-        // GAME COUNTS
-        // =====================================================
-
-        int total =
-            0;
-
-        int played =
-            0;
-
-        int clubMatches =
-            0;
-
-        for (
-            Match match :
-            game.league
-                .getSchedule()
-        ) {
-
-            total++;
-
-            if (
-                match.isPlayed()
-            ) {
-                played++;
-            }
-
-            if (
-                isMyMatch(
-                    match
-                )
-            ) {
-                clubMatches++;
-            }
+    private Table createMonth() {
+        Table grid = ScreenUI.createPanel();
+        grid.top().pad(10f);
+        for (String name : WEEKDAYS) {
+            grid.add(ScreenUI.createBoldValue(game.skin, name, ScreenUI.MUTED_TEXT, Align.center)).growX().uniformX().height(28f);
         }
-
-        panel
-            .add(
-                ScreenUI.createStatusBox(
-                    game.skin,
-                    "JOGOS",
-                    played +
-                        "/" +
-                        total,
-                    StyleFactory.GOLD
-                )
-            )
-            .width(175f)
-            .height(56f)
-            .padRight(8f);
-
-        panel
-            .add(
-                ScreenUI.createStatusBox(
-                    game.skin,
-                    "SEU CLUBE",
-                    clubMatches +
-                        " jogos",
-                    StyleFactory.SOFT_YELLOW
-                )
-            )
-            .width(180f)
-            .height(56f)
-            .padRight(8f);
-
-        // =====================================================
-        // ROUND
-        // =====================================================
-
-        panel
-            .add(
-                ScreenUI.createStatusBox(
-                    game.skin,
-                    "RODADA",
-                    String.valueOf(
-                        game.league
-                            .getCurrentRound()
-                    ),
-                    Color.WHITE
-                )
-            )
-            .width(155f)
-            .height(56f);
-
-        panel
-            .add()
-            .expandX();
-
-        Label legend =
-            new Label(
-                "DOURADO: PRÓXIMO  •  VERDE: SEU CLUBE",
-                game.skin,
-                "font-bold"
-            );
-
-        legend.setFontScale(ScreenUI.TEXT_CAPTION);
-
-        legend.setColor(
-            ScreenUI.MUTED_TEXT
-        );
-
-        panel
-            .add(legend)
-            .right();
-
-        return panel;
+        grid.row();
+        Calendar calendar = Calendar.getInstance();
+        calendar.clear();
+        calendar.set(currentYear, month, 1);
+        int blanks = calendar.get(Calendar.DAY_OF_WEEK) - 1, length = calendar.getActualMaximum(Calendar.DAY_OF_MONTH);
+        int first = calendar.get(Calendar.DAY_OF_YEAR), cells = (blanks + length + 6) / 7 * 7;
+        for (int cell = 0; cell < cells; cell++) {
+            int day = cell - blanks + 1;
+            Actor content = day < 1 || day > length ? new Actor() : createDay(day, first + day - 1);
+            grid.add(content).grow().uniform().minSize(0f).pad(3f);
+            if (cell % 7 == 6) grid.row();
+        }
+        return grid;
     }
 
-    // =========================================================
-    // MATCH TABLE
-    // =========================================================
-
-    private Table createMatchTable() {
-
-        Table container =
-            new Table();
-
-        container.top();
-
-        List<Match> matches =
-            game.league
-                .getSchedule();
-
-        Match nextMatch =
-            game.league
-                .getNextMatch();
-
-        String lastMonth =
-            "";
-
-        int lastWeek =
-            -1;
-
-        Calendar calendar =
-            Calendar.getInstance();
-
-        int visibleIndex =
-            0;
-
-        for (
-            Match match :
-            matches
-        ) {
-
-            boolean myMatch =
-                isMyMatch(
-                    match
-                );
-
-            if (
-                filterOnlyMyClub &&
-                    !myMatch
-            ) {
-
-                continue;
-            }
-
-            if (
-                match.getDate() ==
-                    null
-            ) {
-
-                continue;
-            }
-
-            calendar.setTime(
-                match.getDate()
-            );
-
-            int currentWeek =
-                calendar.get(
-                    Calendar.WEEK_OF_YEAR
-                );
-
-            String currentMonth =
-                monthFormat.format(
-                    match.getDate()
-                );
-
-            // =================================================
-            // MONTH
-            // =================================================
-
-            if (
-                !currentMonth.equals(
-                    lastMonth
-                )
-            ) {
-
-                Table monthHeader =
-                    ScreenUI.createPanel();
-
-                Label month =
-                    new Label(
-                        currentMonth.toUpperCase(),
-                        game.skin,
-                        "font-title"
-                    );
-
-                month.setFontScale(ScreenUI.TEXT_HEADING);
-
-                month.setColor(
-                    StyleFactory.GOLD
-                );
-
-                monthHeader
-                    .add(month)
-                    .left()
-                    .expandX();
-
-                Label phase =
-                    new Label(
-                        match.getStage() !=
-                            null
-                            ? match.getStage()
-                            : "REGULAR",
-                        game.skin,
-                        "font-bold"
-                    );
-
-                phase.setFontScale(ScreenUI.TEXT_CAPTION);
-
-                phase.setColor(
-                    ScreenUI.MUTED_TEXT
-                );
-
-                monthHeader
-                    .add(phase)
-                    .right();
-
-                container
-                    .add(monthHeader)
-                    .growX()
-                    .height(48f)
-                    .padTop(
-                        visibleIndex == 0
-                            ? 0f
-                            : 14f
-                    )
-                    .padBottom(7f)
-                    .row();
-
-                lastMonth =
-                    currentMonth;
-
-                lastWeek =
-                    -1;
-            }
-
-            // =================================================
-            // WEEK
-            // =================================================
-
-            if (
-                currentWeek !=
-                    lastWeek
-            ) {
-
-                Label week =
-                    new Label(
-                        "SEMANA " +
-                            currentWeek,
-                        game.skin,
-                        "font-bold"
-                    );
-
-                week.setFontScale(ScreenUI.TEXT_CAPTION);
-
-                week.setColor(
-                    StyleFactory.SOFT_YELLOW
-                );
-
-                container
-                    .add(week)
-                    .left()
-                    .padLeft(6f)
-                    .padTop(5f)
-                    .padBottom(5f)
-                    .row();
-
-                lastWeek =
-                    currentWeek;
-            }
-
-            // =================================================
-            // MATCH
-            // =================================================
-
-            boolean next =
-                match ==
-                    nextMatch;
-
-            Table row =
-                createMatchRow(
-                    match,
-                    visibleIndex,
-                    myMatch,
-                    next
-                );
-
-            container
-                .add(row)
-                .growX()
-                .height(54f)
-                .padBottom(4f)
-                .row();
-
-            visibleIndex++;
-        }
-
-        if (
-            visibleIndex ==
-                0
-        ) {
-
-            Table empty =
-                ScreenUI.createSubtlePanel();
-
-            Label text =
-                new Label(
-                    "Nenhuma partida encontrada para o filtro atual.",
-                    game.skin
-                );
-
-            text.setColor(
-                ScreenUI.MUTED_TEXT
-            );
-
-            empty
-                .add(text)
-                .pad(30f);
-
-            container
-                .add(empty)
-                .growX()
-                .padTop(20f);
-        }
-
-        return container;
-    }
-
-    private Table createMatchRow(
-        Match match,
-        int index,
-        boolean myMatch,
-        boolean next
-    ) {
-
-        Table row =
-            ScreenUI.createRow(
-                index
-            );
-
-        if (
-            next
-        ) {
-
-            row.background(
-                StyleFactory.createRoundedPanel(
-                    new Color(
-                        0.24f,
-                        0.18f,
-                        0.03f,
-                        0.98f
-                    ),
-                    StyleFactory.PLAYOFF_GOLD
-                )
-            );
-
-        } else if (
-            myMatch
-        ) {
-
-            row.background(
-                StyleFactory.createRoundedPanel(
-                    new Color(
-                        0.035f,
-                        0.16f,
-                        0.095f,
-                        0.96f
-                    ),
-                    StyleFactory.DARK_GOLD
-                )
-            );
-        }
-
-        // =====================================================
-        // DATE
-        // =====================================================
-
-        String date =
-            dateFormat.format(
-                match.getDate()
-            );
-
-        Label dateLabel =
-            ScreenUI.createBoldValue(
-                game.skin,
-                date.toUpperCase(),
-                match.isPlayed()
-                    ? ScreenUI.MUTED_TEXT
-                    : Color.WHITE,
-                Align.left
-            );
-
-        row
-            .add(dateLabel)
-            .width(155f)
-            .padLeft(14f);
-
-        // =====================================================
-        // HOME
-        // =====================================================
-
-        Label home =
-            new Label(
-                ScreenUI.shorten(
-                    match.getHomeTeam()
-                        .getName(),
-                    24
-                ),
-                game.skin,
-                "font-bold"
-            );
-
-        home.setFontScale(ScreenUI.TEXT_VALUE);
-
-        home.setAlignment(
-            Align.right
-        );
-
-        home.setColor(
-            match.getHomeTeam() ==
-                playerClub
-                ? StyleFactory.GOLD
-                : StyleFactory.CREME_AGED
-        );
-
-        row
-            .add(home)
-            .expandX()
-            .right();
-
-        // =====================================================
-        // SCORE / VS
-        // =====================================================
-
-        String result;
-
-        if (
-            match.isPlayed()
-        ) {
-
-            result =
-                match.getHomeGoals() +
-                    "  -  " +
-                    match.getAwayGoals();
-
+    private Table createDay(int day, int key) {
+        Match own = ownMatch(key);
+        boolean next = own != null && own == nextOwnMatch();
+        Color edge = key == selectedDay ? StyleFactory.CREME_AGED : next ? StyleFactory.GOLD
+            : own != null ? StyleFactory.BORDER_STRONG : StyleFactory.BORDER_SUBTLE;
+        Table cell = new Table();
+        cell.background(StyleFactory.createRoundedPanel(next ? StyleFactory.SELECTED : own != null ? StyleFactory.SURFACE_ACTIVE : StyleFactory.SURFACE_DEEP, edge));
+        cell.pad(6f, 10f, 6f, 10f);
+        cell.top();
+
+        Table top = new Table();
+        top.add(ScreenUI.createBoldValue(game.skin, String.valueOf(day),
+            key == today ? StyleFactory.GOLD : key < today ? ScreenUI.MUTED_TEXT : StyleFactory.TEXT_PRIMARY, Align.left)).left().expandX();
+        String event = eventOf(key);
+        if (event != null) top.add(small(event, ScreenUI.WARNING)).right();
+        else if (key == today) top.add(small("HOJE", StyleFactory.GOLD)).right();
+        else if (own != null) top.add(small(own.getHomeTeam() == playerClub ? "CASA" : "FORA", ScreenUI.MUTED_TEXT)).right();
+        cell.add(top).growX().row();
+
+        if (own != null) {
+            Club rival = own.getHomeTeam() == playerClub ? own.getAwayTeam() : own.getHomeTeam();
+            Table match = new Table();
+            Image crest = new Image(new TextureRegionDrawable(logo(rival)));
+            crest.setScaling(Scaling.fit);
+            match.add(crest).size(84f).pad(-10f).padRight(6f);
+            if (own.isPlayed()) match.add(ScreenUI.createBadge(game.skin, score(own), resultColor(own))).height(32f);
+            else match.add(ScreenUI.createBoldValue(game.skin, "x", StyleFactory.SOFT_YELLOW, Align.center));
+            cell.add(match).expand().row();
+            Label name = small(rival.getName(), StyleFactory.TEXT_SECONDARY);
+            name.setEllipsis(true);
+            name.setAlignment(Align.center);
+            cell.add(name).growX().minWidth(0f);
         } else {
-
-            result =
-                "VS";
+            cell.add().expand().row();
+            int count = matches.getOrDefault(key, new ArrayList<>()).size();
+            if (count > 0) cell.add(small(count + (count == 1 ? " jogo da liga" : " jogos da liga"), ScreenUI.MUTED_TEXT)).left().bottom();
         }
+        cell.setTouchable(Touchable.enabled);
+        cell.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { selectedDay = key; refreshUI(); }
+        });
+        return cell;
+    }
 
-        Label score =
-            new Label(
-                result,
-                game.skin,
-                "font-bold"
-            );
+    private Label small(String text, Color color) {
+        Label label = ScreenUI.createSubtitle(game.skin, text);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
+        label.setColor(color);
+        return label;
+    }
 
-        score.setFontScale(ScreenUI.TEXT_HEADING);
+    /** Datas que mudam o que o clube pode fazer. */
+    private String eventOf(int key) {
+        Calendar calendar = dayOfYear(key);
+        int month = calendar.get(Calendar.MONTH), day = calendar.get(Calendar.DAY_OF_MONTH);
+        if (month == SeasonCalendar.TRADE_DEADLINE_MONTH && day == SeasonCalendar.TRADE_DEADLINE_DAY) return "FIM DAS TROCAS";
+        if (month == Calendar.NOVEMBER && day == 6) return "FREE AGENCY";
+        if (month == Calendar.NOVEMBER && day == 1 && LeagueExpansionService.isExpansionYear(currentYear + 1)) return "EXPANSÃO";
+        return null;
+    }
 
-        score.setAlignment(
-            Align.center
-        );
+    // ---------------------------------------------------------------- dia e resumo do mês
 
-        score.setColor(
-            next
-                ? StyleFactory.PLAYOFF_GOLD
-                : Color.WHITE
-        );
+    private Table createSide() {
+        Table side = new Table();
+        Calendar calendar = dayOfYear(selectedDay);
+        List<Match> games = matches.getOrDefault(selectedDay, new ArrayList<>());
+        Table day = ScreenUI.createPanel();
+        day.top().pad(12f, 14f, 12f, 14f);
+        Table heading = new Table();
+        heading.add(ScreenUI.createSectionTitle(game.skin, calendar.get(Calendar.DAY_OF_MONTH) + " DE " + MONTHS[calendar.get(Calendar.MONTH)])).left().expandX();
+        heading.add(ScreenUI.createSubtitle(game.skin, WEEKDAYS[calendar.get(Calendar.DAY_OF_WEEK) - 1])).right();
+        day.add(heading).growX().padBottom(8f).row();
+        String event = eventOf(selectedDay);
+        if (event != null) day.add(ScreenUI.createBoldValue(game.skin, event, ScreenUI.WARNING, Align.left)).left().padBottom(8f).row();
 
-        row
-            .add(score)
-            .width(88f)
-            .center();
+        Table list = new Table();
+        list.top();
+        Match own = ownMatch(selectedDay);
+        if (own != null) list.add(matchRow(own, 0)).growX().height(50f).padBottom(6f).row();
+        for (Match match : games) if (match != own) list.add(matchRow(match, list.getRows())).growX().height(42f).padBottom(3f).row();
+        if (games.isEmpty()) list.add(ScreenUI.createSubtitle(game.skin, "Nenhuma partida neste dia.")).left().padTop(6f);
+        ScrollPane scroll = new ScrollPane(list, game.skin);
+        scroll.setFadeScrollBars(false);
+        scroll.setScrollingDisabled(true, false);
+        day.add(scroll).grow();
+        side.add(day).grow().minHeight(0f).padBottom(10f).row();
 
-        // =====================================================
-        // AWAY
-        // =====================================================
-
-        Label away =
-            new Label(
-                ScreenUI.shorten(
-                    match.getAwayTeam()
-                        .getName(),
-                    24
-                ),
-                game.skin,
-                "font-bold"
-            );
-
-        away.setFontScale(ScreenUI.TEXT_VALUE);
-
-        away.setAlignment(
-            Align.left
-        );
-
-        away.setColor(
-            match.getAwayTeam() ==
-                playerClub
-                ? StyleFactory.GOLD
-                : StyleFactory.CREME_AGED
-        );
-
-        row
-            .add(away)
-            .expandX()
-            .left();
-
-        if (match.isPlayed()) {
-            AttendanceService.ensureAttendance(game.league, match);
+        Table summary = ScreenUI.createPanel();
+        summary.top().pad(12f, 14f, 12f, 14f);
+        summary.add(ScreenUI.createSectionTitle(game.skin, "O MÊS DO CLUBE")).left().padBottom(8f).row();
+        int wins = 0, draws = 0, losses = 0, left = 0;
+        for (Map.Entry<Integer, List<Match>> entry : matches.entrySet()) {
+            Match match = ownMatch(entry.getKey());
+            if (match == null || dayOfYear(entry.getKey()).get(Calendar.MONTH) != month) continue;
+            if (!match.isPlayed()) left++;
+            else if (outcome(match) > 0) wins++;
+            else if (outcome(match) == 0) draws++;
+            else losses++;
         }
+        Table numbers = new Table();
+        numbers.add(ScreenUI.createStatusBox(game.skin, "VITÓRIAS", String.valueOf(wins), ScreenUI.SUCCESS)).grow().uniformX().padRight(6f);
+        numbers.add(ScreenUI.createStatusBox(game.skin, "EMPATES", String.valueOf(draws), StyleFactory.SOFT_YELLOW)).grow().uniformX().padRight(6f);
+        numbers.add(ScreenUI.createStatusBox(game.skin, "DERROTAS", String.valueOf(losses), ScreenUI.DANGER)).grow().uniformX().padRight(6f);
+        numbers.add(ScreenUI.createStatusBox(game.skin, "A JOGAR", String.valueOf(left), StyleFactory.TEXT_PRIMARY)).grow().uniformX();
+        summary.add(numbers).growX().height(66f).padBottom(8f).row();
+        String[] window = windowsOf(month);
+        info(summary, "Trocas", month == Calendar.SEPTEMBER ? "Até dia 15" : window[1]);
+        info(summary, "Renovações", window[2]);
+        info(summary, "Free agency", window[3]);
+        side.add(summary).growX();
+        return side;
+    }
 
-        Label attendance = ScreenUI.createBoldValue(
-            game.skin,
-            match.isPlayed() ? "PÚBLICO  " + formatAttendance(match.getAttendance()) : "",
-            ScreenUI.MUTED_TEXT,
-            Align.center
-        );
-        attendance.setFontScale(ScreenUI.TEXT_CAPTION);
-        row.add(attendance).width(145f).center();
+    private void info(Table table, String name, String value) {
+        Table row = new Table();
+        row.add(ScreenUI.createSubtitle(game.skin, name)).left().expandX();
+        row.add(ScreenUI.createBoldValue(game.skin, value, windowColor(value), Align.right)).right();
+        table.add(row).growX().height(29f).row();
+    }
 
-        // =====================================================
-        // STATUS
-        // =====================================================
-
-        String statusText;
-
-        Color statusColor;
-
-        if (
-            next
-        ) {
-
-            statusText =
-                "PRÓXIMO";
-
-            statusColor =
-                StyleFactory.PLAYOFF_GOLD;
-
-        } else if (
-            match.isPlayed()
-        ) {
-
-            statusText =
-                "FINAL";
-
-            statusColor =
-                ScreenUI.MUTED_TEXT;
-
-        } else {
-
-            statusText =
-                match.getStage() !=
-                    null
-                    ? match.getStage()
-                    : "AGENDADO";
-
-            statusColor =
-                ScreenUI.MUTED_TEXT;
-        }
-
-        Table badge =
-            ScreenUI.createBadge(
-                game.skin,
-                statusText,
-                next
-                    ? StyleFactory.DARK_GOLD
-                    : StyleFactory.TRACK
-            );
-
-        row
-            .add(badge)
-            .width(115f)
-            .height(26f)
-            .padRight(12f);
-
+    private Table matchRow(Match match, int index) {
+        boolean mine = isMine(match);
+        Table row = ScreenUI.createRow(index);
+        if (mine) row.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.DARK_GOLD));
+        team(row, match.getHomeTeam(), Align.right);
+        row.add(ScreenUI.createBoldValue(game.skin, match.isPlayed() ? match.getHomeGoals() + " - " + match.getAwayGoals() : "x",
+            match.isPlayed() ? StyleFactory.TEXT_PRIMARY : ScreenUI.MUTED_TEXT, Align.center)).width(66f);
+        team(row, match.getAwayTeam(), Align.left);
         return row;
     }
 
-    private String formatAttendance(int value) {
-        return String.format(Locale.ROOT, "%,d", Math.max(0, value)).replace(',', '.');
+    private void team(Table row, Club club, int align) {
+        Label name = ScreenUI.createBoldValue(game.skin, club.getName(), club == playerClub ? StyleFactory.GOLD : StyleFactory.CREME_AGED, align);
+        name.setFontScale(ScreenUI.TEXT_CAPTION);
+        name.setEllipsis(true);
+        row.add(name).growX().uniformX().minWidth(0f).pad(0f, 6f, 0f, 6f);
     }
 
-    // =========================================================
-    // HELPERS
-    // =========================================================
+    // ---------------------------------------------------------------- ano
 
-    private boolean isMyMatch(
-        Match match
-    ) {
-
-        return
-            match.getHomeTeam() ==
-                playerClub ||
-                match.getAwayTeam() ==
-                    playerClub;
+    private Table createYear() {
+        Table panel = ScreenUI.createPanel();
+        panel.top().pad(14f);
+        for (int index = 0; index < 12; index++) {
+            final int target = index;
+            String[] window = windowsOf(index);
+            boolean now = index == dayOfYear(today).get(Calendar.MONTH);
+            Table card = new Table();
+            card.background(StyleFactory.createRoundedPanel(now ? StyleFactory.SELECTED : StyleFactory.SURFACE_RAISED, now ? StyleFactory.GOLD : StyleFactory.BORDER_SUBTLE));
+            card.top().pad(12f, 16f, 12f, 16f);
+            card.add(ScreenUI.createSectionTitle(game.skin, MONTHS[index])).left().row();
+            card.add(ScreenUI.createSubtitle(game.skin, window[0])).left().padBottom(8f).row();
+            info(card, "Trocas", index == Calendar.SEPTEMBER ? "Até dia 15" : window[1]);
+            info(card, "Renovações", window[2]);
+            info(card, "Free agency", window[3]);
+            info(card, "Draft", index == Calendar.NOVEMBER && LeagueExpansionService.isExpansionYear(currentYear + 1) ? "Expansão da liga" : window[4]);
+            card.setTouchable(Touchable.enabled);
+            card.addListener(new ClickListener() {
+                @Override public void clicked(InputEvent event, float x, float y) { yearView = false; openMonth(target); }
+            });
+            panel.add(Motion.cascade(card)).grow().uniform().pad(5f);
+            if (index % 4 == 3) panel.row();
+        }
+        return panel;
     }
 
-    // =========================================================
-    // SCREEN
-    // =========================================================
+    private static String[] windowsOf(int month) {
+        return WINDOWS[month < Calendar.OCTOBER ? 0 : month - Calendar.OCTOBER + 1];
+    }
 
-    @Override
-    public void render(
-        float delta
-    ) {
+    private static Color windowColor(String status) {
+        if (status.startsWith("Encerr") || status.startsWith("Fechad")) return ScreenUI.DANGER;
+        if (status.startsWith("Abert")) return ScreenUI.SUCCESS;
+        return "Scouting".equals(status) ? ScreenUI.MUTED_TEXT : StyleFactory.SOFT_YELLOW;
+    }
 
-        Gdx.gl.glClearColor(
-            0f,
-            0f,
-            0f,
-            1f
-        );
+    // ---------------------------------------------------------------- apoio
 
-        Gdx.gl.glClear(
-            GL20.GL_COLOR_BUFFER_BIT
-        );
+    private Calendar dayOfYear(int day) {
+        Calendar calendar = Calendar.getInstance();
+        calendar.clear();
+        calendar.set(Calendar.YEAR, currentYear);
+        calendar.set(Calendar.DAY_OF_YEAR, day);
+        return calendar;
+    }
 
-        stage.act(
-            delta
-        );
+    private boolean isMine(Match match) { return match.getHomeTeam() == playerClub || match.getAwayTeam() == playerClub; }
 
+    private Match ownMatch(int day) {
+        for (Match match : matches.getOrDefault(day, new ArrayList<>())) if (isMine(match)) return match;
+        return null;
+    }
+
+    private Match nextOwnMatch() {
+        for (Match match : game.league.getSchedule()) if (!match.isPlayed() && match.getDate() != null && isMine(match)) return match;
+        return null;
+    }
+
+    private int outcome(Match match) {
+        boolean home = match.getHomeTeam() == playerClub;
+        int difference = match.getHomeGoals() - match.getAwayGoals();
+        if (difference == 0 && match.hasPenaltyShootout()) difference = match.getHomePenaltyGoals() - match.getAwayPenaltyGoals();
+        return home ? difference : -difference;
+    }
+
+    private Color resultColor(Match match) {
+        int outcome = outcome(match);
+        return outcome > 0 ? ScreenUI.SUCCESS : outcome < 0 ? ScreenUI.DANGER : StyleFactory.SOFT_YELLOW;
+    }
+
+    /** Sempre com os gols do seu clube primeiro. */
+    private String score(Match match) {
+        return match.getHomeTeam() == playerClub ? match.getHomeGoals() + " - " + match.getAwayGoals()
+            : match.getAwayGoals() + " - " + match.getHomeGoals();
+    }
+
+    private Texture logo(Club club) { return logos.computeIfAbsent(club.getLogoPath(), ClubLogoAssets::load); }
+
+    @Override public void render(float delta) {
+        Gdx.gl.glClearColor(0f, 0f, 0f, 1f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        stage.act(delta);
         stage.draw();
     }
-
-    @Override
-    public void resize(
-        int width,
-        int height
-    ) {
-
-        stage
-            .getViewport()
-            .update(
-                width,
-                height,
-                true
-            );
-    }
-
-    @Override public void pause() {}
-    @Override public void resume() {}
-    @Override public void hide() { io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName()); }
-
-    @Override
-    public void dispose() {
-
+    @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }
+    @Override public void pause() { }
+    @Override public void resume() { }
+    @Override public void hide() { }
+    @Override public void dispose() {
         stage.dispose();
+        for (Texture logo : logos.values()) logo.dispose();
     }
 }
