@@ -2,19 +2,16 @@ package io.github.some_example_name.database;
 
 import io.github.some_example_name.model.Player;
 
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Supplier;
 
 /** Resolve classes históricas e gera automaticamente qualquer ano futuro. */
 public final class DraftClassRepository {
     private static final Map<Integer, Supplier<List<Player>>> HISTORICAL_CLASSES =
         new HashMap<>();
-    /** Classes cujos potenciais fornecidos já seguem a curva seletiva do Draft. */
-    private static final Set<Integer> PREBALANCED_HISTORICAL_CLASSES = new HashSet<>();
 
     static {
         HISTORICAL_CLASSES.put(1970, DraftClass1970::getPlayers);
@@ -55,11 +52,6 @@ public final class DraftClassRepository {
         HISTORICAL_CLASSES.put(2005, DraftClass2005::getPlayers);
         HISTORICAL_CLASSES.put(2006, DraftClass2006::getPlayers);
         HISTORICAL_CLASSES.put(2007, DraftClass2007::getPlayers);
-        PREBALANCED_HISTORICAL_CLASSES.add(2003);
-        PREBALANCED_HISTORICAL_CLASSES.add(2004);
-        PREBALANCED_HISTORICAL_CLASSES.add(2005);
-        PREBALANCED_HISTORICAL_CLASSES.add(2006);
-        PREBALANCED_HISTORICAL_CLASSES.add(2007);
     }
 
     private DraftClassRepository() {
@@ -70,11 +62,14 @@ public final class DraftClassRepository {
         List<Player> players = historical != null
             ? historical.get()
             : DraftClassGenerator.generateProceduralClass(year);
-        List<Player> completeClass = DraftClassGenerator.ensureMinimumProspects(players, year,
-            io.github.some_example_name.model.LeagueExpansionService.projectedClubCount(year) * 2);
-        return PREBALANCED_HISTORICAL_CLASSES.contains(year)
-            ? completeClass
-            : DraftPotentialBalancer.apply(completeClass);
+        // O potencial histórico é o auge real de cada jogador: só os complementos passam pela curva.
+        int realProspects = historical != null ? players.size() : 0;
+        List<Player> completeClass = DraftPotentialBalancer.apply(
+            DraftClassGenerator.ensureMinimumProspects(players, year,
+                io.github.some_example_name.model.LeagueExpansionService.projectedClubCount(year) * 2),
+            realProspects);
+        completeClass.sort(Comparator.comparingInt(Player::getTruePotential).reversed());
+        return completeClass;
     }
 
     public static boolean hasHistoricalClass(int year) {

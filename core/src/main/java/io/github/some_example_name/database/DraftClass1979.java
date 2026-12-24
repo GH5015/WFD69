@@ -18,9 +18,9 @@ public final class DraftClass1979 {
         List<Player> players = new ArrayList<>();
 
         // Nome, país, primária, secundária, idade, ATA, PAS, DEF, FIS, DRI, POT.
-        players.add(createPlayer("Lothar Matthäus", "Alemanha Ocidental", Position.CM, Position.CDM, 18, 61, 73, 69, 86, 72, 98));
-        players.add(createPlayer("Rudi Völler", "Alemanha Ocidental", Position.ST, null, 19, 74, 56, 27, 84, 71, 95));
-        players.add(createPlayer("Pierre Littbarski", "Alemanha Ocidental", Position.RW, Position.CAM, 19, 67, 73, 34, 76, 85, 95));
+        players.add(createPlayer("Lothar Matthäus", "Alemanha Ocidental", Position.CM, Position.CDM, 18, 62, 74, 70, 87, 73, 93));
+        players.add(createPlayer("Rudi Völler", "Alemanha Ocidental", Position.ST, null, 19, 75, 57, 27, 85, 72, 88));
+        players.add(createPlayer("Pierre Littbarski", "Alemanha Ocidental", Position.RW, Position.CAM, 19, 68, 74, 34, 77, 86, 87));
 
         return players;
     }

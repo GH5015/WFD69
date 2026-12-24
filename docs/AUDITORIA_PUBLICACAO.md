@@ -16,7 +16,7 @@ As mudanças existentes no projeto foram preservadas. Não houve publicação ex
 - Recursos: cache compartilhado de texturas dos componentes; cópias independentes dos metadados de espaçamento; descarte corrigido para evitar liberação duplicada.
 - Draft procedural: nomes compatíveis com nacionalidades, idades de 18 a 21 anos, unicidade e potencial não inferior ao overall inicial. Dados históricos autorais não foram indiscriminadamente reescritos.
 - Uso: ajuda dentro do jogo, acesso lateral às configurações e documentação atualizada.
-- Verificação: o comando padrão de testes agora executa realmente as regressões Java existentes; testes históricos distinguem os dados originais da curva de potencial aplicada pelo repositório.
+- Verificação: o comando padrão de testes agora executa realmente as regressões Java existentes; o teste de potencial garante que jogadores reais mantêm o valor da classe e só os prospectos gerados passam pela curva.
 
 ## Evidências reproduzíveis
 

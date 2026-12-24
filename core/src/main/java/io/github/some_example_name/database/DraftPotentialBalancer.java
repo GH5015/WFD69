@@ -4,19 +4,19 @@ import io.github.some_example_name.model.Player;
 
 import java.util.List;
 
-/** Aplica uma curva de potencial mais seletiva a todas as classes do Draft. */
+/** Curva seletiva para prospectos gerados; jogadores reais mantêm o potencial da própria classe. */
 public final class DraftPotentialBalancer {
     private DraftPotentialBalancer() {
     }
 
     /**
-     * Mantém intactos os dez principais prospectos e reduz progressivamente
-     * o teto dos demais. A ordem recebida é o ranking oficial da classe.
+     * Reduz progressivamente o teto a partir do 11º da lista, sem tocar nos
+     * {@code firstGenerated} primeiros, que são jogadores reais já avaliados.
      */
-    public static List<Player> apply(List<Player> players) {
+    public static List<Player> apply(List<Player> players, int firstGenerated) {
         if (players == null) return null;
 
-        for (int index = 0; index < players.size(); index++) {
+        for (int index = firstGenerated; index < players.size(); index++) {
             Player player = players.get(index);
             if (player == null) continue;
 

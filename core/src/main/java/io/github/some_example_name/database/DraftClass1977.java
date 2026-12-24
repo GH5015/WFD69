@@ -18,22 +18,22 @@ public final class DraftClass1977 {
         List<Player> players = new ArrayList<>();
 
         // Nome, país, primária, secundária, idade, ATA, PAS, DEF, FIS, DRI, POT.
-        players.add(createPlayer("Bernd Schuster", "Alemanha Ocidental", Position.CM, Position.CAM, 18, 62, 76, 60, 79, 77, 96));
-        players.add(createPlayer("Anatoliy Demyanenko", "URSS", Position.LB, Position.LM, 18, 50, 65, 70, 84, 69, 94));
-        players.add(createPlayer("Ramón Díaz", "Argentina", Position.ST, Position.CF, 18, 71, 58, 27, 80, 73, 94));
-        players.add(createPlayer("Walter Schachner", "Áustria", Position.ST, null, 20, 72, 56, 28, 86, 70, 93));
-        players.add(createPlayer("Vagiz Khidiyatullin", "URSS", Position.CB, Position.CDM, 18, 41, 62, 72, 84, 57, 93));
-        players.add(createPlayer("Jean-François Domergue", "França", Position.LB, Position.CB, 20, 44, 61, 69, 80, 59, 88));
-        players.add(createPlayer("José María Giménez", "Uruguai", Position.CM, null, 19, 56, 68, 57, 79, 68, 87));
-        players.add(createPlayer("Rubén Paz", "Uruguai", Position.CAM, Position.CM, 18, 62, 74, 38, 72, 80, 93));
-        players.add(createPlayer("Juan Ramón Carrasco", "Uruguai", Position.CAM, Position.CF, 21, 67, 73, 34, 74, 81, 91));
-        players.add(createPlayer("Hugo de León", "Uruguai", Position.CB, null, 19, 39, 61, 75, 86, 54, 94));
-        players.add(createPlayer("Alberto Bica", "Uruguai", Position.CM, Position.CAM, 19, 58, 70, 49, 76, 72, 88));
-        players.add(createPlayer("Waldemar Victorino", "Uruguai", Position.ST, null, 21, 73, 54, 28, 84, 65, 91));
-        players.add(createPlayer("Venancio Ramos", "Uruguai", Position.RW, Position.ST, 18, 67, 61, 31, 79, 77, 89));
-        players.add(createPlayer("Zé Sérgio", "Brasil", Position.LW, null, 20, 67, 65, 32, 79, 82, 91));
-        players.add(createPlayer("Jorginho Putinatti", "Brasil", Position.CAM, Position.LW, 18, 59, 69, 36, 73, 77, 89));
-        players.add(createPlayer("Baltazar", "Brasil", Position.ST, null, 18, 69, 52, 27, 82, 65, 90));
+        players.add(createPlayer("Bernd Schuster", "Alemanha Ocidental", Position.CM, Position.CAM, 18, 63, 77, 61, 80, 78, 90));
+        players.add(createPlayer("Anatoliy Demyanenko", "URSS", Position.LB, Position.LM, 18, 51, 66, 71, 85, 70, 86));
+        players.add(createPlayer("Ramón Díaz", "Argentina", Position.ST, Position.CF, 18, 72, 59, 27, 81, 74, 86));
+        players.add(createPlayer("Walter Schachner", "Áustria", Position.ST, null, 20, 73, 57, 28, 87, 71, 83));
+        players.add(createPlayer("Vagiz Khidiyatullin", "URSS", Position.CB, Position.CDM, 18, 41, 62, 72, 84, 57, 83));
+        players.add(createPlayer("Jean-François Domergue", "França", Position.LB, Position.CB, 20, 45, 62, 70, 81, 60, 79));
+        players.add(createPlayer("José María Giménez", "Uruguai", Position.CM, null, 19, 52, 63, 53, 73, 63, 73));
+        players.add(createPlayer("Rubén Paz", "Uruguai", Position.CAM, Position.CM, 18, 63, 75, 39, 73, 81, 85));
+        players.add(createPlayer("Juan Ramón Carrasco", "Uruguai", Position.CAM, Position.CF, 21, 68, 74, 34, 75, 82, 82));
+        players.add(createPlayer("Hugo de León", "Uruguai", Position.CB, null, 19, 40, 62, 76, 87, 55, 86));
+        players.add(createPlayer("Alberto Bica", "Uruguai", Position.CM, Position.CAM, 19, 54, 65, 45, 70, 67, 74));
+        players.add(createPlayer("Waldemar Victorino", "Uruguai", Position.ST, null, 21, 74, 55, 28, 85, 66, 81));
+        players.add(createPlayer("Venancio Ramos", "Uruguai", Position.RW, Position.ST, 18, 67, 61, 31, 79, 77, 81));
+        players.add(createPlayer("Zé Sérgio", "Brasil", Position.LW, null, 20, 68, 66, 32, 80, 83, 83));
+        players.add(createPlayer("Jorginho Putinatti", "Brasil", Position.CAM, Position.LW, 18, 57, 67, 35, 71, 75, 80));
+        players.add(createPlayer("Baltazar", "Brasil", Position.ST, null, 18, 67, 50, 26, 80, 63, 80));
 
         return players;
     }

@@ -14,11 +14,11 @@ public final class DraftClass1987RegressionTest {
         for (Player player : players) {
             require(byName.put(player.getName(), player) == null, "Duplicated prospect " + player.getName());
         }
-        expect(byName, "Dennis Bergkamp", Position.CF, 76, 79, 30, 76, 88, 98);
-        expect(byName, "Gabriel Batistuta", Position.ST, 78, 57, 29, 88, 72, 97);
-        expect(byName, "Oliver Kahn", Position.GK, 11, 40, 79, 89, 18, 97);
-        expect(byName, "Hong Myung-bo", Position.CB, 42, 70, 76, 82, 60, 94);
-        expect(byName, "Leonardo", Position.LB, 57, 73, 66, 80, 79, 94);
+        expect(byName, "Dennis Bergkamp", Position.CF, 77, 80, 30, 77, 89, 92);
+        expect(byName, "Gabriel Batistuta", Position.ST, 79, 58, 29, 89, 73, 91);
+        expect(byName, "Oliver Kahn", Position.GK, 11, 41, 80, 90, 18, 92);
+        expect(byName, "Hong Myung-bo", Position.CB, 41, 69, 75, 81, 59, 84);
+        expect(byName, "Leonardo", Position.LB, 57, 73, 66, 80, 79, 86);
         for (String name : new String[]{"Dennis Bergkamp", "Gabriel Batistuta", "Fernando Redondo", "Oliver Kahn", "Brian Laudrup", "Viola"})
             require(byName.get(name).getAge() == 18, "Age convention broken for " + name);
         require(byName.get("Dennis Bergkamp").getSecondaryPosition() == Position.CAM, "Bergkamp secondary position");

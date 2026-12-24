@@ -12,11 +12,11 @@ public final class DraftClass1990RegressionTest {
         require(DraftClassRepository.getClassForYear(1990).size() >= 60, "1990: repository must supplement all draft picks");
         Map<String, Player> byName = new HashMap<>();
         for (Player player : players) require(byName.put(player.getName(), player) == null, "Duplicate " + player.getName());
-        expect(byName, "Zinedine Zidane", Position.CAM, 70, 82, 41, 77, 88, 99);
-        expect(byName, "Rivaldo", Position.CAM, 75, 77, 31, 81, 87, 98);
-        expect(byName, "Jaap Stam", Position.CB, 34, 57, 78, 93, 50, 96);
-        expect(byName, "Lilian Thuram", Position.RB, 43, 62, 78, 90, 61, 97);
-        expect(byName, "Abel Xavier", Position.RB, 47, 63, 69, 86, 64, 91);
+        expect(byName, "Zinedine Zidane", Position.CAM, 71, 83, 42, 78, 89, 96);
+        expect(byName, "Rivaldo", Position.CAM, 76, 78, 31, 82, 88, 93);
+        expect(byName, "Jaap Stam", Position.CB, 34, 58, 79, 94, 51, 89);
+        expect(byName, "Lilian Thuram", Position.RB, 44, 63, 79, 91, 62, 90);
+        expect(byName, "Abel Xavier", Position.RB, 45, 60, 66, 82, 61, 80);
         require(byName.get("Zinedine Zidane").getSecondaryPosition() == Position.CM, "Zidane secondary position");
         require(byName.get("Richard Sosa").getPrimaryPosition() == Position.CB, "Generic DF should map to CB");
         require(!byName.containsKey("Daniel Borimirov"), "Borimirov already belongs to 1988");
