@@ -34,6 +34,7 @@ import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.SeasonCalendar;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -63,6 +64,20 @@ public class ContractRenewalScreen implements Screen {
         Gdx.input.setInputProcessor(stage);
         ensureSliderTextures();
         refreshUI();
+    }
+
+    private final TableSort<Player> sort = new TableSort<Player>()
+        .column("JOGADOR", Comparator.comparing(Player::getName))
+        .column("ID.", Comparator.comparingInt(Player::getAge))
+        .column("OVR", Comparator.comparingInt(Player::getOverall))
+        .column("SALÁRIO/ANO", Comparator.comparingLong(Player::getAnnualSalary))
+        .column("CONTRATO", Comparator.comparingInt(Player::getContractEndYear))
+        .column("INTERESSE", Comparator.comparingInt(this::interestOf))
+        .column("SITUAÇÃO", Comparator.comparing(this::situationOf))
+        .startWith("CONTRATO", true);
+
+    private int interestOf(Player player) {
+        return ContractRenewalService.calculateDemand(player, club, game.league.getCurrentSeason()).interestStars;
     }
 
     private void refreshUI() {
@@ -176,6 +191,7 @@ public class ContractRenewalScreen implements Screen {
         players.sort(Comparator
             .comparingInt((Player player) -> player.getRemainingContractYears(currentYear))
             .thenComparing(Comparator.comparingInt(Player::getOverall).reversed()));
+        sort.sort(players);
 
         int index = 0;
         for (Player player : players) {
@@ -193,14 +209,14 @@ public class ContractRenewalScreen implements Screen {
 
     private Table createListHeader() {
         Table header = ScreenUI.createTableHeaderRow();
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "JOGADOR", Align.left))
+        header.add(sort.header(game.skin, "JOGADOR", Align.left, this::refreshUI))
             .width(310f).padLeft(10f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "ID.", Align.center)).width(48f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "OVR", Align.center)).width(55f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "SALÁRIO/ANO", Align.center)).width(140f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "CONTRATO", Align.center)).width(105f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "INTERESSE", Align.center)).width(115f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "SITUAÇÃO", Align.center)).width(150f);
+        header.add(sort.header(game.skin, "ID.", Align.center, this::refreshUI)).width(48f);
+        header.add(sort.header(game.skin, "OVR", Align.center, this::refreshUI)).width(55f);
+        header.add(sort.header(game.skin, "SALÁRIO/ANO", Align.center, this::refreshUI)).width(140f);
+        header.add(sort.header(game.skin, "CONTRATO", Align.center, this::refreshUI)).width(105f);
+        header.add(sort.header(game.skin, "INTERESSE", Align.center, this::refreshUI)).width(115f);
+        header.add(sort.header(game.skin, "SITUAÇÃO", Align.center, this::refreshUI)).width(150f);
         header.add();
         return header;
     }
@@ -254,33 +270,46 @@ public class ContractRenewalScreen implements Screen {
         return row;
     }
 
-    private Table createSituationBadge(
-        Player player,
-        int currentYear,
-        boolean canNegotiate
-    ) {
+    private String situationOf(Player player) {
+        int year = game.league.getCurrentSeason();
+        return situation(player, year, canNegotiate(player, year));
+    }
+
+    private Table createSituationBadge(Player player, int currentYear, boolean canNegotiate) {
+        String text = situation(player, currentYear, canNegotiate);
+        Color color;
+        switch (text) {
+            case "PAUSA DOS PLAYOFFS": case "QUER SAIR": case "FREE AGENT": color = ScreenUI.DANGER; break;
+            case "PRIORIDADE": color = ScreenUI.WARNING; break;
+            case "DISPONÍVEL": color = ScreenUI.SUCCESS; break;
+            default: color = StyleFactory.TRACK;
+        }
+        return ScreenUI.createBadge(game.skin, text, color);
+    }
+
+    private String situation(Player player, int currentYear, boolean canNegotiate) {
         int remaining = player.getRemainingContractYears(currentYear);
         if (!SeasonCalendar.isRenewalWindowOpen(game.league)) {
-            return ScreenUI.createBadge(game.skin, "PAUSA DOS PLAYOFFS", ScreenUI.DANGER);
+            return "PAUSA DOS PLAYOFFS";
         }
         ContractRenewalService.RenewalInterest interest =
             ContractRenewalService.assessRenewalInterest(player, club, currentYear);
         if (remaining <= 2 && canNegotiate && !interest.willingToRenew) {
-            return ScreenUI.createBadge(game.skin, "QUER SAIR", ScreenUI.DANGER);
+            return "QUER SAIR";
         }
         if (remaining == 0) {
-            return ScreenUI.createBadge(game.skin, "FREE AGENT", ScreenUI.DANGER);
+            return "FREE AGENT";
         }
         if (!player.canNegotiateContract(currentYear)) {
-            return ScreenUI.createBadge(game.skin, "RECÉM-RENOVADO", StyleFactory.TRACK);
+            return "RECÉM-RENOVADO";
         }
         if (remaining == 1) {
-            return ScreenUI.createBadge(game.skin, "PRIORIDADE", ScreenUI.WARNING);
+            return "PRIORIDADE";
         }
         if (canNegotiate) {
-            return ScreenUI.createBadge(game.skin, "DISPONÍVEL", ScreenUI.SUCCESS);
+            return "DISPONÍVEL";
         }
-        return ScreenUI.createBadge(game.skin, "CONTRATO SEGURO", StyleFactory.TRACK);
+        return "CONTRATO SEGURO";
     }
 
     private boolean canNegotiate(Player player, int currentYear) {

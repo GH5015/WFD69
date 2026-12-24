@@ -42,6 +42,7 @@ import io.github.some_example_name.utils.InfoTooltips;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -58,7 +59,28 @@ public class TradePlayerSearchScreen implements Screen {
 
     private String query = "";
     private String positionFilter = "TODOS";
-    private String sortMode = "ENCAIXE";
+    private final TableSort<Player> playerSort = new TableSort<Player>()
+        .column("POS", TableSort.POSITION)
+        .column("JOGADOR", Comparator.comparing(Player::getName))
+        .column("CLUBE", Comparator.comparing((Player player) -> player.getCurrentClub().getName()))
+        .column("ID", Comparator.comparingInt(Player::getAge))
+        .column("OVR", Comparator.comparingInt(Player::getOverall))
+        .column("POT", Comparator.comparingDouble(this::shownPotential))
+        .column("SALÁRIO", Comparator.comparingLong(Player::getAnnualSalary))
+        .column("CONTR.", Comparator.comparingInt(Player::getContractEndYear))
+        .column("ENC", Comparator.comparingInt(this::fitScore))
+        .column("MERCADO", Comparator.comparingInt(this::availabilityScore))
+        .column("VAL", Comparator.comparingLong(this::perceivedValue))
+        .startWith("ENC", false);
+    private final TableSort<DraftPick> pickSort = new TableSort<DraftPick>()
+        .column("RODADA", Comparator.comparingInt(DraftPick::getRound))
+        .column("ANO", Comparator.comparingInt(DraftPick::getYear))
+        .column("DONO ATUAL", Comparator.comparing((DraftPick pick) -> clubName(pick.getCurrentOwner())))
+        .column("ORIGEM", Comparator.comparing((DraftPick pick) -> clubName(pick.getOriginalOwner())))
+        .column("PROJEÇÃO", Comparator.comparingInt(DraftPick::getProjectedOverallPosition))
+        .column("CERTEZA", Comparator.comparingDouble(DraftPick::getProjectedPositionConfidence))
+        .column("VALOR", Comparator.comparingLong(this::perceivedPickValue))
+        .startWith("VALOR", false);
     private String ownerScope = "LIGA";
     private String assetType = "JOGADORES";
     private String marketProfile = "TODOS";
@@ -160,7 +182,7 @@ public class TradePlayerSearchScreen implements Screen {
         line.add(select("PROCURAR", players ? "JOGADORES" : "PICKS DO DRAFT",
             new String[]{"JOGADORES", "PICKS DO DRAFT"}, value -> {
                 assetType = "JOGADORES".equals(value) ? "JOGADORES" : "PICKS";
-                sortMode = "JOGADORES".equals(assetType) ? "ENCAIXE" : "VALOR";
+                orderByRelevance();
                 query = "";
             })).width(205f).height(56f).padRight(8f);
 
@@ -185,13 +207,10 @@ public class TradePlayerSearchScreen implements Screen {
                 new String[]{"TODOS", "ENCAIXE", "NEGOCIÁVEIS", "OPORTUNIDADES", "JOVENS", "EXPIRANDO"},
                 value -> marketProfile = value)).width(195f).height(56f).padRight(8f);
         }
-        line.add(select("ORDENAR", "DISPON.".equals(sortMode) ? "DISPONIBILIDADE" : sortMode,
-            players ? new String[]{"ENCAIXE", "DISPONIBILIDADE", "VALOR", "OVR", "IDADE"}
-                : new String[]{"VALOR", "ANO", "RODADA"},
-            value -> sortMode = "DISPONIBILIDADE".equals(value) ? "DISPON." : value)).width(200f).height(56f);
         if (!query.isEmpty() || !"TODOS".equals(positionFilter) || !"TODOS".equals(marketProfile)) {
             line.add(controlButton("LIMPAR", () -> {
                 query = "";
+                orderByRelevance();
                 positionFilter = "TODOS";
                 marketProfile = "TODOS";
                 refreshUI();
@@ -202,8 +221,20 @@ public class TradePlayerSearchScreen implements Screen {
 
     private void applySearch() {
         query = searchField.getText().trim();
+        orderByRelevance();
         refreshUI();
     }
+
+    /** Uma busca por texto abre pelos nomes mais parecidos; sem ela, vale o encaixe. */
+    private void orderByRelevance() {
+        playerSort.select(query.isEmpty() ? "ENC" : null, false);
+    }
+
+    private double shownPotential(Player player) {
+        return TableSort.shownRating(io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(player, userClub));
+    }
+
+    private static String clubName(Club club) { return club == null ? "" : club.getName(); }
 
     private Label controlLabel(String text) {
         Label label = ScreenUI.createSubtitle(game.skin, text);
@@ -251,18 +282,18 @@ public class TradePlayerSearchScreen implements Screen {
         Table list = new Table();
         list.top();
         Table header = ScreenUI.createTableHeaderRow();
-        addHeader(header, "POS", 75f, Align.center);
-        addHeader(header, "JOGADOR", 210f, Align.left);
-        addHeader(header, "CLUBE", 200f, Align.left);
-        addHeader(header, "ID", 50f, Align.center);
-        addHeader(header, "OVR", 55f, Align.center);
-        addHeader(header, "POT", 55f, Align.center);
-        addHeader(header, "SALÁRIO", 160f, Align.center);
-        addHeader(header, "CONTR.", 90f, Align.center);
-        addHeader(header, "ENC", 60f, Align.center, fitTooltip(null));
-        addHeader(header, "MERCADO", 155f, Align.center, availabilityTooltip(null));
-        addHeader(header, "VAL", 70f, Align.center, valueTooltip(null));
-        addHeader(header, "", 48f, Align.center);
+        addHeader(playerSort, header, "POS", 75f, Align.center);
+        addHeader(playerSort, header, "JOGADOR", 210f, Align.left);
+        addHeader(playerSort, header, "CLUBE", 200f, Align.left);
+        addHeader(playerSort, header, "ID", 50f, Align.center);
+        addHeader(playerSort, header, "OVR", 55f, Align.center);
+        addHeader(playerSort, header, "POT", 55f, Align.center);
+        addHeader(playerSort, header, "SALÁRIO", 160f, Align.center);
+        addHeader(playerSort, header, "CONTR.", 90f, Align.center);
+        addHeader(playerSort, header, "ENC", 60f, Align.center, fitTooltip(null));
+        addHeader(playerSort, header, "MERCADO", 155f, Align.center, availabilityTooltip(null));
+        addHeader(playerSort, header, "VAL", 70f, Align.center, valueTooltip(null));
+        addHeader(playerSort, header, "", 48f, Align.center);
         list.add(header).growX().height(38f).row();
 
         if (players.isEmpty()) {
@@ -358,13 +389,13 @@ public class TradePlayerSearchScreen implements Screen {
         Table list = new Table();
         list.top();
         Table header = ScreenUI.createTableHeaderRow();
-        addHeader(header, "RODADA", 90f, Align.center);
-        addHeader(header, "ANO", 80f, Align.center);
-        addHeader(header, "DONO ATUAL", 230f, Align.left);
-        addHeader(header, "ORIGEM", 220f, Align.left);
-        addHeader(header, "PROJEÇÃO", 105f, Align.center);
-        addHeader(header, "CERTEZA", 95f, Align.center);
-        addHeader(header, "VALOR", 95f, Align.center);
+        addHeader(pickSort, header, "RODADA", 90f, Align.center);
+        addHeader(pickSort, header, "ANO", 80f, Align.center);
+        addHeader(pickSort, header, "DONO ATUAL", 230f, Align.left);
+        addHeader(pickSort, header, "ORIGEM", 220f, Align.left);
+        addHeader(pickSort, header, "PROJEÇÃO", 105f, Align.center);
+        addHeader(pickSort, header, "CERTEZA", 95f, Align.center);
+        addHeader(pickSort, header, "VALOR", 95f, Align.center);
         list.add(header).growX().height(38f).row();
 
         if (picks.isEmpty()) {
@@ -830,29 +861,15 @@ public class TradePlayerSearchScreen implements Screen {
             }
         }
 
-        Comparator<Player> comparator;
+        Comparator<Player> comparator = Comparator.comparingInt(this::fitScore).reversed()
+            .thenComparing(Comparator.comparingInt(this::availabilityScore).reversed())
+            .thenComparing(Comparator.comparingInt(Player::getOverall).reversed());
         if (!normalizedQuery.isEmpty()) {
             comparator = Comparator.comparingInt((Player player) -> queryRelevance(player, normalizedQuery)).reversed()
-                .thenComparing(Comparator.comparingInt(this::fitScore).reversed())
-                .thenComparing(Comparator.comparingInt(Player::getOverall).reversed());
-        } else if ("ENCAIXE".equals(sortMode)) {
-            comparator = Comparator.comparingInt(this::fitScore).reversed()
-                .thenComparing(Comparator.comparingInt(this::availabilityScore).reversed())
-                .thenComparing(Comparator.comparingInt(Player::getOverall).reversed());
-        } else if ("DISPON.".equals(sortMode)) {
-            comparator = Comparator.comparingInt(this::availabilityScore).reversed()
-                .thenComparing(Comparator.comparingInt(this::fitScore).reversed());
-        } else if ("IDADE".equals(sortMode)) {
-            comparator = Comparator.comparingInt(Player::getAge)
-                .thenComparing(Comparator.comparingInt(Player::getOverall).reversed());
-        } else if ("OVR".equals(sortMode)) {
-            comparator = Comparator.comparingInt(Player::getOverall).reversed()
-                .thenComparing(Player::getName);
-        } else {
-            comparator = Comparator.comparingLong(this::perceivedValue).reversed()
-                .thenComparing(Comparator.comparingInt(Player::getOverall).reversed());
+                .thenComparing(comparator);
         }
         players.sort(comparator);
+        playerSort.sort(players);
         return players;
     }
 
@@ -882,19 +899,10 @@ public class TradePlayerSearchScreen implements Screen {
             }
         }
 
-        Comparator<DraftPick> comparator;
-        if ("ANO".equals(sortMode)) {
-            comparator = Comparator.comparingInt(DraftPick::getYear)
-                .thenComparingInt(DraftPick::getRound)
-                .thenComparingInt(DraftPick::getProjectedPosition);
-        } else if ("RODADA".equals(sortMode)) {
-            comparator = Comparator.comparingInt(DraftPick::getRound)
-                .thenComparingInt(DraftPick::getProjectedPosition)
-                .thenComparingInt(DraftPick::getYear);
-        } else {
-            comparator = Comparator.comparingLong(this::perceivedPickValue).reversed();
-        }
-        picks.sort(comparator);
+        picks.sort(Comparator.comparingInt(DraftPick::getYear)
+            .thenComparingInt(DraftPick::getRound)
+            .thenComparingInt(DraftPick::getProjectedPosition));
+        pickSort.sort(picks);
         return picks;
     }
 
@@ -1037,12 +1045,12 @@ public class TradePlayerSearchScreen implements Screen {
         ).show(stage);
     }
 
-    private void addHeader(Table row, String text, float width, int align) {
-        row.add(ScreenUI.createTableHeaderLabel(game.skin, text, align)).width(width);
+    private void addHeader(TableSort<?> sort, Table row, String text, float width, int align) {
+        row.add(sort.header(game.skin, text, align, this::refreshUI)).width(width);
     }
 
-    private void addHeader(Table row, String text, float width, int align, String tooltip) {
-        row.add(InfoTooltips.attach(ScreenUI.createTableHeaderLabel(game.skin, text, align),
+    private void addHeader(TableSort<?> sort, Table row, String text, float width, int align, String tooltip) {
+        row.add(InfoTooltips.attach(sort.header(game.skin, text, align, this::refreshUI),
             game.skin, tooltip, null)).width(width);
     }
 

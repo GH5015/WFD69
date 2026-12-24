@@ -34,6 +34,7 @@ import io.github.some_example_name.model.StaffRole;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 import io.github.some_example_name.utils.ClubUniformAssets;
+import io.github.some_example_name.utils.TableSort;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -111,6 +112,18 @@ public class ClubProfileScreen implements Screen {
     // =========================================================
     // UI
     // =========================================================
+
+    private final TableSort<SeasonHistory> seasonSort = new TableSort<SeasonHistory>()
+        .column("ANO", Comparator.comparingInt(SeasonHistory::getYear))
+        .column("CLASSIFICAÇÃO", Comparator.comparingInt((SeasonHistory season) -> leaguePlace(season.getLigaResult())).reversed())
+        .column("PLAYOFFS", Comparator.comparingInt((SeasonHistory season) -> playoffStage(season.getCopaResult())))
+        .startWith("ANO", false);
+    private final TableSort<Player> highlightSort = new TableSort<Player>()
+        .column("POS", TableSort.POSITION)
+        .column("JOGADOR", Comparator.comparing(Player::getName))
+        .column("OVR", Comparator.comparingInt(Player::getOverall))
+        .column("IDADE", Comparator.comparingInt(Player::getAge))
+        .startWith("OVR", false);
 
     private void refreshUI() {
         io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName());
@@ -579,6 +592,7 @@ public class ClubProfileScreen implements Screen {
             ScreenUI.createTableHeaderRow();
 
         addTableHeader(
+            highlightSort,
             header,
             "POS",
             70f,
@@ -586,6 +600,7 @@ public class ClubProfileScreen implements Screen {
         );
 
         addTableHeader(
+            highlightSort,
             header,
             "JOGADOR",
             250f,
@@ -593,6 +608,7 @@ public class ClubProfileScreen implements Screen {
         );
 
         addTableHeader(
+            highlightSort,
             header,
             "OVR",
             70f,
@@ -600,6 +616,7 @@ public class ClubProfileScreen implements Screen {
         );
 
         addTableHeader(
+            highlightSort,
             header,
             "IDADE",
             70f,
@@ -631,6 +648,10 @@ public class ClubProfileScreen implements Screen {
                 12,
                 players.size()
             );
+
+        // Os destaques são sempre os mesmos; o clique só muda a ordem deles.
+        players = new ArrayList<>(players.subList(0, limit));
+        highlightSort.sort(players);
 
         for (
             int i = 0;
@@ -878,6 +899,7 @@ public class ClubProfileScreen implements Screen {
             ScreenUI.createTableHeaderRow();
 
         addTableHeader(
+            seasonSort,
             tableHeader,
             "ANO",
             90f,
@@ -885,6 +907,7 @@ public class ClubProfileScreen implements Screen {
         );
 
         addTableHeader(
+            seasonSort,
             tableHeader,
             "CLASSIFICAÇÃO",
             200f,
@@ -892,6 +915,7 @@ public class ClubProfileScreen implements Screen {
         );
 
         addTableHeader(
+            seasonSort,
             tableHeader,
             "PLAYOFFS",
             200f,
@@ -908,8 +932,9 @@ public class ClubProfileScreen implements Screen {
         List<SeasonHistory> campaigns = campaigns();
         int index = 0;
         if (campaigns.isEmpty() || campaigns.get(0).getYear() != season) {
-            addSeasonRow(table, season, "Em andamento", "—", index++);
+            campaigns.add(0, new SeasonHistory(season, "Em andamento", "—"));
         }
+        seasonSort.sort(campaigns);
         for (SeasonHistory history : campaigns) {
             addSeasonRow(table, history.getYear(), history.getLigaResult(), history.getCopaResult(), index++);
         }
@@ -939,6 +964,21 @@ public class ClubProfileScreen implements Screen {
             .row();
 
         return root;
+    }
+
+    /** "3º • 40 pts" vira 3; temporadas sem colocação ficam atrás de todas. */
+    private static int leaguePlace(String result) {
+        int end = result == null ? -1 : result.indexOf('º');
+        try {
+            return end <= 0 ? Integer.MAX_VALUE : Integer.parseInt(result.substring(0, end).trim());
+        } catch (NumberFormatException ignored) {
+            return Integer.MAX_VALUE;
+        }
+    }
+
+    private static int playoffStage(String result) {
+        return java.util.Arrays.asList("Fora dos playoffs", "Play-in", "Quartas de final", "Semifinal",
+            "Vice-campeão", "Campeão").indexOf(result);
     }
 
     /** Campanhas arquivadas; carreiras antigas só têm registro de quem decidiu o título. */
@@ -1971,6 +2011,7 @@ public class ClubProfileScreen implements Screen {
     }
 
     private void addTableHeader(
+        TableSort<?> sort,
         Table table,
         String text,
         float width,
@@ -1979,10 +2020,11 @@ public class ClubProfileScreen implements Screen {
 
         table
             .add(
-                ScreenUI.createTableHeaderLabel(
+                sort.header(
                     game.skin,
                     text,
-                    align
+                    align,
+                    this::refreshUI
                 )
             )
             .width(width);

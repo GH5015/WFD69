@@ -29,6 +29,7 @@ import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.ScrollPositionMemory;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -56,6 +57,12 @@ public final class LockerRoomScreen implements Screen {
         Gdx.input.setInputProcessor(stage);
         refresh();
     }
+
+    private final TableSort<Player> sort = new TableSort<Player>()
+        .column("POS", TableSort.POSITION)
+        .column("JOGADOR", Comparator.comparing(Player::getName))
+        .column("MORAL", Comparator.comparingInt(Player::getMorale))
+        .column("LIDERANÇA", Comparator.comparingInt(CaptainService::leadership));
 
     private void refresh() {
         ScrollPositionMemory.capture(stage, getClass().getName());
@@ -87,6 +94,7 @@ public final class LockerRoomScreen implements Screen {
         squad.sort(Comparator.comparing((Player player) -> !player.getRelationship().isWaitingForTalk())
             .thenComparingInt(Player::getMorale)
             .thenComparing(Player::getName));
+        sort.sort(squad);
         return squad;
     }
 
@@ -119,10 +127,10 @@ public final class LockerRoomScreen implements Screen {
         Table panel = ScreenUI.createPanel();
         panel.top();
         Table header = ScreenUI.createTableHeaderRow();
-        header.add(heading("POS", Align.center)).width(64f).padLeft(8f);
-        header.add(heading("JOGADOR", Align.left)).growX().minWidth(0f).padLeft(10f);
-        header.add(heading("MORAL", Align.center)).width(100f);
-        header.add(heading("LIDERANÇA", Align.center)).width(120f).padRight(18f);
+        header.add(sort.header(game.skin, "POS", Align.center, this::refresh)).width(64f).padLeft(8f);
+        header.add(sort.header(game.skin, "JOGADOR", Align.left, this::refresh)).growX().minWidth(0f).padLeft(10f);
+        header.add(sort.header(game.skin, "MORAL", Align.center, this::refresh)).width(100f);
+        header.add(sort.header(game.skin, "LIDERANÇA", Align.center, this::refresh)).width(120f).padRight(18f);
         panel.add(header).growX().height(40f).padBottom(4f).row();
 
         Table rows = new Table();
@@ -166,8 +174,6 @@ public final class LockerRoomScreen implements Screen {
         return panel;
     }
 
-    private Label heading(String text, int align) { return ScreenUI.createTableHeaderLabel(game.skin, text, align); }
-
     private String situation(Player player) {
         PlayingTimePromise promise = player.getRelationship().getPromise();
         if (player.getRelationship().isWaitingForTalk()) return "Pediu uma conversa";
@@ -205,7 +211,8 @@ public final class LockerRoomScreen implements Screen {
         Table state = new Table();
         box(state, "MORAL", player.getMorale() + "  " + player.getMoraleTrendSymbol(), moraleColor(player.getMorale()));
         box(state, "FASE", LockerRoomService.describeForm(player), StyleFactory.TEXT_PRIMARY);
-        box(state, "MINUTOS", minutes(player), StyleFactory.TEXT_PRIMARY);
+        // A frase completa já aparece na lista; aqui ela empurraria o painel para fora da tela.
+        box(state, "MINUTOS", minutes(player).replace(" com os minutos", ""), StyleFactory.TEXT_PRIMARY);
         panel.add(state).growX().height(70f).padBottom(8f).row();
 
         String block = LockerRoomService.talkBlock(game.league, club, player);

@@ -15,6 +15,7 @@ import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.*;
 import io.github.some_example_name.utils.*;
+import io.github.some_example_name.utils.TableSort;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -67,6 +68,13 @@ public class DraftLotteryScreen implements Screen {
         }
     }
     @Override public void show() { Gdx.input.setInputProcessor(stage); refresh(); }
+    private final TableSort<Club> oddsSort = new TableSort<Club>()
+        .column("PROJ.", java.util.Comparator.comparingInt((Club origin) -> projectedPlace(origin)))
+        .column("FRANQUIA / ORIGEM", java.util.Comparator.comparing(Club::getName))
+        .column("PICK #1", java.util.Comparator.comparingDouble((Club origin) -> odds.get(origin)))
+        .column("TOP 4", java.util.Comparator.comparingDouble((Club origin) -> topFour.get(origin)))
+        .startWith("PROJ.", true);
+    private int projectedPlace(Club origin) { return projected.indexOf(origin); }
     private void refresh() {
         stage.clear(); countdown = null; hero = null; envelope = null;
         Stack root = new Stack(); root.setFillParent(true); stage.addActor(root);
@@ -104,31 +112,40 @@ public class DraftLotteryScreen implements Screen {
         return table;
     }
     private Table probabilities() {
-        Table panel = panel(); panel.top();
+        Table panel = panel();
+        fillProbabilities(panel);
+        return panel;
+    }
+    /** Só este quadro é refeito ao ordenar, para não interromper a cerimônia. */
+    private void fillProbabilities(Table panel) {
+        Runnable refresh = () -> fillProbabilities(panel);
+        panel.clearChildren(); panel.top();
         panel.add(section("PROBABILIDADES DA LOTERIA")).growX().left().padBottom(12).row();
         Table headings = new Table();
-        headings.add(label("PROJ.", .34f, Color.LIGHT_GRAY)).width(42);
-        headings.add(label("FRANQUIA / ORIGEM", .34f, Color.LIGHT_GRAY)).growX().left();
-        headings.add(label("PICK #1", .34f, Color.LIGHT_GRAY)).width(68);
-        headings.add(label("TOP 4", .34f, Color.LIGHT_GRAY)).width(66);
+        headings.add(oddsSort.header(game.skin, "PROJ.", Align.center, refresh)).width(66);
+        headings.add(oddsSort.header(game.skin, "FRANQUIA / ORIGEM", Align.left, refresh)).growX().left();
+        headings.add(oddsSort.header(game.skin, "PICK #1", Align.center, refresh)).width(84);
+        headings.add(oddsSort.header(game.skin, "TOP 4", Align.center, refresh)).width(78);
         panel.add(headings).growX().height(28).row();
-        Table list = new Table(); list.top(); int rank = 1;
-        for (Club origin : projected) {
+        Table list = new Table(); list.top();
+        List<Club> listed = new ArrayList<>(projected);
+        oddsSort.sort(listed);
+        for (Club origin : listed) {
+            int rank = projected.indexOf(origin) + 1;
             boolean mine = ownsPick(origin);
             Table row = new Table(); row.background(mine ? mineBackground : rowBackground); row.pad(3);
-            row.add(label(String.valueOf(rank++), .46f, mine ? GOLD : Color.WHITE)).width(36);
+            row.add(label(String.valueOf(rank), .46f, mine ? GOLD : Color.WHITE)).width(60);
             row.add(crest(origin)).size(30).padRight(3);
             Label name = label(origin.getName(), .42f, mine ? StyleFactory.SOFT_YELLOW : Color.WHITE); name.setEllipsis(true); name.setAlignment(Align.left);
             row.add(name).growX().minWidth(0).left();
-            row.add(label(percent(odds.get(origin) / 100d), .44f, Color.WHITE)).width(66);
-            row.add(label(percent(topFour.get(origin)), .44f, GOLD)).width(64);
+            row.add(label(percent(odds.get(origin) / 100d), .44f, Color.WHITE)).width(82);
+            row.add(label(percent(topFour.get(origin)), .44f, GOLD)).width(76);
             list.add(row).growX().height(38).padBottom(2).row();
         }
         if (projected.isEmpty()) list.add(wrapped("Nenhuma franquia elegível nesta temporada.", .45f, Color.LIGHT_GRAY)).growX();
         ScrollPane scroll = scroll(list); scroll.setName("lottery-odds-scroll");
         panel.add(scroll).grow().minHeight(0).padBottom(7).row();
         panel.add(wrapped("Chances pela campanha regular. Dourado: picks que pertencem à sua franquia.", .35f, Color.LIGHT_GRAY)).growX().height(39);
-        return panel;
     }
     private Table ceremony() {
         Table panel = panel(); panel.top(); panel.setName("lottery-ceremony");

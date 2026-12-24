@@ -20,6 +20,7 @@ import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.*;
 import io.github.some_example_name.utils.*;
+import io.github.some_example_name.utils.TableSort;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -34,6 +35,19 @@ public class DraftScreen implements Screen {
         clubLogo=club.getLogoPath()!=null&&Gdx.files.internal(club.getLogoPath()).exists()?ClubLogoAssets.load(club.getLogoPath()):null;
     }
     @Override public void show(){if(LeagueExpansionService.isPending(game.league)){game.setScreen(new OffSeasonScreen(game,club));return;}Gdx.input.setInputProcessor(stage);refresh();}
+    /** Prospectos na ordem do big board, que dá o número de cada um. */
+    private List<Player> board = new ArrayList<>();
+    private final TableSort<Player> sort = new TableSort<Player>()
+        .column("#", Comparator.comparingInt((Player player) -> board.indexOf(player)))
+        .column("JOGADOR", Comparator.comparing(Player::getName))
+        .column("POS", TableSort.POSITION)
+        .column("IDADE", Comparator.comparingInt(Player::getAge))
+        .column("OVR", Comparator.comparingDouble((Player player) -> TableSort.shownRating(displayOvr(player, target(player)))))
+        .column("POT", Comparator.comparingDouble((Player player) -> TableSort.shownRating(displayPot(player, target(player)))))
+        .column("SCOUT", Comparator.comparingDouble(this::knowledge))
+        .column("PROJEÇÃO", Comparator.comparing(this::projection))
+        .startWith("#", true);
+    private double knowledge(Player player) { ScoutTarget target = target(player); return target == null ? 0d : target.getKnowledgePercentage(); }
     private void refresh() {
         if (game.league.isDraftFinalized()) { game.setScreen(new DraftSummaryScreen(game, club)); return; }
         if (!pauseAfterUserPick) advanceAiPicks(Integer.MAX_VALUE);
@@ -54,7 +68,7 @@ public class DraftScreen implements Screen {
         page.background(game.background);
         stage.addActor(page);
         page.add(ScreenUI.createHeader(game.skin, "WFL DRAFT",
-            club.getName().toUpperCase() + " • PICK #" + overall(current) + " • " + current.getRound()
+            "PICK #" + overall(current) + " • " + current.getRound()
                 + "ª RODADA • OFF SEASON " + (game.league.getCurrentSeason() + 1), clubLogo))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(8f).row();
         Table columns = new Table();
@@ -118,15 +132,18 @@ public class DraftScreen implements Screen {
         Table headers = ScreenUI.createTableHeaderRow();
         String[] labels = {"#", "JOGADOR", "POS", "IDADE", "OVR", "POT", "SCOUT", "PROJEÇÃO"};
         float[] widths = {38, 205, 58, 58, 112, 58, 70, 140};
-        for (int i = 0; i < labels.length; i++) headers.add(ScreenUI.createTableHeaderLabel(game.skin, labels[i], i == 1 ? Align.left : Align.center)).width(widths[i]);
+        for (int i = 0; i < labels.length; i++) headers.add(sort.header(game.skin, labels[i], i == 1 ? Align.left : Align.center, this::refresh)).width(widths[i]);
         Table list = new Table(); list.top();
         list.add(headers).growX().height(36f).padBottom(3f).row();
-        int ranking = 0;
-        for (Player player : available) {
-            ranking++;
+        board = available;
+        List<Player> listed = new ArrayList<>(available);
+        sort.sort(listed);
+        int line = 0;
+        for (Player player : listed) {
             if (!matches(player)) continue;
+            int ranking = available.indexOf(player) + 1;
             ScoutTarget target = target(player); boolean active = player == selected;
-            Table row = ScreenUI.createRow(ranking);
+            Table row = ScreenUI.createRow(line++);
             if (active) row.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.GOLD));
             row.setTouchable(com.badlogic.gdx.scenes.scene2d.Touchable.enabled);
             row.add(cell(String.valueOf(ranking), active)).width(widths[0]);

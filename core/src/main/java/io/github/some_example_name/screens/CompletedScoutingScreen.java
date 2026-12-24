@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import java.util.Comparator;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
@@ -26,6 +27,7 @@ import io.github.some_example_name.model.ScoutTarget;
 import io.github.some_example_name.utils.PlayerReportDialog;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
 /** Biblioteca separada para relatórios de draft concluídos em 100%. */
 public class CompletedScoutingScreen implements Screen {
@@ -46,6 +48,14 @@ public class CompletedScoutingScreen implements Screen {
         Gdx.input.setInputProcessor(stage);
         refreshUI();
     }
+
+    private final TableSort<ScoutTarget> sort = new TableSort<ScoutTarget>()
+        .column("NAC", Comparator.comparing((ScoutTarget target) -> String.valueOf(target.getPlayer().getNationality())))
+        .column("JOGADOR", Comparator.comparing((ScoutTarget target) -> target.getPlayer().getName()))
+        .column("IDADE", Comparator.comparingInt((ScoutTarget target) -> target.getPlayer().getAge()))
+        .column("POS", Comparator.comparing(ScoutTarget::getPlayer, TableSort.POSITION))
+        .column("OVR", Comparator.comparingDouble((ScoutTarget target) -> TableSort.shownRating(target.getDisplayOverall())))
+        .column("POTENCIAL", Comparator.comparingDouble((ScoutTarget target) -> TableSort.shownRating(target.getDisplayPotential())));
 
     private void refreshUI() {
         io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName());
@@ -91,7 +101,9 @@ public class CompletedScoutingScreen implements Screen {
         content.top();
         content.add(createHeader()).growX().height(48f).row();
         int index = 0;
-        for (ScoutTarget target : scoutManager.getCompletedTargets()) {
+        java.util.List<ScoutTarget> targets = new java.util.ArrayList<>(scoutManager.getCompletedTargets());
+        sort.sort(targets);
+        for (ScoutTarget target : targets) {
             content.add(createRow(target, index++)).growX().height(62f).row();
         }
         if (index == 0) {
@@ -141,7 +153,7 @@ public class CompletedScoutingScreen implements Screen {
     }
 
     private void addHeader(Table table, String title, float width, int alignment) {
-        table.add(ScreenUI.createTableHeaderLabel(game.skin, title, alignment)).width(width);
+        table.add(sort.header(game.skin, title, alignment, this::refreshUI)).width(width);
     }
 
     @Override public void render(float delta) { Gdx.gl.glClearColor(0f, 0f, 0f, 1f); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT); stage.act(delta); stage.draw(); }

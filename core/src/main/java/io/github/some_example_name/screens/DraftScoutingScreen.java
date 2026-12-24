@@ -33,6 +33,7 @@ import io.github.some_example_name.utils.PlayerReportDialog;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
@@ -59,7 +60,19 @@ public class DraftScoutingScreen implements Screen {
     private String countryFilter = "TODOS";
     private String ageFilter = "TODAS";
     private String potentialFilter = "QUALQUER";
-    private String sortField = "POTENCIAL";
+    /** Classe na ordem do ranking inicial, que dá o número de cada prospecto. */
+    private final java.util.Map<Player, Integer> board = new java.util.IdentityHashMap<>();
+    private final TableSort<Player> sort = new TableSort<Player>()
+        .column("#", Comparator.comparingInt((Player player) -> board.get(player)))
+        .column("NOME", Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER))
+        .column("IDADE", Comparator.comparingInt(Player::getAge))
+        .column("POS", TableSort.POSITION)
+        .column("PAÍS", Comparator.comparing(this::safeCountry))
+        .column("OVR EST.", Comparator.comparingDouble(this::shownOverall))
+        .column("POT. EST.", Comparator.comparingDouble(this::shownPotential))
+        .column("RELATÓRIO", Comparator.comparingDouble(this::knowledgeOf))
+        .column("STATUS", Comparator.comparingInt(this::statusOrder))
+        .startWith("#", true);
     private boolean moreFilters;
     private int currentPage;
     private Player selectedPlayer;
@@ -145,9 +158,6 @@ public class DraftScoutingScreen implements Screen {
         line.add(filterSelect("POSIÇÃO", positionFilter,
             new String[]{"TODAS", "GK", "DEF", "MID", "ATA"}, value -> positionFilter = value))
             .width(130f).height(56f).padRight(8f);
-        line.add(filterSelect("ORDENAR", sortField,
-            new String[]{"POTENCIAL", "OVR", "IDADE", "NOME", "CONHECIMENTO"}, value -> sortField = value))
-            .width(185f).height(56f).padRight(8f);
         if (moreFilters || hasActiveFilters()) {
             line.add(filterButton("LIMPAR", this::clearFilters)).width(100f).height(34f).bottom().padRight(8f);
         }
@@ -281,7 +291,7 @@ public class DraftScoutingScreen implements Screen {
             row.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, StyleFactory.GOLD));
         }
         ScoutTarget target = targetFor(player);
-        row.add(value(String.valueOf(ranking + 1), StyleFactory.CREME_AGED)).width(36f);
+        row.add(value(String.valueOf(board.get(player)), StyleFactory.CREME_AGED)).width(36f);
         Label name = ScreenUI.createBoldValue(game.skin, ScreenUI.shorten(player.getName(), 22), Color.WHITE, Align.left);
         name.setFontScale(ScreenUI.TEXT_BODY);
         row.add(name).left().width(205f).padLeft(6f);
@@ -538,14 +548,27 @@ public class DraftScoutingScreen implements Screen {
     private List<Player> filteredPlayers() {
         List<Player> result = new ArrayList<>();
         for (Player player : draftClass) if (matchesFilters(player)) result.add(player);
-        Comparator<Player> comparator;
-        if ("NOME".equals(sortField)) comparator = Comparator.comparing(Player::getName, String.CASE_INSENSITIVE_ORDER);
-        else if ("IDADE".equals(sortField)) comparator = Comparator.comparingInt(Player::getAge);
-        else if ("OVR".equals(sortField)) comparator = Comparator.comparingInt(Player::getOverall).reversed();
-        else if ("CONHECIMENTO".equals(sortField)) comparator = Comparator.comparingDouble(this::knowledgeOf).reversed();
-        else comparator = Comparator.comparingInt(Player::getPotential).reversed();
-        result.sort(comparator.thenComparing(Player::getName, String.CASE_INSENSITIVE_ORDER));
+        result.sort(Comparator.comparingInt(Player::getPotential).reversed()
+            .thenComparing(Player::getName, String.CASE_INSENSITIVE_ORDER));
+        board.clear();
+        for (Player player : result) board.put(player, board.size() + 1);
+        sort.sort(result);
         return result;
+    }
+
+    private double shownOverall(Player player) {
+        ScoutTarget target = targetFor(player);
+        return target == null ? -1d : TableSort.shownRating(target.getDisplayOverall());
+    }
+
+    private double shownPotential(Player player) {
+        ScoutTarget target = targetFor(player);
+        return target == null ? -1d : TableSort.shownRating(target.getDisplayPotential());
+    }
+
+    private int statusOrder(Player player) {
+        ScoutTarget target = targetFor(player);
+        return target == null ? 0 : target.isFullyScouted() ? 2 : 1;
     }
 
     private boolean matchesFilters(Player player) {
@@ -720,7 +743,10 @@ public class DraftScoutingScreen implements Screen {
         return StyleFactory.CREME_AGED;
     }
     private void addHeader(Table table, String text, float width, int align) {
-        table.add(ScreenUI.createTableHeaderLabel(game.skin, text, align)).width(width);
+        table.add(sort.header(game.skin, text, align, () -> {
+            currentPage = 0;
+            refreshUI();
+        })).width(width);
     }
 
     private void attachOffseasonBack(Stack root) {

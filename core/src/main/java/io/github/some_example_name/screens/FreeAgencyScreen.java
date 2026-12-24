@@ -36,6 +36,7 @@ import io.github.some_example_name.utils.InfoTooltips;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -49,8 +50,25 @@ public class FreeAgencyScreen implements Screen {
     private final Stage stage;
     private String tab = "JOGADORES";
     private String filter = "TODOS";
-    private String sort = "OVR";
-    private boolean sortAscending;
+    private final TableSort<Player> sort = new TableSort<Player>()
+        .column("JOGADOR", Comparator.comparing(Player::getName))
+        .column("POS", TableSort.POSITION)
+        .column("IDADE", Comparator.comparingInt(Player::getAge))
+        .column("OVR", Comparator.comparingInt(Player::getOverall))
+        .column("POT", Comparator.comparingDouble(this::shownPotential))
+        .column("PAÍS", Comparator.comparing((Player player) -> String.valueOf(player.getNationality())))
+        .column("PEDIDO SALARIAL", Comparator.comparingLong(this::requestedSalary))
+        .column("INT", Comparator.comparingInt(this::interestOf))
+        .startWith("OVR", false);
+    private final TableSort<io.github.some_example_name.model.FreeAgencySigning> historySort =
+        new TableSort<io.github.some_example_name.model.FreeAgencySigning>()
+        .column("DATA", Comparator.comparingLong(signing -> signing.date))
+        .column("JOGADOR", Comparator.comparing(signing -> String.valueOf(signing.playerName)))
+        .column("CLUBE", Comparator.comparing(signing -> String.valueOf(signing.clubName)))
+        .column("POS", Comparator.comparing(signing -> String.valueOf(signing.position)))
+        .column("OVR", Comparator.comparingInt(signing -> signing.overall))
+        .column("SALÁRIO ANUAL", Comparator.comparingLong(signing -> signing.annualSalary))
+        .column("DURAÇÃO", Comparator.comparingInt(signing -> signing.years));
     private String search = "";
     private Player selected;
 
@@ -218,18 +236,6 @@ public class FreeAgencyScreen implements Screen {
                 }
             });
             controls.add(searchButton).width(84f).height(32f).padRight(10f);
-            controls.add(ScreenUI.createSubtitle(game.skin, "ORDENAR")).padRight(4f);
-            SelectBox<String> sortBox = ScreenUI.createSelectBox(game.skin);
-            sortBox.setItems("OVR", "POTENCIAL", "IDADE", "SALÁRIO", "INTERESSE");
-            sortBox.setSelected(sort);
-            sortBox.addListener(new ChangeListener() {
-                @Override public void changed(ChangeEvent event, Actor actor) {
-                    sort = sortBox.getSelected();
-                    sortAscending = "IDADE".equals(sort);
-                    refreshUI();
-                }
-            });
-            controls.add(sortBox).width(135f).height(32f);
             panel.add(controls).expandX().left().padTop(8f);
         } else {
             panel.add(ScreenUI.createSubtitle(game.skin, "Contratações concluídas por todos os clubes • Temporada "
@@ -242,7 +248,8 @@ public class FreeAgencyScreen implements Screen {
         Table panel = ScreenUI.createPanel();
         panel.top();
         List<io.github.some_example_name.model.FreeAgencySigning> history =
-            game.league.getFreeAgencyHistory(game.league.getCurrentSeason());
+            new ArrayList<>(game.league.getFreeAgencyHistory(game.league.getCurrentSeason()));
+        historySort.sort(history);
         panel.add(ScreenUI.createSectionTitle(game.skin, "CONTRATAÇÕES DA TEMPORADA (" + history.size() + ")"))
             .growX().left().padBottom(12f).row();
         Table list = new Table();
@@ -251,7 +258,7 @@ public class FreeAgencyScreen implements Screen {
         String[] headings = {"DATA", "JOGADOR", "CLUBE", "POS", "OVR", "SALÁRIO ANUAL", "DURAÇÃO"};
         float[] widths = {105f, 290f, 320f, 65f, 65f, 170f, 110f};
         for (int i = 0; i < headings.length; i++)
-            header.add(value(headings[i], StyleFactory.SOFT_YELLOW, Align.left)).width(widths[i]);
+            header.add(historySort.header(game.skin, headings[i], Align.left, this::refreshUI)).width(widths[i]);
         list.add(header).growX().height(38f).row();
         java.text.SimpleDateFormat date = new java.text.SimpleDateFormat("dd/MM/yyyy");
         for (int i = 0; i < history.size(); i++) {
@@ -331,15 +338,15 @@ public class FreeAgencyScreen implements Screen {
         panel.top();
         Table list = new Table();
         Table header = ScreenUI.createTableHeaderRow();
-        header.add(head("#", Align.center)).width(34f);
-        header.add(head("JOGADOR", Align.left)).width(180f);
-        header.add(head("POS", Align.center)).width(52f);
-        header.add(head("IDADE", Align.center)).width(48f);
-        header.add(head("OVR", Align.center)).width(48f);
-        header.add(head("POT", Align.center)).width(48f);
-        header.add(head("PAÍS", Align.left)).width(105f);
-        header.add(head("PEDIDO SALARIAL", Align.center)).width(125f);
-        header.add(InfoTooltips.attach(head("INT", Align.center), game.skin,
+        header.add(sort.header(game.skin, "#", Align.center, this::refreshUI)).width(34f);
+        header.add(sort.header(game.skin, "JOGADOR", Align.left, this::refreshUI)).width(180f);
+        header.add(sort.header(game.skin, "POS", Align.center, this::refreshUI)).width(52f);
+        header.add(sort.header(game.skin, "IDADE", Align.center, this::refreshUI)).width(48f);
+        header.add(sort.header(game.skin, "OVR", Align.center, this::refreshUI)).width(48f);
+        header.add(sort.header(game.skin, "POT", Align.center, this::refreshUI)).width(48f);
+        header.add(sort.header(game.skin, "PAÍS", Align.left, this::refreshUI)).width(105f);
+        header.add(sort.header(game.skin, "PEDIDO SALARIAL", Align.center, this::refreshUI)).width(160f);
+        header.add(InfoTooltips.attach(sort.header(game.skin, "INT", Align.center, this::refreshUI), game.skin,
             "INTERESSE DO JOGADOR", "1 a 5 estrelas",
             "reputação e qualidade do clube", "chance de ser titular",
             "preferência pessoal do atleta")).width(98f);
@@ -380,7 +387,7 @@ public class FreeAgencyScreen implements Screen {
         row.add(value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.center)).width(48f);
         row.add(value(io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(player, club), ScreenUI.SUCCESS, Align.center)).width(48f);
         row.add(value(ScreenUI.shorten(player.getNationality(), 13), ScreenUI.MUTED_TEXT, Align.left)).width(105f);
-        row.add(value(money(game.freeAgencyService.getRequestedAnnualSalary(player)) + "/ano", Color.WHITE, Align.center)).width(125f);
+        row.add(value(money(game.freeAgencyService.getRequestedAnnualSalary(player)) + "/ano", Color.WHITE, Align.center)).width(160f);
         row.add(createInterestMeter(player)).width(98f);
         row.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -458,46 +465,6 @@ public class FreeAgencyScreen implements Screen {
             });
             panel.add(makeOffer).growX().height(44f).padTop(16f);
         }
-        return panel;
-    }
-
-    private Table createOffersPanel() {
-        Table panel = ScreenUI.createPanel();
-        panel.top();
-        Table table = new Table();
-        Table header = ScreenUI.createTableHeaderRow();
-        header.add(head("JOGADOR", Align.left)).width(290f);
-        header.add(head("OFERTA", Align.center)).width(160f);
-        header.add(head("DURAÇÃO", Align.center)).width(130f);
-        header.add(head("INTERESSE", Align.center)).width(160f);
-        header.add(head("CONCORRÊNCIA", Align.center)).width(170f);
-        header.add(head("SITUAÇÃO", Align.center)).width(180f);
-        table.add(header).growX().height(40f).row();
-        int index = 0;
-        for (FreeAgencyService.Offer offer : game.freeAgencyService.getUserOffers()) {
-            Table row = ScreenUI.createRow(index++);
-            row.add(value(offer.getPlayer().getName(), Color.WHITE, Align.left)).width(290f).padLeft(10f);
-            row.add(value(money(offer.getAnnualSalary()), Color.WHITE, Align.center)).width(160f);
-            row.add(value(getYearsText(offer.getYears()), Color.WHITE, Align.center)).width(130f);
-            row.add(value(stars(offer.getInterestStars()), interestColor(offer.getPlayer()), Align.center)).width(160f);
-            row.add(value(offer.getCompetingOffers() + " clubes", ScreenUI.MUTED_TEXT, Align.center)).width(170f);
-            row.add(value(offer.getStatus().getLabel(), statusColor(offer.getStatus()), Align.center)).width(180f);
-            final String message = offer.getDecisionMessage();
-            row.addListener(new ClickListener() {
-                @Override public void clicked(InputEvent event, float x, float y) {
-                    showMessage("PROPOSTA", message);
-                }
-            });
-            table.add(row).growX().height(52f).row();
-        }
-        if (index == 0) {
-            Label empty = ScreenUI.createSubtitle(game.skin, "Você ainda não enviou propostas. Escolha um agente livre na aba JOGADORES.");
-            empty.setAlignment(Align.center);
-            table.add(empty).growX().height(90f);
-        }
-        ScrollPane scroll = new ScrollPane(table, game.skin);
-        scroll.setFadeScrollBars(false);
-        panel.add(scroll).grow();
         return panel;
     }
 
@@ -701,16 +668,18 @@ public class FreeAgencyScreen implements Screen {
     private List<Player> filteredPlayers() {
         List<Player> result = new ArrayList<>(game.freeAgencyService.getFreeAgents());
         result.removeIf(player -> !matchesFilter(player) || !player.getName().toLowerCase(Locale.ROOT).contains(search.toLowerCase(Locale.ROOT)));
-        Comparator<Player> comparator;
-        if ("POTENCIAL".equals(sort)) comparator = Comparator.comparingInt(Player::getPotential);
-        else if ("IDADE".equals(sort)) comparator = Comparator.comparingInt(Player::getAge);
-        else if ("SALÁRIO".equals(sort)) comparator = Comparator.comparingLong(game.freeAgencyService::getRequestedAnnualSalary);
-        else if ("INTERESSE".equals(sort)) comparator = Comparator.comparingInt(player -> game.freeAgencyService.getInterestStars(player, club));
-        else comparator = Comparator.comparingInt(Player::getOverall);
-        if (!sortAscending) comparator = comparator.reversed();
-        result.sort(comparator.thenComparing(Player::getName));
+        result.sort(Comparator.comparing(Player::getName));
+        sort.sort(result);
         return result;
     }
+
+    private double shownPotential(Player player) {
+        return TableSort.shownRating(io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(player, club));
+    }
+
+    private long requestedSalary(Player player) { return game.freeAgencyService.getRequestedAnnualSalary(player); }
+
+    private int interestOf(Player player) { return game.freeAgencyService.getInterestStars(player, club); }
 
     private boolean matchesFilter(Player player) {
         if ("★".equals(filter)) return game.freeAgencyService.isFavourite(player);
@@ -725,12 +694,6 @@ public class FreeAgencyScreen implements Screen {
     private FreeAgencyService.Offer pendingOffer(Player player) {
         FreeAgencyService.Offer offer = game.freeAgencyService.findOffer(player);
         return offer != null && offer.getStatus() == FreeAgencyService.OfferStatus.PENDING ? offer : null;
-    }
-
-    private Label head(String value, int align) {
-        Label label = ScreenUI.createTableHeaderLabel(game.skin, value, align);
-        label.setFontScale(ScreenUI.TEXT_CAPTION);
-        return label;
     }
 
     private Label value(String value, Color color, int align) {
@@ -750,10 +713,6 @@ public class FreeAgencyScreen implements Screen {
     }
 
     private String money(long amount) { return Money.format(amount); }
-
-    private String stars(int count) {
-        return ScreenUI.formatStars(count);
-    }
 
     private Table createInterestMeter(Player player) {
         int interest = Math.max(0, Math.min(5, game.freeAgencyService.getInterestStars(player, club)));

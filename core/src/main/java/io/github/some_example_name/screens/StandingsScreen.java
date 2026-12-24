@@ -27,7 +27,9 @@ import io.github.some_example_name.model.StandingsRow;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -111,6 +113,27 @@ public class StandingsScreen implements Screen {
     // =========================================================
     // UI
     // =========================================================
+
+    /** Colocação oficial de cada linha, que não muda com a ordenação escolhida. */
+    private final java.util.Map<StandingsRow, Integer> places = new java.util.IdentityHashMap<>();
+    private final java.util.Map<PlayerStats, Integer> ranks = new java.util.IdentityHashMap<>();
+    private final TableSort<StandingsRow> standingsSort = new TableSort<StandingsRow>()
+        .column("#", java.util.Comparator.comparingInt((StandingsRow row) -> places.get(row)))
+        .column("CLUBE", java.util.Comparator.comparing((StandingsRow row) -> row.club.getName()))
+        .column("PTS", java.util.Comparator.comparingInt((StandingsRow row) -> row.points))
+        .column("J", java.util.Comparator.comparingInt((StandingsRow row) -> row.matches))
+        .column("V", java.util.Comparator.comparingInt((StandingsRow row) -> row.wins))
+        .column("E", java.util.Comparator.comparingInt((StandingsRow row) -> row.draws))
+        .column("D", java.util.Comparator.comparingInt((StandingsRow row) -> row.losses))
+        .column("SG", java.util.Comparator.comparingInt((StandingsRow row) -> row.goalDifference))
+        .column("CS", java.util.Comparator.comparingInt((StandingsRow row) -> row.cleanSheets))
+        .startWith("#", true);
+    private final TableSort<PlayerStats> statsSort = new TableSort<PlayerStats>()
+        .column("#", java.util.Comparator.comparingInt((PlayerStats stat) -> ranks.get(stat)))
+        .column("JOGADOR", java.util.Comparator.comparing((PlayerStats stat) -> stat.player.getName()))
+        .column("CLUBE", java.util.Comparator.comparing(this::clubNameOf))
+        .column("VAL", java.util.Comparator.comparingInt(this::statValue))
+        .startWith("#", true);
 
     private void refreshUI() {
         io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName());
@@ -604,6 +627,7 @@ public class StandingsScreen implements Screen {
             ScreenUI.createTableHeaderRow();
 
         addHeader(
+            standingsSort,
             header,
             "#",
             42f,
@@ -611,6 +635,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            standingsSort,
             header,
             "",
             55f,
@@ -618,6 +643,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            standingsSort,
             header,
             "CLUBE",
             250f,
@@ -625,6 +651,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            standingsSort,
             header,
             "PTS",
             56f,
@@ -632,6 +659,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            standingsSort,
             header,
             "J",
             46f,
@@ -639,6 +667,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            standingsSort,
             header,
             "V",
             46f,
@@ -646,6 +675,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            standingsSort,
             header,
             "E",
             46f,
@@ -653,6 +683,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            standingsSort,
             header,
             "D",
             46f,
@@ -660,6 +691,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            standingsSort,
             header,
             "SG",
             55f,
@@ -667,6 +699,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            standingsSort,
             header,
             "CS",
             50f,
@@ -684,23 +717,36 @@ public class StandingsScreen implements Screen {
         // =====================================================
 
         List<StandingsRow> rows =
-            game.league
-                .getFullStandings(
-                    conference
-                );
+            new ArrayList<>(
+                game.league
+                    .getFullStandings(
+                        conference
+                    )
+            );
+
+        places.clear();
+        for (StandingsRow row : rows) places.put(row, places.size() + 1);
+        standingsSort.sort(rows);
+
+        // A linha de corte só faz sentido na ordem da classificação.
+        boolean officialOrder =
+            "#".equals(standingsSort.getActive()) && standingsSort.isAscending();
 
         int playoffCutoff =
             conference == null
                 ? game.league.getPlayoffQualifierCount()
                 : game.league.getConferencePlayoffPlaces(conference);
 
-        int position =
-            1;
+        int line =
+            0;
 
         for (
             StandingsRow standings :
             rows
         ) {
+
+            int position =
+                places.get(standings);
 
             boolean userClub =
                 standings.club ==
@@ -711,7 +757,7 @@ public class StandingsScreen implements Screen {
 
             Table row =
                 ScreenUI.createRow(
-                    position - 1
+                    line++
                 );
 
             if (
@@ -937,7 +983,7 @@ public class StandingsScreen implements Screen {
             // =================================================
 
             if (
-                conference != null && position ==
+                officialOrder && conference != null && position ==
                     playoffCutoff &&
                     position <
                         rows.size()
@@ -980,8 +1026,6 @@ public class StandingsScreen implements Screen {
                     .height(19f)
                     .row();
             }
-
-            position++;
         }
 
         ScreenUI.alignColumns(table, 2);
@@ -1125,6 +1169,7 @@ public class StandingsScreen implements Screen {
             ScreenUI.createTableHeaderRow();
 
         addHeader(
+            statsSort,
             statsHeader,
             "#",
             38f,
@@ -1132,6 +1177,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            statsSort,
             statsHeader,
             "JOGADOR",
             221f,
@@ -1139,6 +1185,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            statsSort,
             statsHeader,
             "CLUBE",
             165f,
@@ -1146,6 +1193,7 @@ public class StandingsScreen implements Screen {
         );
 
         addHeader(
+            statsSort,
             statsHeader,
             "VAL",
             52f,
@@ -1159,29 +1207,33 @@ public class StandingsScreen implements Screen {
             .row();
 
         List<PlayerStats> stats =
-            game.league
-                .getPlayerStats(
-                    statsType
-                );
+            new ArrayList<>(
+                game.league
+                    .getPlayerStats(
+                        statsType
+                    )
+            );
 
-        int rank =
-            1;
+        // A lista é sempre a dos quinze primeiros; o clique só muda a ordem deles.
+        if (stats.size() > 15) stats = new ArrayList<>(stats.subList(0, 15));
+        ranks.clear();
+        for (PlayerStats stat : stats) ranks.put(stat, ranks.size() + 1);
+        statsSort.sort(stats);
+
+        int statsLine =
+            0;
 
         for (
             PlayerStats stat :
             stats
         ) {
 
-            if (
-                rank >
-                    15
-            ) {
-                break;
-            }
+            int rank =
+                ranks.get(stat);
 
             Table row =
                 ScreenUI.createRow(
-                    rank - 1
+                    statsLine++
                 );
 
             Color rankColor =
@@ -1242,19 +1294,7 @@ public class StandingsScreen implements Screen {
                 .width(165f);
 
             int value =
-                statsType.equals(
-                    "Gols"
-                )
-                    ? stat.goals
-                    : statsType.equals(
-                    "Assists"
-                )
-                    ? stat.assists
-                    : statsType.equals(
-                    "Amarelos"
-                )
-                    ? stat.yellowCards
-                    : stat.redCards;
+                statValue(stat);
 
             row
                 .add(
@@ -1274,8 +1314,6 @@ public class StandingsScreen implements Screen {
                 .growX()
                 .height(42f)
                 .row();
-
-            rank++;
         }
 
         ScreenUI.alignColumns(statsTable, 1, 2);
@@ -1430,7 +1468,20 @@ public class StandingsScreen implements Screen {
     // HELPERS
     // =========================================================
 
+    private int statValue(PlayerStats stat) {
+        return "Gols".equals(statsType) ? stat.goals
+            : "Assists".equals(statsType) ? stat.assists
+            : "Amarelos".equals(statsType) ? stat.yellowCards
+            : stat.redCards;
+    }
+
+    private String clubNameOf(PlayerStats stat) {
+        Club club = findClubByPlayer(stat.player);
+        return club == null ? "" : club.getName();
+    }
+
     private void addHeader(
+        TableSort<?> sort,
         Table table,
         String text,
         float width,
@@ -1439,10 +1490,11 @@ public class StandingsScreen implements Screen {
 
         table
             .add(
-                ScreenUI.createTableHeaderLabel(
+                sort.header(
                     game.skin,
                     text,
-                    alignment
+                    alignment,
+                    this::refreshUI
                 )
             )
             .width(width);
