@@ -30,4 +30,4 @@ Nome do arquivo; autor; fonte original; licença/contrato; comprovante; atribui�
 
 Nenhum recurso foi removido nesta auditoria.
 
-Em dezembro de 2026 a versão 1.2.0 foi publicada nos Releases do GitHub, como projeto gratuito e sem assinatura digital. As pendências de procedência da tabela acima continuam abertas.
+Em dezembro de 2026 as versões 1.2.0 e 1.3.0 foram publicadas nos Releases do GitHub, como projeto gratuito e sem assinatura digital. As pendências de procedência da tabela acima continuam abertas.
