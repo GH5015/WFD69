@@ -172,7 +172,42 @@ public final class CareerScreensRegression extends Main {
         }
         add("desenvolvimento", () -> setScreen(new SquadDevelopmentScreen(this, playerClub)));
         add("contratos", () -> setScreen(new ContractRenewalScreen(this, playerClub)));
+        for (String tab : new String[] {"ELENCO", "INSTRUÇÕES", "ANÁLISE"}) {
+            add("taticas-" + tab, () -> {
+                TacticsScreen tactics = new TacticsScreen(this, playerClub);
+                tab(tactics, "tab", tab);
+                setScreen(tactics);
+            });
+        }
+        add("taticas-vaga", () -> {
+            TacticsScreen tactics = new TacticsScreen(this, playerClub);
+            tab(tactics, "selectedSlot", 3);
+            tab(tactics, "selectedPlayer", playerClub.getTacticsMap().get(3));
+            setScreen(tactics);
+        });
         add("busca-trocas", () -> setScreen(new TradePlayerSearchScreen(this, playerClub)));
+        for (boolean mine : new boolean[] {true, false}) {
+            add(mine ? "trocas-possiveis" : "trocas-possiveis-alvo", () -> {
+                Club owner = mine ? playerClub : league.getClubs().get(2);
+                // Um titular comum: tem mercado, mas não é intocável.
+                Player asset = owner.getSquad().stream()
+                    .sorted(java.util.Comparator.comparingInt(Player::getOverall).reversed()).skip(12).findFirst().get();
+                TradePlayerSearchScreen finder = new TradePlayerSearchScreen(this, playerClub);
+                tab(finder, "ownerScope", mine ? "MEUS" : "LIGA");
+                tab(finder, "selected", asset);
+                setScreen(finder);
+                call(finder, "showTradeFinderResults");
+            });
+        }
+        add("trocas-possiveis-pick", () -> {
+            TradePlayerSearchScreen finder = new TradePlayerSearchScreen(this, playerClub);
+            tab(finder, "assetType", "PICKS");
+            tab(finder, "ownerScope", "MEUS");
+            tab(finder, "selectedPick", playerClub.getDraftPicks().get(0));
+            setScreen(finder);
+            tab(finder, "selected", null);
+            call(finder, "showTradeFinderResults");
+        });
         add("scouting", () -> setScreen(new DraftScoutingScreen(this, playerClub, draftScoutManager)));
         add("scouting-filtros", () -> {
             Player observed = draftClass.get(0);
@@ -186,8 +221,23 @@ public final class CareerScreensRegression extends Main {
         add("busca-picks", () -> {
             TradePlayerSearchScreen picks = new TradePlayerSearchScreen(this, playerClub);
             tab(picks, "assetType", "PICKS");
-            tab(picks, "sortMode", "VALOR");
             setScreen(picks);
+        });
+        add("agentes-livres", () -> setScreen(new FreeAgencyScreen(this, playerClub)));
+        add("agentes-historico", () -> {
+            for (int i = 0; i < 12; i++) {
+                league.recordFreeAgencySigning(freeAgencyService.getFreeAgents().get(i), league.getClubs().get(i), 200_000L + i * 7L % 5L * 90_000L, 1 + i % 4);
+            }
+            FreeAgencyScreen signings = new FreeAgencyScreen(this, playerClub);
+            tab(signings, "tab", "HISTÓRICO");
+            setScreen(signings);
+        });
+        add("lesionados", () -> {
+            int days = 5;
+            for (Player player : playerClub.getSquad().subList(playerClub.getSquad().size() - 4, playerClub.getSquad().size())) player.injureForDays(days += 9, "Lesão muscular");
+            SquadDevelopmentScreen injured = new SquadDevelopmentScreen(this, playerClub);
+            tab(injured, "showingInjuredPlayers", true);
+            setScreen(injured);
         });
         add("clube-rival", () -> setScreen(new ClubDetailsScreen(this, league.getClubs().get(3), playerClub)));
         add("resultado", () -> {
@@ -250,13 +300,34 @@ public final class CareerScreensRegression extends Main {
             setScreen(new DraftBoardScreen(this, playerClub, draftScoutManager));
         });
         add("relatorios", () -> setScreen(new CompletedScoutingScreen(this, playerClub, draftScoutManager)));
+        add("draft", () -> setScreen(new DraftScreen(this, playerClub, draftScoutManager)));
         add("resumo-draft", () -> setScreen(new DraftSummaryScreen(this, playerClub)));
         add("historia-temporadas", () -> setScreen(new LeagueHistoryScreen(this, playerClub)));
+        add("historia-carreira", () -> {
+            LeagueHistoryScreen careers = new LeagueHistoryScreen(this, playerClub);
+            Field tab = LeagueHistoryScreen.class.getDeclaredField("activeTab");
+            tab.setAccessible(true);
+            for (Object option : tab.getType().getEnumConstants()) if ("CAREERS".equals(option.toString()) || "CAREERS".equals(((Enum<?>) option).name())) tab.set(careers, option);
+            setScreen(careers);
+        });
+        for (String name : new String[] {"RESUMO", "HISTÓRIA"}) add("clube-" + name, () -> {
+            ClubProfileScreen profile = new ClubProfileScreen(this, playerClub);
+            tab(profile, "activeTab", name);
+            setScreen(profile);
+        });
         add("desempregado", () -> {
             managerCareer.recordSeason(league, playerClub, BoardObjectiveService.evaluate(league, playerClub), 20, true);
             managerCareer.startJob(null);
             setScreen(new UnemployedScreen(this));
         });
+    }
+
+    private static void call(Object target, String method) {
+        try {
+            java.lang.reflect.Method found = target.getClass().getDeclaredMethod(method);
+            found.setAccessible(true);
+            found.invoke(target);
+        } catch (ReflectiveOperationException problem) { throw new AssertionError(problem); }
     }
 
     private void press(String name) {
@@ -267,6 +338,107 @@ public final class CareerScreensRegression extends Main {
                 ((com.badlogic.gdx.scenes.scene2d.utils.ClickListener) listener)
                     .clicked(new com.badlogic.gdx.scenes.scene2d.InputEvent(), 1f, 1f);
             }
+        }
+    }
+
+    /** Clica em cada título de coluna e confere a seta, as linhas e a ordem dos números. */
+    private void sortEveryColumn(String name) {
+        List<String> titles = new ArrayList<>();
+        headers(stage().getRoot(), titles);
+        for (int column = 0; column < titles.size(); column++) {
+            List<String> before = texts(column);
+            // Uma coluna já ativa começa invertendo; por isso cada uma recebe dois cliques.
+            char first = clickHeader(name, titles, column);
+            order(name, titles.get(column), texts(column), first);
+            char second = clickHeader(name, titles, column);
+            List<String> after = texts(column);
+            order(name, titles.get(column), after, second);
+            require(first != second, name + ": o segundo clique em " + titles.get(column) + " não inverteu");
+            java.util.Collections.sort(before);
+            java.util.Collections.sort(after);
+            // Listas paginadas ou cortadas trocam as linhas visíveis; as demais precisam manter todas.
+            if (!name.startsWith("scouting") && !name.equals("desenvolvimento")) {
+                require(before.equals(after), name + ": ordenar por " + titles.get(column) + " mudou as linhas");
+            }
+            sorted++;
+        }
+        if (titles.isEmpty()) return;
+        settle(1f);
+        Gdx.gl.glClear(com.badlogic.gdx.graphics.GL20.GL_COLOR_BUFFER_BIT);
+        stage().draw();
+        for (String issue : LayoutAudit.inspect(stage())) issues.add(name + " ordenada: " + issue);
+        capture(name + "-ordenada");
+    }
+
+    private int sorted;
+
+    private char clickHeader(String name, List<String> titles, int column) {
+        Actor header = header(column);
+        Vector2 center = header.localToStageCoordinates(new Vector2(header.getWidth() / 2f, header.getHeight() / 2f));
+        for (com.badlogic.gdx.scenes.scene2d.InputEvent.Type type : new com.badlogic.gdx.scenes.scene2d.InputEvent.Type[] {
+            com.badlogic.gdx.scenes.scene2d.InputEvent.Type.touchDown, com.badlogic.gdx.scenes.scene2d.InputEvent.Type.touchUp}) {
+            com.badlogic.gdx.scenes.scene2d.InputEvent event = new com.badlogic.gdx.scenes.scene2d.InputEvent();
+            event.setType(type);
+            event.setStage(stage());
+            event.setStageX(center.x);
+            event.setStageY(center.y);
+            header.fire(event);
+        }
+        settle(.3f);
+        stage().draw();
+        List<String> now = new ArrayList<>();
+        headers(stage().getRoot(), now);
+        require(now.equals(titles), name + ": os títulos mudaram ao ordenar");
+        String text = ((com.badlogic.gdx.scenes.scene2d.ui.TextButton) header(column)).getText().toString();
+        require(text.endsWith("↑") || text.endsWith("↓") , name + ": sem seta em " + text);
+        return text.charAt(text.length() - 1);
+    }
+
+    private final List<Actor> found = new ArrayList<>();
+    private Actor header(int column) { headers(stage().getRoot(), new ArrayList<>()); return found.get(column); }
+    private void headers(Group root, List<String> titles) {
+        if (root == stage().getRoot()) {
+            found.clear();
+            // Com uma janela aberta, só os títulos dela podem ser clicados.
+            for (Actor child : stage().getActors()) if (child instanceof Window) root = (Group) child;
+        }
+        for (Actor child : root.getChildren()) {
+            if (child.getName() != null && child.getName().startsWith("sort-")) { titles.add(child.getName()); found.add(child); }
+            else if (child instanceof Group) headers((Group) child, titles);
+        }
+    }
+
+    /** Textos da coluna; as linhas estão ao lado do cabeçalho ou na lista rolável logo abaixo. */
+    private List<String> texts(int column) {
+        com.badlogic.gdx.scenes.scene2d.ui.Table row = (com.badlogic.gdx.scenes.scene2d.ui.Table) header(column).getParent();
+        int cell = row.getCell(header(column)).getColumn();
+        List<String> result = new ArrayList<>();
+        rows(row.getParent(), row, cell, result);
+        return result;
+    }
+
+    private void rows(Group parent, com.badlogic.gdx.scenes.scene2d.ui.Table header, int cell, List<String> result) {
+        for (Actor child : parent.getChildren()) {
+            if (child == header) continue;
+            // Cada seção da lista é ordenada por si.
+            if ("table-section".equals(child.getName())) result.add("—");
+            if (child instanceof com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) {
+                rows((Group) ((com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) child).getActor(), header, cell, result);
+            } else if (child instanceof com.badlogic.gdx.scenes.scene2d.ui.Table
+                && ((com.badlogic.gdx.scenes.scene2d.ui.Table) child).getCells().size == header.getCells().size) {
+                Actor value = ((com.badlogic.gdx.scenes.scene2d.ui.Table) child).getCells().get(cell).getActor();
+                result.add(value instanceof Label ? ((Label) value).getText().toString()
+                    : value instanceof com.badlogic.gdx.scenes.scene2d.ui.TextButton
+                    ? ((com.badlogic.gdx.scenes.scene2d.ui.TextButton) value).getText().toString() : "");
+            }
+        }
+    }
+
+    private void order(String name, String title, List<String> values, char arrow) {
+        for (int i = 1; i < values.size(); i++) {
+            if (!values.get(i).matches("[+-]?\\d+%?") || !values.get(i - 1).matches("[+-]?\\d+%?")) continue;
+            int previous = Integer.parseInt(values.get(i - 1).replace("%", "")), current = Integer.parseInt(values.get(i).replace("%", ""));
+            require(arrow == '↓' ? previous >= current : previous <= current, name + ": " + title + " fora de ordem: " + values);
         }
     }
 
@@ -285,9 +457,11 @@ public final class CareerScreensRegression extends Main {
         if (wait == 2) settle(3f);
         if (wait < 4) return;
         audit(names.get(index));
+        sortEveryColumn(names.get(index));
         wait = 0;
         if (++index == acts.size()) {
             finished = true;
+            require(sorted >= 90, "Só " + sorted + " colunas clicáveis foram encontradas");
             Gdx.app.exit();
         } else {
             getCareerToast().clear();

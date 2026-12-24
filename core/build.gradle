@@ -76,6 +76,18 @@ tasks.register('clubHonoursRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.ClubHonoursRegressionTest'
 }
 
+tasks.register('tableSortRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.TableSortRegressionTest'
+}
+
+tasks.register('lineupArrangerRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.model.LineupArrangerRegressionTest'
+}
+
 tasks.register('tradeTableRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

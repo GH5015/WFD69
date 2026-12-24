@@ -22,6 +22,7 @@ import io.github.some_example_name.model.RetirementRecord;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -44,6 +45,20 @@ public class RetirementSummaryScreen implements Screen {
     public void show() {
         Gdx.input.setInputProcessor(stage);
         refreshUI();
+    }
+
+    private final TableSort<RetirementRecord> sort = new TableSort<RetirementRecord>()
+        .column("JOGADOR", byPlayer(Comparator.comparing(Player::getName)))
+        .column("ÚLTIMO CLUBE", Comparator.comparing((RetirementRecord record) -> String.valueOf(record.getLastClubName())))
+        .column("IDADE", byPlayer(Comparator.comparingInt(Player::getAge)))
+        .column("POS", byPlayer(TableSort.POSITION))
+        .column("OVR", byPlayer(Comparator.comparingInt(Player::getOverall)))
+        .column("TEMPORADA", byPlayer(Comparator.comparingInt(Player::getSeasonAppearances)))
+        .startWith("IDADE", false);
+
+    /** Registros antigos podem não ter mais o jogador. */
+    private static Comparator<RetirementRecord> byPlayer(Comparator<Player> order) {
+        return Comparator.comparing(RetirementRecord::getPlayer, Comparator.nullsFirst(order));
     }
 
     private void refreshUI() {
@@ -124,6 +139,7 @@ public class RetirementSummaryScreen implements Screen {
         panel.top();
 
         List<RetirementRecord> records = getRetirements();
+        sort.sort(records);
         panel.add(ScreenUI.createSectionTitle(game.skin, "JOGADORES APOSENTADOS")).left().padBottom(8f).row();
 
         if (records.isEmpty()) {
@@ -142,12 +158,12 @@ public class RetirementSummaryScreen implements Screen {
         table.top();
 
         Table header = ScreenUI.createTableHeaderRow();
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "JOGADOR", Align.left)).width(540f).padLeft(10f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "ÚLTIMO CLUBE", Align.left)).width(470f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "IDADE", Align.center)).width(140f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "POS", Align.center)).width(78f).padLeft(20f).padRight(20f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "OVR", Align.center)).width(140f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "TEMPORADA", Align.center)).width(360f);
+        header.add(sort.header(game.skin, "JOGADOR", Align.left, this::refreshUI)).width(540f).padLeft(10f);
+        header.add(sort.header(game.skin, "ÚLTIMO CLUBE", Align.left, this::refreshUI)).width(470f);
+        header.add(sort.header(game.skin, "IDADE", Align.center, this::refreshUI)).width(140f);
+        header.add(sort.header(game.skin, "POS", Align.center, this::refreshUI)).width(78f).padLeft(20f).padRight(20f);
+        header.add(sort.header(game.skin, "OVR", Align.center, this::refreshUI)).width(140f);
+        header.add(sort.header(game.skin, "TEMPORADA", Align.center, this::refreshUI)).width(360f);
         table.add(header).growX().height(42f).row();
 
         int index = 0;

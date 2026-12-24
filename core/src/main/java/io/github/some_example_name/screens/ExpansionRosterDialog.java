@@ -9,6 +9,7 @@ import io.github.some_example_name.Main;
 import io.github.some_example_name.model.*;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 import java.util.*;
 import java.util.List;
 
@@ -21,7 +22,16 @@ final class ExpansionRosterDialog {
     private final Dialog dialog;
     private final Table sources = new Table(), rows = new Table(), details = new Table(), roster = new Table();
     private final Label status, error;
-    private final SelectBox<String> filter, sort;
+    private final SelectBox<String> filter;
+    private final Table columns = new Table();
+    private final TableSort<Player> sort = new TableSort<Player>()
+        .column("JOGADOR / CLUBE", Comparator.comparing(Player::getName))
+        .column("POS", TableSort.POSITION)
+        .column("IDADE", Comparator.comparingInt(Player::getAge))
+        .column("OVR", Comparator.comparingInt(Player::getOverall))
+        .column("POT", Comparator.comparingDouble(this::shownPotential))
+        .column("SALÁRIO", Comparator.comparingLong(Player::getAnnualSalary))
+        .startWith("OVR", false);
     private final TextField search;
     private final TextButton choose, next, simulate;
     private Player selected;
@@ -65,18 +75,9 @@ final class ExpansionRosterDialog {
         Table controls = new Table();
         search = new TextField("", game.skin); search.setMessageText("Buscar jogador / clube");
         filter = ScreenUI.createSelectBox(game.skin); filter.setItems("TODOS", "GK", "DEF", "MEI", "ATA");
-        sort = ScreenUI.createSelectBox(game.skin); sort.setItems("OVR", "IDADE", "SALÁRIO");
         controls.add(search).growX().minWidth(0).height(38).padRight(6);
-        controls.add(filter).width(105).height(38).padRight(6);
-        controls.add(sort).width(120).height(38);
+        controls.add(filter).width(105).height(38);
         center.add(controls).growX().padBottom(8).row();
-        Table columns = new Table();
-        addCell(columns, "JOGADOR / CLUBE", 330, StyleFactory.SOFT_YELLOW);
-        addCell(columns, "POS", 55, StyleFactory.SOFT_YELLOW);
-        addCell(columns, "IDADE", 55, StyleFactory.SOFT_YELLOW);
-        addCell(columns, "OVR", 48, StyleFactory.SOFT_YELLOW);
-        addCell(columns, "POT", 48, StyleFactory.SOFT_YELLOW);
-        addCell(columns, "SALÁRIO", 108, StyleFactory.SOFT_YELLOW);
         center.add(columns).growX().height(28).row();
         ScrollPane available = scroll(rows); available.setName("expansion-roster-scroll");
         center.add(available).grow();
@@ -107,11 +108,12 @@ final class ExpansionRosterDialog {
         actions.add(simulate).width(285).height(50).padRight(10);
         actions.add(choose).width(310).height(50);
         ChangeListener change = new ChangeListener() { public void changed(ChangeEvent e, Actor a) { refresh(); } };
-        search.addListener(change); filter.addListener(change); sort.addListener(change);
+        search.addListener(change); filter.addListener(change);
         refresh(); dialog.show(stage);
         dialog.setSize(stage.getWidth() - 32, stage.getHeight() - 32);
         dialog.setPosition(16, 16);
     }
+    private double shownPotential(Player player) { return TableSort.shownRating(PlayerPotentialDisplay.forViewer(player, user)); }
     private void act(boolean untilUser) {
         try {
             do {
@@ -143,10 +145,13 @@ final class ExpansionRosterDialog {
                 session.losses(source) >= 3 ? ScreenUI.WARNING : ScreenUI.MUTED_TEXT)).left();
             sources.add(row).growX().height(62).row();
         }
-        Comparator<Player> order = "IDADE".equals(sort.getSelected()) ? Comparator.comparingInt(Player::getAge)
-            : "SALÁRIO".equals(sort.getSelected()) ? Comparator.comparingLong(Player::getAnnualSalary)
-            : Comparator.comparingInt(Player::getOverall).reversed();
-        pool.sort(order.thenComparing(Player::getName));
+        String[] titles = {"JOGADOR / CLUBE", "POS", "IDADE", "OVR", "POT", "SALÁRIO"};
+        float[] widths = {330, 55, 55, 48, 48, 108};
+        columns.clearChildren();
+        for (int i = 0; i < titles.length; i++)
+            columns.add(sort.header(game.skin, titles[i], com.badlogic.gdx.utils.Align.left, this::refresh)).width(widths[i]);
+        pool.sort(Comparator.comparing(Player::getName));
+        sort.sort(pool);
         String query = search.getText().toLowerCase(Locale.ROOT).trim();
         for (Player p : pool) {
             Club source = session.source(p);

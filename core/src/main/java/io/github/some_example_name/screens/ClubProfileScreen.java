@@ -34,6 +34,7 @@ import io.github.some_example_name.model.StaffRole;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 import io.github.some_example_name.utils.ClubUniformAssets;
+import io.github.some_example_name.utils.TableSort;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -111,6 +112,18 @@ public class ClubProfileScreen implements Screen {
     // =========================================================
     // UI
     // =========================================================
+
+    private final TableSort<SeasonHistory> seasonSort = new TableSort<SeasonHistory>()
+        .column("ANO", Comparator.comparingInt(SeasonHistory::getYear))
+        .column("CLASSIFICAÇÃO", Comparator.comparingInt((SeasonHistory season) -> leaguePlace(season.getLigaResult())).reversed())
+        .column("PLAYOFFS", Comparator.comparingInt((SeasonHistory season) -> playoffStage(season.getCopaResult())))
+        .startWith("ANO", false);
+    private final TableSort<Player> highlightSort = new TableSort<Player>()
+        .column("POS", TableSort.POSITION)
+        .column("JOGADOR", Comparator.comparing(Player::getName))
+        .column("OVR", Comparator.comparingInt(Player::getOverall))
+        .column("IDADE", Comparator.comparingInt(Player::getAge))
+        .startWith("OVR", false);
 
     private void refreshUI() {
         io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName());
@@ -274,7 +287,8 @@ public class ClubProfileScreen implements Screen {
         panel.add(bannerFact("OVERALL", bannerNumber(String.valueOf(Math.round(club.getOverall())), StyleFactory.SOFT_YELLOW))).padRight(38f);
         panel.add(bannerFact("ELENCO", bannerNumber(club.getSquad().size() + "/26",
             club.getSquad().size() >= 23 ? ScreenUI.SUCCESS : ScreenUI.WARNING))).padRight(38f);
-        panel.add(bannerFact("LIGAS", bannerNumber(String.valueOf(honours.leagues()), StyleFactory.SOFT_YELLOW)));
+        panel.add(bannerFact("TÍTULOS WFL", bannerNumber(String.valueOf(honours.leagues), StyleFactory.SOFT_YELLOW))).padRight(38f);
+        panel.add(bannerFact("CONFERÊNCIA", bannerNumber(String.valueOf(honours.conferences), StyleFactory.SOFT_YELLOW)));
         return panel;
     }
 
@@ -454,21 +468,50 @@ public class ClubProfileScreen implements Screen {
         root.top();
         Table cabinet = new Table();
         cabinet.background(StyleFactory.createRoundedPanel(CABINET, CABINET_EDGE)).pad(14f);
-        boolean expansion = honours.historicLeagues + honours.worldCups + honours.regionals == 0;
-        String inherited = expansion ? "nenhuma herdada" : honours.historicLeagues + " de antes da carreira";
-        cabinet.add(showcase("trofeus/liga.png", honours.leagues(), "LIGA", honours.careerLeagues + " nesta carreira  •  " + inherited))
+        cabinet.add(showcase("trofeus/liga.png", honours.leagues, "WFL",
+            honours.runnerUps == 0 ? "Campeão da liga mundial" : honours.runnerUps + (honours.runnerUps == 1 ? " vice-campeonato" : " vice-campeonatos")))
             .grow().uniformX().padRight(12f);
-        cabinet.add(showcase("trofeus/mundial.png", honours.worldCups, "COPA MUNDIAL", "Acervo histórico")).grow().uniformX().padRight(12f);
-        cabinet.add(showcase("trofeus/regional.png", honours.regionals, "REGIONAIS", "Acervo histórico")).grow().uniformX();
+        cabinet.add(showcase("trofeus/conferencia.png", honours.conferences, "CONFERÊNCIA " + club.getConference().toUpperCase(new Locale("pt", "BR")),
+            "Melhor campanha da fase regular")).grow().uniformX().padRight(12f);
+        cabinet.add(earlierTitles()).grow().uniformX();
         root.add(cabinet).growX().height(404f).padBottom(12f).row();
 
         Table lower = new Table();
-        lower.add(honoursPanel("DECISÕES DA WFL", honours.finals,
-            "Nenhuma final nesta carreira. A primeira placa deste mural espera por você.")).grow().uniformX().padRight(12f);
+        lower.add(honoursPanel("TÍTULOS E FINAIS", honours.campaign,
+            "Nenhum título ainda. A primeira placa deste mural espera por você.")).grow().uniformX().padRight(12f);
         lower.add(honoursPanel("PRÊMIOS INDIVIDUAIS", honours.awards,
             "Os prêmios dos seus jogadores aparecem aqui ao fim de cada temporada.")).grow().uniformX();
         root.add(lower).grow();
         return root;
+    }
+
+    /** Conquistas de antes de a liga existir: contam a origem do clube, mas não somam aos títulos dele na WFL. */
+    private Table earlierTitles() {
+        Table glass = new Table();
+        glass.background(StyleFactory.createRoundedPanel(CABINET_GLASS, CABINET_EDGE)).pad(18f, 26f, 16f, 26f);
+        glass.add(text("ANTES DA WFL", StyleFactory.TEXT_PRIMARY, ScreenUI.TEXT_HEADING)).left().expandX().row();
+        ClubProfile before = honours.before;
+        if (!before.hasEarlierTitles()) {
+            Label message = text("O clube nasceu com a WFL e começa sua história do zero.", StyleFactory.TEXT_MUTED, ScreenUI.TEXT_VALUE);
+            message.setEllipsis(false);
+            message.setWrap(true);
+            glass.add(message).growX().expandY();
+            return glass;
+        }
+        glass.add(text("Conquistas até 1968", StyleFactory.TEXT_SECONDARY, ScreenUI.TEXT_BODY)).left().padTop(2f).padBottom(8f).row();
+        String[] names = {"Mundiais", "Continentais", "Campeonatos nacionais", "Copas e regionais"};
+        int[] amounts = {before.worldTitles, before.continentalTitles, before.nationalTitles, before.cupTitles};
+        for (int index = 0; index < names.length; index++) {
+            glass.add(new Image(StyleFactory.createSolid(CABINET_EDGE))).growX().height(2f).row();
+            Table row = new Table();
+            row.add(text(names[index], amounts[index] == 0 ? StyleFactory.TEXT_MUTED : StyleFactory.CREME_AGED, ScreenUI.TEXT_VALUE)).growX().minWidth(0f).left();
+            Label number = new Label(amounts[index] == 0 ? "—" : String.valueOf(amounts[index]), game.skin, "font-title");
+            number.setFontScale(1f);
+            number.setColor(amounts[index] == 0 ? StyleFactory.TEXT_MUTED : StyleFactory.SOFT_YELLOW);
+            row.add(number).right();
+            glass.add(row).grow().row();
+        }
+        return glass;
     }
 
     private Table showcase(String path, int amount, String title, String detail) {
@@ -549,6 +592,7 @@ public class ClubProfileScreen implements Screen {
             ScreenUI.createTableHeaderRow();
 
         addTableHeader(
+            highlightSort,
             header,
             "POS",
             70f,
@@ -556,6 +600,7 @@ public class ClubProfileScreen implements Screen {
         );
 
         addTableHeader(
+            highlightSort,
             header,
             "JOGADOR",
             250f,
@@ -563,6 +608,7 @@ public class ClubProfileScreen implements Screen {
         );
 
         addTableHeader(
+            highlightSort,
             header,
             "OVR",
             70f,
@@ -570,6 +616,7 @@ public class ClubProfileScreen implements Screen {
         );
 
         addTableHeader(
+            highlightSort,
             header,
             "IDADE",
             70f,
@@ -601,6 +648,10 @@ public class ClubProfileScreen implements Screen {
                 12,
                 players.size()
             );
+
+        // Os destaques são sempre os mesmos; o clique só muda a ordem deles.
+        players = new ArrayList<>(players.subList(0, limit));
+        highlightSort.sort(players);
 
         for (
             int i = 0;
@@ -848,6 +899,7 @@ public class ClubProfileScreen implements Screen {
             ScreenUI.createTableHeaderRow();
 
         addTableHeader(
+            seasonSort,
             tableHeader,
             "ANO",
             90f,
@@ -855,6 +907,7 @@ public class ClubProfileScreen implements Screen {
         );
 
         addTableHeader(
+            seasonSort,
             tableHeader,
             "CLASSIFICAÇÃO",
             200f,
@@ -862,6 +915,7 @@ public class ClubProfileScreen implements Screen {
         );
 
         addTableHeader(
+            seasonSort,
             tableHeader,
             "PLAYOFFS",
             200f,
@@ -878,8 +932,9 @@ public class ClubProfileScreen implements Screen {
         List<SeasonHistory> campaigns = campaigns();
         int index = 0;
         if (campaigns.isEmpty() || campaigns.get(0).getYear() != season) {
-            addSeasonRow(table, season, "Em andamento", "—", index++);
+            campaigns.add(0, new SeasonHistory(season, "Em andamento", "—"));
         }
+        seasonSort.sort(campaigns);
         for (SeasonHistory history : campaigns) {
             addSeasonRow(table, history.getYear(), history.getLigaResult(), history.getCopaResult(), index++);
         }
@@ -909,6 +964,21 @@ public class ClubProfileScreen implements Screen {
             .row();
 
         return root;
+    }
+
+    /** "3º • 40 pts" vira 3; temporadas sem colocação ficam atrás de todas. */
+    private static int leaguePlace(String result) {
+        int end = result == null ? -1 : result.indexOf('º');
+        try {
+            return end <= 0 ? Integer.MAX_VALUE : Integer.parseInt(result.substring(0, end).trim());
+        } catch (NumberFormatException ignored) {
+            return Integer.MAX_VALUE;
+        }
+    }
+
+    private static int playoffStage(String result) {
+        return java.util.Arrays.asList("Fora dos playoffs", "Play-in", "Quartas de final", "Semifinal",
+            "Vice-campeão", "Campeão").indexOf(result);
     }
 
     /** Campanhas arquivadas; carreiras antigas só têm registro de quem decidiu o título. */
@@ -1941,6 +2011,7 @@ public class ClubProfileScreen implements Screen {
     }
 
     private void addTableHeader(
+        TableSort<?> sort,
         Table table,
         String text,
         float width,
@@ -1949,10 +2020,11 @@ public class ClubProfileScreen implements Screen {
 
         table
             .add(
-                ScreenUI.createTableHeaderLabel(
+                sort.header(
                     game.skin,
                     text,
-                    align
+                    align,
+                    this::refreshUI
                 )
             )
             .width(width);

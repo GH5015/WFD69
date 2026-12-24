@@ -22,6 +22,7 @@ import io.github.some_example_name.model.RivalryBook;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
 import java.util.List;
 import java.util.Locale;
@@ -44,6 +45,15 @@ public class LeagueHistoryScreen implements Screen {
     }
 
     @Override public void show() { Gdx.input.setInputProcessor(stage); refreshUI(); }
+
+    private final TableSort<LeagueHistory.PlayerSeason> careerSort = new TableSort<LeagueHistory.PlayerSeason>()
+        .column("ANO", java.util.Comparator.comparingInt(LeagueHistory.PlayerSeason::getYear))
+        .column("CLUBE", java.util.Comparator.comparing(LeagueHistory.PlayerSeason::getClubName))
+        .column("J", java.util.Comparator.comparingInt(LeagueHistory.PlayerSeason::getAppearances))
+        .column("G", java.util.Comparator.comparingInt(LeagueHistory.PlayerSeason::getGoals))
+        .column("A", java.util.Comparator.comparingInt(LeagueHistory.PlayerSeason::getAssists))
+        .column("OVR", java.util.Comparator.comparingInt(LeagueHistory.PlayerSeason::getOverall))
+        .column("NOTA", java.util.Comparator.comparingDouble(LeagueHistory.PlayerSeason::getAverageRating));
 
     private void refreshUI() {
         io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName());
@@ -111,7 +121,7 @@ public class LeagueHistoryScreen implements Screen {
         List<LeagueHistory.SeasonRecord> records = history.getSeasons();
         if (records.isEmpty()) {
             list.add(emptyState("A história começa ao fim da temporada atual.",
-                "Campeão, vice, MVP, artilheiro, melhor jovem e Pick #1 serão arquivados automaticamente.")).grow().center();
+                "Campeões da WFL e das conferências, vice, MVP, artilheiro, melhor jovem e Pick #1 serão arquivados automaticamente.")).grow().center();
         } else {
             int index = 0;
             for (LeagueHistory.SeasonRecord record : records) {
@@ -135,7 +145,9 @@ public class LeagueHistoryScreen implements Screen {
         awards.add(metric("CAMPEÃO", record.getChampion(), ScreenUI.SUCCESS));
         awards.add(metric("VICE-CAMPEÃO", record.getRunnerUp(), Color.WHITE));
         awards.add(metric("MVP", record.getMvp(), StyleFactory.SOFT_YELLOW)).row();
-        awards.add(metric("ARTILHEIRO", record.getTopScorer() + "  •  " + record.getTopScorerGoals() + " gols", Color.WHITE));
+        awards.add(metric("CONFERÊNCIA OCIDENTAL", conferenceChampion(record, "Ocidental"), Color.WHITE));
+        awards.add(metric("CONFERÊNCIA ORIENTAL", conferenceChampion(record, "Oriental"), Color.WHITE));
+        awards.add(metric("ARTILHEIRO", record.getTopScorer() + "  •  " + record.getTopScorerGoals() + " gols", Color.WHITE)).row();
         awards.add(metric("MELHOR JOVEM", record.getBestYoung(), ScreenUI.SUCCESS));
         LeagueHistory.DraftRecord pick = record.getFirstOverallPick();
         String pickText = pick == null ? "Ainda não registrado" : pick.getPlayerName() + " → " + pick.getOwnerClub()
@@ -143,6 +155,11 @@ public class LeagueHistoryScreen implements Screen {
         awards.add(metric("PICK #1", pickText, StyleFactory.SOFT_YELLOW)).row();
         row.add(awards).minWidth(0f).growX();
         return row;
+    }
+
+    private String conferenceChampion(LeagueHistory.SeasonRecord record, String conference) {
+        String name = LeagueHistory.conferenceChampion(game.league, record, conference);
+        return name == null ? "Sem registro" : name;
     }
 
     private Table createCareers(LeagueHistory history) {
@@ -215,7 +232,9 @@ public class LeagueHistoryScreen implements Screen {
         careerCells(heading, new String[]{"ANO", "CLUBE", "J", "G", "A", "OVR", "NOTA"}, true);
         table.add(heading).growX().height(36f).row();
         int index = 0;
-        for (LeagueHistory.PlayerSeason season : career.getSeasons()) {
+        List<LeagueHistory.PlayerSeason> seasons = new java.util.ArrayList<>(career.getSeasons());
+        careerSort.sort(seasons);
+        for (LeagueHistory.PlayerSeason season : seasons) {
             Table row = ScreenUI.createRow(index++);
             careerCells(row, new String[]{String.valueOf(season.getYear()), season.getClubName(),
                 String.valueOf(season.getAppearances()), String.valueOf(season.getGoals()),
@@ -530,10 +549,11 @@ public class LeagueHistoryScreen implements Screen {
         float[] widths = {70f, 0f, 62f, 62f, 62f, 70f, 80f};
         for (int i = 0; i < texts.length; i++) {
             int alignment = i == 1 ? Align.left : Align.center;
-            Label label = headings ? header(texts[i], alignment) : value(texts[i],
+            com.badlogic.gdx.scenes.scene2d.Actor label = headings
+                ? careerSort.header(game.skin, texts[i], alignment, this::refreshUI) : value(texts[i],
                 i == 3 ? ScreenUI.SUCCESS : i == 0 || i == 4 ? StyleFactory.SOFT_YELLOW : Color.WHITE, alignment);
             if (i == 1) {
-                label.setWrap(true);
+                if (label instanceof Label) ((Label) label).setWrap(true);
                 row.add(label).minWidth(0f).growX().padRight(8f);
             } else row.add(label).width(widths[i]);
         }

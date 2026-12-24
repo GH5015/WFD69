@@ -93,7 +93,8 @@ public final class MatchDayRegression extends Main {
             settle(1f);
         } else if (current == 11) {
             audit("partida-primeiro-tempo");
-            Player scorer = playerClub.getStartingXI().get(10);
+            // Uma expulsão sorteada antes daqui deixa o time com menos de onze.
+            Player scorer = playerClub.getStartingXI().get(playerClub.getStartingXI().size() - 1);
             if (home()) match.setHomeGoals(match.getHomeGoals() + 1); else match.setAwayGoals(match.getAwayGoals() + 1);
             MatchEvent goal = new MatchEvent(39, "Gol de teste", "GOL", home())
                 .withGoalDetails(scorer, playerClub.getStartingXI().get(8), 3, 50);

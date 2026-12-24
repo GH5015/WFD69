@@ -316,7 +316,8 @@ public class MatchScreen implements Screen {
     private void openTacticsDialog() {
         interrupt(MatchControlBar.pauseLabel(true), "TÁTICAS", StyleFactory.GOLD);
         new TacticsDialog(game, playerClub, substitutionsUsed, substitutedPlayers, matchBenchPlayers,
-            awaitingInjurySubstitution, this::closeTactics, this::substitute, this::applyTacticalChanges).show(stage);
+            awaitingInjurySubstitution, this::closeTactics, this::substitute, this::applyTacticalChanges)
+            .during(match, currentMinute).show(stage);
     }
 
     private void closeTactics() {

@@ -201,6 +201,9 @@ public final class LeagueRulesDialog {
                     "Critérios de desempate:\n" +
                     "1. Pontos  2. Saldo de gols  3. Gols marcados\n" +
                     "4. Confronto direto  5. Sorteio da liga");
+                addRule(content, game, "TÍTULOS EM DISPUTA",
+                    "• WFL: o vencedor da final.\n" +
+                    "• Conferência Ocidental e Conferência Oriental: quem termina a fase regular na frente em cada uma.");
                 addRule(content, game, "PLAYOFFS",
                     "• 20 - 22 clubes: 8 vagas (6 Ocidente + 2 Oriente).\n" +
                     "• 24 - 26 clubes: 10 vagas (5 por conferência); 4º x 5º no Play-In.\n" +

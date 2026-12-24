@@ -619,6 +619,7 @@ public class League implements java.io.Serializable {
         List<Club> east = getQualifiedClubs("Oriental", eastPlaces);
         if (west.size() < westPlaces || east.size() < eastPlaces) return;
         this.currentStage = "PLAYOFFS";
+        crownConferenceChampions();
         ClubNeedEvaluator.refreshLeagueStrategies(this, true);
 
         playoffSeries.clear();
@@ -646,6 +647,31 @@ public class League implements java.io.Serializable {
         createSeries("QF2", "QUARTAS", west.get(3), west.get(4), 3);
         createSeries("QF3", "QUARTAS", east.get(0), west.get(2), 3);
         createSeries("QF4", "QUARTAS", west.get(1), east.get(1), 3);
+    }
+
+    /**
+     * Campeão da conferência: quem termina a fase regular na frente dela. O critério
+     * é o mesmo em todos os formatos de playoffs, inclusive nos que cruzam as conferências.
+     */
+    public Club getConferenceChampion(String conference) {
+        if ("REGULAR".equals(currentStage)) return null;
+        List<StandingsRow> rows = getFullStandings(conference);
+        return rows.isEmpty() ? null : rows.get(0).club;
+    }
+
+    private void crownConferenceChampions() {
+        for (String conference : new String[]{"Ocidental", "Oriental"}) {
+            Club winner = getConferenceChampion(conference);
+            if (winner == null) continue;
+            winner.applySeasonMoraleEvent(4, "Título da Conferência " + conference);
+            postInboxMessage(new InboxMessage("conference:" + currentSeason + ":" + conference, currentDate, "CONQUISTA",
+                winner.isUserControlled() ? "Somos campeões da Conferência " + conference + "!"
+                    : winner.getName() + " vence a Conferência " + conference,
+                winner.isUserControlled()
+                    ? "A melhor campanha da conferência na fase regular rendeu a taça, que já está na sala de troféus. Agora começa a disputa pela WFL."
+                    : "O clube terminou a fase regular na liderança da conferência e leva a taça de " + currentSeason + ".",
+                null, null));
+        }
     }
 
     /** Entrada pública usada pelo botão de início dos playoffs. */

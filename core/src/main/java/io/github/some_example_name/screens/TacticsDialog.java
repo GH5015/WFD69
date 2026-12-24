@@ -1,2096 +1,397 @@
 package io.github.some_example_name.screens;
 
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Pixmap;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
-import com.badlogic.gdx.scenes.scene2d.ui.*;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
+import com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
+import com.badlogic.gdx.scenes.scene2d.ui.SelectBox;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
-
-import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
-import io.github.some_example_name.engine.TacticalPreset;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Formation;
+import io.github.some_example_name.model.LineupArranger;
+import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.Player;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
+/**
+ * Táticas com a partida pausada. Mover titulares e mudar instruções vale na
+ * hora; substituição gasta uma das cinco trocas e por isso pede confirmação.
+ */
 public class TacticsDialog extends GameDialog {
-
     private static final int MAX_SUBSTITUTIONS = 5;
-    private static final int MAX_BENCH_PLAYERS = 7;
+    private static final String BENCH = "BANCO", INSTRUCTIONS = "INSTRUÇÕES", ANALYSIS = "CONFRONTO";
 
     private final Main game;
     private final Club club;
+    private final Runnable onClose;
+    private final BiConsumer<Player, Player> onSubstitution;
+    private final Runnable onTacticsChanged;
+    private final List<Player> substituted;
+    private final List<Player> bench;
+    private final TacticalBoard board;
+    private final LineupDrag drag;
+    private final LineupRoster roster;
+    private boolean injuryReplacementPending;
+    private int substitutionsUsed;
 
-    private final Runnable onCloseCallback;
-    private final BiConsumer<Player, Player> onSubstitutionListener;
-    private final Runnable onTacticsChangedListener;
-
+    private Match match;
+    private int minute;
+    private String tab = BENCH;
     private Player selectedPlayer;
     private Integer selectedSlot;
+    /** Substituição montada, à espera da confirmação. */
+    private Player incoming;
+    private int incomingSlot;
 
-    private Texture pitchTexture;
+    public TacticsDialog(
+        Main game,
+        Club club,
+        int substitutionsUsed,
+        List<Player> substitutedPlayers,
+        List<Player> matchBenchPlayers,
+        boolean injuryReplacementPending,
+        Runnable onClose,
+        BiConsumer<Player, Player> onSubstitution,
+        Runnable onTacticsChanged
+    ) {
+        super("", game.skin);
+        this.game = game;
+        this.club = club;
+        this.substitutionsUsed = substitutionsUsed;
+        this.substituted = substitutedPlayers != null ? substitutedPlayers : new ArrayList<>();
+        this.bench = new ArrayList<>(matchBenchPlayers != null ? matchBenchPlayers : club.getBenchPlayers());
+        this.injuryReplacementPending = injuryReplacementPending;
+        this.onClose = onClose;
+        this.onSubstitution = onSubstitution;
+        this.onTacticsChanged = onTacticsChanged;
+        ensureLineup();
+        board = new TacticalBoard(game.skin, club, this::clickSlot);
+        drag = new LineupDrag(game.skin);
+        roster = new LineupRoster(game.skin, drag, player -> choose(null, player), this::clickReserve);
+        setModal(true);
+        refresh();
+    }
 
-    private Table contentTable;
+    /** Mostra o placar no topo e libera a leitura do confronto. */
+    public TacticsDialog during(Match match, int minute) {
+        this.match = match;
+        this.minute = minute;
+        refresh();
+        return this;
+    }
 
-    @Override
-    public Dialog show(com.badlogic.gdx.scenes.scene2d.Stage stage) {
+    @Override public Dialog show(Stage stage) {
         super.show(stage);
-        setSize(stage.getWidth() * .96f, stage.getHeight() * .96f);
+        setSize(stage.getWidth() * .97f, stage.getHeight() * .97f);
         setPosition((stage.getWidth() - getWidth()) / 2f, (stage.getHeight() - getHeight()) / 2f);
         invalidateHierarchy();
         return this;
     }
 
-    private Label substitutionCounterLabel;
-    private Label selectedInfoLabel;
+    private void ensureLineup() {
+        if (club.getFormation() == null) club.setFormation(Formation.values()[0]);
+        Map<Integer, Player> map = club.getTacticsMap();
+        if (!map.isEmpty()) return;
+        List<Player> lineup = club.getStartingXI();
+        for (int i = 0; i < Math.min(11, lineup.size()); i++) map.put(i, lineup.get(i));
+    }
 
-    private final List<Player> substitutedPlayers;
-    private final List<Player> matchBenchPlayers;
-    private boolean injuryReplacementPending;
-
-    private int substitutionsUsed;
-
-    public TacticsDialog(
-        Main game,
-        Club club,
-        int initialSubstitutionsUsed,
-        List<Player> substitutedPlayers,
-        List<Player> matchBenchPlayers,
-        boolean injuryReplacementPending,
-        Runnable onCloseCallback,
-        BiConsumer<Player, Player> onSubstitutionListener,
-        Runnable onTacticsChangedListener
-    ) {
-
-        super(
-            "",
-            game.skin
-        );
-
-        this.game =
-            game;
-
-        this.club =
-            club;
-
-        this.substitutionsUsed =
-            initialSubstitutionsUsed;
-
-        this.substitutedPlayers =
-            substitutedPlayers != null
-                ? substitutedPlayers
-                : new ArrayList<>();
-
-        this.matchBenchPlayers =
-            matchBenchPlayers != null
-                ? new ArrayList<>(
-                    matchBenchPlayers
-                )
-                : new ArrayList<>();
-
-        this.injuryReplacementPending =
-            injuryReplacementPending;
-
-        this.onCloseCallback =
-            onCloseCallback;
-
-        this.onSubstitutionListener =
-            onSubstitutionListener;
-
-        this.onTacticsChangedListener =
-            onTacticsChangedListener;
-
-        ensureStartersPopulated();
-
-        if (
-            matchBenchPlayers == null
-        ) {
-
-            initializeMatchBench();
-        }
-
-        generatePitchTexture();
-
-        setModal(
-            true
-        );
-
-        setMovable(
-            false
-        );
-
-        buildUI();
+    private void refresh() {
+        drag.clear();
+        Table root = getContentTable();
+        root.clearChildren();
+        root.pad(8f, 12f, 4f, 12f);
+        root.add(createHeader()).growX().height(70f).padBottom(10f).row();
+        Table content = new Table();
+        content.setName("match-tactics-content");
+        Table left = new Table();
+        left.add(createPitch()).grow().minSize(0f).padBottom(10f).row();
+        left.add(createActionPanel()).growX().height(84f);
+        content.add(left).grow().minSize(0f).padRight(10f);
+        content.add(createSidePanel()).width(580f).growY().minHeight(0f);
+        root.add(content).grow().minSize(0f);
     }
 
     // =========================================================
-    // INITIALIZATION
-    // =========================================================
-
-    private void ensureStartersPopulated() {
-
-        Formation formation =
-            club.getFormation();
-
-        if (
-            formation == null &&
-                Formation.values().length > 0
-        ) {
-
-            formation =
-                Formation.values()[0];
-
-            club.setFormation(
-                formation
-            );
-        }
-
-        Map<Integer, Player> map =
-            club.getTacticsMap();
-
-        if (
-            !map.isEmpty()
-        ) {
-
-            return;
-        }
-
-        List<Player> startingXI =
-            club.getStartingXI();
-
-        for (
-            int i = 0;
-            i < startingXI.size() &&
-                i < 11;
-            i++
-        ) {
-
-            map.put(
-                i,
-                startingXI.get(i)
-            );
-        }
-    }
-
-    // =========================================================
-    // MAIN UI
-    // =========================================================
-
-    private void buildUI() {
-
-        getContentTable()
-            .clear();
-
-        Table root =
-            getContentTable();
-
-        root.background(
-            StyleFactory.createDialogBoard()
-        );
-
-        root.pad(
-            12f
-        );
-
-        // =====================================================
-        // HEADER
-        // =====================================================
-
-        root
-            .add(
-                createHeader()
-            )
-            .growX()
-            .height(64f)
-            .padBottom(8f)
-            .row();
-
-        root
-            .add(createQuickPresetsBar())
-            .growX()
-            .height(60f)
-            .padBottom(8f)
-            .row();
-
-        // =====================================================
-        // CONTENT
-        // =====================================================
-
-        contentTable =
-            new Table();
-
-        contentTable.setName("match-tactics-content");
-        ScrollPane bodyScroll = new ScrollPane(contentTable, game.skin);
-        bodyScroll.setScrollingDisabled(true, false);
-        bodyScroll.setFadeScrollBars(false);
-        bodyScroll.setOverscroll(false, false);
-        root
-            .add(bodyScroll)
-            .grow()
-            .minSize(0, 0)
-            .row();
-
-        refreshContent();
-    }
-
-    // =========================================================
-    // HEADER
+    // TOPO
     // =========================================================
 
     private Table createHeader() {
+        Table header = new Table();
+        header.background(StyleFactory.createAccent(StyleFactory.SURFACE_RAISED));
+        header.pad(6f, 22f, 6f, 14f);
+        Table heading = new Table();
+        Label title = ScreenUI.createSectionTitle(game.skin, "TÁTICAS DA PARTIDA");
+        title.setFontScale(ScreenUI.TEXT_TITLE);
+        heading.add(title).left().row();
+        Label context = ScreenUI.createSubtitle(game.skin, match == null ? club.getName()
+            : minute + "'  •  " + match.getHomeTeam().getName() + " " + match.getHomeGoals() + " x "
+                + match.getAwayGoals() + " " + match.getAwayTeam().getName());
+        context.setFontScale(ScreenUI.TEXT_BODY);
+        context.setEllipsis(true);
+        heading.add(context).growX().minWidth(0f).padTop(2f);
+        header.add(heading).growX().minWidth(0f).left().padRight(16f);
 
-        Table header =
-            ScreenUI.createPanel();
+        header.add(ScreenUI.createSubtitle(game.skin, "FORMAÇÃO")).padRight(8f);
+        final SelectBox<Formation> formations = ScreenUI.createSelectBox(game.skin);
+        formations.setItems(Formation.values());
+        formations.setSelected(club.getFormation());
+        formations.addListener(new ChangeListener() {
+            @Override public void changed(ChangeEvent event, Actor actor) {
+                Formation chosen = formations.getSelected();
+                if (chosen == null || chosen == club.getFormation()) return;
+                LineupArranger.changeFormation(club, chosen);
+                notifyChange();
+                choose(null, null);
+                refresh();
+            }
+        });
+        header.add(formations).width(210f).height(48f).padRight(18f);
 
-        // =====================================================
-        // TITLE
-        // =====================================================
-
-        Table titleArea =
-            new Table();
-
-        Label title =
-            new Label(
-                "TÁTICAS DURANTE A PARTIDA",
-                game.skin,
-                "font-title"
-            );
-
-        title.setFontScale(ScreenUI.TEXT_HEADING);
-
-        title.setColor(
-            StyleFactory.GOLD
-        );
-
-        titleArea
-            .add(title)
-            .left()
-            .row();
-
-        Label clubName =
-            new Label(
-                club.getName()
-                    .toUpperCase(),
-                game.skin,
-                "font-bold"
-            );
-
-        clubName.setFontScale(ScreenUI.TEXT_CAPTION);
-
-        clubName.setColor(
-            ScreenUI.MUTED_TEXT
-        );
-
-        titleArea
-            .add(clubName)
-            .left();
-
-        header
-            .add(titleArea)
-            .left()
-            .padRight(20f);
-
-        // =====================================================
-        // FORMATION
-        // =====================================================
-
-        Label formationLabel =
-            ScreenUI.createSubtitle(
-                game.skin,
-                "FORMAÇÃO"
-            );
-
-        header
-            .add(formationLabel)
-            .padRight(7f);
-
-        final SelectBox<Formation> formationBox =
-            ScreenUI.createSelectBox(
-                game.skin
-            );
-
-        formationBox.setItems(
-            Formation.values()
-        );
-
-        if (
-            club.getFormation() != null
-        ) {
-
-            formationBox.setSelected(
-                club.getFormation()
-            );
+        int left = Math.max(0, MAX_SUBSTITUTIONS - substitutionsUsed);
+        Table counter = new Table();
+        counter.add(ScreenUI.createSubtitle(game.skin, left == 1 ? "TROCA RESTANTE" : "TROCAS RESTANTES")).row();
+        Table marks = new Table();
+        for (int i = 0; i < MAX_SUBSTITUTIONS; i++) {
+            Table mark = new Table();
+            mark.background(StyleFactory.createSolid(i < left ? ScreenUI.SUCCESS : StyleFactory.TRACK));
+            marks.add(mark).size(22f, 10f).pad(0f, 2f, 0f, 2f);
         }
+        counter.add(marks).padTop(6f);
+        header.add(counter).padRight(18f);
 
-        formationBox.addListener(
-            new ChangeListener() {
-
-                @Override
-                public void changed(
-                    ChangeEvent event,
-                    Actor actor
-                ) {
-
-                    Formation formation =
-                        formationBox
-                            .getSelected();
-
-                    if (
-                        formation == null
-                    ) {
-
-                        return;
-                    }
-
-                    club.setFormation(
-                        formation
-                    );
-
-                    selectedPlayer =
-                        null;
-
-                    selectedSlot =
-                        null;
-
-                    if (
-                        onTacticsChangedListener != null
-                    ) {
-
-                        onTacticsChangedListener.run();
-                    }
-
-                    refreshContent();
-                }
+        ImageTextButton close = IconTextButton.create("VOLTAR AO JOGO", game.skin, "Icons8/icons8-fechar-janela-50.png");
+        close.getLabel().setFontScale(ScreenUI.TEXT_BODY);
+        close.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) {
+                hide();
+                if (onClose != null) onClose.run();
             }
-        );
-
-        header
-            .add(formationBox)
-            .width(200f)
-            .height(50f)
-            .padRight(16f);
-
-        // =====================================================
-        // SUBS
-        // =====================================================
-
-        substitutionCounterLabel =
-            new Label(
-                "",
-                game.skin,
-                "font-bold"
-            );
-
-        substitutionCounterLabel.setFontScale(ScreenUI.TEXT_BODY);
-
-        updateSubstitutionCounter();
-
-        header
-            .add(substitutionCounterLabel)
-            .left()
-            .padRight(12f);
-
-        header
-            .add()
-            .expandX();
-
-        // =====================================================
-        // CLOSE
-        // =====================================================
-
-        ImageTextButton close =
-            IconTextButton.create(
-                "FECHAR",
-                game.skin,
-                "Icons8/icons8-fechar-janela-50.png"
-            );
-
-        close
-            .getLabel()
-            .setFontScale(ScreenUI.TEXT_BODY);
-
-        close.addListener(
-            new ClickListener() {
-
-                @Override
-                public void clicked(
-                    InputEvent event,
-                    float x,
-                    float y
-                ) {
-
-                    closeDialog();
-                }
-            }
-        );
-
-        header
-            .add(close)
-            .width(125f)
-            .height(40f);
-
+        });
+        header.add(close).width(225f).height(48f);
         return header;
     }
 
-    private Table createQuickPresetsBar() {
-        Table bar = ScreenUI.createSubtlePanel();
-        bar.setName("match-tactics-presets");
-        populateQuickPresets(bar);
-        return bar;
-    }
+    // =========================================================
+    // CAMPO E SELEÇÃO
+    // =========================================================
 
-    private void populateQuickPresets(Table bar) {
-        bar.clear();
-        Label title = ScreenUI.createSectionTitle(game.skin, "PRESETS");
-        title.setFontScale(ScreenUI.TEXT_CAPTION);
-        bar.add(title).left().padRight(7f);
-
-        for (TacticalPreset preset : TacticalPreset.values()) {
-            boolean active = preset.matches(club);
-            TextButton button = ScreenUI.createInteractiveButton(preset.getLabel(), game.skin);
-            button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-            button.getLabel().setWrap(true);
-            button.getLabel().setAlignment(Align.center);
-            ScreenUI.setSelected(button, active);
-            button.addListener(new ClickListener() {
-                @Override
-                public void clicked(InputEvent event, float x, float y) {
-                    preset.applyTo(club);
-                    if (onTacticsChangedListener != null) onTacticsChangedListener.run();
-                    Gdx.app.postRunnable(() -> populateQuickPresets(bar));
-                }
-            });
-            bar.add(button).growX().minWidth(0).height(44f).pad(2f);
+    private Table createPitch() {
+        Table panel = ScreenUI.createPanel();
+        panel.pad(8f);
+        board.refresh(incoming != null ? Integer.valueOf(incomingSlot) : selectedSlot,
+            incoming != null ? null : selectedPlayer, substituted);
+        for (int i = 0; i < 11; i++) {
+            final int slot = i;
+            if (board.card(slot) == null) continue;
+            final Player player = club.getTacticsMap().get(slot);
+            if (player != null && !substituted.contains(player)) {
+                drag.source(board.card(slot), player, () -> choose(slot, player));
+            }
+            drag.target(board.card(slot), () -> clickSlot(slot, club.getTacticsMap().get(slot)));
         }
-    }
-
-    // =========================================================
-    // CONTENT
-    // =========================================================
-
-    private void refreshContent() {
-
-        if (
-            contentTable == null
-        ) {
-
-            return;
-        }
-
-        updateSubstitutionCounter();
-
-        contentTable.clear();
-
-        Table left =
-            new Table();
-
-        left.top();
-
-        // =====================================================
-        // PITCH
-        // =====================================================
-
-        left
-            .add(
-                createPitchPanel()
-            )
-            .grow()
-            .padBottom(8f)
-            .row();
-
-        // =====================================================
-        // SELECTED PLAYER
-        // =====================================================
-
-        left
-            .add(
-                createSelectedPlayerPanel()
-            )
-            .growX()
-            .height(88f);
-
-        contentTable
-            .add(left)
-            .grow()
-            .minHeight(680f)
-            .padRight(10f);
-
-        // =====================================================
-        // RIGHT PANEL
-        // =====================================================
-
-        contentTable
-            .add(
-                createSquadPanel()
-            )
-            .width(390f)
-            .growY();
-    }
-
-    // =========================================================
-    // PITCH
-    // =========================================================
-
-    private Table createPitchPanel() {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        panel.top();
-
-        Table heading =
-            new Table();
-
-        heading
-            .add(
-                ScreenUI.createSectionTitle(
-                    game.skin,
-                    "ESCALAÇÃO"
-                )
-            )
-            .left()
-            .expandX();
-
-        Label hint =
-            ScreenUI.createSubtitle(
-                game.skin,
-                "Clique em duas posições para reorganizar o time"
-            );
-
-        heading
-            .add(hint)
-            .right();
-
-        panel
-            .add(heading)
-            .growX()
-            .padBottom(7f)
-            .row();
-
-        Table pitch =
-            createPitchLayout();
-
-        panel
-            .add(pitch)
-            .grow();
-
+        panel.add(board).grow().minSize(0f);
         return panel;
     }
 
-    private Table createPitchLayout() {
-
-        Table pitch =
-            new Table();
-
-        pitch.background(
-            new TextureRegionDrawable(
-                new TextureRegion(
-                    pitchTexture
-                )
-            )
-        );
-
-        pitch.pad(
-            7f
-        );
-
-        Formation formation =
-            club.getFormation();
-
-        if (
-            formation == null ||
-                formation.getPositionSlots() == null
-        ) {
-
-            return pitch;
-        }
-
-        List<String> slots =
-            formation.getPositionSlots();
-
-        Table st =
-            createLine();
-
-        Table wing =
-            createLine();
-
-        Table cam =
-            createLine();
-
-        Table mid =
-            createLine();
-
-        Table cdm =
-            createLine();
-
-        Table wingback =
-            createLine();
-
-        Table defense =
-            createLine();
-
-        Table goalkeeper =
-            createLine();
-
-        for (
-            int i = 0;
-            i < Math.min(
-                11,
-                slots.size()
-            );
-            i++
-        ) {
-
-            String position =
-                slots.get(i);
-
-            Player player =
-                club.getTacticsMap()
-                    .get(i);
-
-            Table card =
-                createPlayerCard(
-                    player,
-                    position,
-                    i
-                );
-
-            switch (
-                getPositionDepthLayer(
-                    position
-                )
-            ) {
-
-                case 7:
-                    st.add(card)
-                        .pad(2f, 5f, 2f, 5f);
-                    break;
-
-                case 6:
-                    wing.add(card)
-                        .expandX()
-                        .pad(2f, 4f, 2f, 4f);
-                    break;
-
-                case 5:
-                    cam.add(card)
-                        .pad(2f, 5f, 2f, 5f);
-                    break;
-
-                case 4:
-                    mid.add(card)
-                        .expandX()
-                        .pad(2f, 4f, 2f, 4f);
-                    break;
-
-                case 3:
-                    cdm.add(card)
-                        .pad(2f, 5f, 2f, 5f);
-                    break;
-
-                case 2:
-                    wingback.add(card)
-                        .expandX()
-                        .pad(2f, 4f, 2f, 4f);
-                    break;
-
-                case 1:
-                    defense.add(card)
-                        .expandX()
-                        .pad(2f, 4f, 2f, 4f);
-                    break;
-
-                default:
-                    goalkeeper.add(card)
-                        .pad(2f);
-                    break;
-            }
-        }
-
-        pitch
-            .add(st)
-            .expand()
-            .fillX()
-            .row();
-
-        pitch
-            .add(wing)
-            .expand()
-            .fillX()
-            .row();
-
-        pitch
-            .add(cam)
-            .expand()
-            .fillX()
-            .row();
-
-        pitch
-            .add(mid)
-            .expand()
-            .fillX()
-            .row();
-
-        pitch
-            .add(cdm)
-            .expand()
-            .fillX()
-            .row();
-
-        pitch
-            .add(wingback)
-            .expand()
-            .fillX()
-            .row();
-
-        pitch
-            .add(defense)
-            .expand()
-            .fillX()
-            .row();
-
-        pitch
-            .add(goalkeeper)
-            .expand()
-            .fillX()
-            .row();
-
-        return pitch;
+    private void choose(Integer slot, Player player) {
+        selectedSlot = slot;
+        selectedPlayer = player;
+        incoming = null;
     }
 
-    private Table createPlayerCard(
-        Player player,
-        String targetPosition,
-        int slotIndex
-    ) {
-
-        Table card =
-            new Table();
-
-        boolean selected =
-            selectedSlot != null &&
-                selectedSlot == slotIndex;
-
-        boolean unavailable =
-            player != null &&
-                (
-                    player.isInjured() ||
-                        player.isSuspended() ||
-                        substitutedPlayers.contains(
-                            player
-                        )
-                );
-
-        Color background =
-            unavailable
-                ? StyleFactory.DANGER_SURFACE
-                : selected
-                ? StyleFactory.SELECTED
-                : ScreenUI.PANEL;
-
-        card.background(
-            StyleFactory.createRoundedPanel(
-                background,
-                selected
-                    ? StyleFactory.PLAYOFF_GOLD
-                    : StyleFactory.DARK_GOLD
-            )
-        );
-
-        card.pad(
-            4f
-        );
-
-        if (
-            player == null
-        ) {
-
-            Label position =
-                new Label(
-                    targetPosition,
-                    game.skin,
-                    "font-bold"
-                );
-
-            position.setFontScale(ScreenUI.TEXT_VALUE);
-
-            position.setColor(
-                StyleFactory.GOLD
-            );
-
-            card
-                .add(position)
-                .width(92f)
-                .center()
-                .row();
-
-            Label empty =
-                new Label(
-                    "VAZIO",
-                    game.skin
-                );
-
-            empty.setFontScale(ScreenUI.TEXT_CAPTION);
-
-            empty.setColor(
-                Color.GRAY
-            );
-
-            card
-                .add(empty)
-                .width(92f)
-                .center();
-
+    private void clickSlot(int slot, Player occupant) {
+        if (occupant != null && substituted.contains(occupant)) return;
+        if (selectedPlayer != null && selectedSlot == null) {
+            propose(slot, selectedPlayer);
+        } else if (selectedSlot == null) {
+            choose(slot, occupant);
         } else {
-
-            String name =
-                ScreenUI.shorten(
-                    player.getName(),
-                    12
-                );
-
-            Label nameLabel =
-                new Label(
-                    name,
-                    game.skin,
-                    "font-bold"
-                );
-
-            nameLabel.setFontScale(ScreenUI.TEXT_CAPTION);
-
-            nameLabel.setColor(
-                unavailable
-                    ? ScreenUI.DANGER
-                    : Color.WHITE
-            );
-
-            nameLabel.setAlignment(
-                Align.center
-            );
-
-            card
-                .add(nameLabel)
-                .width(92f)
-                .center()
-                .row();
-
-            int effective =
-                player
-                    .getEffectiveOverallForPosition(
-                        targetPosition
-                    );
-
-            Table details =
-                new Table();
-
-            details
-                .add(
-                    ScreenUI.createBadge(
-                        game.skin,
-                        targetPosition,
-                        StyleFactory
-                            .getPositionColor(
-                                targetPosition
-                            )
-                    )
-                )
-                .height(22f)
-                .padRight(4f);
-
-            Label overall =
-                new Label(
-                    String.valueOf(
-                        effective
-                    ),
-                    game.skin,
-                    "font-bold"
-                );
-
-            overall.setFontScale(ScreenUI.TEXT_BODY);
-
-            overall.setColor(
-                effective < player.getOverall()
-                    ? ScreenUI.WARNING
-                    : StyleFactory.SOFT_YELLOW
-            );
-
-            details
-                .add(overall);
-
-            card
-                .add(details)
-                .center()
-                .padTop(2f)
-                .padBottom(3f)
-                .row();
-
-            card
-                .add(
-                    ScreenUI.createBlockProgress(
-                        game.skin,
-                        player.getFatigue(),
-                        7,
-                        getFatigueColor(
-                            player.getFatigue()
-                        )
-                    )
-                )
-                .center();
-        }
-
-        final Player clickedPlayer =
-            player;
-
-        final int clickedSlot =
-            slotIndex;
-
-        card.addListener(
-            new ClickListener() {
-
-                @Override
-                public void clicked(
-                    InputEvent event,
-                    float x,
-                    float y
-                ) {
-
-                    handlePitchClick(
-                        clickedPlayer,
-                        clickedSlot
-                    );
+            if (selectedSlot != slot) {
+                Player moving = selectedPlayer != null ? selectedPlayer : occupant;
+                if (moving != null) {
+                    club.assignPlayerToSlot(selectedPlayer != null ? slot : selectedSlot, moving);
+                    notifyChange();
                 }
             }
-        );
-
-        return card;
+            choose(null, null);
+        }
+        refresh();
     }
 
-    // =========================================================
-    // PITCH CLICK
-    // =========================================================
-
-    private void handlePitchClick(
-        Player player,
-        int slotIndex
-    ) {
-
-        if (
-            player != null &&
-                substitutedPlayers
-                    .contains(
-                        player
-                    )
-        ) {
-
-            return;
-        }
-
-        /*
-         * Reserva selecionado.
-         * Clicar num slot realiza a substituição.
-         */
-        if (
-            selectedPlayer != null &&
-                selectedSlot == null
-        ) {
-
-            if (
-                substitutionsUsed >= MAX_SUBSTITUTIONS ||
-                    !selectedPlayer.canPlay()
-            ) {
-
-                return;
-            }
-
-            Player oldStarter =
-                club.getTacticsMap()
-                    .get(slotIndex);
-
-            if (
-                !registerSubstitution(
-                    oldStarter,
-                    selectedPlayer
-                )
-            ) {
-
-                return;
-            }
-
-            club.assignPlayerToSlot(
-                slotIndex,
-                selectedPlayer
-            );
-
-            notifyTacticsChanged();
-
-            selectedPlayer =
-                null;
-
-            selectedSlot =
-                null;
-
-            refreshContent();
-
-            return;
-        }
-
-        /*
-         * Um titular já foi selecionado.
-         * Segundo titular troca de posição.
-         */
-        if (
-            selectedSlot != null &&
-                selectedSlot != slotIndex
-        ) {
-
-            Player first =
-                club.getTacticsMap()
-                    .get(
-                        selectedSlot
-                    );
-
-            Player second =
-                club.getTacticsMap()
-                    .get(
-                        slotIndex
-                    );
-
-            boolean firstLocked =
-                first != null &&
-                    substitutedPlayers
-                        .contains(
-                            first
-                        );
-
-            boolean secondLocked =
-                second != null &&
-                    substitutedPlayers
-                        .contains(
-                            second
-                        );
-
-            if (
-                !firstLocked &&
-                    !secondLocked
-            ) {
-
-                club.assignPlayerToSlot(
-                    selectedSlot,
-                    second
-                );
-
-                club.assignPlayerToSlot(
-                    slotIndex,
-                    first
-                );
-
-                notifyTacticsChanged();
-            }
-
-            selectedPlayer =
-                null;
-
-            selectedSlot =
-                null;
-
-            refreshContent();
-
-            return;
-        }
-
-        /*
-         * Seleciona titular.
-         */
-        if (
-            player != null
-        ) {
-
-            selectedPlayer =
-                player;
-
-            selectedSlot =
-                slotIndex;
-
-        } else {
-
-            selectedPlayer =
-                null;
-
-            selectedSlot =
-                selectedSlot != null &&
-                    selectedSlot == slotIndex
-                    ? null
-                    : slotIndex;
-        }
-
-        refreshContent();
+    private void clickReserve(Player player) {
+        if (!canSubstitute() || !player.canPlay()) return;
+        if (selectedSlot != null) propose(selectedSlot, player);
+        else choose(null, selectedPlayer == player ? null : player);
+        refresh();
     }
 
-    // =========================================================
-    // SELECTED PLAYER
-    // =========================================================
+    private boolean canSubstitute() { return substitutionsUsed < MAX_SUBSTITUTIONS; }
 
-    private Table createSelectedPlayerPanel() {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        if (
-            selectedPlayer == null &&
-                selectedSlot == null
-        ) {
-
-            String text =
-                substitutionsUsed >= MAX_SUBSTITUTIONS
-                    ? "Limite de 5 substituições atingido. Ainda é possível reorganizar os titulares."
-                    : "Selecione um titular para trocar posição ou escolha um reserva para fazer uma substituição.";
-
-            Label hint =
-                ScreenUI.createValueLabel(
-                    game.skin,
-                    text,
-                    ScreenUI.MUTED_TEXT,
-                    Align.center
-                );
-
-            hint.setWrap(
-                true
-            );
-
-            panel
-                .add(hint)
-                .width(640f)
-                .center();
-
-            return panel;
-        }
-
-        if (
-            selectedPlayer == null
-        ) {
-
-            String position =
-                getSlotPosition(
-                    selectedSlot
-                );
-
-            panel
-                .add(
-                    ScreenUI.createBadge(
-                        game.skin,
-                        position,
-                        StyleFactory.getPositionColor(
-                            position
-                        )
-                    )
-                )
-                .height(28f)
-                .padRight(12f);
-
-            Table info =
-                new Table();
-
-            Label title =
-                new Label(
-                    "POSIÇÃO " +
-                        position +
-                        " VAZIA",
-                    game.skin,
-                    "font-bold"
-                );
-
-            title.setFontScale(ScreenUI.TEXT_VALUE);
-
-            title.setColor(
-                StyleFactory.GOLD
-            );
-
-            info
-                .add(title)
-                .left()
-                .row();
-
-            Label action =
-                new Label(
-                    injuryReplacementPending
-                        ? "Escolha um reserva para substituir o jogador lesionado."
-                        : "Clique em um titular para movê-lo para esta posição.",
-                    game.skin
-                );
-
-            action.setFontScale(ScreenUI.TEXT_CAPTION);
-
-            action.setColor(
-                ScreenUI.MUTED_TEXT
-            );
-
-            info
-                .add(action)
-                .left()
-                .padTop(3f);
-
-            panel
-                .add(info)
-                .left()
-                .expandX();
-
-            TextButton cancel =
-                ScreenUI.createSecondaryButton(
-                    game.skin,
-                    "CANCELAR"
-                );
-
-            cancel.addListener(
-                new ClickListener() {
-
-                    @Override
-                    public void clicked(
-                        InputEvent event,
-                        float x,
-                        float y
-                    ) {
-
-                        selectedSlot =
-                            null;
-
-                        refreshContent();
-                    }
-                }
-            );
-
-            panel
-                .add(cancel)
-                .width(105f)
-                .height(36f);
-
-            return panel;
-        }
-
-        Table badge =
-            ScreenUI.createBadge(
-                game.skin,
-                selectedPlayer
-                    .getPosition(),
-                StyleFactory
-                    .getPositionColor(
-                        selectedPlayer
-                            .getPosition()
-                    )
-            );
-
-        panel
-            .add(badge)
-            .height(28f)
-            .padRight(12f);
-
-        Table info =
-            new Table();
-
-        Label name =
-            new Label(
-                selectedPlayer
-                    .getName()
-                    .toUpperCase(),
-                game.skin,
-                "font-bold"
-            );
-
-        name.setFontScale(ScreenUI.TEXT_VALUE);
-
-        name.setColor(
-            StyleFactory.GOLD
-        );
-
-        info
-            .add(name)
-            .left()
-            .row();
-
-        String actionText =
-            selectedSlot != null
-                ? "Titular selecionado • clique em outro titular para inverter posição."
-                : "Reserva selecionado • clique no titular que deverá sair.";
-
-        selectedInfoLabel =
-            new Label(
-                actionText,
-                game.skin
-            );
-
-        selectedInfoLabel.setFontScale(ScreenUI.TEXT_CAPTION);
-
-        selectedInfoLabel.setColor(
-            ScreenUI.MUTED_TEXT
-        );
-
-        info
-            .add(selectedInfoLabel)
-            .left()
-            .padTop(3f);
-
-        panel
-            .add(info)
-            .left()
-            .expandX();
-
-        Table stats =
-            ScreenUI.createStatusBox(
-                game.skin,
-                "OVR",
-                String.valueOf(
-                    selectedPlayer.getOverall()
-                ),
-                StyleFactory.SOFT_YELLOW
-            );
-
-        panel
-            .add(stats)
-            .width(125f)
-            .height(40f)
-            .padRight(7f);
-
-        TextButton cancel =
-            ScreenUI.createSecondaryButton(
-                game.skin,
-                "CANCELAR"
-            );
-
-        cancel.addListener(
-            new ClickListener() {
-
-                @Override
-                public void clicked(
-                    InputEvent event,
-                    float x,
-                    float y
-                ) {
-
-                    selectedPlayer =
-                        null;
-
-                    selectedSlot =
-                        null;
-
-                    refreshContent();
-                }
-            }
-        );
-
-        panel
-            .add(cancel)
-            .width(105f)
-            .height(36f);
-
-        return panel;
+    /** A vaga de um expulso não pode ser preenchida; a de um lesionado, sim. */
+    private boolean canEnter(int slot) {
+        return canSubstitute() && (club.getTacticsMap().get(slot) != null || injuryReplacementPending);
     }
 
-    private String getSlotPosition(
-        int slotIndex
-    ) {
-
-        Formation formation =
-            club.getFormation();
-
-        if (
-            formation == null ||
-                formation.getPositionSlots() == null ||
-                slotIndex < 0 ||
-                slotIndex >= formation
-                    .getPositionSlots()
-                    .size()
-        ) {
-
-            return "N/D";
-        }
-
-        return formation
-            .getPositionSlots()
-            .get(slotIndex);
+    private void propose(int slot, Player player) {
+        choose(null, null);
+        if (!canEnter(slot) || !player.canPlay()) return;
+        incoming = player;
+        incomingSlot = slot;
     }
 
-    // =========================================================
-    // SQUAD PANEL
-    // =========================================================
-
-    private Table createSquadPanel() {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        panel.top();
-
-        Table heading =
-            new Table();
-
-        heading
-            .add(
-                ScreenUI.createSectionTitle(
-                    game.skin,
-                    "BANCO DE RESERVAS"
-                )
-            )
-            .left()
-            .expandX();
-
-        int remaining =
-            Math.max(
-                0,
-                MAX_SUBSTITUTIONS -
-                    substitutionsUsed
-            );
-
-        heading
-            .add(
-                ScreenUI.createBadge(
-                    game.skin,
-                    remaining +
-                        " RESTANTES",
-                    remaining > 0
-                        ? StyleFactory.TRACK
-                        : StyleFactory.DANGER_SURFACE
-                )
-            )
-            .height(26f);
-
-        panel
-            .add(heading)
-            .growX()
-            .padBottom(8f)
-            .row();
-
-        Table list =
-            new Table();
-
-        list.top();
-
-        List<Player> bench =
-            getBenchPlayers();
-
-        if (
-            bench.isEmpty()
-        ) {
-
-            list
-                .add(
-                    ScreenUI.createSubtitle(
-                        game.skin,
-                        "Nenhum jogador disponível."
-                    )
-                )
-                .left()
-                .pad(12f)
-                .row();
-
-        } else {
-
-            int index =
-                0;
-
-            for (
-                Player player :
-                bench
-            ) {
-
-                list
-                    .add(
-                        createBenchRow(
-                            player,
-                            index++
-                        )
-                    )
-                    .growX()
-                    .height(48f)
-                    .padBottom(3f)
-                    .row();
-            }
-        }
-
-        ScrollPane scroll =
-            new ScrollPane(
-                list,
-                game.skin
-            );
-
-        scroll.setFadeScrollBars(
-            false
-        );
-
-        panel
-            .add(scroll)
-            .grow();
-
-        return panel;
-    }
-
-    private Table createBenchRow(
-        Player player,
-        int index
-    ) {
-
-        Table row =
-            ScreenUI.createRow(
-                index
-            );
-
-        boolean selected =
-            player == selectedPlayer;
-
-        if (
-            selected
-        ) {
-
-            row.background(
-                StyleFactory.createRoundedPanel(
-                    StyleFactory.SELECTED,
-                    StyleFactory.GOLD
-                )
-            );
-        }
-
-        row
-            .add(
-                ScreenUI.createBadge(
-                    game.skin,
-                    player.getPosition(),
-                    StyleFactory
-                        .getPositionColor(
-                            player.getPosition()
-                        )
-                )
-            )
-            .width(58f)
-            .height(25f)
-            .padLeft(5f);
-
-        Label name =
-            ScreenUI.createBoldValue(
-                game.skin,
-                ScreenUI.shorten(
-                    player.getName(),
-                    18
-                ),
-                player.canPlay()
-                    ? Color.WHITE
-                    : ScreenUI.DANGER,
-                Align.left
-            );
-
-        row
-            .add(name)
-            .left()
-            .expandX()
-            .padLeft(7f);
-
-        row
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    String.valueOf(
-                        player.getOverall()
-                    ),
-                    StyleFactory.SOFT_YELLOW,
-                    Align.center
-                )
-            )
-            .width(42f);
-
-        row
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    player.getFatigue() +
-                        "%",
-                    getFatigueColor(
-                        player.getFatigue()
-                    ),
-                    Align.center
-                )
-            )
-            .width(55f)
-            .padRight(5f);
-
-        row.addListener(
-            new ClickListener() {
-
-                @Override
-                public void clicked(
-                    InputEvent event,
-                    float x,
-                    float y
-                ) {
-
-                    if (
-                        substitutionsUsed >= MAX_SUBSTITUTIONS ||
-                            !player.canPlay()
-                    ) {
-
-                        return;
-                    }
-
-                    /*
-                     * Um titular foi selecionado.
-                     * Clicar no reserva faz a substituição.
-                     */
-                    if (
-                        selectedSlot != null
-                    ) {
-
-                        Player oldStarter =
-                            club.getTacticsMap()
-                                .get(
-                                    selectedSlot
-                                );
-
-                        if (
-                            !registerSubstitution(
-                                oldStarter,
-                                player
-                            )
-                        ) {
-
-                            return;
-                        }
-
-                        club.assignPlayerToSlot(
-                            selectedSlot,
-                            player
-                        );
-
-                        notifyTacticsChanged();
-
-                        selectedPlayer =
-                            null;
-
-                        selectedSlot =
-                            null;
-
-                        refreshContent();
-
-                        return;
-                    }
-
-                    /*
-                     * Seleciona reserva primeiro.
-                     */
-                    selectedPlayer =
-                        selectedPlayer == player
-                            ? null
-                            : player;
-
-                    selectedSlot =
-                        null;
-
-                    refreshContent();
-                }
-            }
-        );
-
-        return row;
-    }
-
-    private boolean registerSubstitution(
-        Player outPlayer,
-        Player inPlayer
-    ) {
-
-        if (
-            outPlayer == null &&
-                !injuryReplacementPending
-        ) {
-
-            return false;
-        }
-
-        if (
-            outPlayer != null &&
-                !substitutedPlayers.contains(
-                    outPlayer
-                )
-        ) {
-
-            substitutedPlayers.add(
-                outPlayer
-            );
-        }
-
-        if (
-            outPlayer == null
-        ) {
-
-            injuryReplacementPending =
-                false;
-        }
-
+    private void confirmSubstitution() {
+        Player entering = incoming;
+        if (entering == null || !canEnter(incomingSlot)) return;
+        Player leaving = club.getTacticsMap().get(incomingSlot);
+        if (leaving != null && !substituted.contains(leaving)) substituted.add(leaving);
+        if (leaving == null) injuryReplacementPending = false;
         substitutionsUsed++;
+        if (onSubstitution != null) onSubstitution.accept(leaving, entering);
+        club.assignPlayerToSlot(incomingSlot, entering);
+        notifyChange();
+        choose(null, null);
+        refresh();
+    }
 
-        if (
-            onSubstitutionListener != null
-        ) {
+    private void notifyChange() { if (onTacticsChanged != null) onTacticsChanged.run(); }
 
-            onSubstitutionListener.accept(
-                outPlayer,
-                inPlayer
-            );
+    // =========================================================
+    // AÇÃO EM CURSO
+    // =========================================================
+
+    private Table createActionPanel() {
+        Table panel = ScreenUI.createPanel();
+        panel.pad(8f, 14f, 8f, 14f);
+        if (incoming != null) {
+            Player leaving = club.getTacticsMap().get(incomingSlot);
+            if (leaving != null) change(panel, "SAI", leaving, ScreenUI.DANGER);
+            change(panel, "ENTRA", incoming, ScreenUI.SUCCESS);
+            action(panel, "CONFIRMAR TROCA", true, 220f, this::confirmSubstitution);
+            action(panel, "CANCELAR", false, 130f, () -> { choose(null, null); refresh(); });
+            return panel;
         }
+        String title, hint;
+        if (selectedPlayer != null) {
+            title = selectedPlayer.getName();
+            hint = selectedSlot == null ? "Clique em quem deve sair" : canSubstitute()
+                ? "Clique em um titular para inverter ou em um reserva para trocar" : "Clique em outro titular para inverter as posições";
+        } else if (selectedSlot != null) {
+            title = "Vaga de " + club.getFormation().getPositionSlots().get(selectedSlot);
+            hint = injuryReplacementPending ? "Escolha um reserva para o lugar do lesionado"
+                : "Clique em um titular para cobrir este espaço";
+        } else {
+            title = injuryReplacementPending ? "Um lesionado precisa ser substituído" : "Mexa no time";
+            hint = canSubstitute() ? "Clique ou arraste para mudar posições e fazer trocas"
+                : "As trocas acabaram, mas ainda dá para mudar posições e instruções";
+        }
+        if (selectedPlayer != null) {
+            panel.add(ScreenUI.createBadge(game.skin, selectedPlayer.getPosition(),
+                StyleFactory.getPositionColor(selectedPlayer.getPosition()))).width(58f).height(30f).padRight(12f);
+        }
+        Table info = new Table();
+        Label name = ScreenUI.createBoldValue(game.skin, title, StyleFactory.SOFT_YELLOW, Align.left);
+        name.setFontScale(ScreenUI.TEXT_HEADING);
+        name.setEllipsis(true);
+        info.add(name).growX().minWidth(0f).row();
+        Label detail = ScreenUI.createSubtitle(game.skin, hint);
+        detail.setFontScale(ScreenUI.TEXT_BODY);
+        detail.setEllipsis(true);
+        info.add(detail).growX().minWidth(0f).padTop(3f);
+        panel.add(info).growX().minWidth(0f);
+        if (selectedPlayer != null || selectedSlot != null) {
+            action(panel, "CANCELAR", false, 130f, () -> { choose(null, null); refresh(); });
+        }
+        return panel;
+    }
 
-        return true;
+    private void change(Table panel, String verb, Player player, Color color) {
+        int rating = player.getEffectiveOverallForPosition(club.getFormation().getPositionSlots().get(incomingSlot));
+        Table side = new Table();
+        side.add(ScreenUI.createBoldValue(game.skin, verb, color, Align.left)).padRight(12f);
+        Table copy = new Table();
+        Label name = ScreenUI.createBoldValue(game.skin, player.getName(), Color.WHITE, Align.left);
+        name.setEllipsis(true);
+        copy.add(name).growX().minWidth(0f).row();
+        copy.add(ScreenUI.createSubtitle(game.skin, rating + " na posição • condição " + player.getFatigue() + "%")).left().padTop(2f);
+        side.add(copy).growX().minWidth(0f);
+        panel.add(side).growX().uniformX().minWidth(0f).padRight(10f);
+    }
+
+    private void action(Table panel, String text, boolean primary, float width, final Runnable run) {
+        TextButton button = primary ? ScreenUI.createPrimaryButton(game.skin, text) : ScreenUI.createSecondaryButton(game.skin, text);
+        button.setName("match-tactics-" + text);
+        button.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { run.run(); }
+        });
+        panel.add(button).width(width).height(46f).padLeft(10f);
     }
 
     // =========================================================
-    // BENCH
+    // PAINEL LATERAL
     // =========================================================
 
-    private List<Player> getBenchPlayers() {
-
-        List<Player> starters =
-            new ArrayList<>(
-                club.getTacticsMap()
-                    .values()
-            );
-
-        List<Player> bench =
-            new ArrayList<>();
-
-        for (
-            Player player :
-            matchBenchPlayers
-        ) {
-
-            if (
-                !starters.contains(
-                    player
-                ) &&
-                    !substitutedPlayers
-                        .contains(
-                            player
-                        ) &&
-                    player.canPlay()
-            ) {
-
-                bench.add(
-                    player
-                );
-            }
+    private Table createSidePanel() {
+        Table panel = ScreenUI.createPanel();
+        panel.top().pad(10f, 12f, 10f, 12f);
+        Table tabs = new Table();
+        for (final String name : match == null ? new String[] {BENCH, INSTRUCTIONS} : new String[] {BENCH, INSTRUCTIONS, ANALYSIS}) {
+            TextButton button = ScreenUI.createInteractiveButton(name, game.skin);
+            button.setName("match-tab-" + name);
+            ScreenUI.setSelected(button, name.equals(tab));
+            button.addListener(new ClickListener() {
+                @Override public void clicked(InputEvent event, float x, float y) { tab = name; refresh(); }
+            });
+            tabs.add(button).growX().uniformX().height(42f).pad(0f, 2f, 0f, 2f);
         }
-
-        return bench;
+        panel.add(tabs).growX().padBottom(10f).row();
+        if (BENCH.equals(tab)) {
+            String slot = selectedSlot == null ? null : club.getFormation().getPositionSlots().get(selectedSlot);
+            panel.add(roster.build(sections(), slot, incoming != null ? incoming : selectedPlayer, this::refresh)).grow().minSize(0f);
+        } else {
+            Table content = INSTRUCTIONS.equals(tab) ? new TacticalInstructions(game.skin, club, 3, this::notifyChange)
+                : new TacticalReport(game.skin, club, match.getHomeTeam() == club ? match.getAwayTeam() : match.getHomeTeam());
+            ScrollPane scroll = new ScrollPane(content, game.skin);
+            scroll.setFadeScrollBars(false);
+            scroll.setScrollingDisabled(true, false);
+            scroll.setFlickScroll(false);
+            panel.add(scroll).grow().minSize(0f);
+        }
+        return panel;
     }
 
-    private void initializeMatchBench() {
-        matchBenchPlayers.clear();
-        if (club != null) matchBenchPlayers.addAll(club.getBenchPlayers());
+    private List<LineupRoster.Section> sections() {
+        List<Player> available = new ArrayList<>(), out = new ArrayList<>(substituted);
+        for (Player player : bench) {
+            if (club.getTacticsMap().containsValue(player) || substituted.contains(player)) continue;
+            if (player.canPlay()) available.add(player);
+            else out.add(player);
+        }
+        return Arrays.asList(
+            new LineupRoster.Section("RESERVAS", canSubstitute() ? "Prontos para entrar" : "Sem trocas restantes", available, canSubstitute()),
+            new LineupRoster.Section("FORA DO JOGO", "Não voltam a campo", out, false));
     }
 
-    // =========================================================
-    // COUNTER
-    // =========================================================
-
-    private void updateSubstitutionCounter() {
-
-        if (
-            substitutionCounterLabel ==
-                null
-        ) {
-
-            return;
-        }
-
-        substitutionCounterLabel.setText(
-            "SUBSTITUIÇÕES  " +
-                substitutionsUsed +
-                "/" +
-                MAX_SUBSTITUTIONS
-        );
-
-        substitutionCounterLabel.setColor(
-            substitutionsUsed >=
-                MAX_SUBSTITUTIONS
-                ? ScreenUI.DANGER
-                : StyleFactory.SOFT_YELLOW
-        );
-    }
-
-    // =========================================================
-    // PITCH TEXTURE
-    // =========================================================
-
-    private void generatePitchTexture() {
-
-        if (
-            pitchTexture != null
-        ) {
-
-            pitchTexture.dispose();
-        }
-
-        int width =
-            600;
-
-        int height =
-            650;
-
-        Pixmap pixmap =
-            new Pixmap(
-                width,
-                height,
-                Pixmap.Format.RGBA8888
-            );
-
-        pixmap.setColor(
-            StyleFactory.SURFACE_ACTIVE
-        );
-
-        pixmap.fill();
-
-        pixmap.setColor(
-            StyleFactory.SURFACE_ACTIVE
-        );
-
-        int stripe =
-            height /
-                10;
-
-        for (
-            int i = 0;
-            i < 10;
-            i += 2
-        ) {
-
-            pixmap.fillRectangle(
-                0,
-                i *
-                    stripe,
-                width,
-                stripe
-            );
-        }
-
-        pixmap.setColor(
-            new Color(
-                1f,
-                1f,
-                1f,
-                0.40f
-            )
-        );
-
-        pixmap.drawRectangle(
-            12,
-            12,
-            width - 24,
-            height - 24
-        );
-
-        int middle =
-            height /
-                2;
-
-        pixmap.drawLine(
-            12,
-            middle,
-            width - 12,
-            middle
-        );
-
-        pixmap.drawCircle(
-            width /
-                2,
-            middle,
-            58
-        );
-
-        pixmap.drawRectangle(
-            width /
-                2 -
-                130,
-            12,
-            260,
-            95
-        );
-
-        pixmap.drawRectangle(
-            width /
-                2 -
-                130,
-            height - 107,
-            260,
-            95
-        );
-
-        pitchTexture =
-            new Texture(
-                pixmap
-            );
-
-        pixmap.dispose();
-    }
-
-    // =========================================================
-    // HELPERS
-    // =========================================================
-
-    private Table createLine() {
-
-        Table row =
-            new Table();
-
-        row.center();
-
-        return row;
-    }
-
-    private Color getFatigueColor(
-        float fatigue
-    ) {
-
-        if (
-            fatigue >=
-                70
-        ) {
-
-            return ScreenUI.SUCCESS;
-        }
-
-        if (
-            fatigue >=
-                40
-        ) {
-
-            return ScreenUI.WARNING;
-        }
-
-        return ScreenUI.DANGER;
-    }
-
-    private void notifyTacticsChanged() {
-
-        if (
-            onTacticsChangedListener !=
-                null
-        ) {
-
-            onTacticsChangedListener.run();
-        }
-    }
-
-    private void closeDialog() {
-
-        hide();
-
-        if (
-            onCloseCallback != null
-        ) {
-
-            onCloseCallback.run();
-        }
-    }
-
-    private int getPositionDepthLayer(
-        String position
-    ) {
-
-        if (
-            position == null
-        ) {
-
-            return 0;
-        }
-
-        String p =
-            position
-                .trim()
-                .toUpperCase();
-
-        if (
-            p.equals("ST") ||
-                p.equals("CF") ||
-                p.equals("SS") ||
-                p.equals("RF") ||
-                p.equals("LF")
-        ) {
-            return 7;
-        }
-
-        if (
-            p.equals("LW") ||
-                p.equals("RW")
-        ) {
-            return 6;
-        }
-
-        if (
-            p.contains("CAM") ||
-                p.equals("RAM") ||
-                p.equals("LAM") ||
-                p.equals("AM")
-        ) {
-            return 5;
-        }
-
-        if (
-            p.equals("CM") ||
-                p.equals("LM") ||
-                p.equals("RM")
-        ) {
-            return 4;
-        }
-
-        if (
-            p.equals("CDM") ||
-                p.contains("DM")
-        ) {
-            return 3;
-        }
-
-        if (
-            p.contains("WB")
-        ) {
-            return 2;
-        }
-
-        if (
-            p.equals("CB") ||
-                p.equals("LB") ||
-                p.equals("RB") ||
-                p.equals("SW")
-        ) {
-            return 1;
-        }
-
-        return 0;
-    }
-
-    // =========================================================
-    // CLEANUP
-    // =========================================================
-
-    @Override
-    public boolean remove() {
-
-        if (
-            pitchTexture != null
-        ) {
-
-            pitchTexture.dispose();
-
-            pitchTexture =
-                null;
-        }
-
+    @Override public boolean remove() {
+        board.dispose();
         return super.remove();
     }
 }

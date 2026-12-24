@@ -963,6 +963,7 @@ public class ClubDetailsScreen implements Screen {
 
         TextButton button =
             ScreenUI.createColumnButton(game.skin, label + arrow, sortType.equals(type));
+        button.setName("sort-" + label);
 
         button
             .getLabel()

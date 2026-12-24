@@ -54,19 +54,32 @@ public final class BenchSelectionLayoutRegression extends ApplicationAdapter {
             if (!club.getBenchPlayers().contains(outside)) throw new AssertionError("Reopening reset choice");
             click(outside); click(reserve);
             if (!club.getBenchPlayers().contains(reserve) || club.getBenchPlayers().contains(outside)) throw new AssertionError("Reverse UI swap failed");
+            // Uma vaga em campo e depois um reserva: o reserva vira titular.
+            club.setFormation(Formation.F_433); club.autoSelectXI(); refresh();
+            Player starter = club.getTacticsMap().get(10), entering = club.getBenchPlayers().get(0);
+            clickActor("board-slot-10"); click(entering);
+            if (club.getTacticsMap().get(10) != entering || club.getTacticsMap().containsValue(starter)) throw new AssertionError("Pitch swap failed");
             testInstructions();
             System.out.println("Bench UI and tactics instructions: swaps, reopening and all six presets OK."); Gdx.app.exit();
         }
     }
     private void click(Player player) {
-        Actor row = stage.getRoot().findActor("tactics-squad-" + player.getId());
+        clickActor("tactics-squad-" + player.getId());
+    }
+    private void refresh() {
+        try {
+            Method refresh = TacticsScreen.class.getDeclaredMethod("refreshUI"); refresh.setAccessible(true); refresh.invoke(screen);
+        } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+    }
+    private void clickActor(String name) {
+        Actor row = stage.getRoot().findActor(name);
         if (row == null) throw new AssertionError("Player row missing");
         for (EventListener listener : row.getListeners()) if (listener instanceof ClickListener) ((ClickListener) listener).clicked(new InputEvent(), 1, 1);
     }
     private void testInstructions() {
         try {
-            Field tab = TacticsScreen.class.getDeclaredField("showTacticsTab"); tab.setAccessible(true); tab.setBoolean(screen, true);
-            Method refresh = TacticsScreen.class.getDeclaredMethod("refreshUI"); refresh.setAccessible(true); refresh.invoke(screen);
+            Field tab = TacticsScreen.class.getDeclaredField("tab"); tab.setAccessible(true); tab.set(screen, "INSTRUÇÕES");
+            refresh();
             screen.render(1f / 30);
             for (TacticalPreset preset : TacticalPreset.values()) {
                 TextButton button = findButton(stage.getRoot(), preset.getLabel());

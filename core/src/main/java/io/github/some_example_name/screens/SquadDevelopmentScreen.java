@@ -35,6 +35,7 @@ import io.github.some_example_name.utils.LineChart;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -51,6 +52,15 @@ public class SquadDevelopmentScreen implements Screen {
     private String filter = "TODOS";
     private String positionFilter = "TODAS";
     private String sortField = "PROGRESSÃO";
+    private final TableSort<Player> injurySort = new TableSort<Player>()
+        .column("JOGADOR", Comparator.comparing(Player::getName))
+        .column("IDADE", Comparator.comparingInt(Player::getAge))
+        .column("POS", TableSort.POSITION)
+        .column("OVR", Comparator.comparingInt(Player::getOverall))
+        .column("LESÃO", Comparator.comparing((Player player) -> String.valueOf(player.getInjuryType())))
+        .column("RETORNO", Comparator.comparingInt(Player::getInjuryDaysRemaining))
+        .column("SITUAÇÃO", Comparator.comparingInt(Player::getInjuryDaysRemaining))
+        .startWith("RETORNO", false);
     private boolean sortAscending;
     private boolean showingInjuredPlayers;
     private int rosterPage;
@@ -199,13 +209,13 @@ public class SquadDevelopmentScreen implements Screen {
         Table table = new Table();
         table.top();
         Table header = ScreenUI.createTableHeaderRow();
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "JOGADOR", Align.left)).width(310f).padLeft(10f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "IDADE", Align.center)).width(76f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "POS", Align.center)).width(78f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "OVR", Align.center)).width(75f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "LESÃO", Align.center)).width(205f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "RETORNO", Align.center)).width(160f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "SITUAÇÃO", Align.center)).width(160f);
+        header.add(injurySort.header(game.skin, "JOGADOR", Align.left, this::refreshUI)).width(310f).padLeft(10f);
+        header.add(injurySort.header(game.skin, "IDADE", Align.center, this::refreshUI)).width(76f);
+        header.add(injurySort.header(game.skin, "POS", Align.center, this::refreshUI)).width(78f);
+        header.add(injurySort.header(game.skin, "OVR", Align.center, this::refreshUI)).width(75f);
+        header.add(injurySort.header(game.skin, "LESÃO", Align.center, this::refreshUI)).width(205f);
+        header.add(injurySort.header(game.skin, "RETORNO", Align.center, this::refreshUI)).width(160f);
+        header.add(injurySort.header(game.skin, "SITUAÇÃO", Align.center, this::refreshUI)).width(160f);
         table.add(header).growX().height(42f).row();
 
         int index = 0;
@@ -245,6 +255,7 @@ public class SquadDevelopmentScreen implements Screen {
             if (player.isInjured()) injured.add(player);
         }
         injured.sort(Comparator.comparingInt(Player::getInjuryDaysRemaining).reversed().thenComparing(Player::getName));
+        injurySort.sort(injured);
         return injured;
     }
 
@@ -304,8 +315,6 @@ public class SquadDevelopmentScreen implements Screen {
             "TODOS", "JOVENS", "TITULARES", "RESERVAS", "EM EVOLUÇÃO", "ESTÁVEIS", "DECLÍNIO");
         addFilter(line, "POSIÇÃO", positionFilter, 140f, value -> positionFilter = value,
             "TODAS", "GK", "DEF", "MID", "ATA");
-        addFilter(line, "ORDENAR", sortField, 195f, value -> { sortField = value; sortAscending = false; },
-            "PROGRESSÃO", "NOME", "IDADE", "OVR", "POTENCIAL", "POSIÇÃO");
         line.add().expandX();
         return line;
     }
@@ -336,16 +345,16 @@ public class SquadDevelopmentScreen implements Screen {
         table.top();
 
         Table header = ScreenUI.createTableHeaderRow();
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "#", Align.center)).width(38f);
+        addSortHeader(header, "#", "NÚMERO", 38f);
         addSortHeader(header, "JOGADOR", "NOME", 190f);
         addSortHeader(header, "IDADE", "IDADE", 58f);
         addSortHeader(header, "POS", "POSIÇÃO", 62f);
         addSortHeader(header, "OVR", "OVR", 55f);
         addSortHeader(header, "POT", "POTENCIAL", 55f);
         addSortHeader(header, "PROGR.", "PROGRESSÃO", 88f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "FOCO", Align.center)).width(108f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "TEND.", Align.center)).width(76f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "STATUS", Align.center)).width(104f);
+        addSortHeader(header, "FOCO", "FOCO", 108f);
+        addSortHeader(header, "TEND.", "TENDÊNCIA", 76f);
+        addSortHeader(header, "STATUS", "STATUS", 104f);
         table.add(header).growX().height(42f).row();
 
         List<Player> players = new ArrayList<>(club.getSquad());
@@ -407,6 +416,7 @@ public class SquadDevelopmentScreen implements Screen {
     private void addSortHeader(Table header, String label, String field, float width) {
         String suffix = field.equals(sortField) ? (sortAscending ? " ↑" : " ↓") : "";
         TextButton button = ScreenUI.createColumnButton(game.skin, label + suffix, field.equals(sortField));
+        button.setName("sort-" + label);
         button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -816,7 +826,10 @@ public class SquadDevelopmentScreen implements Screen {
             case "IDADE": comparator = Comparator.comparingInt(Player::getAge); break;
             case "OVR": comparator = Comparator.comparingInt(Player::getOverall); break;
             case "POTENCIAL": comparator = Comparator.comparingInt(Player::getPotential); break;
-            case "POSIÇÃO": comparator = Comparator.comparing(Player::getPosition); break;
+            case "POSIÇÃO": comparator = TableSort.POSITION; break;
+            case "NÚMERO": comparator = Comparator.comparingInt(Player::getSquadNumber); break;
+            case "FOCO": comparator = Comparator.comparing((Player player) -> player.getDevelopmentFocus().getLabel()); break;
+            case "STATUS": comparator = Comparator.comparing((Player player) -> status(player, recentChange(player))); break;
             default: comparator = Comparator.comparingInt(this::recentChange); break;
         }
         if (!sortAscending) comparator = comparator.reversed();

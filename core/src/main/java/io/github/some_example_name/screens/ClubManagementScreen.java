@@ -1619,6 +1619,7 @@ public class ClubManagementScreen implements Screen {
 
         TextButton button =
             ScreenUI.createColumnButton(game.skin, label + arrow, sortType.equals(type));
+        button.setName("sort-" + label);
         if ("NOME".equals(type)) button.getLabel().setAlignment(com.badlogic.gdx.utils.Align.left);
 
         button

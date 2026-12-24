@@ -33,9 +33,11 @@ import io.github.some_example_name.model.StandingsRow;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.TableSort;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
@@ -850,6 +852,34 @@ public class PreMatchScreen implements Screen {
         Table panel =
             ScreenUI.createPanel();
 
+        // A posição abre na ordem da formação, do goleiro ao ataque.
+        TableSort<LineupSlot> sort = new TableSort<LineupSlot>()
+            .column("#", Comparator.comparingInt((LineupSlot slot) -> slot.player == null ? 0 : slot.player.getSquadNumber()))
+            .column("POS", Comparator.comparingInt((LineupSlot slot) -> slot.index))
+            .column("TITULAR", Comparator.comparing((LineupSlot slot) -> slot.player == null ? "" : slot.player.getName()))
+            .column("OVR", Comparator.comparingInt((LineupSlot slot) -> slot.player == null ? 0
+                : slot.player.getEffectiveOverallForPosition(slot.position)))
+            .column("COND.", Comparator.comparingInt((LineupSlot slot) -> slot.player == null ? 0 : slot.player.getFatigue()))
+            .startWith("POS", true);
+        fillLineupPanel(panel, team, sort);
+        return panel;
+    }
+
+    private static final class LineupSlot {
+        final int index;
+        final String position;
+        final Player player;
+
+        LineupSlot(int index, String position, Player player) {
+            this.index = index;
+            this.position = position;
+            this.player = player;
+        }
+    }
+
+    private void fillLineupPanel(Table panel, Club team, TableSort<LineupSlot> sort) {
+        Runnable refresh = () -> fillLineupPanel(panel, team, sort);
+        panel.clearChildren();
         panel.top();
 
         // =====================================================
@@ -902,51 +932,31 @@ public class PreMatchScreen implements Screen {
 
         header
             .add(
-                ScreenUI.createTableHeaderLabel(
-                    game.skin,
-                    "#",
-                    Align.center
-                )
+                sort.header(game.skin, "#", Align.center, refresh)
             )
             .width(42f);
 
         header
             .add(
-                ScreenUI.createTableHeaderLabel(
-                    game.skin,
-                    "POS",
-                    Align.center
-                )
+                sort.header(game.skin, "POS", Align.center, refresh)
             )
             .width(60f);
 
         header
             .add(
-                ScreenUI.createTableHeaderLabel(
-                    game.skin,
-                    "TITULAR",
-                    Align.left
-                )
+                sort.header(game.skin, "TITULAR", Align.left, refresh)
             )
             .expandX().left();
 
         header
             .add(
-                ScreenUI.createTableHeaderLabel(
-                    game.skin,
-                    "OVR",
-                    Align.center
-                )
+                sort.header(game.skin, "OVR", Align.center, refresh)
             )
             .width(60f);
 
         header
             .add(
-                ScreenUI.createTableHeaderLabel(
-                    game.skin,
-                    "COND.",
-                    Align.center
-                )
+                sort.header(game.skin, "COND.", Align.center, refresh)
             )
             .width(70f);
 
@@ -975,6 +985,15 @@ public class PreMatchScreen implements Screen {
         // PLAYERS
         // =====================================================
 
+        List<LineupSlot> lineup =
+            new ArrayList<>();
+
+        for (int i = 0; i < 11; i++) {
+            lineup.add(new LineupSlot(i, i < slots.size() ? slots.get(i) : "CM", team.getTacticsMap().get(i)));
+        }
+
+        sort.sort(lineup);
+
         for (
             int i = 0;
             i < 11;
@@ -982,13 +1001,10 @@ public class PreMatchScreen implements Screen {
         ) {
 
             String slot =
-                i < slots.size()
-                    ? slots.get(i)
-                    : "CM";
+                lineup.get(i).position;
 
             Player player =
-                team.getTacticsMap()
-                    .get(i);
+                lineup.get(i).player;
 
             Table row =
                 ScreenUI.createRow(
@@ -1138,8 +1154,6 @@ public class PreMatchScreen implements Screen {
                 .height(36f)
                 .row();
         }
-
-        return panel;
     }
 
     // =========================================================
