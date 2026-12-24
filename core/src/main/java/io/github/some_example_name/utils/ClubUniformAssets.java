@@ -25,6 +25,13 @@ public final class ClubUniformAssets {
         return "Icons8/icons8-camisa-de-jogador-50.png";
     }
 
+    /** Com mipmaps, porque a mesma arte aparece grande no perfil e minúscula no campo tático. */
+    public static Texture load(String path) {
+        Texture texture = new Texture(Gdx.files.internal(path), true);
+        texture.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
+        return texture;
+    }
+
     /** Enquadramento virtual de 500x500, independente da resolução e das margens do PNG. */
     public static Drawable drawable(Texture texture) {
         TextureData data = texture.getTextureData();

@@ -40,6 +40,22 @@ public class LeagueHistory implements java.io.Serializable {
         public int getYear() { return year; }
     }
 
+    /** Até onde o clube foi no mata-mata da temporada que está sendo encerrada. */
+    private static String playoffResult(League league, Club club, Club champion) {
+        if (club == champion) return "Campeão";
+        String result = "Fora dos playoffs";
+        int best = 0;
+        for (PlayoffSeries series : league.getPlayoffSeries()) {
+            if (series.getFirstSeed() != club && series.getSecondSeed() != club) continue;
+            int stage = "FINAL".equals(series.getRound()) ? 4 : "SEMIFINAIS".equals(series.getRound()) ? 3
+                : "QUARTAS".equals(series.getRound()) ? 2 : 1;
+            if (stage <= best) continue;
+            best = stage;
+            result = stage == 4 ? "Vice-campeão" : stage == 3 ? "Semifinal" : stage == 2 ? "Quartas de final" : "Play-in";
+        }
+        return result;
+    }
+
     public void captureSeason(League league) {
         if (league == null || findSeason(league.getCurrentSeason()) != null) return;
 
@@ -61,6 +77,10 @@ public class LeagueHistory implements java.io.Serializable {
         for (StandingsRow row : standings) {
             bestPoints = better(bestPoints, row.club, row.points, year);
             bestGoals = better(bestGoals, row.club, row.goalsFor, year);
+        }
+        for (int i = 0; i < standings.size(); i++) {
+            StandingsRow row = standings.get(i);
+            row.club.archiveSeason(year, (i + 1) + "º • " + row.points + " pts", playoffResult(league, row.club, champion));
         }
 
         List<Player> players = new ArrayList<>();

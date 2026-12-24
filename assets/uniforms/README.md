@@ -1,7 +1,10 @@
 # Uniformes da seleção de clubes
 
-Na tela de seleção, cada franquia exibe apenas um uniforme principal.
-Adicione a imagem PNG na raiz de `assets` usando o padrão:
+As camisas, os escudos e as taças são desenhados em vetor em `tools/clubes` e gerados por
+`tools/clubes/gerar.js`. Os patrocinadores são fictícios, criados para o jogo.
+
+Cada franquia exibe apenas um uniforme principal. Para trocar uma camisa, substitua o PNG na raiz
+de `assets` usando o padrão:
 
 - `uniforme_<chave>.png`
 

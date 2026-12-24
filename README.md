@@ -84,7 +84,7 @@ Antes de alterar o código, leia as [instruções de manutenção](AGENT.md).
 
 ## Créditos e situação
 
-Fontes [Barlow](assets/Barlow/OFL.txt) e [VT323](assets/VT323/OFL.txt), sob licença SIL OFL 1.1. Parte dos ícones vem da [Icons8](https://icons8.com). Os sons de partida e de menu são gerados pelo próprio projeto.
+Fontes [Barlow](assets/Barlow/OFL.txt) e [VT323](assets/VT323/OFL.txt), sob licença SIL OFL 1.1. Parte dos ícones vem da [Icons8](https://icons8.com). Os símbolos de parte dos escudos e uniformes usam ícones do [Game-icons.net](https://game-icons.net), sob licença [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), recoloridos e recortados; a lista está em [CREDITOS.txt](assets/CREDITOS.txt). Os patrocinadores das camisas são fictícios. Os sons de partida e de menu são gerados pelo próprio projeto.
 
 Projeto independente, sem vínculo com clubes, atletas ou federações. O repositório ainda não define uma licença de uso, e a procedência de alguns recursos está em revisão: veja o [inventário](docs/RECURSOS_E_DISTRIBUICAO.md) e a [auditoria de qualidade](docs/AUDITORIA_PUBLICACAO.md).
 

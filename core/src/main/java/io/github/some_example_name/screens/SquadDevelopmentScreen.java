@@ -556,10 +556,13 @@ public class SquadDevelopmentScreen implements Screen {
             jersey.add(image);
         }
         Label number = new Label(String.valueOf(selectedPlayer.getSquadNumber()), game.skin, "font-title");
-        number.setFontScale(ScreenUI.TEXT_HEADING);
+        number.setFontScale(ScreenUI.TEXT_VALUE);
         number.setColor(Color.WHITE);
         number.setAlignment(Align.center);
-        jersey.add(number);
+        // Abaixo do patrocinador, para um não cobrir o outro.
+        Table chest = new Table();
+        chest.bottom().add(number).padBottom(14f);
+        jersey.add(chest);
         card.add(jersey).grow().pad(5f);
         return card;
     }
@@ -892,8 +895,7 @@ public class SquadDevelopmentScreen implements Screen {
     private void loadUniform() {
         try {
             String asset = ClubUniformAssets.forClub(club);
-            uniformTexture = new Texture(Gdx.files.internal(asset));
-            uniformTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            uniformTexture = ClubUniformAssets.load(asset);
             uniformDrawable = ClubUniformAssets.drawable(uniformTexture);
         } catch (RuntimeException ignored) {
             uniformTexture = null;

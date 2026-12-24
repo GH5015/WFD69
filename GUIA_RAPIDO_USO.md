@@ -8,6 +8,8 @@ Na tela inicial, use **Iniciar carreira** para escolher uma franquia. Clubes de 
 
 ## Preparar o clube
 
+Em **Visão geral**, o perfil do clube reúne uniforme, rivais e história. A **Sala de troféus** soma o acervo histórico às ligas vencidas na sua carreira e lista as finais e os prêmios individuais dos seus atletas.
+
 Em **Elenco**, consulte condição física, moral, contratos e desempenho. Os números de camisa ajudam a reconhecer os atletas no campo; o número de um atleta do seu clube pode ser alterado em seu perfil.
 
 Em **Táticas**, escolha uma das 29 formações e organize titulares e banco. Jogadores rendem melhor em suas posições principais, secundárias e relacionadas. Amplitude, passe, ritmo, pressão e mentalidade mudam a forma de jogar.

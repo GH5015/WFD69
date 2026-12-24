@@ -2728,13 +2728,7 @@ public class TacticsScreen implements Screen {
 
         String jerseyAsset = ClubUniformAssets.forClub(club);
 
-        jerseyTexture =
-            new Texture(
-                Gdx.files.internal(
-                    jerseyAsset
-                )
-            );
-        jerseyTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        jerseyTexture = ClubUniformAssets.load(jerseyAsset);
         jerseyDrawable = ClubUniformAssets.drawable(jerseyTexture);
     }
 

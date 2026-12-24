@@ -760,9 +760,10 @@ public class Club implements java.io.Serializable {
         }
     }
 
-    public void finishSeason(String ligaResult, String copaResult) {
-        seasonHistories.add(0, new SeasonHistory(this.currentYear, ligaResult, copaResult));
-        this.currentYear++;
+    /** Guarda a campanha encerrada; a mais recente fica no topo. */
+    public void archiveSeason(int year, String leagueResult, String playoffResult) {
+        for (SeasonHistory history : seasonHistories) if (history.getYear() == year) return;
+        seasonHistories.add(0, new SeasonHistory(year, leagueResult, playoffResult));
     }
 
     public void addPlayerToSquad(Player player) {
