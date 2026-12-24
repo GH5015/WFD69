@@ -466,6 +466,12 @@ tasks.register('scoutReminderRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.model.ScoutReminderRegressionTest'
 }
 
+tasks.register('tradePackageFinderRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.model.TradePackageFinderRegressionTest'
+}
+
 tasks.register('leagueEconomyRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

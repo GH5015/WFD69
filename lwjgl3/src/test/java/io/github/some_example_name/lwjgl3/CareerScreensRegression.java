@@ -206,6 +206,33 @@ public final class CareerScreensRegression extends Main {
                 call(finder, "showTradeFinderResults");
             });
         }
+        for (boolean results : new boolean[] {false, true}) {
+            add(results ? "trocas-conjuntas" : "busca-conjunta", () -> {
+                TradePlayerSearchScreen finder = new TradePlayerSearchScreen(this, playerClub);
+                List<Player> mine = new ArrayList<>(playerClub.getSquad());
+                mine.removeIf(player -> !player.canPlay() || player.getTradeBlockedDays() > 0 || player.getPosition().equals("GK"));
+                mine.sort(java.util.Comparator.comparingInt(Player::getOverall).reversed());
+                tab(finder, "ownerScope", "MEUS");
+                setScreen(finder);
+                java.lang.reflect.Method toggle = finder.getClass().getDeclaredMethod("togglePackage", Object.class);
+                toggle.setAccessible(true);
+                for (Player player : mine.subList(8, results ? 11 : 13)) toggle.invoke(finder, player);
+                toggle.invoke(finder, mine.get(13));
+                Field chosen = finder.getClass().getDeclaredField("packagePlayers");
+                chosen.setAccessible(true);
+                require(((List<?>) chosen.get(finder)).size() == (results ? 4 : 5), "O pacote passou do limite ou perdeu ativos");
+                if (results) {
+                    call(finder, "showPackageResults");
+                    return;
+                }
+                Player target = league.getClubs().get(2).getSquad().get(9);
+                toggle.invoke(finder, target);
+                toggle.invoke(finder, league.getClubs().get(3).getSquad().get(9));
+                require(((List<?>) chosen.get(finder)).size() == 6, "Aceitou ativos de dois clubes");
+                toggle.invoke(finder, target);
+                toggle.invoke(finder, target);
+            });
+        }
         add("trocas-possiveis-pick", () -> {
             TradePlayerSearchScreen finder = new TradePlayerSearchScreen(this, playerClub);
             tab(finder, "assetType", "PICKS");
