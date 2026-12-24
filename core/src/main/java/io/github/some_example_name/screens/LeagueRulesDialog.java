@@ -27,7 +27,7 @@ public final class LeagueRulesDialog {
         "FINANÇAS",
         "MERCADO",
         "CONTRATOS",
-        "DRAFT E SCOUTING",
+        "DRAFT E PROSPECÇÃO",
         "DIRETORIA E CARREIRA"
     };
 
@@ -250,7 +250,7 @@ public final class LeagueRulesDialog {
                     "No fim da temporada, cada clube contribui com 25% do caixa que passar de " + Money.format(SolidarityFundService.getFreeReserve()) + ". " +
                     "Clubes sem dívida abaixo desse valor recebem até " + Money.format(SolidarityFundService.getMaximumAid()) + ", começando pelos mais pobres.");
                 addRule(content, game, "INFRAESTRUTURA",
-                    "Cada clube administra estádio, centro de treinamento, departamento médico e central de scouting. " +
+                    "Cada clube administra estádio, centro de treinamento, departamento médico e central de prospecção. " +
                     "O profissional define a qualidade do trabalho e a estrutura, do nível 1 ao 5, define quanto dela aparece. " +
                     "Níveis altos custam mais por ano; reduzir economiza na hora, mas não devolve o dinheiro da obra.");
                 break;
@@ -288,10 +288,10 @@ public final class LeagueRulesDialog {
                     "Anúncio uma temporada antes. Na off-season anterior à estreia, cada clube protege 15 jogadores " +
                     "(ou menos para deixar três desprotegidos) e perde no máximo 3. As novas franquias escolhem 20 veteranos cada, mantendo seus contratos. " +
                     "Depois completam o elenco na Free Agency e no Draft normal. Nenhum rookie é consumido pelo Expansion Draft.");
-                addRule(content, game, "SCOUTING DO DRAFT",
+                addRule(content, game, "PROSPECÇÃO DO DRAFT",
                     "Cada franquia observa um número limitado de prospectos. O conhecimento avança de 0% a 100%. " +
                     "Antes de 100%, atributos aparecem em conceitos; ao completar a observação, os valores exatos são revelados.\n\n" +
-                    "Quanto melhor o scouting, menor a incerteza no Draft.");
+                    "Quanto melhor a prospecção, menor a incerteza no Draft.");
                 addRule(content, game, "CONTRATOS DE ROOKIE",
                     "• Contratos são automáticos após o Draft.\n" +
                     "• 1ª rodada: 4 anos. 2ª rodada: 3 anos.\n" +

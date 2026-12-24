@@ -36,6 +36,7 @@ final class MatchDangerFocus {
     private final Image[] shades = new Image[4];
     private final Table banner = new Table();
     private final Table narration = new Table();
+    private final Label bannerLabel;
     private final Label clubLabel;
     private final Label phaseLabel;
     private final Label headlineLabel;
@@ -59,7 +60,8 @@ final class MatchDangerFocus {
 
         banner.setBackground(StyleFactory.createRoundedPanel(
             new Color(0.035f, 0.10f, 0.065f, 0.98f), StyleFactory.PLAYOFF_GOLD));
-        banner.add(bold(skin, "⚠  ATAQUE PERIGOSO", StyleFactory.SOFT_YELLOW, Align.center, ScreenUI.TEXT_VALUE)).pad(9f, 22f, 9f, 22f);
+        bannerLabel = bold(skin, "", StyleFactory.SOFT_YELLOW, Align.center, ScreenUI.TEXT_VALUE);
+        banner.add(bannerLabel).pad(9f, 22f, 9f, 22f);
         layer.addActor(banner);
 
         narration.setTransform(true);
@@ -93,7 +95,10 @@ final class MatchDangerFocus {
 
     boolean isVisible() { return visible; }
 
-    void show() {
+    void show() { show("ATAQUE PERIGOSO"); }
+
+    void show(String title) {
+        bannerLabel.setText("⚠  " + title);
         layout();
         field.setDangerFocus(true);
         if (visible) return;

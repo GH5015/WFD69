@@ -102,7 +102,7 @@ public class SquadDevelopmentScreen implements Screen {
         }
         root.add(page);
 
-        NavigationDrawer.attach(stage, game, club, "DESENV.", true);
+        NavigationDrawer.attach(stage, game, club, "DESENV.");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
@@ -136,7 +136,7 @@ public class SquadDevelopmentScreen implements Screen {
 
     private Table createHeader() {
         return ScreenUI.createHeader(game.skin,
-            showingInjuredPlayers ? "CENTRO MÉDICO" : "DESENVOLVIMENTO DO ELENCO",
+            showingInjuredPlayers ? "CENTRO MÉDICO" : "TREINO E EVOLUÇÃO",
             club.getName().toUpperCase() + "  •  TEMPORADA " + game.league.getCurrentSeason());
     }
 

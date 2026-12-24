@@ -75,7 +75,7 @@ public final class LockerRoomScreen implements Screen {
         stage.addActor(root);
         root.add(new Image(game.background));
         Table page = ScreenUI.createPage(true);
-        page.add(ScreenUI.createHeader(game.skin, "VESTIÁRIO", club.getName().toUpperCase(Locale.ROOT)))
+        page.add(ScreenUI.createHeader(game.skin, "VESTIÁRIO E MORAL", club.getName().toUpperCase(Locale.ROOT)))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
         page.add(createSummary(squad)).growX().height(78f).padBottom(10f).row();
 
@@ -84,7 +84,7 @@ public final class LockerRoomScreen implements Screen {
         columns.add(createDetail()).width(720f).growY();
         page.add(columns).grow().minHeight(0f);
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "VESTIÁRIO", true);
+        NavigationDrawer.attach(stage, game, club, "VESTIÁRIO");
         ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
@@ -110,8 +110,8 @@ public final class LockerRoomScreen implements Screen {
             mood > 0 ? ScreenUI.SUCCESS : mood < 0 ? ScreenUI.DANGER : StyleFactory.TEXT_PRIMARY);
         box(summary, club.isCaptainChosen() ? "CAPITÃO" : "CAPITÃO PROVISÓRIO",
             captain == null ? "—" : ScreenUI.shorten(captain.getName(), 22), StyleFactory.SOFT_YELLOW);
-        box(summary, "CONVERSAS NA SEMANA", LockerRoomService.talksLeft(game.league, club) + " de "
-            + LockerRoomService.TALKS_PER_WEEK + " livres", StyleFactory.TEXT_PRIMARY);
+        box(summary, "CONVERSAS NA SEMANA", "OFFSEASON".equals(game.league.getCurrentStage()) ? "Voltam em janeiro"
+            : LockerRoomService.talksLeft(game.league, club) + " de " + LockerRoomService.TALKS_PER_WEEK + " livres", StyleFactory.TEXT_PRIMARY);
         box(summary, "PROMESSAS", LockerRoomService.activePromises(club) + " de "
             + LockerRoomService.MAXIMUM_PROMISES, StyleFactory.TEXT_PRIMARY);
         return summary;

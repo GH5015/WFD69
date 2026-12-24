@@ -33,6 +33,14 @@ final class MatchBar extends Widget {
         }
     }
 
+    /** Já nasce no valor, sem deslizar; para barras refeitas a cada atualização da tela. */
+    static MatchBar progress(Color color, double percentage) {
+        MatchBar bar = new MatchBar(color, StyleFactory.TRACK);
+        bar.set((float) percentage, 100f - (float) percentage);
+        System.arraycopy(bar.target, 0, bar.shown, 0, bar.shown.length);
+        return bar;
+    }
+
     @Override public void act(float delta) {
         super.act(delta);
         float step = Math.min(1f, delta * 4f);

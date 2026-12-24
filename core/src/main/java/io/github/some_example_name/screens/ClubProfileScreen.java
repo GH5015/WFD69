@@ -159,7 +159,7 @@ public class ClubProfileScreen implements Screen {
         Table header =
             ScreenUI.createHeader(
                 game.skin,
-                "PERFIL DO CLUBE",
+                "MEU CLUBE",
                 club.getConference() != null
                     ? club.getConference().toUpperCase()
                     : ""
@@ -251,8 +251,7 @@ public class ClubProfileScreen implements Screen {
             stage,
             game,
             club,
-            "PERFIL",
-            true
+            "PERFIL"
         );
 
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());

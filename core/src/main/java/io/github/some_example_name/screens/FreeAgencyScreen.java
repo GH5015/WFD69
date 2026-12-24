@@ -125,7 +125,7 @@ public class FreeAgencyScreen implements Screen {
         KeyboardShortcuts.bind(stage, Input.Keys.SPACE, advance);
         advance.setWidth(200f);
         boolean marketOpen = SeasonCalendar.isFreeAgentSigningOpen(game.league);
-        page.add(ScreenUI.createHeader(game.skin, "FREE AGENCY", "AGENTES LIVRES DISPONÍVEIS • WFL " + game.league.getCurrentSeason(), null, advance))
+        page.add(ScreenUI.createHeader(game.skin, "JOGADORES LIVRES", SeasonCalendar.getFreeAgencyStatus(game.league) + " • WFL " + game.league.getCurrentSeason(), null, advance))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(8f).row();
         page.add(createCompactFinanceStrip()).growX().height(78f).padBottom(8f).row();
         if (marketOpen || "HISTÓRICO".equals(tab)) {
@@ -138,7 +138,7 @@ public class FreeAgencyScreen implements Screen {
         root.add(page);
 
 
-        NavigationDrawer.attach(stage, game, club, "AGENTES", true);
+        NavigationDrawer.attach(stage, game, club, "AGENTES");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
@@ -326,10 +326,8 @@ public class FreeAgencyScreen implements Screen {
 
     private Table createMarketBody() {
         Table body = new Table();
-        float usable = Math.max(900f, stage.getWidth() - ScreenUI.PAGE_LEFT_OPEN - ScreenUI.PAGE_RIGHT);
-        float detailsWidth = Math.min(410f, usable * .30f);
-        body.add(createMarketTable()).width(usable - detailsWidth - 10f).growY().padRight(10f);
-        body.add(createPlayerDetails()).width(detailsWidth).growY();
+        body.add(createMarketTable()).grow().minWidth(0f).padRight(10f);
+        body.add(createPlayerDetails()).width(410f).growY();
         return body;
     }
 

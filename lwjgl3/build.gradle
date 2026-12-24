@@ -217,6 +217,16 @@ tasks.register('careerScreensRegression', JavaExec) {
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+// O mesmo roteiro com o menu recolhido: as páginas ficam mais largas.
+tasks.register('careerScreensClosedMenuRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.CareerScreensRegression'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/career-screens-recolhido').absolutePath, 'recolhido'
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
 tasks.register('logoLayoutRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
@@ -304,6 +314,15 @@ tasks.register('keyboardShortcutRegression', JavaExec) {
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+tasks.register('navigationRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.NavigationRegression'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/navigation').absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
 tasks.register('settingsDialogRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
@@ -319,6 +338,15 @@ tasks.register('clubScreensRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.lwjgl3.ClubScreensRegression'
   workingDir = rootProject.file('assets')
   args rootProject.file('build/reports/release-ui/clubes').absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+tasks.register('setPieceRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.SetPieceRegression'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/release-ui/bola-parada').absolutePath
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
@@ -398,7 +426,7 @@ tasks.named('test') { failOnNoDiscoveredTests = false }
 
 tasks.register('desktopCheck') {
   group = 'verification'
-  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression', 'exitConfirmationRegression', 'keyboardShortcutRegression', 'momentMotionRegression', 'settingsDialogRegression', 'clubScreensRegression', 'matchDayRegression', 'tradeDeskRegression', 'boardScreenRegression', 'careerScreensRegression'
+  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression', 'exitConfirmationRegression', 'keyboardShortcutRegression', 'momentMotionRegression', 'settingsDialogRegression', 'clubScreensRegression', 'matchDayRegression', 'setPieceRegression', 'tradeDeskRegression', 'boardScreenRegression', 'careerScreensRegression', 'careerScreensClosedMenuRegression', 'navigationRegression'
 }
 
 // Helps if debugging on Linux with an Nvidia GPU.

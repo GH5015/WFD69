@@ -37,12 +37,19 @@ public final class CareerScreensRegression extends Main {
     private boolean finished;
     private int frame;
 
-    private CareerScreensRegression(Path captures) { this.captures = captures; }
+    /** Menu aberto ou recolhido: as páginas têm larguras diferentes e precisam caber nas duas. */
+    private final boolean menuOpen;
+
+    private CareerScreensRegression(Path captures, boolean menuOpen) {
+        this.captures = captures;
+        this.menuOpen = menuOpen;
+    }
 
     public static void main(String[] args) throws Exception {
         Path temporary = java.nio.file.Files.createTempDirectory("wfl-career-");
         System.setProperty("wfl.saveDirectory", temporary.toString());
-        CareerScreensRegression game = new CareerScreensRegression(args.length > 0 ? java.nio.file.Paths.get(args[0]).toAbsolutePath() : null);
+        CareerScreensRegression game = new CareerScreensRegression(args.length > 0 ? java.nio.file.Paths.get(args[0]).toAbsolutePath() : null,
+            args.length < 2 || !"recolhido".equals(args[1]));
         try {
             Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
             config.setPreferencesConfig(temporary.toString().replace('\\', '/') + "/", Files.FileType.Absolute);
@@ -199,6 +206,33 @@ public final class CareerScreensRegression extends Main {
                 call(finder, "showTradeFinderResults");
             });
         }
+        for (boolean results : new boolean[] {false, true}) {
+            add(results ? "trocas-conjuntas" : "busca-conjunta", () -> {
+                TradePlayerSearchScreen finder = new TradePlayerSearchScreen(this, playerClub);
+                List<Player> mine = new ArrayList<>(playerClub.getSquad());
+                mine.removeIf(player -> !player.canPlay() || player.getTradeBlockedDays() > 0 || player.getPosition().equals("GK"));
+                mine.sort(java.util.Comparator.comparingInt(Player::getOverall).reversed());
+                tab(finder, "ownerScope", "MEUS");
+                setScreen(finder);
+                java.lang.reflect.Method toggle = finder.getClass().getDeclaredMethod("togglePackage", Object.class);
+                toggle.setAccessible(true);
+                for (Player player : mine.subList(8, results ? 11 : 13)) toggle.invoke(finder, player);
+                toggle.invoke(finder, mine.get(13));
+                Field chosen = finder.getClass().getDeclaredField("packagePlayers");
+                chosen.setAccessible(true);
+                require(((List<?>) chosen.get(finder)).size() == (results ? 4 : 5), "O pacote passou do limite ou perdeu ativos");
+                if (results) {
+                    call(finder, "showPackageResults");
+                    return;
+                }
+                Player target = league.getClubs().get(2).getSquad().get(9);
+                toggle.invoke(finder, target);
+                toggle.invoke(finder, league.getClubs().get(3).getSquad().get(9));
+                require(((List<?>) chosen.get(finder)).size() == 6, "Aceitou ativos de dois clubes");
+                toggle.invoke(finder, target);
+                toggle.invoke(finder, target);
+            });
+        }
         add("trocas-possiveis-pick", () -> {
             TradePlayerSearchScreen finder = new TradePlayerSearchScreen(this, playerClub);
             tab(finder, "assetType", "PICKS");
@@ -289,6 +323,21 @@ public final class CareerScreensRegression extends Main {
             setScreen(new RetirementSummaryScreen(this, playerClub));
         });
         add("offseason", () -> setScreen(new OffSeasonScreen(this, playerClub)));
+        // Depois da final, cada tela do menu precisa falar da off season.
+        add("off-caixa", () -> setScreen(new InboxScreen(this, playerClub)));
+        add("off-perfil", () -> setScreen(new ClubProfileScreen(this, playerClub)));
+        add("off-diretoria", () -> setScreen(new BoardScreen(this, playerClub)));
+        add("off-financas", () -> setScreen(new FinancesScreen(this, playerClub)));
+        add("off-elenco", () -> setScreen(new ClubManagementScreen(this, playerClub)));
+        add("off-taticas", () -> setScreen(new TacticsScreen(this, playerClub)));
+        add("off-treino", () -> setScreen(new SquadDevelopmentScreen(this, playerClub)));
+        add("off-vestiario", () -> setScreen(new LockerRoomScreen(this, playerClub)));
+        add("off-contratos", () -> setScreen(new ContractRenewalScreen(this, playerClub)));
+        add("off-trocas", () -> setScreen(new TradeHubScreen(this, playerClub)));
+        add("off-agentes", () -> setScreen(new FreeAgencyScreen(this, playerClub)));
+        add("off-prospeccao", () -> setScreen(new DraftScoutingScreen(this, playerClub, draftScoutManager)));
+        add("off-tabela", () -> setScreen(new StandingsScreen(this, playerClub)));
+        add("off-calendario", () -> setScreen(new CalendarScreen(this, playerClub)));
         add("staff-off", () -> setScreen(new StaffScreen(this, playerClub)));
         add("loteria", () -> {
             if (LeagueExpansionService.isPending(league)) LeagueExpansionService.runDraft(league, null, java.util.Collections.emptyList());
@@ -357,7 +406,7 @@ public final class CareerScreensRegression extends Main {
             java.util.Collections.sort(before);
             java.util.Collections.sort(after);
             // Listas paginadas ou cortadas trocam as linhas visíveis; as demais precisam manter todas.
-            if (!name.startsWith("scouting") && !name.equals("desenvolvimento")) {
+            if (!name.startsWith("scouting") && !name.equals("desenvolvimento") && !name.equals("off-treino")) {
                 require(before.equals(after), name + ": ordenar por " + titles.get(column) + " mudou as linhas");
             }
             sorted++;
@@ -445,6 +494,7 @@ public final class CareerScreensRegression extends Main {
     private int index = -1, wait;
     private void step(int current) throws Exception {
         if (current == 2) {
+            io.github.some_example_name.utils.GameSettings.setNavigationOpen(menuOpen);
             initializeNewCareer();
             selectPlayerClub(league.getClubs().get(5));
             script();
@@ -457,11 +507,12 @@ public final class CareerScreensRegression extends Main {
         if (wait == 2) settle(3f);
         if (wait < 4) return;
         audit(names.get(index));
-        sortEveryColumn(names.get(index));
+        // A ordenação não depende da largura: basta conferi-la com o menu aberto.
+        if (menuOpen) sortEveryColumn(names.get(index));
         wait = 0;
         if (++index == acts.size()) {
             finished = true;
-            require(sorted >= 90, "Só " + sorted + " colunas clicáveis foram encontradas");
+            require(!menuOpen || sorted >= 90, "Só " + sorted + " colunas clicáveis foram encontradas");
             Gdx.app.exit();
         } else {
             getCareerToast().clear();
@@ -481,6 +532,7 @@ public final class CareerScreensRegression extends Main {
 
     private void audit(String name) {
         for (String issue : LayoutAudit.inspect(stage())) issues.add(name + ": " + issue);
+        overflow(name, stage().getRoot());
         boolean dialog = false;
         for (Actor child : stage().getActors()) {
             if (!(child instanceof Window)) continue;
@@ -495,10 +547,40 @@ public final class CareerScreensRegression extends Main {
         capture(name);
     }
 
+    /** Nada passa da borda direita, e lista sem rolagem lateral mostra todas as colunas. */
+    private void overflow(String name, Group parent) {
+        for (Actor child : parent.getChildren()) {
+            if (!child.isVisible()) continue;
+            if (child instanceof com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) {
+                com.badlogic.gdx.scenes.scene2d.ui.ScrollPane scroll = (com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) child;
+                Actor content = scroll.getActor();
+                float needed = content instanceof com.badlogic.gdx.scenes.scene2d.ui.Table
+                    ? ((com.badlogic.gdx.scenes.scene2d.ui.Table) content).getMinWidth() : 0f;
+                if (scroll.isScrollingDisabledX() && needed > scroll.getScrollWidth() + 1f) {
+                    issues.add(name + ": lista \"" + scroll.getName() + "\" pede " + needed + " e tem " + scroll.getScrollWidth());
+                }
+                continue;
+            }
+            float right = child.localToStageCoordinates(new Vector2(child.getWidth(), 0f)).x;
+            if (child instanceof com.badlogic.gdx.scenes.scene2d.ui.Table && child.getParent() != stage().getRoot() && right > stage().getWidth() + 1f) {
+                issues.add(name + ": passa " + (right - stage().getWidth()) + " da borda direita");
+                return;
+            }
+            if (child instanceof Group) overflow(name, (Group) child);
+        }
+    }
+
     /** O aviso fica na margem do topo, sem cobrir nenhum texto da tela. */
     private void headerTexts(String name, Group parent, Rectangle toast) {
         for (Actor child : parent.getChildren()) {
             if (!child.isVisible()) continue;
+            if ("offseason-bar".equals(child.getName())) {
+                // O aviso passa sobre o texto da faixa por instantes, mas nunca sobre o botão do painel.
+                Actor home = ((Group) child).findActor("offseason-home");
+                Vector2 corner = home.localToStageCoordinates(new Vector2());
+                if (toast.overlaps(new Rectangle(corner.x, corner.y, home.getWidth(), home.getHeight()))) issues.add(name + ": o aviso cobre o botão do painel");
+                continue;
+            }
             if (child instanceof Label) {
                 Label label = (Label) child;
                 GlyphLayout text = label.getGlyphLayout();

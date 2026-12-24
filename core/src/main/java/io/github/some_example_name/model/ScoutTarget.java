@@ -34,6 +34,16 @@ public class ScoutTarget implements java.io.Serializable {
     }
 
     /**
+     * Engano do scout sobre este valor, de -1 a 1. É sempre o mesmo para o
+     * mesmo jogador: a nota só muda quando o conhecimento avança.
+     */
+    private double bias(int value) {
+        int hash = (String.valueOf(player.getId()).hashCode() * 31 + value) * 0x9E3779B1;
+        hash ^= hash >>> 15;
+        return Math.floorMod(hash, 2001) / 1000d - 1d;
+    }
+
+    /**
      * Converte um valor numérico (0-99) em nota com letras (A+, A, A-, B+, etc.)
      */
     public String getLetterGrade(int value, boolean addMarginError) {
@@ -42,7 +52,7 @@ public class ScoutTarget implements java.io.Serializable {
         // Aplica margem de imprecisão dependendo do nível de conhecimento
         if (addMarginError && scoutingKnowledge < 80.0) {
             int maxOffset = Math.max(1, (int) Math.ceil(((100.0 - scoutingKnowledge) / 10.0) * errorMultiplier()));
-            int offset = (int) (Math.random() * (maxOffset * 2 + 1)) - maxOffset;
+            int offset = (int) Math.round(maxOffset * bias(value));
             evaluated = Math.max(1, Math.min(99, evaluated + offset));
         }
 

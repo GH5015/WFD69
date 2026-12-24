@@ -662,7 +662,7 @@ public class PlayerReportDialog extends GameDialog {
 
         ImageTextButton remove =
             IconTextButton.create(
-                isActiveTarget ? "REMOVER DO SCOUTING" : "RELATÓRIO CONCLUÍDO",
+                isActiveTarget ? "PARAR DE OBSERVAR" : "RELATÓRIO CONCLUÍDO",
                 skin,
                 "Icons8/icons8-remover-50.png"
             );

@@ -90,6 +90,9 @@ public class TradePlayerSearchScreen implements Screen {
     private Player selected;
     private DraftPick selectedPick;
     private TextField searchField;
+    /** Ativos juntados para uma busca só: os seus são oferecidos, os do outro clube são o alvo. */
+    private final List<Player> packagePlayers = new ArrayList<>();
+    private final List<DraftPick> packagePicks = new ArrayList<>();
 
     public TradePlayerSearchScreen(Main game, Club userClub) {
         this.game = game;
@@ -108,6 +111,8 @@ public class TradePlayerSearchScreen implements Screen {
         DraftOrderService.refreshAllPickProjections(game.league);
         List<Player> players = filteredPlayers();
         List<DraftPick> picks = filteredPicks();
+        packagePlayers.removeIf(player -> player.getCurrentClub() == null || !player.getCurrentClub().getSquad().contains(player));
+        packagePicks.removeIf(pick -> pick.getCurrentOwner() == null || !pick.isAvailableForTrade(game.league));
         if ("JOGADORES".equals(assetType)) {
             if (selected == null || !players.contains(selected)) {
                 selected = players.isEmpty() ? null : players.get(0);
@@ -129,9 +134,7 @@ public class TradePlayerSearchScreen implements Screen {
         background.setFillParent(true);
         root.add(background);
 
-        Table page = new Table();
-        page.top();
-        page.pad(14f, 24f, 12f, 24f);
+        Table page = ScreenUI.createPage(true);
 
         page.add(ScreenUI.createHeader(
             game.skin,
@@ -144,8 +147,10 @@ public class TradePlayerSearchScreen implements Screen {
         Table body = new Table();
         body.add("JOGADORES".equals(assetType) ? createResultsPanel(players) : createPickResultsPanel(picks))
             .grow().minHeight(0f).padRight(8f);
-        body.add(createSelectedPanel()).width(500f).growY().minHeight(0f);
+        body.add(createSelectedPanel()).width(444f).growY().minHeight(0f);
         page.add(body).grow().minHeight(0f).padBottom(7f).row();
+
+        if (packageSize() > 0) page.add(createPackageBar()).growX().height(94f).padBottom(7f).row();
 
         Table footer = new Table();
         footer.background(StyleFactory.createRoundedPanel(
@@ -159,21 +164,218 @@ public class TradePlayerSearchScreen implements Screen {
                 game.setScreen(new TradeHubScreen(game, userClub));
             }
         });
-        TextButton central = ScreenUI.createInteractiveButton("ABRIR CENTRAL SEM FILTRO", game.skin);
+        TextButton central = ScreenUI.createInteractiveButton("MONTAR PROPOSTA", game.skin);
         central.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                game.setScreen(new TradeScreen(game, userClub));
+                TradeOffer started = packageOffer();
+                game.setScreen(started == null ? new TradeScreen(game, userClub) : new TradeScreen(game, userClub, started));
             }
         });
         footer.add(back).width(275f).height(42f).left();
         footer.add().expandX();
-        footer.add(ScreenUI.createSubtitle(game.skin, "WFL  •  WORLD FOOTBALL LEAGUE")).center();
+        footer.add(ScreenUI.createSubtitle(game.skin, "Use + para juntar até " + TradeOffer.MAX_ASSETS_PER_SIDE + " ativos de cada lado em uma busca")).center();
         footer.add().expandX();
         footer.add(central).width(310f).height(42f).right();
         page.add(footer).growX().height(52f);
 
         root.add(page);
+        NavigationDrawer.attach(stage, game, userClub, "TROCAS");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
+    }
+
+    // =========================================================
+    // VÁRIOS ATIVOS EM UMA BUSCA
+    // =========================================================
+
+    private int packageSize() { return packagePlayers.size() + packagePicks.size(); }
+
+    private static Club owner(Object asset) {
+        return asset instanceof Player ? ((Player) asset).getCurrentClub() : ((DraftPick) asset).getCurrentOwner();
+    }
+
+    private List<Object> packageSide(boolean mine) {
+        List<Object> side = new ArrayList<>(packagePlayers);
+        side.addAll(packagePicks);
+        side.removeIf(asset -> (owner(asset) == userClub) != mine);
+        return side;
+    }
+
+    private Club packageTarget() {
+        List<Object> wanted = packageSide(false);
+        return wanted.isEmpty() ? null : owner(wanted.get(0));
+    }
+
+    private boolean isInPackage(Object asset) { return packagePlayers.contains(asset) || packagePicks.contains(asset); }
+
+    /** Por que o ativo não pode entrar na busca conjunta; null quando pode. */
+    private String packageBlock(Object asset) {
+        boolean available = asset instanceof Player ? canSearchTrade((Player) asset) : canSearchTrade((DraftPick) asset);
+        if (!available) return "Este ativo não pode ser negociado agora";
+        boolean mine = owner(asset) == userClub;
+        Club target = packageTarget();
+        if (!mine && target != null && target != owner(asset)) return "Uma troca envolve só dois clubes; você já procura ativos do " + target.getName();
+        if (packageSide(mine).size() >= TradeOffer.MAX_ASSETS_PER_SIDE) return "Cada lado aceita até " + TradeOffer.MAX_ASSETS_PER_SIDE + " ativos";
+        return null;
+    }
+
+    private void togglePackage(Object asset) {
+        if (isInPackage(asset)) {
+            packagePlayers.remove(asset);
+            packagePicks.remove(asset);
+        } else if (packageBlock(asset) == null) {
+            if (asset instanceof Player) packagePlayers.add((Player) asset);
+            else packagePicks.add((DraftPick) asset);
+        }
+        refreshUI();
+    }
+
+    /** Botão no fim de cada linha: junta o ativo à busca ou o tira dela. */
+    private TextButton packageToggle(final Object asset) {
+        boolean inside = isInPackage(asset);
+        String block = inside ? null : packageBlock(asset);
+        TextButton toggle = inside ? ScreenUI.createPrimaryButton(game.skin, "−") : ScreenUI.createSecondaryButton(game.skin, "+");
+        toggle.setName("package-toggle");
+        toggle.getLabel().setFontScale(ScreenUI.TEXT_HEADING);
+        toggle.setDisabled(block != null);
+        toggle.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) {
+                event.stop();
+                togglePackage(asset);
+            }
+        });
+        InfoTooltips.attach(toggle, game.skin, inside ? "Tirar da busca conjunta" : "Juntar à busca", block);
+        return toggle;
+    }
+
+    /** O mesmo na ficha do ativo selecionado, com o motivo quando não dá. */
+    private void addPackageAction(Table panel, final Object asset) {
+        boolean inside = isInPackage(asset);
+        String block = inside ? null : packageBlock(asset);
+        Club target = packageTarget();
+        String text = inside ? "−  TIRAR DA BUSCA CONJUNTA" : block == null ? "+  JUNTAR A OUTROS ATIVOS"
+            : target != null && owner(asset) != userClub && owner(asset) != target ? "VOCÊ JÁ PROCURA EM OUTRO CLUBE"
+            : packageSide(owner(asset) == userClub).size() >= TradeOffer.MAX_ASSETS_PER_SIDE
+            ? "LIMITE DE " + TradeOffer.MAX_ASSETS_PER_SIDE + " ATIVOS ATINGIDO" : "INDISPONÍVEL PARA TROCA";
+        TextButton join = ScreenUI.createSecondaryButton(game.skin, text);
+        join.setName("package-join");
+        join.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
+        join.setDisabled(block != null);
+        if (block != null) InfoTooltips.attach(join, game.skin, block, null);
+        join.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { togglePackage(asset); }
+        });
+        panel.add(join).growX().height(39f).padBottom(5f).row();
+    }
+
+    private Table createPackageBar() {
+        Table bar = ScreenUI.createPanel();
+        bar.setName("package-bar");
+        bar.pad(7f, 12f, 7f, 10f);
+        Club target = packageTarget();
+        bar.add(createPackageSide("VOCÊ OFERECE", packageSide(true), "Junte ativos do seu clube")).grow().uniformX().minWidth(0f).padRight(12f);
+        bar.add(createPackageSide(target == null ? "VOCÊ PROCURA" : "VOCÊ PROCURA  •  " + target.getName(), packageSide(false),
+            "Qualquer clube interessado")).grow().uniformX().minWidth(0f).padRight(12f);
+
+        Table actions = new Table();
+        TextButton find = ScreenUI.createPrimaryButton(game.skin,
+            packageSize() == 1 ? "BUSCAR COM 1 ATIVO" : "BUSCAR COM " + packageSize() + " ATIVOS");
+        find.setName("package-search");
+        find.getLabel().setFontScale(ScreenUI.TEXT_BODY);
+        find.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { showPackageResults(); }
+        });
+        actions.add(find).growX().height(42f).colspan(2).padBottom(5f).row();
+        TextButton sameClub = controlButton("SÓ ESTE CLUBE", () -> {
+            ownerScope = "LIGA";
+            query = packageTarget().getName();
+            orderByRelevance();
+            refreshUI();
+        });
+        sameClub.setDisabled(target == null);
+        sameClub.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
+        InfoTooltips.attach(sameClub, game.skin, target == null ? "Escolha antes um ativo de outro clube" : "Ver só os ativos do " + target.getName(), null);
+        TextButton clear = controlButton("LIMPAR", () -> {
+            packagePlayers.clear();
+            packagePicks.clear();
+            refreshUI();
+        });
+        clear.setName("package-clear");
+        clear.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
+        actions.add(sameClub).growX().uniformX().height(29f).padRight(5f);
+        actions.add(clear).growX().uniformX().height(29f);
+        bar.add(actions).width(290f).growY();
+        return bar;
+    }
+
+    private Table createPackageSide(String title, List<Object> assets, String hint) {
+        Table side = new Table();
+        side.top().left();
+        Label heading = ScreenUI.createSubtitle(game.skin, title);
+        heading.setEllipsis(true);
+        side.add(heading).growX().minWidth(0f).left().padBottom(5f).row();
+        Table chips = new Table();
+        chips.left();
+        for (int index = 0; index < TradeOffer.MAX_ASSETS_PER_SIDE; index++) {
+            if (index >= assets.size()) {
+                if (!assets.isEmpty()) chips.add().growX().uniformX().minWidth(0f).padRight(5f);
+                continue;
+            }
+            final Object asset = assets.get(index);
+            TextButton chip = controlButton(chipText(asset) + "  ×", () -> togglePackage(asset));
+            chip.setName("package-chip");
+            chip.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
+            chip.getLabel().setEllipsis(true);
+            InfoTooltips.attach(chip, game.skin, asset instanceof Player ? ((Player) asset).getName() : pickLabel((DraftPick) asset), "Clique para tirar");
+            chips.add(chip).growX().uniformX().minWidth(0f).height(40f).padRight(5f);
+        }
+        if (assets.isEmpty()) chips.add(ScreenUI.createValueLabel(game.skin, hint, ScreenUI.MUTED_TEXT, Align.left)).height(40f).left();
+        side.add(chips).growX().minWidth(0f);
+        return side;
+    }
+
+    /** Sobrenome e força, ou rodada e ano: o bastante para reconhecer em pouco espaço. */
+    private static String chipText(Object asset) {
+        if (asset instanceof DraftPick) return ((DraftPick) asset).getRound() + "ª " + ((DraftPick) asset).getYear();
+        String name = ((Player) asset).getName().trim();
+        return name.substring(name.lastIndexOf(' ') + 1) + " " + ((Player) asset).getOverall();
+    }
+
+    /** Leva os ativos juntados à montagem manual; sem alvo não há com quem negociar ainda. */
+    private TradeOffer packageOffer() {
+        Club target = packageTarget();
+        if (target == null) return null;
+        TradeOffer offer = new TradeOffer(userClub, target);
+        for (Player player : packagePlayers) {
+            if (player.getCurrentClub() == userClub) offer.addPlayerToGive(player);
+            else offer.addPlayerToReceive(player);
+        }
+        for (DraftPick pick : packagePicks) {
+            if (pick.getCurrentOwner() == userClub) offer.addPickToGive(pick);
+            else offer.addPickToReceive(pick);
+        }
+        return offer;
+    }
+
+    private void showPackageResults() {
+        showFinderResults(TradeFinderService.findForPackage(game.league, userClub, packagePlayers, packagePicks), createFinderPackage());
+    }
+
+    private Table createFinderPackage() {
+        Table panel = ScreenUI.createSubtlePanel();
+        panel.pad(10f, 14f, 10f, 14f);
+        for (boolean mine : new boolean[]{true, false}) {
+            List<Object> assets = packageSide(mine);
+            if (assets.isEmpty()) continue;
+            StringBuilder names = new StringBuilder();
+            for (Object asset : assets) names.append(names.length() == 0 ? "" : "  +  ").append(chipText(asset));
+            Table side = new Table();
+            side.add(ScreenUI.createSubtitle(game.skin, mine ? "VOCÊ OFERECE" : "VOCÊ PROCURA")).left().row();
+            Label label = value(names.toString(), StyleFactory.SOFT_YELLOW, Align.left);
+            label.setFontScale(ScreenUI.TEXT_VALUE);
+            side.add(label).growX().minWidth(0f).padTop(3f);
+            panel.add(side).growX().uniformX().minWidth(0f).padRight(20f);
+        }
+        return panel;
     }
 
     /** Uma linha só: o que procurar, onde, e como ordenar. */
@@ -285,16 +487,16 @@ public class TradePlayerSearchScreen implements Screen {
         Table list = new Table();
         list.top();
         Table header = ScreenUI.createTableHeaderRow();
-        addHeader(playerSort, header, "POS", 75f, Align.center);
-        addHeader(playerSort, header, "JOGADOR", 210f, Align.left);
-        addHeader(playerSort, header, "CLUBE", 200f, Align.left);
-        addHeader(playerSort, header, "ID", 50f, Align.center);
+        addHeader(playerSort, header, "POS", 60f, Align.center);
+        addHeader(playerSort, header, "JOGADOR", 196f, Align.left);
+        addHeader(playerSort, header, "CLUBE", 155f, Align.left);
+        addHeader(playerSort, header, "ID", 44f, Align.center);
         addHeader(playerSort, header, "OVR", 55f, Align.center);
         addHeader(playerSort, header, "POT", 55f, Align.center);
-        addHeader(playerSort, header, "SALÁRIO", 160f, Align.center);
-        addHeader(playerSort, header, "CONTR.", 90f, Align.center);
+        addHeader(playerSort, header, "SALÁRIO", 130f, Align.center);
+        addHeader(playerSort, header, "CONTR.", 74f, Align.center);
         addHeader(playerSort, header, "ENC", 60f, Align.center, fitTooltip(null));
-        addHeader(playerSort, header, "MERCADO", 155f, Align.center, availabilityTooltip(null));
+        addHeader(playerSort, header, "MERCADO", 120f, Align.center, availabilityTooltip(null));
         addHeader(playerSort, header, "VAL", 70f, Align.center, valueTooltip(null));
         addHeader(playerSort, header, "", 48f, Align.center);
         list.add(header).growX().height(38f).row();
@@ -335,32 +537,24 @@ public class TradePlayerSearchScreen implements Screen {
             game.skin,
             player.getPosition(),
             StyleFactory.getPositionColor(player.getPosition())
-        )).width(75f).height(26f);
-        row.add(createPlayerIdentity(player)).width(210f).padLeft(7f);
-        row.add(value(ScreenUI.shorten(player.getCurrentClub().getName(), 22), ScreenUI.MUTED_TEXT, Align.left)).width(200f).padLeft(5f);
-        row.add(value(String.valueOf(player.getAge()), ScreenUI.MUTED_TEXT, Align.center)).width(50f);
+        )).width(60f).height(26f);
+        row.add(createPlayerIdentity(player)).width(196f).padLeft(7f);
+        row.add(value(ScreenUI.shorten(player.getCurrentClub().getName(), 22), ScreenUI.MUTED_TEXT, Align.left)).width(155f).padLeft(5f);
+        row.add(value(String.valueOf(player.getAge()), ScreenUI.MUTED_TEXT, Align.center)).width(44f);
         row.add(value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.center)).width(55f);
         row.add(value(io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(player, userClub), ScreenUI.SUCCESS, Align.center)).width(55f);
-        row.add(value(formatMoney(player.getAnnualSalary()), Color.WHITE, Align.center)).width(160f);
-        row.add(value(contractText(player), contractColor(player), Align.center)).width(90f);
+        row.add(value(formatMoney(player.getAnnualSalary()), Color.WHITE, Align.center)).width(130f);
+        row.add(value(contractText(player), contractColor(player), Align.center)).width(74f);
         int fit = fitScore(player);
         row.add(InfoTooltips.attach(value(String.valueOf(fit), scoreColor(fit), Align.center),
             game.skin, "ENCAIXE ESPORTIVO", fit + " / 100", fitFactors())).width(60f);
         String market = marketLabel(player);
         row.add(InfoTooltips.attach(value(market, marketColor(player), Align.center),
-            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(155f);
+            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(120f);
         row.add(InfoTooltips.attach(value(String.valueOf(perceivedValue(player)), StyleFactory.SOFT_YELLOW, Align.center),
             game.skin, "VALOR PARA SEU CLUBE", String.valueOf(perceivedValue(player)), valueFactors())).width(70f);
 
-        TextButton details = ScreenUI.createInteractiveButton("i", game.skin);
-        details.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        details.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                event.stop();
-                showPlayerDetails(player);
-            }
-        });
-        row.add(details).width(42f).height(30f).padRight(3f);
+        row.add(packageToggle(player)).width(42f).height(30f).padRight(3f);
         row.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 selected = player;
@@ -399,6 +593,7 @@ public class TradePlayerSearchScreen implements Screen {
         addHeader(pickSort, header, "PROJEÇÃO", 105f, Align.center);
         addHeader(pickSort, header, "CERTEZA", 95f, Align.center);
         addHeader(pickSort, header, "VALOR", 95f, Align.center);
+        addHeader(pickSort, header, "", 48f, Align.center);
         list.add(header).growX().height(38f).row();
 
         if (picks.isEmpty()) {
@@ -440,6 +635,7 @@ public class TradePlayerSearchScreen implements Screen {
         row.add(value("#" + pick.getProjectedOverallPosition(), ScreenUI.SUCCESS, Align.center)).width(105f);
         row.add(value(Math.round(pick.getProjectedPositionConfidence() * 100d) + "%", ScreenUI.MUTED_TEXT, Align.center)).width(95f);
         row.add(value(String.valueOf(perceivedPickValue(pick)), StyleFactory.SOFT_YELLOW, Align.center)).width(95f);
+        row.add(packageToggle(pick)).width(42f).height(30f).padRight(3f);
         row.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 selectedPick = pick;
@@ -526,7 +722,7 @@ public class TradePlayerSearchScreen implements Screen {
         String status = availabilityText(selected, untouchable);
         Color statusColor = canNegotiate(selected) ? (untouchable ? StyleFactory.GOLD : ScreenUI.SUCCESS) : ScreenUI.DANGER;
         Table market = ScreenUI.createSubtlePanel();
-        market.add(ScreenUI.createSubtitle(game.skin, "STATUS DE MERCADO")).left().expandX();
+        market.add(ScreenUI.createSubtitle(game.skin, "MERCADO")).left().expandX();
         market.add(ScreenUI.createBoldValue(game.skin, status, statusColor, Align.right)).right();
         market.pad(8f, 10f, 8f, 10f);
         panel.add(market).growX().padBottom(7f).row();
@@ -541,7 +737,7 @@ public class TradePlayerSearchScreen implements Screen {
         panel.add(profile).growX().height(39f).padBottom(5f).row();
 
         TextButton finder = ScreenUI.createInteractiveButton(
-            canSearchTrade(selected) ? "↔  BUSCAR TROCAS POSSÍVEIS" : "BUSCA DE TROCAS INDISPONÍVEL",
+            canSearchTrade(selected) ? packageSize() > 0 ? "↔  BUSCAR SÓ COM ESTE" : "↔  BUSCAR TROCAS POSSÍVEIS" : "BUSCA DE TROCAS INDISPONÍVEL",
             game.skin
         );
         finder.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
@@ -552,6 +748,8 @@ public class TradePlayerSearchScreen implements Screen {
             }
         });
         panel.add(finder).growX().height(39f).padBottom(5f).row();
+
+        addPackageAction(panel, selected);
 
         if (selected.getCurrentClub() != userClub) {
             TextButton negotiate = ScreenUI.createInteractiveButton("MONTAR PROPOSTA MANUAL", game.skin);
@@ -623,7 +821,7 @@ public class TradePlayerSearchScreen implements Screen {
         addInfo(
             information,
             "SITUAÇÃO",
-            owner == userClub ? "SUA ESCOLHA" : "PERTENCE A OUTRO CLUBE",
+            owner == userClub ? "SUA ESCOLHA" : "DE OUTRO CLUBE",
             owner == userClub ? ScreenUI.SUCCESS : StyleFactory.SOFT_YELLOW
         );
         panel.add(information).growX().padBottom(10f).row();
@@ -640,7 +838,7 @@ public class TradePlayerSearchScreen implements Screen {
 
         TextButton finder = ScreenUI.createPrimaryButton(
             game.skin,
-            canSearchTrade(selectedPick) ? "BUSCAR TROCAS POSSÍVEIS" : "BUSCA DE TROCAS INDISPONÍVEL"
+            canSearchTrade(selectedPick) ? packageSize() > 0 ? "BUSCAR SÓ COM ESTA" : "BUSCAR TROCAS POSSÍVEIS" : "BUSCA DE TROCAS INDISPONÍVEL"
         );
         finder.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         finder.setDisabled(!canSearchTrade(selectedPick));
@@ -649,7 +847,8 @@ public class TradePlayerSearchScreen implements Screen {
                 if (canSearchTrade(selectedPick)) showTradeFinderResults();
             }
         });
-        panel.add(finder).growX().height(48f);
+        panel.add(finder).growX().height(48f).padBottom(5f).row();
+        addPackageAction(panel, selectedPick);
         return panel;
     }
 
@@ -657,7 +856,10 @@ public class TradePlayerSearchScreen implements Screen {
         final List<TradeFinderService.Result> results = selected != null
             ? TradeFinderService.findForPlayer(game.league, userClub, selected)
             : TradeFinderService.findForPick(game.league, userClub, selectedPick);
+        showFinderResults(results, createFinderAsset());
+    }
 
+    private void showFinderResults(final List<TradeFinderService.Result> results, Table asked) {
         final Dialog dialog = new GameDialog("", game.skin);
         dialog.setModal(true);
         Table page = dialog.getContentTable();
@@ -669,7 +871,7 @@ public class TradePlayerSearchScreen implements Screen {
         title.setFontScale(ScreenUI.TEXT_TITLE);
         headingCopy.add(title).left().row();
         headingCopy.add(ScreenUI.createSubtitle(game.skin, results.isEmpty()
-            ? "Nenhum clube aceitaria uma troca por este ativo agora"
+            ? "Nenhuma troca com o que você escolheu seria aceita agora"
             : "Propostas que o outro clube aceitaria hoje • clique em um jogador para ver a ficha")).left().padTop(3f);
         heading.add(headingCopy).expandX().left();
         if (!results.isEmpty()) {
@@ -677,12 +879,12 @@ public class TradePlayerSearchScreen implements Screen {
                 StyleFactory.GOLD)).height(32f).right();
         }
         page.add(heading).width(FINDER_WIDTH).padBottom(12f).row();
-        page.add(createFinderAsset()).width(FINDER_WIDTH).padBottom(12f).row();
+        page.add(asked).width(FINDER_WIDTH).padBottom(12f).row();
 
         if (results.isEmpty()) {
             Label explanation = ScreenUI.createSubtitle(game.skin,
                 "Os motivos mais comuns são diferença de valor, proteção de estrelas, tamanho mínimo do elenco, " +
-                    "Salary Cap ou falta de interesse das outras franquias. Você ainda pode montar uma proposta manual.");
+                    "Salary Cap ou falta de interesse das outras franquias. Tente juntar ou tirar um ativo, ou monte uma proposta manual.");
             explanation.setFontScale(ScreenUI.TEXT_BODY);
             explanation.setWrap(true);
             explanation.setAlignment(Align.center);

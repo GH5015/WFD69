@@ -100,7 +100,7 @@ public class ContractRenewalScreen implements Screen {
         page.add(
             ScreenUI.createHeader(
                 game.skin,
-                "RENOVAÇÃO DE CONTRATOS",
+                "RENOVAR CONTRATOS",
                 club.getName().toUpperCase() + " • " + currentYear + " • " +
                     (SeasonCalendar.isRenewalWindowOpen(game.league)
                         ? "RENOVAÇÕES ABERTAS"
@@ -117,8 +117,7 @@ public class ContractRenewalScreen implements Screen {
             stage,
             game,
             club,
-            "CONTRATOS",
-            true
+            "CONTRATOS"
         );
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }

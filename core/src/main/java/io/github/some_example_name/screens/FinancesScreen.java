@@ -76,7 +76,7 @@ public class FinancesScreen implements Screen {
         body.add(createDecisions()).width(480f).growY();
         page.add(body).grow().minHeight(0f);
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "FINANÇAS", true);
+        NavigationDrawer.attach(stage, game, club, "FINANÇAS");
     }
 
     private Table createHeadline() {
@@ -166,7 +166,7 @@ public class FinancesScreen implements Screen {
     }
 
     private String facilityName(ClubFacility facility) {
-        String name = facility == ClubFacility.TRAINING ? "Treinamento" : facility == ClubFacility.MEDICAL ? "Médico" : "Scouting";
+        String name = facility == ClubFacility.TRAINING ? "Treinamento" : facility == ClubFacility.MEDICAL ? "Médico" : "Prospecção";
         return name + " (nível " + club.getFacilityLevel(facility) + ")";
     }
 

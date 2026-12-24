@@ -132,7 +132,7 @@ public class ClubDetailsScreen implements Screen {
             .add(
                 ScreenUI.createHeader(
                     game.skin,
-                    "VISÃO GERAL DO CLUBE",
+                    "PERFIL DO CLUBE",
                     club.getConference() !=
                         null
                         ? club.getConference()
@@ -195,8 +195,7 @@ public class ClubDetailsScreen implements Screen {
             stage,
             game,
             playerClub,
-            "TABELA",
-            true
+            "TABELA"
         );
 
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());

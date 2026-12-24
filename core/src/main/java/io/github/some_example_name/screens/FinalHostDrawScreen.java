@@ -86,7 +86,7 @@ public class FinalHostDrawScreen implements Screen {
         page.add(createInformationRow()).growX().height(134f).padBottom(10f).row();
         page.add(createFooter()).growX().height(76f);
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "OFF SEASON", true);
+        NavigationDrawer.attach(stage, game, club, "OFF SEASON");
     }
 
     private Table createHeader() {

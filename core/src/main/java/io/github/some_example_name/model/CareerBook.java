@@ -285,7 +285,7 @@ public final class CareerBook implements java.io.Serializable {
         }
         // Um save antigo pode reconhecer muita coisa de uma vez: um aviso basta.
         if (fresh.size() > 3) {
-            notices().add(new Notice("SALA DE CONQUISTAS", fresh.size() + " conquistas desbloqueadas",
+            notices().add(new Notice("CONQUISTAS E RECORDES", fresh.size() + " conquistas desbloqueadas",
                 "Sua carreira até aqui foi reconhecida", Tier.GOLD));
         } else for (Goal goal : fresh) {
             notices().add(new Notice("CONQUISTA DE " + goal.tier.label, goal.title, goal.description, goal.tier));

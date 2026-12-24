@@ -53,7 +53,7 @@ public class AchievementsScreen implements Screen {
         stage.addActor(root);
         root.add(new Image(game.background));
         Table page = ScreenUI.createPage(true);
-        page.add(ScreenUI.createHeader(game.skin, "SALA DE CONQUISTAS",
+        page.add(ScreenUI.createHeader(game.skin, "CONQUISTAS E RECORDES",
             book.getUnlockedCount() + " DE " + CareerBook.Goal.values().length + " DESBLOQUEADAS"))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(9f).row();
 
@@ -83,7 +83,7 @@ public class AchievementsScreen implements Screen {
         });
         page.add(records).width(360f).height(46f).center();
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "CONQUISTAS", true);
+        NavigationDrawer.attach(stage, game, club, "CONQUISTAS");
         ScrollPositionMemory.restore(stage, getClass().getName());
         // As marcadas como novas já foram montadas; na próxima visita deixam de ser.
         book.markSeen();

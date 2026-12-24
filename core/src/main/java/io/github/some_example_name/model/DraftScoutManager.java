@@ -14,6 +14,10 @@ public class DraftScoutManager implements java.io.Serializable {
     /** Zero em saves anteriores às estruturas; vale como nível 3. */
     private int facilityLevel;
     private final Set<String> favoritePlayerIds = new HashSet<>();
+    /** Dia até o qual o lembrete de observação fica calado; nulo quando ninguém o adiou. */
+    private java.util.Date reminderSilentUntil;
+    private static final long DAY = 86_400_000L;
+    private static final int REMINDER_INTERVAL_DAYS = 7;
 
     public DraftScoutManager(int scoutStars) {
         this.activeTargets = new ArrayList<>();
@@ -93,4 +97,47 @@ public class DraftScoutManager implements java.io.Serializable {
     }
     public boolean isFavorite(Player player) { return player != null && favoritePlayerIds.contains(player.getId()); }
     public void toggleFavorite(Player player) { if (player == null) return; if (!favoritePlayerIds.add(player.getId())) favoritePlayerIds.remove(player.getId()); }
+    public int getFreeSlots() { return Math.max(0, getMaxScoutedPlayers() - activeTargets.size()); }
+
+    public ScoutTarget findTarget(Player player) {
+        if (player == null) return null;
+        for (ScoutTarget target : activeTargets) if (target.getPlayer().getId().equals(player.getId())) return target;
+        for (ScoutTarget target : completedTargets) if (target.getPlayer().getId().equals(player.getId())) return target;
+        return null;
+    }
+
+    /** Dias de observação até o conhecimento chegar ao percentual pedido. */
+    public int daysUntil(double fromKnowledge, double percentage) {
+        double rate = getDailyProgressRate();
+        return rate <= 0d ? 0 : (int) Math.ceil(Math.max(0d, percentage - fromKnowledge) / rate - 1e-9);
+    }
+
+    /** A equipe está parada: ninguém em observação e ainda há prospecto sem relatório. */
+    public boolean isIdle(League league, List<Player> draftClass) {
+        if (!activeTargets.isEmpty() || draftClass == null || !SeasonCalendar.isScoutingOpen(league)) return false;
+        for (Player player : draftClass) if (!containsPlayer(player)) return true;
+        return false;
+    }
+
+    public boolean isReminderDue(League league, List<Player> draftClass) {
+        return isIdle(league, draftClass) && league != null && league.getCurrentDate() != null
+            && (reminderSilentUntil == null || !league.getCurrentDate().before(reminderSilentUntil));
+    }
+
+    /** Quem preferiu seguir sem observar volta a ser lembrado depois de uma semana. */
+    public void silenceReminder(java.util.Date today) {
+        if (today != null) reminderSilentUntil = new java.util.Date(today.getTime() + REMINDER_INTERVAL_DAYS * DAY);
+    }
+
+    /**
+     * Preenche as observações livres, primeiro com a alta prioridade e depois
+     * na ordem recebida.
+     * @return quantos prospectos passaram a ser observados
+     */
+    public int fillFreeSlots(List<Player> ranking) {
+        int added = 0;
+        for (Player player : ranking) if (isFavorite(player) && addTarget(player)) added++;
+        for (Player player : ranking) if (addTarget(player)) added++;
+        return added;
+    }
 }

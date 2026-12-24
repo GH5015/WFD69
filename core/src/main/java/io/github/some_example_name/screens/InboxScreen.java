@@ -17,6 +17,7 @@ import com.badlogic.gdx.utils.Align;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.InboxMessage;
+import io.github.some_example_name.model.OffseasonPhase;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
@@ -45,6 +46,12 @@ public final class InboxScreen implements Screen {
         Gdx.input.setInputProcessor(stage);
         refresh();
         Moments.showPendingSignings(stage, game, club);
+    }
+
+    /** Abre a próxima mensagem não lida, da lista de cima para baixo. */
+    void showNextUnread() {
+        selectedId = null;
+        refresh();
     }
 
     private void refresh() {
@@ -79,15 +86,15 @@ public final class InboxScreen implements Screen {
         columns.add(createDetail(selected)).grow().minWidth(0f);
         page.add(columns).grow().minHeight(0f).row();
 
-        TextButton back = ScreenUI.createInteractiveButton("VOLTAR À CARREIRA", game.skin);
+        TextButton back = ScreenUI.createInteractiveButton(OffseasonPhase.isOffseason(game.league) ? "VOLTAR À OFF SEASON" : "VOLTAR À CARREIRA", game.skin);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                game.setScreen(new ClubManagementScreen(game, club));
+                game.setScreen(OffseasonPhase.isOffseason(game.league) ? new OffSeasonScreen(game, club) : new ClubManagementScreen(game, club));
             }
         });
         page.add(back).width(260f).height(44f).left().padTop(10f);
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "CAIXA DE ENTRADA", true);
+        NavigationDrawer.attach(stage, game, club, "CAIXA DE ENTRADA");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
@@ -110,8 +117,10 @@ public final class InboxScreen implements Screen {
         Table rows = new Table();
         rows.top();
         if (messages.isEmpty()) {
-            rows.add(ScreenUI.createSubtitle(game.skin,
-                "Nenhuma mensagem ainda. Continue a carreira para receber novidades."))
+            Label empty = ScreenUI.createSubtitle(game.skin,
+                "Nenhuma mensagem ainda. Continue a carreira para receber novidades.");
+            empty.setWrap(true);
+            rows.add(empty)
                 .width(340f).pad(18f);
         }
         String lastDate = null;
@@ -193,7 +202,7 @@ public final class InboxScreen implements Screen {
 
     private String actionLabel(String action) {
         if ("SCOUTING".equals(action)) return "VER RELATÓRIO";
-        if ("FREE_AGENCY".equals(action)) return "ABRIR FREE AGENCY";
+        if ("FREE_AGENCY".equals(action)) return "VER JOGADORES LIVRES";
         if ("BOARD".equals(action) || "CLUB_PROFILE".equals(action)) return "VER OBJETIVOS";
         if ("TACTICS".equals(action)) return "REVISAR TÁTICAS";
         if ("FINANCES".equals(action)) return "ABRIR FINANÇAS";

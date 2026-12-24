@@ -86,7 +86,7 @@ public class TacticsScreen implements Screen {
         body.add(createSidePanel()).width(580f).growY().minHeight(0f);
         page.add(body).grow().minHeight(0f);
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "TÁTICAS", true);
+        NavigationDrawer.attach(stage, game, club, "TÁTICAS");
         ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
@@ -118,7 +118,7 @@ public class TacticsScreen implements Screen {
         formations.setWidth(230f);
         automatic.setWidth(215f);
         clear.setWidth(150f);
-        return ScreenUI.createHeader(game.skin, "TÁTICAS E ESCALAÇÃO", "FORMAÇÃO", null, formations, automatic, clear);
+        return ScreenUI.createHeader(game.skin, "ESCALAÇÃO E TÁTICAS", "FORMAÇÃO", null, formations, automatic, clear);
     }
 
     private ImageTextButton headerButton(String text, String icon, final Runnable action) {

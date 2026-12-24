@@ -301,7 +301,7 @@ public class DraftScreen implements Screen {
         back.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         back.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){game.setScreen(new OffSeasonScreen(game,club));}});
         panel.add(back).width(250f).height(42f).padRight(14f);
-        Label note=ScreenUI.createSubtitle(game.skin,"Jogadores parcialmente observados exibem grades até o scouting completo.");note.setFontScale(ScreenUI.TEXT_CAPTION);
+        Label note=ScreenUI.createSubtitle(game.skin,"Jogadores parcialmente observados exibem grades até o relatório completo.");note.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(note).left().expandX();
         Label date=ScreenUI.createBoldValue(game.skin,"" + game.league.getCurrentSeason(),StyleFactory.CREME_AGED,Align.center);date.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(date).width(110f);

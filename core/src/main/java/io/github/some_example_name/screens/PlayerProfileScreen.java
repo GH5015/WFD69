@@ -114,7 +114,7 @@ public final class PlayerProfileScreen implements Screen {
         page.add(workspace).grow().minHeight(0f).row();
 
         TextButton back = ScreenUI.createInteractiveButton(
-            fromDevelopment ? "VOLTAR AO DESENV." : "VOLTAR AO ELENCO", game.skin);
+            fromDevelopment ? "VOLTAR AO TREINO" : "VOLTAR AO ELENCO", game.skin);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.setScreen(fromDevelopment ? new SquadDevelopmentScreen(game, club)
@@ -123,7 +123,7 @@ public final class PlayerProfileScreen implements Screen {
         });
         page.add(back).width(260f).height(46f).left().padTop(10f);
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, fromDevelopment ? "DESENV." : "ELENCO", true);
+        NavigationDrawer.attach(stage, game, club, fromDevelopment ? "DESENV." : "ELENCO");
     }
 
     // ---------------------------------------------------------------- cartão

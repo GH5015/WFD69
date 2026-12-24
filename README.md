@@ -46,7 +46,7 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 
 | Tecla | Ação |
 | --- | --- |
-| `Espaço` | Avança o dia; na partida, pausa ou continua |
+| `Espaço` | Continua a carreira em qualquer tela; na partida, pausa ou continua |
 | `1` `2` `3` | Ritmo da partida: 1x, 2.5x e AUTO |
 | `Q` `W` `E` `R` | Ordens do banco: Pra cima!, Segura!, Acredita!, Calma! |
 | `T` | Abre as táticas durante a partida |

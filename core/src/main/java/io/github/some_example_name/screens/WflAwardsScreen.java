@@ -46,7 +46,7 @@ public class WflAwardsScreen implements Screen {
 
         int year = game.league.getCurrentSeason();
         LeagueHistory.SeasonRecord record = game.league.getHistory().findSeason(year);
-        Table page = ScreenUI.createPage(true);
+        Table page = ScreenUI.createPage(false);
         page.add(ScreenUI.createHeader(game.skin, "PRÊMIOS ANUAIS DA WFL", "TEMPORADA " + year))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(9f).row();
 

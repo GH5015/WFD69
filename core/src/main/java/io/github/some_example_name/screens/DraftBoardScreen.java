@@ -64,7 +64,7 @@ public class DraftBoardScreen implements Screen {
         List<DraftPick> picks = DraftOrderService.getCurrentDraftOrder(game.league, draftYear);
         Table page = ScreenUI.createPage(true);
         int totalPicks = DraftOrderService.picksPerRound(game.league, draftYear) * 2;
-        page.add(ScreenUI.createHeader(game.skin, "PROJEÇÃO DO DRAFT", "DRAFT " + draftYear + "  •  " + totalPicks + " ESCOLHAS"))
+        page.add(ScreenUI.createHeader(game.skin, "ORDEM DO DRAFT", "DRAFT " + draftYear + "  •  " + totalPicks + " ESCOLHAS"))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
 
         Table summary = ScreenUI.createPanel();
@@ -77,18 +77,19 @@ public class DraftBoardScreen implements Screen {
         }
         summary.add(ScreenUI.createStatusBox(game.skin, "SUAS ESCOLHAS", own.length() == 0 ? "NENHUMA" : own.toString(), StyleFactory.SOFT_YELLOW)).growX().uniformX().padRight(8f);
         summary.add(ScreenUI.createStatusBox(game.skin, "SUA PRIMEIRA VEZ", first == 0 ? "—" : first == 1 ? "ABRE O DRAFT" : "APÓS " + (first - 1) + (first == 2 ? " ESCOLHA" : " ESCOLHAS"), ScreenUI.SUCCESS)).growX().uniformX().padRight(8f);
-        summary.add(ScreenUI.createStatusBox(game.skin, "BASE DA ORDEM", "CLASSIFICAÇÃO ATUAL", StyleFactory.CREME_AGED)).growX().uniformX();
+        summary.add(ScreenUI.createStatusBox(game.skin, "BASE DA ORDEM", game.league.isDraftLotteryCompleted() ? "LOTERIA OFICIAL"
+            : "OFFSEASON".equals(game.league.getCurrentStage()) ? "CLASSIFICAÇÃO FINAL" : "CLASSIFICAÇÃO ATUAL", StyleFactory.CREME_AGED)).growX().uniformX();
         page.add(summary).growX().height(64f).padBottom(10f).row();
         page.add(createDraftTable(picks)).grow().padBottom(10f).row();
 
-        TextButton back = ScreenUI.createPrimaryButton(game.skin, "VOLTAR AO SCOUTING");
+        TextButton back = ScreenUI.createPrimaryButton(game.skin, "VOLTAR À PROSPECÇÃO");
         back.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { game.setScreen(new DraftScoutingScreen(game, club, scoutManager)); }
         });
         page.add(back).width(300f).height(50f).center().row();
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "SCOUTING", true);
+        NavigationDrawer.attach(stage, game, club, "SCOUTING");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
@@ -120,7 +121,8 @@ public class DraftBoardScreen implements Screen {
         Table divider = ScreenUI.createSubtlePanel();
         int count = DraftOrderService.picksPerRound(game.league, game.league.getCurrentSeason() + 1);
         divider.add(ScreenUI.createSectionTitle(game.skin, round + "ª RODADA  •  ESCOLHAS " + ((round - 1) * count + 1) + " - " + (round * count))).left().padLeft(12f);
-        divider.add(ScreenUI.createSubtitle(game.skin, "A ordem muda conforme a classificação da liga")).right().expandX().padRight(12f);
+        divider.add(ScreenUI.createSubtitle(game.skin, game.league.isDraftLotteryCompleted() ? "Ordem definida; só trocas mudam o dono da escolha"
+            : "OFFSEASON".equals(game.league.getCurrentStage()) ? "A loteria de 1º de dezembro define a ordem oficial" : "A ordem muda conforme a classificação da liga")).right().expandX().padRight(12f);
         return divider;
     }
 

@@ -22,6 +22,7 @@ import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.PossessionSequence;
+import io.github.some_example_name.model.SetPiece;
 import io.github.some_example_name.model.TouchlineShout;
 import io.github.some_example_name.utils.ClubColors;
 import io.github.some_example_name.utils.ClubLogoAssets;
@@ -48,6 +49,8 @@ public class MatchScreen implements Screen {
     private static final float AUTO_CRUISE_SPEED = 2.5f;
     private static final float AUTO_DANGER_SPEED = 1.0f;
     private static final float BASE_INTERVAL = 0.5f;
+    /** Tempo para a saída de bola ou o tiro de meta aparecerem antes do próximo minuto. */
+    private static final float RESTART_INTERVAL = 1.9f;
 
     private final Main game;
     private final Match match;
@@ -82,6 +85,8 @@ public class MatchScreen implements Screen {
     private boolean simulateAfterHalftime;
 
     // Disputa de pênaltis
+    /** Lance que o motor já resolveu e o campo ainda está mostrando. */
+    private MatchEvent pendingEvent;
     private boolean penaltyShootoutAnimationRunning;
     private List<PenaltyShootoutScript.Kick> penaltyKicks = new ArrayList<>();
     private int nextPenaltyKick;
@@ -185,6 +190,7 @@ public class MatchScreen implements Screen {
         tacticalField = new MiniTacticalField(game.skin.get("font-bold", Label.LabelStyle.class).font, colors);
         tacticalField.setTeams(match.getHomeTeam(), match.getAwayTeam());
         tacticalField.setAnimationSpeed(1.1f);
+        tacticalField.kickOff(true, true);
 
         Table panel = ScreenUI.createPanel();
         panel.top();
@@ -330,7 +336,8 @@ public class MatchScreen implements Screen {
                 simulateRemainingMatch();
             } else {
                 sound.kickoff();
-                scheduleNextMinute(BASE_INTERVAL / timeScale);
+                tacticalField.kickOff(false, true);
+                scheduleNextMinute(RESTART_INTERVAL / timeScale);
             }
         } else if (awaitingInjurySubstitution || awaitingRedCardTactics) {
             if (awaitingInjurySubstitution) awaitingInjurySubstitution = false;
@@ -418,7 +425,13 @@ public class MatchScreen implements Screen {
         if (!goal) refreshLiveNumbers();
         if (event == null) return false;
         if (goal || event.getPossessionSequence() != null) {
+            pendingEvent = event;
             processVisualEvent(event);
+            return true;
+        }
+
+        if (event.getSetPiece() != null) {
+            playSetPiece(event);
             return true;
         }
 
@@ -470,12 +483,14 @@ public class MatchScreen implements Screen {
             dangerFocusAttackingClub = attackingClub(event);
             tacticalField.setAnimationSpeed(0.92f * timeScale);
             tacticalField.onPossessionSequence(event, this::showSequenceStep, () -> finishPossessionSequence(event));
+        } else if (event.getSetPiece() != null) {
+            playSetPiece(event);
         } else if ("GOL".equals(event.type)) {
             // Bloqueia o relógio durante a jogada, mas deixa o campo concluir
             // os passes e a finalização antes do banner de gol.
             goalFrozen = true;
             tacticalField.setAnimationSpeed(0.78f * timeScale);
-            tacticalField.onMatchEvent(event, () -> triggerGoalFreeze(event));
+            tacticalField.onMatchEvent(event, () -> celebrateGoal(event));
         } else if ("CHUTE".equals(event.type)) {
             applyAutomaticPace(true);
             dangerFocusAttackingClub = attackingClub(event);
@@ -519,39 +534,98 @@ public class MatchScreen implements Screen {
 
     private void finishPossessionSequence(MatchEvent event) {
         scoreboard.setMinute(currentMinute + "'");
-        hideDanger();
-        dangerFocusAttackingClub = null;
         if ("GOL".equals(event.type)) {
-            triggerGoalFreeze(event);
+            celebrateGoal(event);
             return;
         }
+        pendingEvent = null;
         sound.event(event);
-        announceOutcome(event);
         refreshLiveNumbers();
+        if (event.getSetPiece() != null) {
+            // A defesa saiu pela linha de fundo: a cobrança vem na sequência.
+            playSetPiece(event);
+            return;
+        }
+        String outcome = event.getPossessionSequence().getOutcome();
+        boolean wide = outcome != null && outcome.contains("fora");
+        if (wide) tacticalField.goalKick(!event.isHomeTeam);
+        returnToClock(wide ? RESTART_INTERVAL : BASE_INTERVAL);
+    }
+
+    private void returnToClock(float interval) {
+        hideDanger();
+        dangerFocusAttackingClub = null;
         goalFrozen = false;
         currentInterval = BASE_INTERVAL;
         applyAutomaticPace(false);
         if (scoreboard.isFinalStretch()) scoreboard.setState("●  RETA FINAL", StyleFactory.DANGER);
         else scoreboard.setState("●  EM JOGO", ScreenUI.SUCCESS);
-        continueOrFinish(BASE_INTERVAL / timeScale);
+        continueOrFinish(interval / timeScale);
     }
 
-    /** O desfecho de um chute atravessa o campo antes de a bola voltar a rolar. */
-    private void announceOutcome(MatchEvent event) {
-        if ("PERDA_BOLA".equals(event.type)) return;
-        String outcome = event.getPossessionSequence().getOutcome();
-        if (outcome == null) return;
-        if (outcome.contains("rebote")) tacticalField.announce("NO REBOTE... BLOQUEADO!", StyleFactory.WARNING);
-        else if (outcome.contains("escanteio")) tacticalField.announce("ESPALMOU! ESCANTEIO", StyleFactory.INFO);
-        else if (outcome.contains("goleiro")) tacticalField.announce("DEFENDEU!", StyleFactory.INFO);
-        else if (outcome.contains("fora")) tacticalField.announce("PRA FORA!", StyleFactory.CREME_AGED);
+    /** Escanteio, falta ou cartão: o relógio espera a cobrança terminar. */
+    private void playSetPiece(MatchEvent event) {
+        SetPiece piece = event.getSetPiece();
+        boolean dangerous = piece.getKind().isDangerous();
+        boolean afterSave = event.getPossessionSequence() != null;
+        goalFrozen = true;
+        if (!afterSave) pendingEvent = event;
+        applyAutomaticPace(dangerous);
+        scoreboard.setState("●  " + piece.getKind().getLabel(), StyleFactory.SOFT_YELLOW);
+        if (dangerous) {
+            Club attacker = piece.isHomeTaking() ? match.getHomeTeam() : match.getAwayTeam();
+            dangerFocusAttackingClub = attacker;
+            String taker = piece.getTakerName() == null ? "O cobrador" : piece.getTakerName();
+            dangerFocus.show(piece.getKind().getLabel());
+            sound.setTension(true);
+            narrateDanger(currentMinute + "'", piece.getKind() == SetPiece.Kind.CORNER
+                ? "Escanteio para " + attacker.getName() + ". " + taker + " vai para a cobrança."
+                : "Falta perto da área para " + attacker.getName() + ". " + taker + " ajeita a bola.",
+                PossessionSequence.Phase.FINALIZACAO);
+        } else {
+            hideDanger();
+        }
+        tacticalField.playSetPiece(event, () -> sound.event(event), () -> finishSetPiece(event, afterSave));
+    }
+
+    private void finishSetPiece(MatchEvent event, boolean alreadyNarrated) {
+        if ("GOL".equals(event.type)) {
+            celebrateGoal(event);
+            return;
+        }
+        pendingEvent = null;
+        if (!alreadyNarrated) {
+            narration.addEvent(event);
+            if (event.getSetPiece().getKind().isDangerous()) sound.event(event);
+            if (isCriticalMatchEvent(event)) {
+                showIncident(event);
+                return;
+            }
+        }
+        boolean wide = "TIRO_LIVRE".equals(event.type) && event.getSetPiece().getTakerName() != null;
+        if (wide) tacticalField.goalKick(!event.isHomeTeam);
+        returnToClock(wide ? RESTART_INTERVAL : BASE_INTERVAL);
+    }
+
+    /** A rede balança e o time corre para o abraço; só então entra o banner. */
+    private void celebrateGoal(MatchEvent event) {
+        hideDanger();
+        sound.goal(event.isHomeTeam);
+        tacticalField.celebrateGoal(event.isHomeTeam, slotOf(attackingClub(event), event.getGoalScorer()), () -> triggerGoalFreeze(event));
+    }
+
+    private static int slotOf(Club club, Player player) {
+        for (Map.Entry<Integer, Player> entry : club.getTacticsMap().entrySet()) {
+            if (player != null && entry.getValue() == player) return entry.getKey();
+        }
+        return -1;
     }
 
     private void triggerGoalFreeze(MatchEvent event) {
         goalFrozen = true;
+        pendingEvent = null;
         showAutomaticPauseStatus();
         hideDanger();
-        sound.goal(event.isHomeTeam);
 
         // A transmissão só confirma o gol depois de a animação terminar.
         // Assim placar e narração nunca antecipam o desfecho visual.
@@ -561,10 +635,7 @@ public class MatchScreen implements Screen {
             narration.addEvent(event);
             scoreboard.highlightGoal();
             tacticalField.resumeFromGoal();
-            goalFrozen = false;
-            currentInterval = BASE_INTERVAL;
-            applyAutomaticPace(false);
-            continueOrFinish(BASE_INTERVAL / timeScale);
+            returnToClock(RESTART_INTERVAL);
         });
         tacticalField.triggerGoalCelebration();
     }
@@ -618,6 +689,7 @@ public class MatchScreen implements Screen {
     private void simulateRemainingMatch() {
         if (matchFinished) return;
         cancelTimer();
+        skipPendingEvent();
         setPaused(false);
         if (currentMinute < 45 && !halftimeHandled) {
             simulateUntil(45);
@@ -627,6 +699,19 @@ public class MatchScreen implements Screen {
             simulateUntil(90);
             finishMatch();
         }
+    }
+
+    /** Pular a partida no meio de um lance registra o que ele já tinha decidido. */
+    private void skipPendingEvent() {
+        if (goalFrozen) {
+            tacticalField.stopAction();
+            hideDanger();
+            goalFrozen = false;
+        }
+        if (pendingEvent == null) return;
+        narration.addEvent(pendingEvent);
+        if (isCriticalMatchEvent(pendingEvent) && isPlayerClubEvent(pendingEvent)) game.queueSquadAlert(pendingEvent);
+        pendingEvent = null;
     }
 
     private void simulateUntil(int lastMinute) {
@@ -767,7 +852,7 @@ public class MatchScreen implements Screen {
         PenaltyShootoutScript.Kick kick = penaltyKicks.get(nextPenaltyKick++);
         Club attacker = kick.home ? match.getHomeTeam() : match.getAwayTeam();
         sound.setTension(true);
-        tacticalField.animatePenaltyKick(kick.home, kick.scored, () -> {
+        tacticalField.animatePenaltyKick(kick.home, kick.scored, slotOf(attacker, kick.kicker), () -> {
             showPenaltyResult(kick, attacker);
             Gdx.app.postRunnable(this::playNextPenaltyKick);
         });

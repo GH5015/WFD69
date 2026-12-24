@@ -69,7 +69,7 @@ public class CompletedScoutingScreen implements Screen {
 
         Table page = ScreenUI.createPage(true);
         int completed = scoutManager.getCompletedTargets().size();
-        page.add(ScreenUI.createHeader(game.skin, "JOGADORES OBSERVADOS", "RELATÓRIOS 100%  •  " + completed))
+        page.add(ScreenUI.createHeader(game.skin, "RELATÓRIOS CONCLUÍDOS", "RELATÓRIOS 100%  •  " + completed))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
 
         Table status = ScreenUI.createPanel();
@@ -77,12 +77,12 @@ public class CompletedScoutingScreen implements Screen {
             .growX().uniformX().padRight(8f);
         status.add(ScreenUI.createStatusBox(game.skin, "CONHECIMENTO", "100%", ScreenUI.SUCCESS))
             .growX().uniformX().padRight(8f);
-        status.add(ScreenUI.createStatusBox(game.skin, "CLASSE", "1970", StyleFactory.SOFT_YELLOW))
+        status.add(ScreenUI.createStatusBox(game.skin, "CLASSE", String.valueOf(game.draftClassYear), StyleFactory.SOFT_YELLOW))
             .growX().uniformX();
         page.add(status).growX().height(64f).padBottom(10f).row();
         page.add(createCompletedTable()).grow().padBottom(10f).row();
 
-        TextButton back = ScreenUI.createPrimaryButton(game.skin, "VOLTAR AO SCOUTING");
+        TextButton back = ScreenUI.createPrimaryButton(game.skin, "VOLTAR À PROSPECÇÃO");
         back.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -91,7 +91,7 @@ public class CompletedScoutingScreen implements Screen {
         });
         page.add(back).width(300f).height(50f).center().row();
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "SCOUTING", true);
+        NavigationDrawer.attach(stage, game, club, "SCOUTING");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 

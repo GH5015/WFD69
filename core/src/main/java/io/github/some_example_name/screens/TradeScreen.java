@@ -87,7 +87,17 @@ public class TradeScreen implements Screen {
     @Override
     public void show() {
         Gdx.input.setInputProcessor(stage);
+        dropUnavailableAssets();
         refreshUI();
+    }
+
+    /** O calendário pode andar com a proposta aberta: sai dela quem mudou de clube. */
+    private void dropUnavailableAssets() {
+        if (currentOffer == null) return;
+        currentOffer.getUserPlayers().removeIf(player -> player.getCurrentClub() != userClub);
+        currentOffer.getTargetPlayers().removeIf(player -> player.getCurrentClub() != targetClub);
+        currentOffer.getUserPicks().removeIf(pick -> pick.getCurrentOwner() != userClub);
+        currentOffer.getTargetPicks().removeIf(pick -> pick.getCurrentOwner() != targetClub);
     }
 
     // =========================================================
@@ -107,17 +117,15 @@ public class TradeScreen implements Screen {
         root.add(background);
 
         Table page = ScreenUI.createPage(true);
-        page.add(ScreenUI.createHeader(game.skin, "CENTRAL DE TROCAS",
+        page.add(ScreenUI.createHeader(game.skin, "MONTAR PROPOSTA",
             "TEMPORADA " + game.league.getCurrentSeason() + " • " + SeasonCalendar.getTradeStatus(game.league, userClub)))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
-        boolean offseason = "OFFSEASON".equals(game.league.getCurrentStage());
         boolean hasPartner = targetClub != null && currentOffer != null;
         if (hasPartner) addNegotiation(page);
         else page.add(createNoPartnerPanel()).grow().row();
         root.add(page);
 
-        if (!offseason) NavigationDrawer.attach(stage, game, userClub, "TROCAS", true);
-        else root.add(createOffseasonReturn());
+        NavigationDrawer.attach(stage, game, userClub, "TROCAS");
         ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
@@ -132,21 +140,6 @@ public class TradeScreen implements Screen {
         page.add(createInterestHeader()).growX().height(112f).padBottom(10f).row();
         page.add(columns).grow().padBottom(10f).row();
         page.add(new TradeOfferSummary(game, currentOffer, this::analyzeOffer).build()).growX().height(212f).row();
-    }
-
-    private Table createOffseasonReturn() {
-        TextButton back = ScreenUI.createInteractiveButton("← MERCADO DE TROCAS", game.skin);
-        back.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        back.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                game.setScreen(new TradeHubScreen(game, userClub));
-            }
-        });
-        Table overlay = new Table();
-        overlay.setFillParent(true);
-        overlay.bottom().left().pad(18f);
-        overlay.add(back).width(220f).height(42f);
-        return overlay;
     }
 
     private Table createNoPartnerPanel() {
