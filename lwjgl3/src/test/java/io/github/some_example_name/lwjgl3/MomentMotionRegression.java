@@ -91,6 +91,10 @@ public final class MomentMotionRegression extends ApplicationAdapter {
         Date day = firstRound();
         play("rodada", motion, false, () -> open(RoundSummaryDialog.class, day));
         play("jornal", motion, false, () -> open(WflNewsDialog.class, day));
+        for (int year : new int[]{1977, 1986, 1995, 2008}) {
+            Date later = new java.util.GregorianCalendar(year, java.util.Calendar.MARCH, 1).getTime();
+            play("noticias-" + year, motion, false, () -> open(WflNewsDialog.class, later));
+        }
     }
 
     /** Proposta real, resposta real: a contratação aceita precisa virar anúncio, uma vez só. */

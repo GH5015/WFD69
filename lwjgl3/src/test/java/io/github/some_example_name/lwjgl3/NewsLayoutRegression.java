@@ -19,11 +19,16 @@ import io.github.some_example_name.screens.WflNewsDialog;
 import java.lang.reflect.Method;
 import java.util.*;
 
-/** Hidden-window smoke test with long club names and screenshots of both scroll positions. */
+/** Every news era with long club names: labels fit, all blocks and both scroll positions are captured. */
 public final class NewsLayoutRegression extends ApplicationAdapter {
     private Stage stage;
     private Main game;
-    private int frames;
+    private static final int[] YEARS = {1969, 1977, 1986, 1995, 2008};
+    private static final String[] LOGOS = {"barcelona.png", "baghdad.png", "santos.png", "amsterdam_total.png",
+        "manchester.png", "telaviv.png", "bavaria.png", "buenosaires.png"};
+    private int frames, era;
+    /** Segunda volta: uma única matéria, semana sem jogos e estreia do meio. */
+    private boolean bare;
     private static String output;
 
     public static void main(String[] args) {
@@ -41,12 +46,22 @@ public final class NewsLayoutRegression extends ApplicationAdapter {
             Method setup = Main.class.getDeclaredMethod("setupSkin");
             setup.setAccessible(true);
             setup.invoke(game);
-            game.league = new League("WFL", 1969);
+            stage = new Stage(new FitViewport(1600, 1000));
+            open(YEARS[0]);
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    private void open(int year) {
+        try {
+            stage.clear();
+            game.league = new League("WFL", year);
             String[] names = {"Barcelona Mediterrâneo", "Baghdad Mesopotamia", "Santos Atlântico", "Amsterdã Total",
                 "Manchester Albion", "Tel Aviv Stars", "Bavaria München", "Buenos Aires Plata"};
-            Date date = new GregorianCalendar(1969, Calendar.JANUARY, 5).getTime();
-            for (int i = 0; i < names.length; i += 2) {
+            Date date = new GregorianCalendar(year, Calendar.JANUARY, 5).getTime();
+            for (int i = 0; !bare && i < names.length; i += 2) {
                 Club home = new Club(names[i]), away = new Club(names[i + 1]);
+                home.setLogoPath(LOGOS[i % LOGOS.length]);
+                away.setLogoPath(LOGOS[(i + 1) % LOGOS.length]);
                 game.league.addClub(home);
                 game.league.addClub(away);
                 Match match = new Match(home, away);
@@ -61,7 +76,13 @@ public final class NewsLayoutRegression extends ApplicationAdapter {
                     "Johan Cruyff marcou 4 gols nos últimos jogos pelo Amsterdã Total."),
                 new NewsEvent(date, NewsEvent.Category.HISTORIA, "BARCELONA MEDITERRÂNEO TEM O MELHOR ATAQUE",
                     "4 gols marcados fazem do clube a principal força ofensiva da WFL."));
-            stage = new Stage(new FitViewport(1600, 1000));
+            if (bare) {
+                edition = edition.subList(0, 1);
+                java.lang.reflect.Field history = League.class.getDeclaredField("newsHistory");
+                history.setAccessible(true);
+                history.set(game.league, new ArrayList<>(Arrays.asList(edition.get(0), new NewsEvent(
+                    new GregorianCalendar(year - 1, Calendar.DECEMBER, 1).getTime(), NewsEvent.Category.LIGA, "Antes", "Antes"))));
+            }
             Method show = WflNewsDialog.class.getDeclaredMethod("show", Stage.class, Main.class, List.class);
             show.setAccessible(true);
             show.invoke(null, stage, game, edition);
@@ -72,20 +93,53 @@ public final class NewsLayoutRegression extends ApplicationAdapter {
         ScreenUtils.clear(.025f, .04f, .03f, 1);
         stage.act(1f / 30f);
         stage.draw();
-        if (++frames == 10) for (int step = 0; step < 30; step++) stage.act(.1f); // o jornal pousa antes da leitura
-        if (frames == 11) {
-            verify(stage.getRoot());
-            capture("top");
-            ScrollPane scroll = stage.getRoot().findActor("news-scroll");
-            if (scroll.getMaxY() <= 0) throw new AssertionError("Expected vertical scrolling");
+        if (++frames == 10) for (int step = 0; step < 30; step++) stage.act(.1f); // a abertura termina antes da leitura
+        if (frames == 14) finishEra(); // o fechamento por tecla só começa no quadro seguinte
+        if (frames != 11) return;
+        verify(stage.getRoot());
+        String name = YEARS[era] + (bare ? "-bare" : "");
+        if ((stage.getRoot().findActor("era-debut") != null) != (bare && era > 0))
+            throw new AssertionError("Wrong debut notice in " + name);
+        Label page = stage.getRoot().findActor("page-number");
+        if (page != null && !page.getText().toString().equals("P100")) throw new AssertionError("First page: " + page.getText());
+        ScrollPane scroll = stage.getRoot().findActor("news-scroll");
+        capture(name + "-top");
+        if (scroll != null) {
+            if (!bare && scroll.getMaxY() <= 0) throw new AssertionError("Expected vertical scrolling");
             scroll.setScrollY(scroll.getMaxY());
             scroll.updateVisualScroll();
+            stage.draw();
+            capture(name + "-bottom");
+        } else {
+            for (int block = 1; block < 5; block++) {
+                stage.keyDown(com.badlogic.gdx.Input.Keys.RIGHT);
+                for (int step = 0; step < 15; step++) stage.act(.1f);
+                verify(stage.getRoot());
+                if (page != null && !bare && !page.getText().toString().equals("P10" + block))
+                    throw new AssertionError("Page number stuck at " + page.getText());
+                ScreenUtils.clear(.025f, .04f, .03f, 1);
+                stage.draw();
+                capture(name + "-block" + block);
+            }
         }
-        if (frames == 20) {
-            capture("bottom");
-            System.out.println("News layout: labels fit their bounds; top and bottom rendered successfully.");
-            Gdx.app.exit();
+        stage.keyDown(com.badlogic.gdx.Input.Keys.ESCAPE);
+    }
+
+    private void finishEra() {
+        for (int step = 0; step < 10; step++) stage.act(.1f);
+        if (stage.getRoot().findActor("news-device") != null || stage.getRoot().findActor("newspaper-page") != null)
+            throw new AssertionError("ESC did not close the news of " + YEARS[era]);
+        if (++era == YEARS.length && !bare) {
+            bare = true;
+            era = 0;
         }
+        if (era < YEARS.length) {
+            frames = 0;
+            open(YEARS[era]);
+            return;
+        }
+        System.out.println("News layout: every era fits its bounds, turns pages, scrolls and closes.");
+        Gdx.app.exit();
     }
 
     private void verify(Actor actor) {

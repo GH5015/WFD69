@@ -12,12 +12,12 @@ import com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.utils.Scaling;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.SaveGameService;
-import io.github.some_example_name.utils.StyleFactory;
 import io.github.some_example_name.utils.ScreenUI;
 
 public class MenuScreen implements Screen {
@@ -28,7 +28,8 @@ public class MenuScreen implements Screen {
     public MenuScreen(Main game) {
         this.game = game;
         this.stage = new Stage(new ResponsiveViewport());
-        this.backgroundTexture = new Texture(Gdx.files.internal("background.png"));
+        this.backgroundTexture = new Texture(Gdx.files.internal("menu.jpg"));
+        backgroundTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
     }
 
     @Override
@@ -41,17 +42,14 @@ public class MenuScreen implements Screen {
         stage.addActor(root);
 
         Image bgImage = new Image(backgroundTexture);
+        bgImage.setScaling(Scaling.fill);
         bgImage.setFillParent(true);
         stage.addActor(bgImage);
         bgImage.toBack();
 
-        Image overlay = new Image(StyleFactory.createSolid(new Color(0, 0, 0, 0.12f)));
-        overlay.setFillParent(true);
-        stage.addActor(overlay);
-
         Table uiTable = new Table();
         uiTable.setFillParent(true);
-        uiTable.bottom().padBottom(60);
+        uiTable.bottom().padBottom(38);
         stage.addActor(uiTable);
 
         ImageTextButton startButton = IconTextButton.create(

@@ -196,7 +196,7 @@ public final class InboxScreen implements Screen {
         if ("FREE_AGENCY".equals(action)) return "ABRIR FREE AGENCY";
         if ("CLUB_PROFILE".equals(action)) return "VER OBJETIVOS";
         if ("TACTICS".equals(action)) return "REVISAR TÁTICAS";
-        if ("NEWS".equals(action)) return "LER JORNAL";
+        if ("NEWS".equals(action)) return WflNewsDialog.openLabel(game);
         return "ABRIR";
     }
 
