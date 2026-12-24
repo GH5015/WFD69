@@ -172,6 +172,19 @@ public final class CareerScreensRegression extends Main {
         }
         add("desenvolvimento", () -> setScreen(new SquadDevelopmentScreen(this, playerClub)));
         add("contratos", () -> setScreen(new ContractRenewalScreen(this, playerClub)));
+        for (String tab : new String[] {"ELENCO", "INSTRUÇÕES", "ANÁLISE"}) {
+            add("taticas-" + tab, () -> {
+                TacticsScreen tactics = new TacticsScreen(this, playerClub);
+                tab(tactics, "tab", tab);
+                setScreen(tactics);
+            });
+        }
+        add("taticas-vaga", () -> {
+            TacticsScreen tactics = new TacticsScreen(this, playerClub);
+            tab(tactics, "selectedSlot", 3);
+            tab(tactics, "selectedPlayer", playerClub.getTacticsMap().get(3));
+            setScreen(tactics);
+        });
         add("busca-trocas", () -> setScreen(new TradePlayerSearchScreen(this, playerClub)));
         for (boolean mine : new boolean[] {true, false}) {
             add(mine ? "trocas-possiveis" : "trocas-possiveis-alvo", () -> {
@@ -407,6 +420,8 @@ public final class CareerScreensRegression extends Main {
     private void rows(Group parent, com.badlogic.gdx.scenes.scene2d.ui.Table header, int cell, List<String> result) {
         for (Actor child : parent.getChildren()) {
             if (child == header) continue;
+            // Cada seção da lista é ordenada por si.
+            if ("table-section".equals(child.getName())) result.add("—");
             if (child instanceof com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) {
                 rows((Group) ((com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) child).getActor(), header, cell, result);
             } else if (child instanceof com.badlogic.gdx.scenes.scene2d.ui.Table
