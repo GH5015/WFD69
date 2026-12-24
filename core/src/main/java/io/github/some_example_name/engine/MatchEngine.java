@@ -7,6 +7,7 @@ import io.github.some_example_name.model.AttendanceService;
 import io.github.some_example_name.model.InboxMessage;
 import io.github.some_example_name.model.League;
 import io.github.some_example_name.model.LeagueHistory;
+import io.github.some_example_name.model.LeagueEconomy;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.MatchFlow;
@@ -722,7 +723,7 @@ public class MatchEngine {
         Player victim = activeStarters.get(random.nextInt(activeStarters.size()));
 
         int doctorLevel = club.getStaffLevel(StaffRole.DOCTOR);
-        double doctorRisk = StaffImpact.injuryRiskMultiplier(doctorLevel);
+        double doctorRisk = club.getInjuryRiskMultiplier();
         double relapseRisk = victim.getRelapseRiskDays() > 0
             ? StaffImpact.relapseRiskMultiplier(doctorLevel) : 1d;
         if (random.nextDouble() > INJURY_CHECK_CHANCE * doctorRisk * relapseRisk) return null;
@@ -2582,7 +2583,7 @@ public class MatchEngine {
             winner
                 .getFinance()
                 .addPrizeMoney(
-                    ClubFinance.PRIZE_MATCH_WIN
+                    LeagueEconomy.scale(ClubFinance.PRIZE_MATCH_WIN)
                 );
 
             // Vitória em playoffs.
@@ -2593,7 +2594,7 @@ public class MatchEngine {
                 winner
                     .getFinance()
                     .addPrizeMoney(
-                        ClubFinance.PRIZE_PLAYOFFS_QUAL
+                        LeagueEconomy.scale(ClubFinance.PRIZE_PLAYOFFS_QUAL)
                     );
             }
 
@@ -2605,13 +2606,13 @@ public class MatchEngine {
                 winner
                     .getFinance()
                     .addPrizeMoney(
-                        ClubFinance.PRIZE_FINAL_QUAL
+                        LeagueEconomy.scale(ClubFinance.PRIZE_FINAL_QUAL)
                     );
 
                 winner
                     .getFinance()
                     .addPrizeMoney(
-                        ClubFinance.PRIZE_CHAMPION
+                        LeagueEconomy.scale(ClubFinance.PRIZE_CHAMPION)
                     );
             }
         }

@@ -5,8 +5,6 @@ import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.League;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.Player;
-import io.github.some_example_name.model.StaffRole;
-import io.github.some_example_name.model.StaffImpact;
 import io.github.some_example_name.utils.NameGenerator;
 
 import java.util.*;
@@ -282,8 +280,8 @@ public class SeasonSimulator {
     public void processEndSeason(League league) {
         for (Club club : league.getClubs()) {
             for (Player p : club.getSquad()) {
-                p.recover(30, StaffImpact.fitnessRecoveryMultiplier(club.getStaffLevel(StaffRole.FITNESS_COACH)));
-                p.recoverFromInjury(30 + StaffImpact.medicalRecoveryBonus(club.getStaffLevel(StaffRole.DOCTOR)) * 3);
+                p.recover(30, club.getFitnessRecoveryMultiplier());
+                p.recoverFromInjury(30 + club.getMedicalRecoveryBonus() * 3);
                 p.setAge(p.getAge() + 1);
             }
         }

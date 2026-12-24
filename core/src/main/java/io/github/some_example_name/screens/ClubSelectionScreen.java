@@ -402,11 +402,14 @@ public class ClubSelectionScreen implements Screen {
     private Table financeContent() {
         Table column = column("FINANÇAS");
         long balance = selectedClub.getFinance().getBalance();
-        valueRow(column, "Poder econômico", balance >= 60_000_000L ? "Muito forte" : balance >= 40_000_000L ? "Forte"
-            : balance >= 10_000_000L ? "Estável" : "Apertado", balance >= 10_000_000L ? ScreenUI.SUCCESS : ScreenUI.WARNING);
+        // Franquias futuras aparecem nos preços do ano em que estreiam.
+        double prices = io.github.some_example_name.model.LeagueEconomy.projectedIndex(1969, Math.max(1969, selectedClub.getStartYear()));
+        long base = Math.round(balance / prices);
+        valueRow(column, "Poder econômico", base >= 60_000_000L ? "Muito forte" : base >= 40_000_000L ? "Forte"
+            : base >= 10_000_000L ? "Estável" : "Apertado", base >= 10_000_000L ? ScreenUI.SUCCESS : ScreenUI.WARNING);
         valueRow(column, "Caixa", money(balance), balance < 0L ? ScreenUI.DANGER : ScreenUI.SUCCESS);
         valueRow(column, "Folha salarial", money(selectedClub.getFinance().getAnnualPayroll()), StyleFactory.CREME_AGED);
-        valueRow(column, "Salary Cap", money(selectedClub.getFinance().getSalaryCap()), StyleFactory.CREME_AGED);
+        valueRow(column, "Salary Cap", money(Math.round(io.github.some_example_name.model.ClubFinance.BASE_SALARY_CAP * prices)), StyleFactory.CREME_AGED);
         return column;
     }
 

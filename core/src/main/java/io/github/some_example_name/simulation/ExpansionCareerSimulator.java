@@ -112,13 +112,17 @@ public final class ExpansionCareerSimulator {
             for (Club club : league.getClubs()) {
                 if (newMonth) club.getFinance().applyMonthlyBalance(league.getCurrentDate());
                 for (Player player : club.getSquad()) {
-                    player.recover(1, StaffImpact.fitnessRecoveryMultiplier(club.getStaffLevel(StaffRole.FITNESS_COACH)));
-                    player.recoverFromInjury(1 + (newWeek ? StaffImpact.medicalRecoveryBonus(club.getStaffLevel(StaffRole.DOCTOR)) : 0));
+                    player.recover(1, club.getFitnessRecoveryMultiplier());
+                    player.recoverFromInjury(1 + (newWeek ? club.getMedicalRecoveryBonus() : 0));
                     player.advanceTradeEligibilityDay();
                 }
                 club.advanceStadiumRenovationDay();
+                club.advanceFacilityDay();
             }
-            if (newMonth) AiStadiumRenovationService.processMonthly(league);
+            if (newMonth) {
+                AiFacilityService.processMonthly(league);
+                AiStadiumRenovationService.processMonthly(league);
+            }
             if (newWeek) {
                 development.updateWeekly(league);
                 AiTradeService.processWeeklyTrade(league, null);

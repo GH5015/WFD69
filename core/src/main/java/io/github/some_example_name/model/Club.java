@@ -365,11 +365,51 @@ public class Club implements java.io.Serializable {
     public void hireStaff(StaffMember member) { if (member != null) staffMembers.put(member.getRole(), member); }
 
     /** Renovação simples de staff: dois anos, sem slider ou contraoferta. */
-    public void renewStaff(StaffRole role, int currentYear) {
+    public void renewStaff(StaffRole role, int currentYear) { hireStaff(staffRenewalTerms(role, currentYear)); }
+
+    /** Na renovação o profissional pede o valor de mercado da época, nunca menos do que já ganha. */
+    public StaffMember staffRenewalTerms(StaffRole role, int currentYear) {
         StaffMember current = staffMembers.get(role);
-        if (current == null) return;
-        staffMembers.put(role, new StaffMember(role, current.getName(), current.getQuality(),
-            current.getAnnualSalary(), currentYear + 2, current.getNationality(), current.getSpecialty()));
+        if (current == null) return null;
+        return new StaffMember(role, current.getName(), current.getQuality(),
+            Math.max(current.getAnnualSalary(), StaffSalaryScale.annualSalary(role, current.getQuality())),
+            currentYear + 2, current.getNationality(), current.getSpecialty());
+    }
+
+    /** Nulo em carreiras anteriores às estruturas. */
+    private ClubFacilities facilities;
+
+    public boolean hasFacilities() { return facilities != null; }
+    void setFacilities(ClubFacilities facilities) { this.facilities = facilities; }
+    /** Franquia fundadora: níveis conforme a história e o caixa de 1969. */
+    public void initializeFacilities() {
+        facilities = ClubFacilities.fromHistory(this, getFinance().getBalance(), ClubFacilities.FOUNDING_AVERAGE_CASH);
+    }
+    public ClubFacilities getFacilities() {
+        if (facilities == null) facilities = new ClubFacilities();
+        return facilities;
+    }
+    public int getFacilityLevel(ClubFacility facility) { return facilities == null ? 3 : facilities.getLevel(facility); }
+    public boolean startFacilityUpgrade(ClubFacility facility) { return getFacilities().startUpgrade(facility, getFinance()); }
+    public boolean reduceFacility(ClubFacility facility) { return getFacilities().reduce(facility); }
+    /** Avança as obras das estruturas e devolve a que foi entregue hoje, se houver. */
+    public ClubFacility advanceFacilityDay() { return facilities == null ? null : facilities.advanceDay(); }
+
+    // Efeito somado do profissional e da estrutura em que ele trabalha.
+    public double getFitnessRecoveryMultiplier() {
+        return StaffImpact.fitnessRecoveryMultiplier(getStaffLevel(StaffRole.FITNESS_COACH))
+            * StaffImpact.facilityRecoveryMultiplier(getFacilityLevel(ClubFacility.TRAINING));
+    }
+    public double getDevelopmentMultiplier() {
+        return StaffImpact.developmentMultiplier(getStaffLevel(StaffRole.COACH), getStaffLevel(StaffRole.DEVELOPMENT_DIRECTOR))
+            * StaffImpact.facilityDevelopmentMultiplier(getFacilityLevel(ClubFacility.TRAINING));
+    }
+    public double getInjuryRiskMultiplier() {
+        return StaffImpact.injuryRiskMultiplier(getStaffLevel(StaffRole.DOCTOR))
+            * StaffImpact.facilityInjuryMultiplier(getFacilityLevel(ClubFacility.MEDICAL));
+    }
+    public int getMedicalRecoveryBonus() {
+        return StaffImpact.medicalRecoveryBonus(getStaffLevel(StaffRole.DOCTOR), getFacilityLevel(ClubFacility.MEDICAL));
     }
 
     /** Evita que um clube inicie a temporada sem um profissional em alguma função. */
@@ -1555,12 +1595,22 @@ public class Club implements java.io.Serializable {
     }
 
     public void setAverageTicketPrice(int price) {
-        averageTicketPrice = Math.max(10, Math.min(100, price));
+        averageTicketPrice = Math.max(getMinimumTicketPrice(), Math.min(getMaximumTicketPrice(), price));
+    }
+
+    public int getMinimumTicketPrice() { return (int) LeagueEconomy.scale(10); }
+    public int getMaximumTicketPrice() { return (int) LeagueEconomy.scale(100); }
+
+    /** Reajuste anual: o preço escolhido mantém a mesma relação com o sugerido. */
+    void adjustTicketPrice(int previousSuggestion) {
+        if (averageTicketPrice > 0) {
+            setAverageTicketPrice(Math.round(averageTicketPrice * getSuggestedTicketPrice() / (float) previousSuggestion));
+        }
     }
 
     /** Referência sustentável baseada no poder de atração histórico do clube. */
     public int getSuggestedTicketPrice() {
-        return Math.max(18, Math.min(45, Math.round(20f + (getReputation() - 75) * .8f)));
+        return (int) LeagueEconomy.scale(Math.max(18, Math.min(45, Math.round(20f + (getReputation() - 75) * .8f))));
     }
 
     public int getStadiumCondition() { return Math.max(0, Math.min(100, stadiumCondition)); }
@@ -1570,11 +1620,11 @@ public class Club implements java.io.Serializable {
     public void recordHomeMatchStadiumWear() { setStadiumCondition(getStadiumCondition() - 2); }
 
     public long getPitchTreatmentCost() {
-        return Math.max(350_000L, stadiumCapacity * 18L);
+        return LeagueEconomy.scale(Math.max(350_000L, stadiumCapacity * 18L));
     }
 
     public long getPitchReplacementCost() {
-        return Math.max(1_200_000L, stadiumCapacity * 52L);
+        return LeagueEconomy.scale(Math.max(1_200_000L, stadiumCapacity * 52L));
     }
 
     /** Tratamento localizado: recuperação parcial de 15 pontos. */

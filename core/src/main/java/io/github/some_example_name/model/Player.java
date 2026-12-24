@@ -255,9 +255,9 @@ public class Player implements java.io.Serializable {
         return calculateMarketMonthlySalary(true);
     }
 
-    /** Valor para novas propostas, independente do salário fixado no contrato. */
+    /** Valor para novas propostas, em preços da época; o salário do contrato vigente não muda. */
     public long getMarketAnnualSalary() {
-        return calculateMarketMonthlySalary(false) * 12L;
+        return LeagueEconomy.scale(calculateMarketMonthlySalary(false)) * 12L;
     }
 
     private long calculateMarketMonthlySalary(boolean includeContractReference) {

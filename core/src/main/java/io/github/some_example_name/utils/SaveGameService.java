@@ -7,6 +7,9 @@ import io.github.some_example_name.database.GameDatabase;
 import io.github.some_example_name.engine.DevelopmentEngine;
 import io.github.some_example_name.engine.MatchEngine;
 import io.github.some_example_name.model.Club;
+import io.github.some_example_name.model.ClubFacilities;
+import io.github.some_example_name.model.InboxMessage;
+import io.github.some_example_name.model.LeagueEconomy;
 import io.github.some_example_name.model.DraftScoutManager;
 import io.github.some_example_name.model.FreeAgencyService;
 import io.github.some_example_name.model.League;
@@ -412,6 +415,13 @@ public final class SaveGameService {
             validate();
             game.database = database;
             game.league = league;
+            LeagueEconomy.activate(league);
+            if (ClubFacilities.initializeMissing(league)) {
+                league.postInboxMessage(new InboxMessage("facilities:intro", league.getCurrentDate(), "CLUBE",
+                    "O clube agora administra as próprias estruturas",
+                    "Centro de treinamento, departamento médico e central de scouting têm nível, custo e obras próprios. "
+                        + "O nível inicial seguiu a história e o caixa do clube.", "STAFF", null));
+            }
             game.playerClub = playerClub;
             game.managerCareer = managerCareer;
             game.freeAgencyService = freeAgencyService != null

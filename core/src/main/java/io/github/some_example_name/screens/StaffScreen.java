@@ -22,6 +22,9 @@ import com.badlogic.gdx.utils.Align;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
+import io.github.some_example_name.model.ClubFacilities;
+import io.github.some_example_name.model.ClubFacility;
+import io.github.some_example_name.model.DraftScoutManager;
 import io.github.some_example_name.model.StaffMember;
 import io.github.some_example_name.model.StaffRole;
 import io.github.some_example_name.database.StaffDatabase;
@@ -33,12 +36,111 @@ import java.util.List;
 
 /** Gestão de comissão por cargo, com profissionais disponíveis na Off Season. */
 public class StaffScreen implements Screen {
+    private static final java.util.Locale PT_BR = new java.util.Locale("pt", "BR");
     private final Main game; private final Club club; private final Stage stage; private final Texture starTexture; private StaffRole selectedRole=StaffRole.COACH;
     public StaffScreen(Main game,Club club){this.game=game;this.club=club;stage=new Stage(new ResponsiveViewport());starTexture=ScreenUI.loadTintableIcon("Icons8/icons8-estrela-48.png");}
     @Override public void show(){Gdx.input.setInputProcessor(stage);refresh();}
-    private void refresh(){io.github.some_example_name.utils.ScrollPositionMemory.capture(stage,getClass().getName());stage.clear();Stack root=new Stack();root.setFillParent(true);stage.addActor(root);root.add(new Image(game.background));boolean offseason="OFFSEASON".equals(game.league.getCurrentStage());Table page=ScreenUI.createPage(true);page.add(ScreenUI.createHeader(game.skin,"COMISSÃO TÉCNICA",club.getName().toUpperCase()+" • "+(offseason?"OFF SEASON":"CONSULTA • ALTERAÇÕES SÓ NA OFF SEASON"))).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10).row();Table summary=ScreenUI.createPanel();summary.add(ScreenUI.createStatusBox(game.skin,"CUSTO ANUAL",money(annualCost()),StyleFactory.SOFT_YELLOW)).growX().uniformX().padRight(8);summary.add(ScreenUI.createStatusBox(game.skin,"ORÇAMENTO",money(club.getFinance().getBalance()),ScreenUI.SUCCESS)).growX().uniformX();page.add(summary).growX().height(80).padBottom(9).row();page.add(tabs()).growX().height(47).padBottom(9).row();page.add(currentPanel(offseason)).growX().height(255).padBottom(9).row();page.add(candidatesPanel(offseason)).grow().minHeight(150).padBottom(10).row();TextButton back=ScreenUI.createSecondaryButton(game.skin,offseason?"← VOLTAR À OFF SEASON":"VOLTAR");back.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){game.setScreen(offseason?new OffSeasonScreen(game,club):new ClubManagementScreen(game,club));}});page.add(back).width(280).height(48).center();root.add(page);NavigationDrawer.attach(stage,game,club,"STAFF",true);io.github.some_example_name.utils.ScrollPositionMemory.restore(stage,getClass().getName());}
+    private void refresh(){io.github.some_example_name.utils.ScrollPositionMemory.capture(stage,getClass().getName());stage.clear();Stack root=new Stack();root.setFillParent(true);stage.addActor(root);root.add(new Image(game.background));boolean offseason="OFFSEASON".equals(game.league.getCurrentStage());Table page=ScreenUI.createPage(true);page.add(ScreenUI.createHeader(game.skin,"COMISSÃO E ESTRUTURAS",club.getName().toUpperCase()+" • "+(offseason?"OFF SEASON":"CONTRATAÇÕES NA OFF SEASON • OBRAS O ANO TODO"))).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10).row();Table summary=ScreenUI.createPanel();summary.add(ScreenUI.createStatusBox(game.skin,"COMISSÃO / ANO",money(annualCost()),StyleFactory.SOFT_YELLOW)).growX().uniformX().padRight(8);summary.add(ScreenUI.createStatusBox(game.skin,"ESTRUTURAS / ANO",money(facilitiesCost()),StyleFactory.SOFT_YELLOW)).growX().uniformX().padRight(8);summary.add(ScreenUI.createStatusBox(game.skin,"CAIXA",money(club.getFinance().getBalance()),ScreenUI.SUCCESS)).growX().uniformX();page.add(summary).growX().height(80).padBottom(9).row();page.add(tabs()).growX().height(47).padBottom(9).row();Table role=new Table();role.add(currentPanel(offseason)).grow().uniformX().padRight(9);role.add(facilityPanel()).grow().uniformX();page.add(role).growX().height(255).padBottom(9).row();page.add(candidatesPanel(offseason)).grow().minHeight(150).padBottom(10).row();TextButton back=ScreenUI.createSecondaryButton(game.skin,offseason?"← VOLTAR À OFF SEASON":"VOLTAR");back.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){game.setScreen(offseason?new OffSeasonScreen(game,club):new ClubManagementScreen(game,club));}});page.add(back).width(280).height(48).center();root.add(page);NavigationDrawer.attach(stage,game,club,"STAFF",true);io.github.some_example_name.utils.ScrollPositionMemory.restore(stage,getClass().getName());}
     private Table tabs(){Table panel=ScreenUI.createPanel();for(final StaffRole role:StaffRole.values()){TextButton tab=ScreenUI.createInteractiveButton(role.getLabel().toUpperCase(),game.skin);tab.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);ScreenUI.setSelected(tab, role==selectedRole);tab.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){selectedRole=role;refresh();}});panel.add(tab).growX().height(35).pad(0,3,0,3);}return panel;}
-    private Table currentPanel(boolean offseason){StaffMember member=club.getStaffMember(selectedRole);boolean expired=member.getContractEndYear()<=game.league.getCurrentSeason();Table panel=ScreenUI.createPanel();panel.add(ScreenUI.createSectionTitle(game.skin,selectedRole.getLabel().toUpperCase())).left().expandX();panel.add(stars(member.getDisplayRating())).right().row();panel.add(ScreenUI.createBoldValue(game.skin,member.getName()+"  •  "+member.getNationality(),StyleFactory.CREME_AGED,Align.left)).colspan(2).left().padTop(8).row();panel.add(ScreenUI.createSubtitle(game.skin,"Salário")).left().padTop(8);panel.add(ScreenUI.createBoldValue(game.skin,money(member.getAnnualSalary()),StyleFactory.CREME_AGED,Align.right)).right().padTop(8).row();panel.add(ScreenUI.createSubtitle(game.skin,"Contrato")).left().padTop(4);panel.add(ScreenUI.createBoldValue(game.skin,expired?"EXPIRADO":"até "+member.getContractEndYear(),expired?ScreenUI.WARNING:ScreenUI.SUCCESS,Align.right)).right().padTop(4).row();panel.add(ScreenUI.createSubtitle(game.skin,"ESPECIALIDADE")).left().padTop(5);panel.add(ScreenUI.createBoldValue(game.skin,member.getSpecialty(),StyleFactory.CREME_AGED,Align.right)).right().padTop(5).row();panel.add(ScreenUI.createSubtitle(game.skin,"IMPACTO NO SISTEMA")).left().padTop(5);panel.add(ScreenUI.createBoldValue(game.skin,systemImpact(selectedRole,member.getEffectLevel()),ScreenUI.SUCCESS,Align.right)).right().padTop(5).row();Table actions=new Table();TextButton renew=ScreenUI.createPrimaryButton(game.skin,"RENOVAR");renew.setDisabled(!offseason);renew.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){if(offseason){offer(member);}}});actions.add(renew).width(145).height(38).padRight(6);TextButton replace=ScreenUI.createInteractiveButton("SUBSTITUIR",game.skin);replace.setDisabled(!offseason);replace.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){if(offseason)showReplacementInfo();}});actions.add(replace).width(145).height(38);panel.add(actions).colspan(2).center().padTop(7);return panel;}
+    private Table currentPanel(boolean offseason){StaffMember member=club.getStaffMember(selectedRole);boolean expired=member.getContractEndYear()<=game.league.getCurrentSeason();Table panel=ScreenUI.createPanel();panel.add(ScreenUI.createSectionTitle(game.skin,selectedRole.getLabel().toUpperCase())).left().expandX();panel.add(stars(member.getDisplayRating())).right().row();panel.add(ScreenUI.createBoldValue(game.skin,member.getName()+"  •  "+member.getNationality(),StyleFactory.CREME_AGED,Align.left)).colspan(2).left().padTop(8).row();panel.add(ScreenUI.createSubtitle(game.skin,"Salário")).left().padTop(8);panel.add(ScreenUI.createBoldValue(game.skin,money(member.getAnnualSalary()),StyleFactory.CREME_AGED,Align.right)).right().padTop(8).row();panel.add(ScreenUI.createSubtitle(game.skin,"Contrato")).left().padTop(4);panel.add(ScreenUI.createBoldValue(game.skin,expired?"EXPIRADO":"até "+member.getContractEndYear(),expired?ScreenUI.WARNING:ScreenUI.SUCCESS,Align.right)).right().padTop(4).row();panel.add(ScreenUI.createSubtitle(game.skin,"ESPECIALIDADE")).left().padTop(5);panel.add(ScreenUI.createBoldValue(game.skin,member.getSpecialty(),StyleFactory.CREME_AGED,Align.right)).right().padTop(5).row();panel.add(ScreenUI.createSubtitle(game.skin,"IMPACTO NO SISTEMA")).left().padTop(5);panel.add(ScreenUI.createBoldValue(game.skin,systemImpact(selectedRole,member.getEffectLevel()),ScreenUI.SUCCESS,Align.right)).right().padTop(5).row();Table actions=new Table();TextButton renew=ScreenUI.createPrimaryButton(game.skin,"RENOVAR");renew.setDisabled(!offseason);renew.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){if(offseason){offer(club.staffRenewalTerms(selectedRole,game.league.getCurrentSeason()));}}});actions.add(renew).width(145).height(38).padRight(6);TextButton replace=ScreenUI.createInteractiveButton("SUBSTITUIR",game.skin);replace.setDisabled(!offseason);replace.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){if(offseason)showReplacementInfo();}});actions.add(replace).width(145).height(38);panel.add(actions).colspan(2).center().padTop(7);return panel;}
+    /** Estrutura em que o profissional selecionado trabalha e o efeito dos dois juntos. */
+    private Table facilityPanel() {
+        final ClubFacility facility = ClubFacility.forRole(selectedRole);
+        Table panel = ScreenUI.createPanel();
+        if (facility == null) {
+            panel.add(ScreenUI.createSectionTitle(game.skin, "SEM ESTRUTURA LIGADA")).left().expandX().row();
+            Label text = ScreenUI.createSubtitle(game.skin, "O treinador depende só da própria qualidade. As estruturas ampliam ou limitam o trabalho "
+                + "do scout, do médico, do preparador físico e do diretor de desenvolvimento.");
+            text.setWrap(true);
+            panel.add(text).growX().minWidth(0f).padTop(10f).row();
+            panel.add().expandY();
+            return panel;
+        }
+        final ClubFacilities facilities = club.getFacilities();
+        final int level = facilities.getLevel(facility);
+        boolean building = facilities.isUpgrading(facility), top = level >= ClubFacility.MAX_LEVEL;
+        panel.add(ScreenUI.createSectionTitle(game.skin, facility.getLabel().toUpperCase())).left().expandX();
+        panel.add(ScreenUI.createBoldValue(game.skin, "NÍVEL " + level + " DE " + ClubFacility.MAX_LEVEL, StyleFactory.SOFT_YELLOW, Align.right)).right().row();
+        panel.add(ScreenUI.createBlockProgress(game.skin, level * 20, ClubFacility.MAX_LEVEL, StyleFactory.GOLD)).colspan(2).growX().height(12f).padTop(8f).row();
+        facilityRow(panel, "Manutenção", money(facility.getAnnualCost(level)) + " / ano", StyleFactory.CREME_AGED);
+        facilityRow(panel, building ? "Obra em andamento" : "Próximo nível",
+            building ? "entrega em " + facilities.getDaysRemaining(facility) + (facilities.getDaysRemaining(facility) == 1 ? " dia" : " dias")
+                : top ? "nível máximo"
+                : "obra de " + money(ClubFacility.getUpgradeCost(level)) + " em " + ClubFacility.getUpgradeDays(level) + " dias",
+            building ? ScreenUI.WARNING : StyleFactory.CREME_AGED);
+        facilityRow(panel, "EFEITO DOS DOIS JUNTOS", combinedImpact(), ScreenUI.SUCCESS);
+        panel.add().expandY().row();
+        Table actions = new Table();
+        final TextButton upgrade = ScreenUI.createPrimaryButton(game.skin, "AMPLIAR");
+        upgrade.setName("facility-upgrade");
+        upgrade.setDisabled(!club.isUserControlled() || !facilities.canUpgrade(facility)
+            || club.getFinance().getBalance() < ClubFacility.getUpgradeCost(level));
+        upgrade.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent e, float x, float y) { if (!upgrade.isDisabled()) confirmFacility(facility, true); }
+        });
+        final TextButton reduce = ScreenUI.createInteractiveButton("REDUZIR", game.skin);
+        reduce.setName("facility-reduce");
+        reduce.setDisabled(!club.isUserControlled() || !facilities.canReduce(facility));
+        reduce.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent e, float x, float y) { if (!reduce.isDisabled()) confirmFacility(facility, false); }
+        });
+        actions.add(upgrade).width(145).height(38).padRight(6);
+        actions.add(reduce).width(145).height(38);
+        panel.add(actions).colspan(2).center().padTop(7);
+        return panel;
+    }
+
+    private void facilityRow(Table panel, String name, String value, Color color) {
+        panel.add(ScreenUI.createSubtitle(game.skin, name)).left().padTop(8f);
+        panel.add(ScreenUI.createBoldValue(game.skin, value, color, Align.right)).right().padTop(8f).row();
+    }
+
+    private void confirmFacility(final ClubFacility facility, final boolean upgrade) {
+        int level = club.getFacilityLevel(facility), target = upgrade ? level + 1 : level - 1;
+        long difference = Math.abs(facility.getAnnualCost(target) - facility.getAnnualCost(level));
+        Dialog dialog = new GameDialog(upgrade ? "AMPLIAR ESTRUTURA" : "REDUZIR ESTRUTURA", game.skin) {
+            @Override protected void result(Object choice) {
+                if (!Boolean.TRUE.equals(choice)) return;
+                boolean done = upgrade ? club.startFacilityUpgrade(facility) : club.reduceFacility(facility);
+                if (!done) return;
+                if (game.draftScoutManager != null) game.draftScoutManager.syncWith(club);
+                game.requestAutosave();
+                refresh();
+            }
+        };
+        dialog.text(upgrade
+            ? facility.getLabel() + ": nível " + level + " para " + target + "\nObra de " + money(ClubFacility.getUpgradeCost(level)) + ", entregue em "
+                + ClubFacility.getUpgradeDays(level) + " dias.\nDepois da entrega, a manutenção sobe " + money(difference) + " por ano."
+            : facility.getLabel() + ": nível " + level + " para " + target + "\nEconomia de " + money(difference)
+                + " por ano, a partir de agora.\nO dinheiro da obra não volta: para recuperar o nível será preciso construir de novo.");
+        dialog.button("CANCELAR", false);
+        dialog.button(upgrade ? "INICIAR OBRA" : "REDUZIR", true);
+        dialog.show(stage);
+    }
+
+    private String combinedImpact() {
+        switch (selectedRole) {
+            case SCOUT:
+                DraftScoutManager preview = new DraftScoutManager(3);
+                preview.syncWith(club);
+                return String.format(PT_BR, "%.1f%% por dia • %d observações", preview.getDailyProgressRate(), preview.getMaxScoutedPlayers());
+            case DEVELOPMENT_DIRECTOR: return "Evolução do elenco: " + percent(club.getDevelopmentMultiplier());
+            case FITNESS_COACH: return "Recuperação física: " + percent(club.getFitnessRecoveryMultiplier());
+            default:
+                int days = club.getMedicalRecoveryBonus();
+                return "Lesões: " + percent(club.getInjuryRiskMultiplier())
+                    + (days == 0 ? "" : " • volta " + days + (days == 1 ? " dia" : " dias") + " antes por semana");
+        }
+    }
+
+    private static String percent(double multiplier) { return String.format(PT_BR, "%+.0f%%", (multiplier - 1d) * 100d); }
+
+    private long facilitiesCost() {
+        long total = 0L;
+        for (ClubFacility facility : ClubFacility.values()) total += facility.getAnnualCost(club.getFacilityLevel(facility));
+        return total;
+    }
+
     private Table candidatesPanel(boolean offseason) {
         List<StaffMember> available = candidates(selectedRole);
         Table panel = ScreenUI.createPanel();
@@ -105,7 +207,7 @@ public class StaffScreen implements Screen {
     private long annualCost(){long total=0;for(StaffRole role:StaffRole.values())total+=club.getStaffMember(role).getAnnualSalary();return total;}
     private int years(StaffMember member){return Math.max(1,member.getContractEndYear()-game.league.getCurrentSeason());}
     private String specialty(StaffRole role){switch(role){case COACH:return "Desenvolvimento";case SCOUT:return "Jovens";case DEVELOPMENT_DIRECTOR:return "Potencial";case FITNESS_COACH:return "Recuperação";default:return "Lesões";}}
-    private String systemImpact(StaffRole role,int stars){switch(role){case COACH:return String.format(java.util.Locale.US,"Tática e desempenho: %+.1f%%",(io.github.some_example_name.model.StaffImpact.coachPerformance(stars)-1d)*100d);case SCOUT:return String.format(java.util.Locale.US,"Scouting: %.1f%% por dia",io.github.some_example_name.model.StaffImpact.scoutingDailyProgress(stars));case DEVELOPMENT_DIRECTOR:return "Evolução e aproveitamento do potencial";case FITNESS_COACH:return String.format(java.util.Locale.US,"Desgaste em jogo: %.0f%%",io.github.some_example_name.model.StaffImpact.matchFatigueMultiplier(stars)*100d);default:return String.format(java.util.Locale.US,"Risco de lesão: %.0f%%",io.github.some_example_name.model.StaffImpact.injuryRiskMultiplier(stars)*100d);}}
+    private String systemImpact(StaffRole role,int stars){switch(role){case COACH:return String.format(PT_BR,"Tática e desempenho: %+.1f%%",(io.github.some_example_name.model.StaffImpact.coachPerformance(stars)-1d)*100d);case SCOUT:return String.format(PT_BR,"Scouting: %.1f%% por dia",io.github.some_example_name.model.StaffImpact.scoutingDailyProgress(stars));case DEVELOPMENT_DIRECTOR:return "Evolução e aproveitamento do potencial";case FITNESS_COACH:return String.format(PT_BR,"Desgaste em jogo: %.0f%%",io.github.some_example_name.model.StaffImpact.matchFatigueMultiplier(stars)*100d);default:return String.format(PT_BR,"Risco de lesão: %.0f%%",io.github.some_example_name.model.StaffImpact.injuryRiskMultiplier(stars)*100d);}}
     private Table stars(float rating){return ScreenUI.createStarRating(starTexture,rating,19f);}
     private String money(long value){ return Money.format(value); }
     @Override public void render(float d){Gdx.gl.glClearColor(0,0,0,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);stage.act(d);stage.draw();}@Override public void resize(int w,int h){stage.getViewport().update(w,h,true);}@Override public void pause(){}@Override public void resume(){}@Override public void hide(){io.github.some_example_name.utils.ScrollPositionMemory.capture(stage,getClass().getName());}@Override public void dispose(){stage.dispose();starTexture.dispose();}

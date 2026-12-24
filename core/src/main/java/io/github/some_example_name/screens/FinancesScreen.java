@@ -14,6 +14,8 @@ import io.github.some_example_name.Main;
 import io.github.some_example_name.model.AttendanceService;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubFinance;
+import io.github.some_example_name.model.ClubFacility;
+import io.github.some_example_name.model.LeagueEconomy;
 import io.github.some_example_name.model.EconomicPower;
 import io.github.some_example_name.model.FinancialHealthState;
 import io.github.some_example_name.model.Match;
@@ -149,17 +151,23 @@ public class FinancesScreen implements Screen {
         long largest = Math.max(finance.getPlayerSalariesExpense(), Math.max(finance.getInfrastructureExpense(),
             Math.max(finance.getStaffExpense(), Math.max(finance.getStadiumMaintenanceExpense(), finance.getMonthlyLuxuryTaxExpense()))));
         flow(panel, "Salários do elenco", finance.getPlayerSalariesExpense(), largest, ScreenUI.DANGER);
-        flow(panel, "Infraestrutura", finance.getInfrastructureExpense(), largest, ScreenUI.DANGER);
+        flow(panel, "Administração e sede", finance.getInfrastructureExpense(), largest, ScreenUI.DANGER);
         flow(panel, "Estádio (condição " + club.getStadiumCondition() + "%)", finance.getStadiumMaintenanceExpense(), largest,
             club.getStadiumCondition() < 55 ? ScreenUI.WARNING : ScreenUI.DANGER);
         flow(panel, "Comissão técnica (" + finance.getStaffMemberCount() + ")", finance.getStaffExpense(), largest, ScreenUI.DANGER);
-        flow(panel, "Departamento médico", finance.getMedicalExpense(), largest, ScreenUI.DANGER);
-        flow(panel, "Scouting", finance.getScoutingExpense(), largest, ScreenUI.DANGER);
+        flow(panel, facilityName(ClubFacility.TRAINING), finance.getTrainingExpense(), largest, ScreenUI.DANGER);
+        flow(panel, facilityName(ClubFacility.MEDICAL), finance.getMedicalExpense(), largest, ScreenUI.DANGER);
+        flow(panel, facilityName(ClubFacility.SCOUTING), finance.getScoutingExpense(), largest, ScreenUI.DANGER);
         if (finance.getMonthlyLuxuryTaxExpense() > 0L) {
             flow(panel, "Taxa de luxo", finance.getMonthlyLuxuryTaxExpense(), largest, ScreenUI.WARNING);
         }
         panel.add().expandY();
         return panel;
+    }
+
+    private String facilityName(ClubFacility facility) {
+        String name = facility == ClubFacility.TRAINING ? "Treinamento" : facility == ClubFacility.MEDICAL ? "Médico" : "Scouting";
+        return name + " (nível " + club.getFacilityLevel(facility) + ")";
     }
 
     /** Nome, barra proporcional ao maior item e valor. */
@@ -176,7 +184,7 @@ public class FinancesScreen implements Screen {
             .width(Value.percentWidth(Math.max(.01f, share), bar));
         row.add(bar).growX().minWidth(0f).padRight(12f);
         row.add(ScreenUI.createBoldValue(game.skin, Money.format(value), value == 0L ? ScreenUI.MUTED_TEXT : StyleFactory.TEXT_PRIMARY, Align.right)).width(130f);
-        panel.add(row).growX().height(36f).row();
+        panel.add(row).growX().height(33f).row();
     }
 
     // ---------------------------------------------------------------- decisões
@@ -207,7 +215,7 @@ public class FinancesScreen implements Screen {
         double months = reserve <= 0L ? 12d : Math.max(0d, finance.getBalance() / (double) reserve);
         panel.add(card("RESERVA DE CAIXA", months >= 24d ? "Mais de 2 anos" : (int) months + (months >= 1d && months < 2d ? " mês" : " meses"),
             (int) Math.min(100d, months * 100d / 12d), months < 3d ? ScreenUI.DANGER : months < 6d ? ScreenUI.WARNING : ScreenUI.SUCCESS,
-            months >= 6d ? "Há folga para investir em comissão técnica." : "Tempo que o caixa paga as despesas sem receita.",
+            months >= 6d ? "Há folga para investir em comissão e estruturas." : "Tempo que o caixa paga as despesas sem receita.",
             "COMISSÃO", () -> game.setScreen(new StaffScreen(game, club)))).grow().uniformY();
         return panel;
     }
@@ -238,12 +246,12 @@ public class FinancesScreen implements Screen {
     private Table createTicketCard() {
         Table card = ScreenUI.createSubtlePanel();
         card.pad(8f, 14f, 8f, 14f);
-        final int price = club.getAverageTicketPrice();
+        final int price = club.getAverageTicketPrice(), step = LeagueEconomy.ticketPriceStep();
         Table line = new Table();
         line.add(ScreenUI.createSubtitle(game.skin, "INGRESSO MÉDIO")).left().expandX();
-        line.add(priceButton("-", price - 5, price <= 10)).size(44f, 38f);
+        line.add(priceButton("-", price - step, price <= club.getMinimumTicketPrice())).size(44f, 38f);
         line.add(ScreenUI.createBoldValue(game.skin, Money.format(price), StyleFactory.SOFT_YELLOW, Align.center)).width(112f);
-        line.add(priceButton("+", price + 5, price >= 100)).size(44f, 38f);
+        line.add(priceButton("+", price + step, price >= club.getMaximumTicketPrice())).size(44f, 38f);
         card.add(line).growX().padBottom(6f).row();
 
         Match next = AttendanceService.findNextHomeMatch(game.league, club);

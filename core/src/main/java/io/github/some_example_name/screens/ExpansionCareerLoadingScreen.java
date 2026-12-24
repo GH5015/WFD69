@@ -13,6 +13,7 @@ import io.github.some_example_name.engine.DevelopmentEngine;
 import io.github.some_example_name.engine.MatchEngine;
 import io.github.some_example_name.model.DraftScoutManager;
 import io.github.some_example_name.model.LeagueExpansionService;
+import io.github.some_example_name.model.LeagueEconomy;
 import io.github.some_example_name.simulation.ExpansionCareerSimulator;
 import io.github.some_example_name.simulation.PlayoffSimulator;
 import io.github.some_example_name.simulation.SeasonSimulator;
@@ -70,6 +71,7 @@ public final class ExpansionCareerLoadingScreen extends ScreenAdapter {
                     if (cancelled || game.getScreen() != this) return;
                     game.database = result.database;
                     game.league = result.league;
+                    LeagueEconomy.activate(result.league);
                     game.freeAgencyService = result.freeAgency;
                     game.matchEngine = new MatchEngine(result.league);
                     game.developmentEngine = new DevelopmentEngine();
@@ -77,7 +79,8 @@ public final class ExpansionCareerLoadingScreen extends ScreenAdapter {
                     game.playoffSimulator = new PlayoffSimulator(game.matchEngine, result.league);
                     game.draftClass = result.draftClass;
                     game.draftClassYear = f.year;
-                    game.draftScoutManager = new DraftScoutManager(result.club.getStaffLevel(io.github.some_example_name.model.StaffRole.SCOUT));
+                    game.draftScoutManager = new DraftScoutManager(3);
+                    game.draftScoutManager.syncWith(result.club);
                     game.selectPlayerClub(result.club);
                     game.setScreen(new OffSeasonScreen(game, result.club));
                 });
@@ -98,6 +101,11 @@ public final class ExpansionCareerLoadingScreen extends ScreenAdapter {
         stage.act(delta); stage.draw();
     }
     @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }
-    @Override public void hide() { cancelled = true; if (worker != null) worker.interrupt(); }
+    @Override public void hide() {
+        cancelled = true;
+        if (worker != null) worker.interrupt();
+        // Uma simulação cancelada não pode deixar os preços dela na carreira aberta.
+        LeagueEconomy.activate(game.league);
+    }
     @Override public void dispose() { hide(); stage.dispose(); }
 }

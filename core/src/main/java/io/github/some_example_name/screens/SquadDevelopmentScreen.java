@@ -638,6 +638,7 @@ public class SquadDevelopmentScreen implements Screen {
         card.add(title).colspan(2).growX().left().padBottom(4f).row();
         addFactor(card, "Influência do treinador", staffFactor(StaffRole.COACH));
         addFactor(card, "Diretor de desenvolvimento", staffFactor(StaffRole.DEVELOPMENT_DIRECTOR));
+        addFactor(card, "Centro de treinamento", club.getFacilityLevel(io.github.some_example_name.model.ClubFacility.TRAINING) - 3);
         addFactor(card, "Idade (" + selectedPlayer.getAge() + " anos)", ageFactor(selectedPlayer));
         addFactor(card, "Minutos em campo", minutesFactor(selectedPlayer));
         return card;
@@ -747,9 +748,9 @@ public class SquadDevelopmentScreen implements Screen {
 
     private int staffFactor(StaffRole role) {
         int rating = club.getStaffLevel(role);
-        if (rating >= 88) return 2;
-        if (rating >= 68) return 1;
-        if (rating < 50) return -1;
+        if (rating >= 5) return 2;
+        if (rating >= 4) return 1;
+        if (rating <= 1) return -1;
         return 0;
     }
 

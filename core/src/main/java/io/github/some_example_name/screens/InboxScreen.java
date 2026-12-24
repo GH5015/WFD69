@@ -196,6 +196,8 @@ public final class InboxScreen implements Screen {
         if ("FREE_AGENCY".equals(action)) return "ABRIR FREE AGENCY";
         if ("BOARD".equals(action) || "CLUB_PROFILE".equals(action)) return "VER OBJETIVOS";
         if ("TACTICS".equals(action)) return "REVISAR TÁTICAS";
+        if ("FINANCES".equals(action)) return "ABRIR FINANÇAS";
+        if ("STAFF".equals(action)) return "VER ESTRUTURAS";
         if ("NEWS".equals(action)) return WflNewsDialog.openLabel(game);
         return "ABRIR";
     }
@@ -214,6 +216,10 @@ public final class InboxScreen implements Screen {
             game.setScreen(new BoardScreen(game, club));
         } else if ("TACTICS".equals(action)) {
             game.setScreen(new TacticsScreen(game, club));
+        } else if ("FINANCES".equals(action)) {
+            game.setScreen(new FinancesScreen(game, club));
+        } else if ("STAFF".equals(action)) {
+            game.setScreen(new StaffScreen(game, club));
         } else if ("NEWS".equals(action)) {
             WflNewsDialog.showLatest(stage, game);
         }

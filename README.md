@@ -26,6 +26,7 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 - **Mercado no estilo das ligas americanas:** trocas com clubes que explicam o que querem e perdem a paciência, Free Agency, renovações e salary cap.
 - **Draft e scouting:** classes com jogadores reais de 1970 a 2026, cada um na sua geração. O potencial só aparece com observação.
 - **Carreira longa:** desenvolvimento, moral, fadiga, lesões, comissão técnica, finanças e cobranças da diretoria.
+- **Economia que acompanha o tempo:** teto, receitas, custos e novos contratos sobem juntos ano a ano, com um novo contrato de TV a cada era. Centro de treinamento, departamento médico e scouting têm nível, obra e manutenção próprios.
 - **Notícias de cada época:** a semana chega pelo jornal em 1969, depois pela TV (1977), pelo teletexto (1986), pelo portal (1995) e pelo celular (2008).
 - **Rivalidades vivas:** clássicos nascem de finais e eliminações e pesam na torcida e no jornal.
 - **Memória da liga:** campeões, recordes, Hall da Fama e uma sala com 58 conquistas.

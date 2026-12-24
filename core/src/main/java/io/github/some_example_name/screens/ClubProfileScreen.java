@@ -1247,16 +1247,16 @@ public class ClubProfileScreen implements Screen {
         TextButton increase = ScreenUI.createInteractiveButton("+", game.skin);
         decrease.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
         increase.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
-        decrease.setDisabled(!club.isUserControlled() || club.getAverageTicketPrice() <= 10);
-        increase.setDisabled(!club.isUserControlled() || club.getAverageTicketPrice() >= 100);
+        decrease.setDisabled(!club.isUserControlled() || club.getAverageTicketPrice() <= club.getMinimumTicketPrice());
+        increase.setDisabled(!club.isUserControlled() || club.getAverageTicketPrice() >= club.getMaximumTicketPrice());
         decrease.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                updateTicketPrice(club.getAverageTicketPrice() - 5);
+                updateTicketPrice(club.getAverageTicketPrice() - io.github.some_example_name.model.LeagueEconomy.ticketPriceStep());
             }
         });
         increase.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                updateTicketPrice(club.getAverageTicketPrice() + 5);
+                updateTicketPrice(club.getAverageTicketPrice() + io.github.some_example_name.model.LeagueEconomy.ticketPriceStep());
             }
         });
 

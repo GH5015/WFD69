@@ -68,9 +68,38 @@ public final class StaffMarketLayoutRegression extends ApplicationAdapter {
             fire(dialog.findActor("staff-use-counteroffer"));
             fire(dialog.findActor("staff-send-offer"));
             if (club.getStaffMember(StaffRole.COACH) == previous) throw new AssertionError("Counteroffer not signed");
-            System.out.println("Staff UI: 15 scrollable candidates, editable offer, counteroffer and signing OK.");
+            club.setUserControlled(true);
+            club.getFinance().setBalance(40_000_000L);
+            selectRole(StaffRole.DOCTOR);
+        }
+        if (frames == 35) {
+            snapshot("-facility");
+            click(stage.getRoot().findActor("facility-upgrade"));
+        }
+        if (frames == 45) {
+            snapshot("-upgrade");
+            if (club.getFacilities().isUpgrading(ClubFacility.MEDICAL)) throw new AssertionError("Upgrade without confirmation");
+            if (!club.startFacilityUpgrade(ClubFacility.MEDICAL)) throw new AssertionError("Upgrade refused");
+            selectRole(StaffRole.DOCTOR);
+            if (!((TextButton) stage.getRoot().findActor("facility-upgrade")).isDisabled()
+                || !((TextButton) stage.getRoot().findActor("facility-reduce")).isDisabled()) throw new AssertionError("Buttons open during works");
+            selectRole(StaffRole.SCOUT);
+        }
+        if (frames == 50) {
+            snapshot("-scout");
+            System.out.println("Staff UI: 15 scrollable candidates, editable offer, counteroffer, signing and facilities OK.");
             Gdx.app.exit();
         }
+    }
+    private void selectRole(StaffRole role) {
+        try {
+            Field field = StaffScreen.class.getDeclaredField("selectedRole"); field.setAccessible(true); field.set(screen, role);
+        } catch (Exception failure) { throw new RuntimeException(failure); }
+        screen.show();
+    }
+    private void click(Actor actor) {
+        for (EventListener listener : actor.getListeners()) if (listener.getClass().getName().contains("StaffScreen"))
+            ((ClickListener) listener).clicked(new InputEvent(), 1, 1);
     }
     private void fire(Actor actor) { actor.fire(new ChangeListener.ChangeEvent()); }
     private void snapshot(String suffix) {

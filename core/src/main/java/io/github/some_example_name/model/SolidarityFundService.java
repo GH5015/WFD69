@@ -19,6 +19,9 @@ public final class SolidarityFundService {
 
     private SolidarityFundService() { }
 
+    public static long getFreeReserve() { return LeagueEconomy.scale(FREE_RESERVE); }
+    public static long getMaximumAid() { return LeagueEconomy.scale(MAXIMUM_AID); }
+
     public static void closeSeason(League league) {
         if (league == null) return;
         long fund = 0L;
@@ -28,12 +31,12 @@ public final class SolidarityFundService {
             long contribution = calculateContribution(finance.getBalance());
             finance.applySolidarityAdjustment(-contribution);
             fund += contribution;
-            if (finance.getBalance() >= 0L && finance.getBalance() < FREE_RESERVE) recipients.add(club);
+            if (finance.getBalance() >= 0L && finance.getBalance() < getFreeReserve()) recipients.add(club);
         }
 
         recipients.sort(Comparator.comparingLong(club -> club.getFinance().getBalance()));
         for (Club club : recipients) {
-            long aid = Math.min(fund, Math.min(MAXIMUM_AID, FREE_RESERVE - club.getFinance().getBalance()));
+            long aid = Math.min(fund, Math.min(getMaximumAid(), getFreeReserve() - club.getFinance().getBalance()));
             if (aid <= 0L) break;
             club.getFinance().applySolidarityAdjustment(aid);
             fund -= aid;
@@ -44,7 +47,7 @@ public final class SolidarityFundService {
 
     /** 25% somente sobre o que passa da reserva livre. */
     public static long calculateContribution(long balance) {
-        return Math.round(Math.max(0L, balance - FREE_RESERVE) * CONTRIBUTION_RATE);
+        return Math.round(Math.max(0L, balance - getFreeReserve()) * CONTRIBUTION_RATE);
     }
 
     private static void notifyUser(League league, Club club) {
@@ -56,7 +59,7 @@ public final class SolidarityFundService {
             amount < 0L ? "Contribuição ao Fundo de Solidariedade" : "Repasse do Fundo de Solidariedade",
             amount < 0L
                 ? "O clube contribuiu com " + value + ": 25% do caixa acima de "
-                    + Money.format(FREE_RESERVE) + ". Investir no estádio e na equipe reduz a próxima contribuição."
+                    + Money.format(getFreeReserve()) + ". Investir no estádio, nas estruturas e na equipe reduz a próxima contribuição."
                 : "O clube recebeu " + value + " do fundo formado pelas franquias mais ricas da liga.",
             null, null));
     }

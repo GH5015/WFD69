@@ -5,7 +5,6 @@ import io.github.some_example_name.model.DevelopmentCurve;
 import io.github.some_example_name.model.DevelopmentFocus;
 import io.github.some_example_name.model.League;
 import io.github.some_example_name.model.Player;
-import io.github.some_example_name.model.StaffRole;
 import io.github.some_example_name.model.StaffImpact;
 
 import java.util.Random;
@@ -23,16 +22,16 @@ public class DevelopmentEngine {
 
         for (Club club : league.getClubs()) {
             for (Player player : club.getSquad()) {
-                updateWeekly(player, league.getCurrentSeason(), club.getStaffLevel(StaffRole.COACH), club.getStaffLevel(StaffRole.DEVELOPMENT_DIRECTOR));
+                updateWeekly(player, league.getCurrentSeason(), club.getDevelopmentMultiplier());
             }
         }
     }
 
     public void updateWeekly(Player player, int season) {
-        updateWeekly(player, season, 3, 3);
+        updateWeekly(player, season, StaffImpact.developmentMultiplier(3, 3));
     }
 
-    private void updateWeekly(Player player, int season, int coachStars, int developmentDirectorStars) {
+    private void updateWeekly(Player player, int season, double clubMultiplier) {
         if (player == null) return;
 
         int gap = Math.max(0, player.getTruePotential() - player.getOverall());
@@ -50,7 +49,7 @@ public class DevelopmentEngine {
             growth *= performanceFactor(player);
             growth *= fatigueFactor(player);
             growth *= curveFactor(player.getDevelopmentCurve(), player.getAge());
-            growth *= StaffImpact.developmentMultiplier(coachStars, developmentDirectorStars);
+            growth *= clubMultiplier;
             growth *= 0.88d + (random.nextDouble() * 0.24d);
             if (player.isInjured()) growth *= 0.35d;
             if (gap == 0 || player.getAge() > 33) growth = 0d;
