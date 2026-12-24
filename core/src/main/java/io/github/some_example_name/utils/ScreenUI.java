@@ -17,6 +17,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.SelectBox;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.scenes.scene2d.ui.Slider;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
@@ -624,6 +625,32 @@ public final class ScreenUI {
         );
 
         return selectBox;
+    }
+
+    /** Barra deslizante de 0 a 100 com trilho preenchido até o marcador. */
+    public static Slider createPercentSlider(Skin skin, int step) {
+        prepare(skin);
+        Slider.SliderStyle style = new Slider.SliderStyle();
+        style.background = bar(StyleFactory.TRACK);
+        style.knobBefore = bar(StyleFactory.GOLD);
+        style.knob = knob(StyleFactory.CREME_AGED);
+        style.knobOver = knob(StyleFactory.SOFT_YELLOW);
+        style.knobDown = style.knobOver;
+        return new Slider(0f, 100f, step, false, style);
+    }
+
+    private static Drawable bar(Color color) {
+        Drawable bar = StyleFactory.createSolid(color);
+        bar.setMinWidth(0f);
+        bar.setMinHeight(6f);
+        return bar;
+    }
+
+    private static Drawable knob(Color color) {
+        Drawable knob = StyleFactory.createSolid(color);
+        knob.setMinWidth(12f);
+        knob.setMinHeight(28f);
+        return knob;
     }
 
     /** Cria um estilo próprio para cada filtro, sempre legível sobre o painel. */

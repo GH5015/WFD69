@@ -4,7 +4,7 @@
 
 Na tela inicial, use **Iniciar carreira** para escolher uma franquia. Clubes de expansão exigem a simulação das temporadas anteriores; é possível cancelar essa preparação. **Carregar partida** mostra os seis slots disponíveis, enquanto **Continuar carreira** retoma a sessão já aberta.
 
-**Como jogar** fica no menu inicial; **Ajuda** e **Ajustes** também estão no menu lateral da carreira. A Ajuda dá acesso ao regulamento completo usado na seleção de clube. Em configurações você pode escolher janela/tela cheia, resolução, sincronização vertical, limite de quadros e volume da introdução.
+**Como jogar** fica no menu inicial; **Ajuda** e **Ajustes** também estão no menu lateral da carreira. A Ajuda dá acesso ao regulamento completo usado na seleção de clube. Em configurações você pode escolher janela/tela cheia, resolução, sincronização vertical, limite de quadros, animações e volumes do jogo e da música do menu. O volume é ouvido enquanto você ajusta; as demais opções mudam ao clicar em **Aplicar**.
 
 ## Preparar o clube
 
