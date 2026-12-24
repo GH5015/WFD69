@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
@@ -15,6 +16,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
+import com.badlogic.gdx.utils.Scaling;
 import io.github.some_example_name.utils.ResponsiveViewport;
 
 import io.github.some_example_name.Main;
@@ -23,10 +25,13 @@ import io.github.some_example_name.model.DraftOrderService;
 import io.github.some_example_name.model.DraftPick;
 import io.github.some_example_name.model.DraftScoutManager;
 import io.github.some_example_name.model.DraftSelection;
+import io.github.some_example_name.utils.ClubLogoAssets;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** Painel de projeção de todas as escolhas, atualizado pela classificação vigente. */
 public class DraftBoardScreen implements Screen {
@@ -34,6 +39,7 @@ public class DraftBoardScreen implements Screen {
     private final Club club;
     private final DraftScoutManager scoutManager;
     private final Stage stage;
+    private final Map<String, Texture> logos = new HashMap<>();
 
     public DraftBoardScreen(Main game, Club club, DraftScoutManager scoutManager) {
         this.game = game;
@@ -62,9 +68,16 @@ public class DraftBoardScreen implements Screen {
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
 
         Table summary = ScreenUI.createPanel();
-        summary.add(ScreenUI.createStatusBox(game.skin, "ESCOLHAS", picks.size() + "/" + totalPicks, picks.size() == totalPicks ? ScreenUI.SUCCESS : ScreenUI.WARNING)).growX().uniformX().padRight(8f);
-        summary.add(ScreenUI.createStatusBox(game.skin, "ORDEM", "TABELA ATUAL", StyleFactory.SOFT_YELLOW)).growX().uniformX().padRight(8f);
-        summary.add(ScreenUI.createStatusBox(game.skin, "SUA FRANQUIA", club.getName(), StyleFactory.getPositionColor("CM"))).growX().uniformX();
+        StringBuilder own = new StringBuilder();
+        int first = 0;
+        for (DraftPick pick : picks) {
+            if (pick.getCurrentOwner() != club) continue;
+            if (first == 0) first = pick.getProjectedOverallPosition();
+            own.append(own.length() == 0 ? "" : "  •  ").append('#').append(pick.getProjectedOverallPosition());
+        }
+        summary.add(ScreenUI.createStatusBox(game.skin, "SUAS ESCOLHAS", own.length() == 0 ? "NENHUMA" : own.toString(), StyleFactory.SOFT_YELLOW)).growX().uniformX().padRight(8f);
+        summary.add(ScreenUI.createStatusBox(game.skin, "SUA PRIMEIRA VEZ", first == 0 ? "—" : first == 1 ? "ABRE O DRAFT" : "APÓS " + (first - 1) + (first == 2 ? " ESCOLHA" : " ESCOLHAS"), ScreenUI.SUCCESS)).growX().uniformX().padRight(8f);
+        summary.add(ScreenUI.createStatusBox(game.skin, "BASE DA ORDEM", "CLASSIFICAÇÃO ATUAL", StyleFactory.CREME_AGED)).growX().uniformX();
         page.add(summary).growX().height(64f).padBottom(10f).row();
         page.add(createDraftTable(picks)).grow().padBottom(10f).row();
 
@@ -87,16 +100,16 @@ public class DraftBoardScreen implements Screen {
         int cardInRound = 0;
         for (DraftPick pick : picks) {
             if (pick.getRound() != previousRound) {
-                if (cardInRound % 2 != 0) content.add().width(620f).height(76f).row();
+                if (cardInRound % 2 != 0) content.add().growX().uniformX().height(66f).row();
                 previousRound = pick.getRound();
                 cardInRound = 0;
                 content.add(createRoundDivider(previousRound)).colspan(2).growX().height(36f).padTop(5f).padBottom(5f).row();
             }
-            content.add(createPickCard(pick, pick.getProjectedOverallPosition())).width(620f).height(76f).padRight(cardInRound % 2 == 0 ? 8f : 0f).padBottom(6f);
+            content.add(createPickCard(pick, pick.getProjectedOverallPosition())).growX().uniformX().height(66f).padRight(cardInRound % 2 == 0 ? 8f : 0f).padBottom(6f);
             cardInRound++;
             if (cardInRound % 2 == 0) content.row();
         }
-        if (cardInRound % 2 != 0) content.add().width(620f).height(76f).row();
+        if (cardInRound % 2 != 0) content.add().growX().uniformX().height(66f).row();
         ScrollPane scroll = new ScrollPane(content, game.skin);
         scroll.setFadeScrollBars(false);
         panel.add(scroll).grow();
@@ -112,30 +125,47 @@ public class DraftBoardScreen implements Screen {
     }
 
     private Table createPickCard(DraftPick pick, int overallPick) {
-        boolean userOwnsPick = pick.getCurrentOwner() == club;
+        boolean yours = pick.getCurrentOwner() == club;
         int leaguePosition = DraftOrderService.getLeagueStandingPosition(game.league, pick.getOriginalOwner());
         Table card = ScreenUI.createRow(overallPick - 1);
-        Color mainColor = userOwnsPick ? StyleFactory.SOFT_YELLOW : Color.WHITE;
-        card.add(ScreenUI.createStatusBox(game.skin, "PICK " + overallPick, "#" + overallPick, StyleFactory.SOFT_YELLOW)).width(70f).height(58f).padLeft(7f).padRight(6f);
+        if (yours) card.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.GOLD));
+        Label number = ScreenUI.createBoldValue(game.skin, "#" + overallPick, StyleFactory.SOFT_YELLOW, Align.center);
+        number.setFontScale(ScreenUI.TEXT_TITLE);
+        card.add(number).width(84f).padLeft(6f);
+        card.add(logo(pick.getCurrentOwner())).size(44f).padRight(14f);
 
         Table team = new Table();
-        team.add(ScreenUI.createBoldValue(game.skin, pick.getCurrentOwner().getName(), mainColor, Align.left)).left().expandX().row();
-        String origin = pick.getOriginalOwner() == pick.getCurrentOwner()
-            ? "Escolha própria"
-            : "via " + pick.getOriginalOwner().getName();
+        Label owner = ScreenUI.createBoldValue(game.skin, pick.getCurrentOwner().getName(), yours ? StyleFactory.SOFT_YELLOW : Color.WHITE, Align.left);
+        owner.setEllipsis(true);
+        team.add(owner).growX().minWidth(0f).left().row();
+        boolean traded = pick.getOriginalOwner() != pick.getCurrentOwner();
         DraftSelection selected = findSelection(pick);
-        team.add(ScreenUI.createSubtitle(game.skin, selected == null ? origin : origin + " • " + selected.getPlayer().getName())).left();
-        card.add(team).width(255f).left().padRight(6f);
+        String origin = traded ? "via " + pick.getOriginalOwner().getName() : "Escolha própria";
+        Label detail = ScreenUI.createSubtitle(game.skin, selected == null ? origin : origin + "  •  " + selected.getPlayer().getName());
+        detail.setEllipsis(true);
+        team.add(detail).growX().minWidth(0f).left();
+        card.add(team).growX().minWidth(0f).left().padRight(10f);
 
-        Table projection = new Table();
-        projection.add(ScreenUI.createSubtitle(game.skin, "PROJEÇÃO")).left().expandX();
-        projection.add(ScreenUI.createBoldValue(game.skin, "#" + pick.getProjectedPosition(), StyleFactory.SOFT_YELLOW, Align.right)).right().row();
-        projection.add(ScreenUI.createSubtitle(game.skin, "POS. LIGA (ORIGEM)")).left().expandX();
-        projection.add(ScreenUI.createBoldValue(game.skin, leaguePosition > 0 ? leaguePosition + "º" : "—", Color.WHITE, Align.right)).right();
-        card.add(projection).width(175f).padRight(6f);
-
-        card.add(ScreenUI.createBadge(game.skin, pick.getRound() + "ª ROD.", StyleFactory.getPositionColor("CM"))).width(75f).height(28f).padRight(7f);
+        if (traded) card.add(ScreenUI.createBadge(game.skin, "TROCADA", StyleFactory.TRACK)).width(100f).height(26f).padRight(12f);
+        Label standing = ScreenUI.createSubtitle(game.skin, leaguePosition > 0 ? leaguePosition + "º na liga" : "—");
+        standing.setAlignment(Align.right);
+        card.add(standing).width(110f).right().padRight(14f);
         return card;
+    }
+
+    private Image logo(Club owner) {
+        Texture texture = null;
+        String path = owner.getLogoPath();
+        if (path != null && !path.isEmpty()) {
+            texture = logos.get(path);
+            if (texture == null) {
+                texture = ClubLogoAssets.load(path);
+                if (texture != null) logos.put(path, texture);
+            }
+        }
+        Image image = texture == null ? new Image() : new Image(new TextureRegionDrawable(texture));
+        image.setScaling(Scaling.fit);
+        return image;
     }
 
     private DraftSelection findSelection(DraftPick pick) {
@@ -150,5 +180,9 @@ public class DraftBoardScreen implements Screen {
     @Override public void pause() { }
     @Override public void resume() { }
     @Override public void hide() { io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName()); }
-    @Override public void dispose() { stage.dispose(); }
+    @Override public void dispose() {
+        stage.dispose();
+        for (Texture texture : logos.values()) texture.dispose();
+        logos.clear();
+    }
 }

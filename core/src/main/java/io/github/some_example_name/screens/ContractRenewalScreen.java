@@ -164,7 +164,7 @@ public class ContractRenewalScreen implements Screen {
         )).left().expandX();
         heading.add(ScreenUI.createSubtitle(
             game.skin,
-            "Renove somente a partir de 2 anos restantes"
+            "A renovação abre quando restam 2 anos ou menos"
         )).right();
         panel.add(heading).growX().padBottom(9f).row();
 
@@ -221,18 +221,12 @@ public class ContractRenewalScreen implements Screen {
             player.getPosition(),
             StyleFactory.getPositionColor(player.getPosition())
         )).width(52f).height(24f).padRight(6f);
-        playerInfo.add(ScreenUI.createBoldValue(
-            game.skin,
-            ScreenUI.shorten(player.getName(), 23),
-            Color.WHITE,
-            Align.left
-        )).left().expandX();
-        playerInfo.row();
-        playerInfo.add().width(58f);
-        playerInfo.add(ScreenUI.createSubtitle(
-            game.skin,
-            ContractRenewalService.getPerformanceSummary(player)
-        )).left();
+        Table identity = new Table();
+        identity.add(ScreenUI.createBoldValue(game.skin, ScreenUI.shorten(player.getName(), 23), Color.WHITE, Align.left))
+            .growX().left().row();
+        identity.add(ScreenUI.createSubtitle(game.skin, ContractRenewalService.getPerformanceSummary(player)))
+            .growX().left();
+        playerInfo.add(identity).growX().minWidth(0f).left().padLeft(4f);
 
         row.add(playerInfo).width(310f).left().padLeft(7f);
         row.add(ScreenUI.createBoldValue(game.skin, String.valueOf(player.getAge()), StyleFactory.CREME_AGED, Align.center)).width(48f);

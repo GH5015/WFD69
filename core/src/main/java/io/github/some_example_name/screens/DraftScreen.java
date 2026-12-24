@@ -114,11 +114,10 @@ public class DraftScreen implements Screen {
             filters.add(button).width(78f).height(34f).padRight(4f);
         }
         filters.add().expandX();
-        filters.add(ScreenUI.createSubtitle(game.skin, "ORDENAR: RANKING")).right();
         panel.add(filters).colspan(8).growX().padBottom(8f).row();
         Table headers = ScreenUI.createTableHeaderRow();
         String[] labels = {"#", "JOGADOR", "POS", "IDADE", "OVR", "POT", "SCOUT", "PROJEÇÃO"};
-        float[] widths = {38, 205, 52, 48, 52, 52, 66, 130};
+        float[] widths = {38, 205, 58, 58, 112, 58, 70, 140};
         for (int i = 0; i < labels.length; i++) headers.add(ScreenUI.createTableHeaderLabel(game.skin, labels[i], i == 1 ? Align.left : Align.center)).width(widths[i]);
         Table list = new Table(); list.top();
         list.add(headers).growX().height(36f).padBottom(3f).row();
@@ -203,10 +202,10 @@ public class DraftScreen implements Screen {
     private Table centerActions(final DraftPick current) {
         Table actions = new Table();
         TextButton board = ScreenUI.createInteractiveButton("VER CLASSE COMPLETA", game.skin); board.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        board.addListener(new ClickListener() { @Override public void clicked(InputEvent e, float x, float y) { game.setScreen(new DraftBoardScreen(game, club, scout)); } });
+        board.addListener(new ClickListener() { @Override public void clicked(InputEvent e, float x, float y) { game.setScreen(new DraftScoutingScreen(game, club, scout)); } });
         actions.add(board).width(210f).height(44f).padRight(7f);
         boolean yours = current != null && current.getCurrentOwner() == club;
-        TextButton simulate = ScreenUI.createInteractiveButton(yours ? "SIMULAR ATÉ MINHA PICK" : "AVANÇAR PICK", game.skin); simulate.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
+        TextButton simulate = ScreenUI.createInteractiveButton(yours ? "É A SUA VEZ" : "AVANÇAR PICK", game.skin); simulate.getLabel().setFontScale(ScreenUI.TEXT_CAPTION); simulate.setDisabled(yours);
         simulate.addListener(new ClickListener() { @Override public void clicked(InputEvent e, float x, float y) {
             if (yours) return;
             pauseAfterUserPick = false; refresh();

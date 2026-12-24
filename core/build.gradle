@@ -515,6 +515,12 @@ tasks.register('proceduralDraftRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.ProceduralDraftRegressionTest'
 }
 
+tasks.register('moneyAndCashHistoryRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.MoneyAndCashHistoryRegressionTest'
+}
+
 // O comando padrão precisa executá-los de verdade e propagar suas falhas.
 tasks.register('regressionTest') {
   group = 'verification'

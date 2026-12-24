@@ -149,6 +149,21 @@ public final class CareerScreensRegression extends Main {
         add("contratos", () -> setScreen(new ContractRenewalScreen(this, playerClub)));
         add("busca-trocas", () -> setScreen(new TradePlayerSearchScreen(this, playerClub)));
         add("scouting", () -> setScreen(new DraftScoutingScreen(this, playerClub, draftScoutManager)));
+        add("scouting-filtros", () -> {
+            Player observed = draftClass.get(0);
+            draftScoutManager.addTarget(observed);
+            for (int day = 0; day < 55; day++) draftScoutManager.advanceDay();
+            DraftScoutingScreen filters = new DraftScoutingScreen(this, playerClub, draftScoutManager);
+            tab(filters, "moreFilters", true);
+            tab(filters, "selectedPlayer", observed);
+            setScreen(filters);
+        });
+        add("busca-picks", () -> {
+            TradePlayerSearchScreen picks = new TradePlayerSearchScreen(this, playerClub);
+            tab(picks, "assetType", "PICKS");
+            tab(picks, "sortMode", "VALOR");
+            setScreen(picks);
+        });
         add("clube-rival", () -> setScreen(new ClubDetailsScreen(this, league.getClubs().get(3), playerClub)));
         add("resultado", () -> {
             setScreen(new ClubManagementScreen(this, playerClub));

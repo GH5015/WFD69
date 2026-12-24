@@ -156,7 +156,7 @@ public class OffSeasonScreen implements Screen {
             Label name = ScreenUI.createSubtitle(game.skin, p.getName()); name.setEllipsis(true);
             row.add(name).growX().minWidth(0);
             row.add(ScreenUI.createSubtitle(game.skin, p.getPosition() + "  •  " + p.getOverall())).width(95);
-            row.add(ScreenUI.createSubtitle(game.skin, compactMoney(p.getAnnualSalary()) + "/ano")).width(125);
+            row.add(ScreenUI.createSubtitle(game.skin, compactMoney(p.getAnnualSalary()) + "/ano")).width(145);
             list.add(row).growX().height(33).row();
         }
         if (players.isEmpty()) list.add(ScreenUI.createSubtitle(game.skin, "Nenhum contrato próximo do fim.")).left();

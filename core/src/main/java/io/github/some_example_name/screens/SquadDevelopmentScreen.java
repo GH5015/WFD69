@@ -31,6 +31,7 @@ import io.github.some_example_name.model.StaffRole;
 import io.github.some_example_name.utils.ClubUniformAssets;
 import io.github.some_example_name.utils.PlayerDevelopmentDialog;
 import io.github.some_example_name.utils.PlayerDetailsDialog;
+import io.github.some_example_name.utils.LineChart;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -42,7 +43,7 @@ import java.util.Map;
 
 /** Visão comparativa da evolução de todo o elenco. */
 public class SquadDevelopmentScreen implements Screen {
-    private static final int PLAYERS_PER_PAGE = 10;
+    private static final int PLAYERS_PER_PAGE = 12;
     private final Main game;
     private final Club club;
     private final Stage stage;
@@ -115,7 +116,7 @@ public class SquadDevelopmentScreen implements Screen {
         Table roster = new Table();
         roster.top();
         roster.add(createSummary()).growX().height(70f).padBottom(9f).row();
-        roster.add(createFilters()).growX().height(105f).padBottom(9f).row();
+        roster.add(createFilters()).growX().height(60f).padBottom(9f).row();
         roster.add(createRosterPanel()).grow().minHeight(0f).row();
 
         workspace.add(roster).grow().minWidth(0f).padRight(10f);
@@ -297,59 +298,34 @@ public class SquadDevelopmentScreen implements Screen {
     }
 
     private Table createFilters() {
-        Table panel = ScreenUI.createPanel();
-        panel.top();
-        Table quick = new Table();
-        String[] filters = { "TODOS", "JOVENS", "TITULARES", "RESERVAS", "EM EVOLUÇÃO", "ESTÁVEIS", "DECLÍNIO" };
-        for (String option : filters) {
-            quick.add(createFilterButton(option)).growX().minWidth(0).uniformX().height(34f).padRight(5f);
-        }
-        panel.add(quick).growX().minWidth(0).row();
-
-        Table selects = new Table();
-        selects.add(ScreenUI.createSubtitle(game.skin, "POSIÇÃO:")).padRight(6f);
-        SelectBox<String> positions = ScreenUI.createSelectBox(game.skin);
-        positions.setItems("TODAS", "GK", "DEF", "MID", "ATA");
-        positions.setSelected(positionFilter);
-        positions.addListener(new ChangeListener() {
-            @Override public void changed(ChangeEvent event, Actor actor) {
-                positionFilter = positions.getSelected();
-                rosterPage = 0;
-                refreshUI();
-            }
-        });
-        selects.add(positions).width(155f).height(42f).padRight(22f);
-        selects.add(ScreenUI.createSubtitle(game.skin, "ORDENAR POR:")).padRight(6f);
-        SelectBox<String> sort = ScreenUI.createSelectBox(game.skin);
-        sort.setItems("PROGRESSÃO", "NOME", "IDADE", "OVR", "POTENCIAL", "POSIÇÃO");
-        sort.setSelected(sortField);
-        sort.addListener(new ChangeListener() {
-            @Override public void changed(ChangeEvent event, Actor actor) {
-                sortField = sort.getSelected();
-                sortAscending = false;
-                rosterPage = 0;
-                refreshUI();
-            }
-        });
-        selects.add(sort).width(190f).height(42f);
-        panel.add(selects).left().padTop(7f);
-        return panel;
+        Table line = ScreenUI.createPanel();
+        line.pad(8f, 12f, 8f, 12f);
+        addFilter(line, "MOSTRAR", filter, 200f, value -> filter = value,
+            "TODOS", "JOVENS", "TITULARES", "RESERVAS", "EM EVOLUÇÃO", "ESTÁVEIS", "DECLÍNIO");
+        addFilter(line, "POSIÇÃO", positionFilter, 140f, value -> positionFilter = value,
+            "TODAS", "GK", "DEF", "MID", "ATA");
+        addFilter(line, "ORDENAR", sortField, 195f, value -> { sortField = value; sortAscending = false; },
+            "PROGRESSÃO", "NOME", "IDADE", "OVR", "POTENCIAL", "POSIÇÃO");
+        line.add().expandX();
+        return line;
     }
 
-    private TextButton createFilterButton(String option) {
-        TextButton button = ScreenUI.createInteractiveButton(option, game.skin, "toggle");
-        button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
-        boolean selected = option.equals(filter);
-        button.setChecked(selected);
-        button.setColor(Color.WHITE);
-        button.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                filter = option;
+    private void addFilter(Table line, String title, String selected, float width,
+                           java.util.function.Consumer<String> handler, String... options) {
+        Label label = ScreenUI.createSubtitle(game.skin, title);
+        label.setFontScale(ScreenUI.TEXT_BODY);
+        line.add(label).padRight(8f);
+        SelectBox<String> select = ScreenUI.createSelectBox(game.skin);
+        select.setItems(options);
+        select.setSelected(selected);
+        select.addListener(new ChangeListener() {
+            @Override public void changed(ChangeEvent event, Actor actor) {
+                handler.accept(select.getSelected());
                 rosterPage = 0;
                 refreshUI();
             }
         });
-        return button;
+        line.add(select).width(width).height(40f).padRight(24f);
     }
 
     private Table createRosterPanel() {
@@ -397,7 +373,7 @@ public class SquadDevelopmentScreen implements Screen {
     private Table createRosterFooter(int totalPlayers, int pageCount) {
         Table footer = ScreenUI.createSubtlePanel();
         footer.pad(3f, 8f, 3f, 8f);
-        Label count = ScreenUI.createSubtitle(game.skin, "MOSTRANDO " + totalPlayers + " JOGADORES");
+        Label count = ScreenUI.createSubtitle(game.skin, totalPlayers + (totalPlayers == 1 ? " JOGADOR" : " JOGADORES"));
         count.setFontScale(ScreenUI.TEXT_BODY);
         footer.add(count).left().expandX();
 
@@ -491,7 +467,7 @@ public class SquadDevelopmentScreen implements Screen {
 
         panel.add(createSelectedIdentity()).growX().height(176f).padBottom(7f).row();
         panel.add(createConditionStrip()).growX().height(58f).padBottom(7f).row();
-        panel.add(createDevelopmentPlan()).growX().height(250f).padBottom(7f).row();
+        panel.add(createDevelopmentPlan()).growX().height(222f).padBottom(7f).row();
 
         Table projection = new Table();
         projection.add(createForecastCard()).grow().minWidth(0).uniformX().padRight(6f);
@@ -685,35 +661,27 @@ public class SquadDevelopmentScreen implements Screen {
         title.setFontScale(ScreenUI.TEXT_BODY);
         chart.add(title).growX().left().padBottom(6f).row();
 
-        Table points = new Table();
-        List<Map.Entry<Integer, Integer>> history = new ArrayList<>(selectedPlayer.getYearlyDevelopmentHistory().entrySet());
-        history.sort(Map.Entry.comparingByKey());
-        int start = Math.max(0, history.size() - 4);
-        for (int i = start; i < history.size(); i++) {
-            Map.Entry<Integer, Integer> entry = history.get(i);
-            points.add(evolutionPoint(String.valueOf(entry.getKey()), entry.getValue(), false)).growX().uniformX().padRight(3f);
-        }
+        List<Integer> points = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
         int season = game.league.getCurrentSeason();
-        boolean currentRecorded = !history.isEmpty() && history.get(history.size() - 1).getKey() == season;
-        if (!currentRecorded || history.isEmpty()) {
-            points.add(evolutionPoint(String.valueOf(season), selectedPlayer.getOverall(), true)).growX().uniformX();
+        for (Map.Entry<Integer, Integer> entry : new java.util.TreeMap<>(selectedPlayer.getYearlyDevelopmentHistory()).entrySet()) {
+            if (entry.getKey() >= season) continue;
+            points.add(entry.getValue());
+            labels.add(String.valueOf(entry.getKey()));
         }
-        chart.add(points).grow();
+        if (points.isEmpty()) {
+            Label empty = ScreenUI.createSubtitle(game.skin, "A linha começa a ser desenhada na próxima temporada.");
+            empty.setWrap(true);
+            empty.setAlignment(Align.center);
+            chart.add(empty).grow();
+            return chart;
+        }
+        points.add(selectedPlayer.getOverall());
+        labels.add(String.valueOf(season));
+        int start = Math.max(0, points.size() - 6);
+        chart.add(new LineChart(game.skin, points.subList(start, points.size()), labels.subList(start, labels.size()),
+            6d, StyleFactory.GOLD, value -> String.valueOf(Math.round(value)))).grow();
         return chart;
-    }
-
-    private Table evolutionPoint(String season, int overall, boolean current) {
-        Table point = new Table();
-        Label value = ScreenUI.createBoldValue(game.skin, String.valueOf(overall),
-            current ? StyleFactory.SOFT_YELLOW : ScreenUI.SUCCESS, Align.center);
-        value.setFontScale(ScreenUI.TEXT_BODY);
-        point.add(value).center().row();
-        point.add(ScreenUI.createBlockProgress(game.skin, overall, 6,
-            current ? StyleFactory.SOFT_YELLOW : ScreenUI.SUCCESS)).growX().height(8f).pad(4f, 2f, 4f, 2f).row();
-        Label year = ScreenUI.createSubtitle(game.skin, season);
-        year.setFontScale(ScreenUI.TEXT_BODY);
-        point.add(year).center();
-        return point;
     }
 
     private Table createDevelopmentActions() {
