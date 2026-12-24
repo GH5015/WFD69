@@ -12,7 +12,7 @@ import java.util.List;
 public final class DraftPotentialBalanceRegressionTest {
     public static void main(String[] args) throws Exception {
         int checkedPlayers = 0;
-        for (int year = 1970; year <= 2006; year++) {
+        for (int year = 1970; year <= 2007; year++) {
             Class<?> draftClass = Class.forName(
                 "io.github.some_example_name.database.DraftClass" + year
             );

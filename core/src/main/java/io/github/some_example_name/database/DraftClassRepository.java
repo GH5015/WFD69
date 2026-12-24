@@ -54,10 +54,12 @@ public final class DraftClassRepository {
         HISTORICAL_CLASSES.put(2004, DraftClass2004::getPlayers);
         HISTORICAL_CLASSES.put(2005, DraftClass2005::getPlayers);
         HISTORICAL_CLASSES.put(2006, DraftClass2006::getPlayers);
+        HISTORICAL_CLASSES.put(2007, DraftClass2007::getPlayers);
         PREBALANCED_HISTORICAL_CLASSES.add(2003);
         PREBALANCED_HISTORICAL_CLASSES.add(2004);
         PREBALANCED_HISTORICAL_CLASSES.add(2005);
         PREBALANCED_HISTORICAL_CLASSES.add(2006);
+        PREBALANCED_HISTORICAL_CLASSES.add(2007);
     }
 
     private DraftClassRepository() {
