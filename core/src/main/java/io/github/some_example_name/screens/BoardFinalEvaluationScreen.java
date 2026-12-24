@@ -82,7 +82,7 @@ public class BoardFinalEvaluationScreen implements Screen {
         Table page = new Table();
         page.setFillParent(true);
         page.top();
-        page.pad(28f, 190f, 24f, 190f);
+        page.pad(ScreenUI.PAGE_TOP, 190f, 24f, 190f);
         page.add(ScreenUI.createHeader(game.skin, "AVALIAÇÃO DA DIRETORIA • " + season, club.getName().toUpperCase()))
             .growX().height(74f).padBottom(10f).row();
         page.add(createResult()).growX().height(174f).padBottom(10f).row();
@@ -181,7 +181,7 @@ public class BoardFinalEvaluationScreen implements Screen {
         Label state = new Label(progress.getState(), game.skin, "font-bold");
         state.setFontScale(ScreenUI.TEXT_CAPTION);
         state.setColor(color);
-        row.add(state).width(185f).right();
+        row.add(state).width(250f).right();
         Label percent = new Label(pct + "%", game.skin, "font-bold");
         percent.setFontScale(ScreenUI.TEXT_VALUE);
         percent.setColor(color);

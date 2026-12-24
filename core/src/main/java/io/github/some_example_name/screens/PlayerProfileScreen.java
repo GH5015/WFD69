@@ -368,7 +368,7 @@ public final class PlayerProfileScreen implements Screen {
 
     private void data(Table content, String name, String value) {
         Table row = ScreenUI.createRow(content.getRows());
-        row.add(ScreenUI.createSubtitle(game.skin, name)).width(245f).left().padLeft(12f);
+        row.add(ScreenUI.createSubtitle(game.skin, name)).width(290f).left().padLeft(12f);
         Label detail = ScreenUI.createBoldValue(game.skin, value, StyleFactory.CREME_AGED, Align.left);
         detail.setWrap(true);
         detail.setFontScale(ScreenUI.TEXT_BODY);

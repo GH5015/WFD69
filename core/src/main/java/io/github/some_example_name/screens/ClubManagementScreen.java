@@ -1418,6 +1418,12 @@ public class ClubManagementScreen implements Screen {
         return panel;
     }
 
+    /** O campo é estreito: o sobrenome identifica melhor que o começo do nome. */
+    private static String surname(Player player) {
+        String name = player.getName().trim();
+        return name.substring(name.lastIndexOf(' ') + 1);
+    }
+
     private Table createFieldPlayerCard(
         Player player,
         String position,
@@ -1444,7 +1450,7 @@ public class ClubManagementScreen implements Screen {
 
         card.setSize(
             Math.min(
-                108f,
+                94f,
                 width *
                     0.20f
             ),
@@ -1454,10 +1460,7 @@ public class ClubManagementScreen implements Screen {
         Label name =
             new Label(
                 player != null
-                    ? "#" + player.getSquadNumber() + "  " + ScreenUI.shorten(
-                        player.getName(),
-                        10
-                    )
+                    ? "#" + player.getSquadNumber() + " " + surname(player)
                     : "VAZIO",
                 game.skin,
                 "font-bold"

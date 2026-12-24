@@ -167,36 +167,15 @@ public class ClubDetailsScreen implements Screen {
         Table body =
             new Table();
 
-        float usableWidth =
-            Math.max(
-                900f,
-                Gdx.graphics
-                    .getWidth()
-                    -
-                    ScreenUI.PAGE_LEFT_OPEN
-                    -
-                    ScreenUI.PAGE_RIGHT
-            );
-
         body
-            .add(
-                createSquadPanel()
-            )
-            .width(
-                usableWidth *
-                    0.69f
-            )
-            .growY()
+            .add(createSquadPanel())
+            .grow()
+            .minWidth(0f)
             .padRight(10f);
 
         body
-            .add(
-                createSidePanel()
-            )
-            .width(
-                usableWidth *
-                    0.28f
-            )
+            .add(createSidePanel())
+            .width(450f)
             .growY();
 
         page
@@ -813,7 +792,7 @@ public class ClubDetailsScreen implements Screen {
                 )
             )
             .growX()
-            .height(42f)
+            .height(60f)
             .padBottom(7f)
             .row();
 
@@ -833,7 +812,7 @@ public class ClubDetailsScreen implements Screen {
                 )
             )
             .growX()
-            .height(42f)
+            .height(60f)
             .padBottom(7f)
             .row();
 
@@ -852,7 +831,7 @@ public class ClubDetailsScreen implements Screen {
                 )
             )
             .growX()
-            .height(42f);
+            .height(60f);
 
         root
             .add(status)
@@ -1141,7 +1120,8 @@ public class ClubDetailsScreen implements Screen {
         table
             .add(keyLabel)
             .left()
-            .expandX()
+            .top()
+            .padRight(14f)
             .padBottom(9f);
 
         Label valueLabel =
@@ -1154,9 +1134,12 @@ public class ClubDetailsScreen implements Screen {
                 Align.right
             );
 
+        valueLabel.setWrap(true);
+
         table
             .add(valueLabel)
-            .right()
+            .growX()
+            .minWidth(0f)
             .padBottom(9f)
             .row();
     }

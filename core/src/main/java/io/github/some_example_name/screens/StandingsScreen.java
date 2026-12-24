@@ -452,15 +452,6 @@ public class StandingsScreen implements Screen {
 
         root.top();
 
-        float usableWidth =
-            Math.max(
-                360f,
-                Gdx.graphics
-                    .getWidth() -
-                    ScreenUI.PAGE_LEFT_OPEN -
-                    ScreenUI.PAGE_RIGHT
-            );
-
         // =====================================================
         // CLASSIFICAÇÃO
         // =====================================================
@@ -526,61 +517,16 @@ public class StandingsScreen implements Screen {
         Table statsPanel =
             createPlayerStatsPanel();
 
-        if (
-            usableWidth >=
-                1120f
-        ) {
+        root
+            .add(standingsPanel)
+            .grow()
+            .minWidth(0f)
+            .padRight(10f);
 
-            root
-                .add(standingsPanel)
-                .width(
-                    usableWidth *
-                        0.64f
-                )
-                .growY()
-                .padRight(10f);
-
-            root
-                .add(statsPanel)
-                .width(
-                    usableWidth *
-                        0.33f
-                )
-                .growY();
-
-        } else {
-
-            float contentHeight =
-                Math.max(
-                    280f,
-                    stage.getHeight() -
-                        ScreenUI.PAGE_TOP -
-                        ScreenUI.PAGE_BOTTOM -
-                        ScreenUI.HEADER_HEIGHT -
-                        104f
-                );
-
-            float standingsHeight =
-                contentHeight * 0.60f;
-
-            float statsHeight =
-                contentHeight -
-                    standingsHeight -
-                    10f;
-
-            root
-                .add(standingsPanel)
-                .growX()
-                .height(standingsHeight)
-                .padBottom(10f)
-                .row();
-
-            root
-                .add(statsPanel)
-                .growX()
-                .height(statsHeight)
-                .row();
-        }
+        root
+            .add(statsPanel)
+            .width(540f)
+            .growY();
 
         return root;
     }
@@ -1106,7 +1052,7 @@ public class StandingsScreen implements Screen {
             TextButton button =
                 ScreenUI.createSecondaryButton(
                     game.skin,
-                    type
+                    type.equals("Assists") ? "Assistências" : type
                 );
 
             button
@@ -1188,14 +1134,14 @@ public class StandingsScreen implements Screen {
         addHeader(
             statsHeader,
             "JOGADOR",
-            190f,
+            215f,
             Align.left
         );
 
         addHeader(
             statsHeader,
             "CLUBE",
-            125f,
+            165f,
             Align.left
         );
 
@@ -1278,7 +1224,7 @@ public class StandingsScreen implements Screen {
                         Align.left
                     )
                 )
-                .width(190f)
+                .width(215f)
                 .padLeft(6f);
 
             Club club =
@@ -1300,7 +1246,7 @@ public class StandingsScreen implements Screen {
                         Align.left
                     )
                 )
-                .width(125f);
+                .width(165f);
 
             int value =
                 statsType.equals(

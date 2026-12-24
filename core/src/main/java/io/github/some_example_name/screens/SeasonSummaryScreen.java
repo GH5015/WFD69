@@ -90,9 +90,9 @@ public class SeasonSummaryScreen implements Screen {
         page.add(createTopHeader()).growX().height(57f).padBottom(8f).row();
         page.add(createSeasonTitle()).growX().height(44f).padBottom(8f).row();
         page.add(createClubRecap()).growX().height(150f).padBottom(10f).row();
-        page.add(createMetrics()).growX().height(101f).padBottom(10f).row();
-        page.add(createInformationGrid()).growX().height(246f).padBottom(10f).row();
-        page.add(createProgression()).growX().height(62f).padBottom(12f).row();
+        page.add(createMetrics()).growX().height(122f).padBottom(10f).row();
+        page.add(createInformationGrid()).grow().minHeight(0f).padBottom(10f).row();
+        page.add(createProgression()).growX().height(84f).padBottom(12f).row();
         page.add(createActions()).growX().height(58f);
 
         root.add(page);
@@ -277,10 +277,17 @@ public class SeasonSummaryScreen implements Screen {
     ) {
 
         Table row = ScreenUI.createSubtlePanel();
-        row.add(ScreenUI.createSubtitle(game.skin, category)).left().expandX().row();
-        row.add(ScreenUI.createBoldValue(game.skin, name, Color.WHITE, Align.left)).left().expandX();
-        row.add(ScreenUI.createBoldValue(game.skin, value, StyleFactory.SOFT_YELLOW, Align.right)).right();
-        panel.add(row).growX().height(43f).padBottom(4f).row();
+        row.pad(8f, 14f, 8f, 14f);
+        Table copy = new Table();
+        copy.add(ScreenUI.createSubtitle(game.skin, category)).left().row();
+        Label title = ScreenUI.createBoldValue(game.skin, name, Color.WHITE, Align.left);
+        title.setEllipsis(true);
+        copy.add(title).growX().minWidth(0f).left().padTop(4f);
+        row.add(copy).growX().minWidth(0f).padRight(10f);
+        Label amount = ScreenUI.createBoldValue(game.skin, value, StyleFactory.SOFT_YELLOW, Align.right);
+        amount.setFontScale(ScreenUI.TEXT_HEADING);
+        row.add(amount).right();
+        panel.add(row).grow().uniformY().maxHeight(96f).padBottom(8f).row();
     }
 
     private Table createFinancialPanel() {
@@ -312,7 +319,7 @@ public class SeasonSummaryScreen implements Screen {
         }
         addFinanceLine(lines, "RESULTADO", signedMoney(revenue - expenses + solidarity), revenue + solidarity >= expenses ? ScreenUI.SUCCESS : ScreenUI.DANGER);
 
-        content.add(lines).growX().padRight(18f);
+        content.add(lines).grow().padRight(18f);
         content.add(createRevenueBars(ticket, tv, shirts, prizes)).width(185f).growY();
         panel.add(content).grow();
         return panel;
@@ -325,8 +332,8 @@ public class SeasonSummaryScreen implements Screen {
         Color color
     ) {
 
-        table.add(ScreenUI.createSubtitle(game.skin, title)).left().expandX().padBottom(5f);
-        table.add(ScreenUI.createBoldValue(game.skin, value, color, Align.right)).right().padBottom(5f).row();
+        table.add(ScreenUI.createSubtitle(game.skin, title)).left().expand();
+        table.add(ScreenUI.createBoldValue(game.skin, value, color, Align.right)).right().expandY().row();
     }
 
     private Table createRevenueBars(
@@ -356,9 +363,9 @@ public class SeasonSummaryScreen implements Screen {
         Table row = new Table();
         Table fill = new Table();
         fill.background(StyleFactory.createSolid(ScreenUI.SUCCESS));
-        row.add(ScreenUI.createSubtitle(game.skin, name)).width(30f).left();
-        row.add(fill).width(Math.max(4f, 115f * value / max)).height(10f).left();
-        chart.add(row).growX().height(29f).row();
+        row.add(ScreenUI.createSubtitle(game.skin, name)).width(42f).left();
+        row.add(fill).width(Math.max(4f, 105f * value / max)).height(14f).left().expandX();
+        chart.add(row).growX().expandY().row();
     }
 
     private Table createReviewPanel() {
@@ -392,7 +399,7 @@ public class SeasonSummaryScreen implements Screen {
 
         Label bullet = ScreenUI.createSubtitle(game.skin, "•  " + text);
         bullet.setColor(StyleFactory.CREME_AGED);
-        panel.add(bullet).left().padBottom(5f).row();
+        panel.add(bullet).left().expandY().row();
     }
 
     private void addObjective(
@@ -403,7 +410,7 @@ public class SeasonSummaryScreen implements Screen {
         Table row = ScreenUI.createSubtlePanel();
         row.add(ScreenUI.createBoldValue(game.skin, "○", StyleFactory.SOFT_YELLOW, Align.center)).width(20f);
         row.add(ScreenUI.createSubtitle(game.skin, text)).left().expandX().padLeft(4f);
-        panel.add(row).growX().height(30f).padBottom(3f).row();
+        panel.add(row).growX().height(44f).padBottom(6f).row();
     }
 
     private Table createProgression() {

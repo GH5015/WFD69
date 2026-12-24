@@ -101,7 +101,7 @@ public class MatchResultDialog extends GameDialog {
                 createHeader()
             )
             .growX()
-            .height(268f)
+            .height(236f)
             .padBottom(8f)
             .row();
 
@@ -124,7 +124,7 @@ public class MatchResultDialog extends GameDialog {
                 contentContainer
             )
             .grow()
-            .height(508f)
+            .height(600f)
             .padBottom(8f)
             .row();
 
@@ -296,7 +296,7 @@ public class MatchResultDialog extends GameDialog {
             )
             .expandX()
             .right()
-            .padRight(80f);
+            .padRight(-25f);
 
         scorers
             .add()
@@ -311,7 +311,7 @@ public class MatchResultDialog extends GameDialog {
             )
             .expandX()
             .left()
-            .padLeft(80f);
+            .padLeft(-25f);
 
         header
             .add(scorers)
@@ -426,34 +426,21 @@ public class MatchResultDialog extends GameDialog {
             return table;
         }
 
-        for (
-            Player scorer :
-            scorers
-        ) {
-
-            Label label =
-                new Label(
-                    scorer.getName(),
-                    game.skin
-                );
-
-            label.setFontScale(ScreenUI.TEXT_CAPTION);
-
-            label.setColor(
-                StyleFactory.CREME_AGED
-            );
-
-            label.setAlignment(
-                right
-                    ? Align.right
-                    : Align.left
-            );
-
-            table
-                .add(label)
-                .right()
-                .row();
+        // Uma linha só: quem marcou mais de uma vez aparece com a contagem.
+        java.util.Map<String, Integer> goals = new java.util.LinkedHashMap<>();
+        for (Player scorer : scorers) goals.merge(scorer.getName(), 1, Integer::sum);
+        StringBuilder names = new StringBuilder();
+        for (java.util.Map.Entry<String, Integer> entry : goals.entrySet()) {
+            if (names.length() > 0) names.append(", ");
+            names.append(entry.getKey());
+            if (entry.getValue() > 1) names.append(" (").append(entry.getValue()).append(")");
         }
+        Label label = new Label(names, game.skin);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
+        label.setColor(StyleFactory.CREME_AGED);
+        label.setWrap(true);
+        label.setAlignment(Align.center);
+        table.add(label).width(330f);
 
         return table;
     }
@@ -779,7 +766,7 @@ public class MatchResultDialog extends GameDialog {
         table
             .add(row)
             .growX()
-            .height(34f)
+            .height(50f)
             .padBottom(8f)
             .row();
     }
@@ -886,10 +873,7 @@ public class MatchResultDialog extends GameDialog {
         Label stats =
             ScreenUI.createSubtitle(
                 game.skin,
-                goals +
-                    " gols • " +
-                    assists +
-                    " assistências"
+                goals + (goals == 1 ? " gol • " : " gols • ") + assists + (assists == 1 ? " assistência" : " assistências")
             );
 
         panel

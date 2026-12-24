@@ -70,7 +70,7 @@ public class DraftLotteryScreen implements Screen {
     private void refresh() {
         stage.clear(); countdown = null; hero = null; envelope = null;
         Stack root = new Stack(); root.setFillParent(true); stage.addActor(root);
-        Table page = new Table(); page.pad(20, 28, 18, 28);
+        Table page = new Table(); page.pad(ScreenUI.PAGE_TOP, 28, 18, 28);
         page.add(header()).growX().height(90).padBottom(8).row();
         page.add(steps()).growX().height(55).padBottom(16).row();
         Table columns = new Table();

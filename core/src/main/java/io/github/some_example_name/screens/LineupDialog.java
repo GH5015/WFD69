@@ -478,6 +478,8 @@ public class LineupDialog extends GameDialog {
                 : Color.WHITE
         );
 
+        name.setEllipsis(true);
+
         name.setAlignment(
             Align.center
         );

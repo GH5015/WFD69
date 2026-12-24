@@ -208,6 +208,15 @@ tasks.register('momentMotionRegression', JavaExec) {
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+tasks.register('careerScreensRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.CareerScreensRegression'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/career-screens').absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
 tasks.register('logoLayoutRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
@@ -389,7 +398,7 @@ tasks.named('test') { failOnNoDiscoveredTests = false }
 
 tasks.register('desktopCheck') {
   group = 'verification'
-  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression', 'exitConfirmationRegression', 'keyboardShortcutRegression', 'momentMotionRegression', 'settingsDialogRegression', 'clubScreensRegression', 'matchDayRegression', 'tradeDeskRegression', 'boardScreenRegression'
+  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression', 'exitConfirmationRegression', 'keyboardShortcutRegression', 'momentMotionRegression', 'settingsDialogRegression', 'clubScreensRegression', 'matchDayRegression', 'tradeDeskRegression', 'boardScreenRegression', 'careerScreensRegression'
 }
 
 // Helps if debugging on Linux with an Nvidia GPU.
