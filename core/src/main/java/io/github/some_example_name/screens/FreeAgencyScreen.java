@@ -8,22 +8,18 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
-import com.badlogic.gdx.scenes.scene2d.ui.SelectBox;
 import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
-import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
-import com.badlogic.gdx.utils.viewport.Viewport;
 
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
@@ -467,190 +463,72 @@ public class FreeAgencyScreen implements Screen {
     }
 
     private void showOfferDialog(final Player player) {
-        final long requested = game.freeAgencyService.getRequestedAnnualSalary(player);
-        final SelectBox<SalaryOption> salary = ScreenUI.createSelectBox(game.skin);
-        SalaryOption[] options = salaryOptions(requested);
-        salary.setItems(options);
-        salary.setSelected(options[4]);
-        FreeAgencyService.Offer previous = game.freeAgencyService.findOffer(player);
-        if (previous != null && previous.getStatus() == FreeAgencyService.OfferStatus.COUNTER_OFFER) {
-            SalaryOption counter = new SalaryOption(previous.getCounterAnnualSalary());
-            salary.getItems().add(counter);
-            salary.setSelected(counter);
-        }
-        final SelectBox<String> years = ScreenUI.createSelectBox(game.skin);
-        years.setItems("1", "2", "3", "4", "5");
-        years.setSelected(String.valueOf(game.freeAgencyService.getPreferredYears(player)));
-        if (previous != null && previous.getStatus() == FreeAgencyService.OfferStatus.COUNTER_OFFER)
-            years.setSelected(String.valueOf(previous.getCounterYears()));
-
-        final Label chance = ScreenUI.createBoldValue(game.skin, "", ScreenUI.SUCCESS, Align.left);
-        final Label capPreview = ScreenUI.createBoldValue(game.skin, "", Color.WHITE, Align.left);
-        final Label taxPreview = ScreenUI.createSubtitle(game.skin, "");
-        final Label totalPreview = ScreenUI.createBoldValue(game.skin, "", ScreenUI.SUCCESS, Align.right);
-        final Label remainingPreview = ScreenUI.createBoldValue(game.skin, "", ScreenUI.SUCCESS, Align.right);
-        final Label annualPreview = ScreenUI.createBoldValue(game.skin, "", Color.WHITE, Align.right);
-        final Label durationPreview = ScreenUI.createBoldValue(game.skin, "", Color.WHITE, Align.right);
-        final Table chanceMeter = new Table();
-        final Runnable updatePreview = new Runnable() {
-            @Override public void run() {
-                long salaryValue = salary.getSelected().salary;
-                int duration = Integer.parseInt(years.getSelected());
-                int odds = game.freeAgencyService.estimateAcceptanceChance(player, club, salaryValue, duration);
-                long payroll = game.freeAgencyService.getProjectedPayroll(club, salaryValue);
-                long cap = club.getFinance().getSalaryCap();
-                long taxLine = club.getFinance().getLuxuryTaxThreshold();
-                long hardCap = club.getFinance().getHardCap();
-                long tax = game.freeAgencyService.getLuxuryTax(club, payroll);
-                chance.setText("Chance estimada: " + odds + "%");
-                Color chanceColor = odds >= 70 ? ScreenUI.SUCCESS : odds >= 45 ? StyleFactory.SOFT_YELLOW : ScreenUI.WARNING;
-                chance.setColor(chanceColor);
-                chanceMeter.clearChildren();
-                chanceMeter.add(ScreenUI.createBlockProgress(game.skin, odds, 18, chanceColor)).growX().height(12f);
-                capPreview.setText("Após assinatura: " + money(payroll) + " • Hard Cap " + money(hardCap));
-                capPreview.setColor(payroll > hardCap ? ScreenUI.DANGER : payroll > taxLine ? ScreenUI.WARNING : ScreenUI.SUCCESS);
-                String status = club.getFinance().getPayrollStatus(payroll);
-                taxPreview.setText(tax > 0 ? status + " • Tax anual estimada: " + money(tax) : status);
-                taxPreview.setColor(payroll > hardCap ? ScreenUI.DANGER : tax > 0 ? ScreenUI.WARNING : payroll > cap ? StyleFactory.SOFT_YELLOW : ScreenUI.SUCCESS);
-                totalPreview.setText(money(salaryValue * duration));
-                remainingPreview.setText(money(hardCap - payroll));
-                remainingPreview.setColor(payroll > hardCap ? ScreenUI.DANGER : ScreenUI.SUCCESS);
-                annualPreview.setText(money(salaryValue));
-                durationPreview.setText(duration + (duration == 1 ? " ano" : " anos"));
+        final FreeAgencyService market = game.freeAgencyService;
+        final int season = game.league.getCurrentSeason();
+        final long requested = market.getRequestedAnnualSalary(player);
+        final FreeAgencyService.Offer previous = market.findOffer(player);
+        final boolean countered = previous != null && previous.getStatus() == FreeAgencyService.OfferStatus.COUNTER_OFFER;
+        final long asked = countered ? previous.getCounterAnnualSalary() : requested;
+        final String[] answer = {""};
+        NegotiationDesk.Case deal = new NegotiationDesk.Case() {
+            @Override long asking(int duration) { return asked; }
+            @Override int chance(long offered, int duration) {
+                int odds = market.estimateAcceptanceChance(player, club, offered, duration);
+                // Primeiro ele precisa concordar com os termos; depois a oferta disputa com as de outros clubes.
+                return Math.min(odds, io.github.some_example_name.model.PlayerNegotiation.acceptanceChance(
+                    player.negotiationSession(club, season, "FREE_AGENCY"), requested, offered, duration, preferredYears, market.getInterestStars(player, club)));
             }
-        };
-        ChangeListener listener = new ChangeListener() {
-            @Override public void changed(ChangeEvent event, Actor actor) { updatePreview.run(); }
-        };
-        salary.addListener(listener);
-        years.addListener(listener);
-        updatePreview.run();
-
-        Dialog dialog = new GameDialog("", game.skin) {
-            @Override protected void result(Object object) {
-                if (!Boolean.TRUE.equals(object)) return;
-                FreeAgencyService.Submission submission = game.freeAgencyService.submitOffer(
-                    club,
-                    player,
-                    salary.getSelected().salary,
-                    Integer.parseInt(years.getSelected())
-                );
-                if (submission.isAccepted()) game.requestAutosave();
+            @Override String gaugeTitle() { return "CHANCE ESTIMADA DE ACEITAR"; }
+            @Override String reading(long offered, int duration) {
+                if (offered < requested * 75L / 100L) return "Muito abaixo do mercado: ele nem vai considerar.";
+                if (Math.abs(duration - preferredYears) > 1) return "Com essa duração ele não assina: deve pedir " + getYearsText(preferredYears) + ".";
+                return offered >= asked ? "Atende à pedida. Outros clubes ainda podem oferecer mais."
+                    : "Abaixo da pedida: ele pode ceder, recusar ou fazer uma contraproposta.";
+            }
+            @Override String yearNote(long offered, int duration) { return "chance " + chance(offered, duration) + "%"; }
+            @Override String blocked(long offered, int duration) {
+                return club.getFinance().isWithinHardCap(market.getProjectedPayroll(club, offered)) ? null
+                    : "Esta oferta passaria do Hard Cap. Reduza o salário ou abra espaço na folha.";
+            }
+            @Override List<Object[]> shortcuts(int duration) {
+                List<Object[]> list = new java.util.ArrayList<>();
+                list.add(new Object[] {"MÍNIMO", (requested * 75L / 100L + 999L) / 1_000L * 1_000L});
+                list.add(new Object[] {"PEDIDA", asked});
+                list.add(new Object[] {"REFORÇADA", (asked * 115L / 100L) / 1_000L * 1_000L});
+                return list;
+            }
+            @Override void impact(Table panel, long offered, int duration) {
+                NegotiationDesk.payroll(game, panel, club, market.getProjectedPayroll(club, offered), offered, duration, String.valueOf(season + duration));
+            }
+            @Override NegotiationDesk.Reply send(long offered, int duration) {
+                FreeAgencyService.Submission submission = market.submitOffer(club, player, offered, duration);
+                answer[0] = submission.getMessage();
+                return new NegotiationDesk.Reply(submission.isAccepted(), submission.getMessage(), 0L, 0);
+            }
+            @Override void signed(long offered, int duration) {
+                game.requestAutosave();
                 refreshUI();
-                showMessage(submission.isAccepted() ? "OFERTA ENVIADA" : "OFERTA NÃO ENVIADA", submission.getMessage());
+                showMessage("OFERTA ENVIADA", answer[0]);
             }
         };
-        dialog.setModal(true);
-        dialog.setMovable(false);
-        dialog.setName("contract-negotiation");
-        dialog.setBackground(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.GOLD));
-        Table content = dialog.getContentTable();
-        content.pad(24f);
-
-        Table heading = new Table();
-        Table headingCopy = new Table();
-        headingCopy.left();
-        Label offerTitle = ScreenUI.createSectionTitle(game.skin, "NEGOCIAÇÃO DE CONTRATO");
-        offerTitle.setFontScale(.95f);
-        headingCopy.add(offerTitle).left().row();
-        Label subtitle = ScreenUI.createSubtitle(game.skin, "Negocie os termos com " + player.getName().toUpperCase());
-        subtitle.setColor(StyleFactory.GOLD);
-        headingCopy.add(subtitle).left().padTop(2f);
-        heading.add(headingCopy).growX().left();
-        heading.add(ScreenUI.createBadge(game.skin, "FREE AGENT", StyleFactory.GOLD)).height(30f).right();
-        content.add(heading).growX().height(58f).padBottom(8f).row();
-
-        Table identity = ScreenUI.createSubtlePanel();
-        Table playerCopy = new Table();
-        playerCopy.left();
-        Label playerName = ScreenUI.createBoldValue(game.skin, player.getName().toUpperCase(), Color.WHITE, Align.left);
-        playerName.setFontScale(ScreenUI.TEXT_HEADING);
-        playerCopy.add(playerName).left().row();
-        playerCopy.add(ScreenUI.createSubtitle(game.skin,
-            player.getAge() + " anos • " + player.getNationality() + " • " + player.getPosition())).left().padTop(3f);
-        identity.add(playerCopy).growX().left().padRight(12f);
-        identity.add(ScreenUI.createStatusBox(game.skin, "OVR", String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW)).width(105f).height(62f).padRight(7f);
-        identity.add(ScreenUI.createStatusBox(game.skin, "POTENCIAL", io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(player, club), ScreenUI.SUCCESS)).width(118f).height(62f).padRight(7f);
-        int interest = game.freeAgencyService.getInterestStars(player, club);
-        Table interestPanel = new Table();
-        interestPanel.add(ScreenUI.createSubtitle(game.skin, "INTERESSE DO JOGADOR")).row();
-        interestPanel.add(createInterestMeter(player)).padTop(8f);
-        identity.add(interestPanel).width(195f).height(62f);
-        content.add(identity).growX().height(82f).padBottom(9f).row();
-
-        Table body = new Table();
-        Table terms = ScreenUI.createPanel();
-        terms.top().left();
-        terms.add(ScreenUI.createSectionTitle(game.skin, "SUA PROPOSTA")).colspan(2).growX().left().padBottom(18f).row();
-        terms.add(ScreenUI.createSubtitle(game.skin, "PEDIDO DO JOGADOR")).width(220f).left();
-        terms.add(ScreenUI.createBoldValue(game.skin, money(requested) + " / ano", StyleFactory.SOFT_YELLOW, Align.left)).growX().left().row();
-        terms.add(ScreenUI.createSubtitle(game.skin, "DURAÇÃO DESEJADA")).left().padTop(8f);
-        terms.add(ScreenUI.createSubtitle(game.skin, getYearsText(game.freeAgencyService.getPreferredYears(player)))).left().padTop(8f).row();
-        terms.add(ScreenUI.createDivider()).colspan(2).growX().height(1f).padTop(18f).padBottom(18f).row();
-        terms.add(ScreenUI.createSubtitle(game.skin, "SALÁRIO ANUAL")).left();
-        terms.add(salary).growX().height(48f).row();
-        terms.add(ScreenUI.createSubtitle(game.skin, "DURAÇÃO (ANOS)")).left().padTop(14f);
-        terms.add(years).growX().height(48f).padTop(14f).row();
-        terms.add(chance).colspan(2).left().padTop(22f).row();
-        terms.add(chanceMeter).colspan(2).left().height(16f).padTop(8f).row();
-        Label estimateHint = ScreenUI.createSubtitle(game.skin, "Estimativa, não garantia: o jogador pode aceitar, recusar ou fazer uma contraproposta.");
-        estimateHint.setWrap(true);
-        terms.add(estimateHint).colspan(2).growX().padTop(10f).row();
-        Table capBox = ScreenUI.createSubtlePanel();
-        capBox.add(capPreview).growX().left().row();
-        capBox.add(taxPreview).growX().left().padTop(5f);
-        capPreview.setWrap(true);
-        taxPreview.setWrap(true);
-        terms.add(capBox).colspan(2).growX().height(82f).padTop(18f);
-
-        Table information = ScreenUI.createPanel();
-        information.top().left();
-        information.add(ScreenUI.createSectionTitle(game.skin, "IMPACTO FINANCEIRO")).colspan(2).growX().left().padBottom(12f).row();
-        addOfferInfo(information, "Salário anual", annualPreview, Color.WHITE);
-        addOfferInfo(information, "Duração", durationPreview, Color.WHITE);
-        addOfferInfo(information, "Custo total", totalPreview, ScreenUI.SUCCESS);
-        addOfferInfo(information, "Espaço no Hard Cap", remainingPreview, ScreenUI.SUCCESS);
-        information.add(ScreenUI.createDivider()).colspan(2).growX().height(1f).padTop(11f).padBottom(11f).row();
-        information.add(ScreenUI.createSubtitle(game.skin, "INFORMAÇÕES DO JOGADOR")).colspan(2).left().padBottom(7f).row();
-        addOfferInfo(information, "Posição", player.getPosition(), Color.WHITE);
-        addOfferInfo(information, "Idade", player.getAge() + " anos", Color.WHITE);
-        addOfferInfo(information, "Nacionalidade", player.getNationality(), Color.WHITE);
-        addOfferInfo(information, "Situação", "Sem contrato", StyleFactory.SOFT_YELLOW);
-        information.add(ScreenUI.createDivider()).colspan(2).growX().height(1f).padTop(14f).padBottom(12f).row();
-        information.add(ScreenUI.createSubtitle(game.skin, "ATRIBUTOS PRINCIPAIS")).colspan(2).left().padBottom(10f).row();
-        TechnicalAttributes attributes = player.getTechnicalAttributes();
-        Table stats = new Table();
-        stats.add(attribute("ATA", attributes.getAtaque())).expandX();
-        stats.add(attribute("PAS", attributes.getPasse())).expandX();
-        stats.add(attribute("DEF", attributes.getDefesa())).expandX();
-        stats.add(attribute("FIS", attributes.getFisico())).expandX();
-        stats.add(attribute("DRI", attributes.getDrible())).expandX();
-        information.add(stats).colspan(2).growX();
-
-        body.add(terms).width(720f).growY().padRight(14f);
-        body.add(information).grow().minWidth(510f);
-        content.add(body).grow().padTop(6f).row();
-
-        updatePreview.run();
-        dialog.button("CANCELAR", false);
-        dialog.button("ENVIAR OFERTA", true);
-        dialog.getButtonTable().pad(12f, 24f, 22f, 24f);
-        for (com.badlogic.gdx.scenes.scene2d.ui.Cell<?> cell : dialog.getButtonTable().getCells())
-            cell.width(245f).height(48f).padLeft(8f).padRight(8f);
-        dialog.show(stage);
-        dialog.setSize(Math.min(1360f, stage.getWidth() - 40f), Math.min(820f, stage.getHeight() - 40f));
-        dialog.setPosition((stage.getWidth() - dialog.getWidth()) * .5f, (stage.getHeight() - dialog.getHeight()) * .5f);
-    }
-
-    private void addOfferInfo(Table table, String title, String value, Color color) {
-        table.add(ScreenUI.createSubtitle(game.skin, title)).growX().left().height(28f);
-        table.add(ScreenUI.createBoldValue(game.skin, value, color, Align.right)).right().height(28f).row();
-    }
-
-    private void addOfferInfo(Table table, String title, Label value, Color color) {
-        value.setColor(color);
-        table.add(ScreenUI.createSubtitle(game.skin, title)).growX().left().height(28f);
-        table.add(value).right().height(28f).row();
+        NegotiationDesk.describe(deal, player, club);
+        deal.eyebrow = "CONTRATAÇÃO DE JOGADOR LIVRE";
+        deal.badge = "SEM CONTRATO";
+        deal.portrait = NegotiationDesk.shirt(game, club, 0);
+        deal.facts.add(new String[] {"Pedida", money(asked)});
+        deal.facts.add(new String[] {"Chance de ser titular", market.getStarterChance(player, club) + "%"});
+        deal.interest = createInterestMeter(player);
+        deal.interestNote = interestText(market.getInterestStars(player, club));
+        deal.preferredYears = market.getPreferredYears(player);
+        deal.years = countered ? previous.getCounterYears() : deal.preferredYears;
+        deal.floor = Math.max(1_000L, requested * 70L / 100L / 1_000L * 1_000L);
+        deal.ceiling = requested * 150L / 100L / 1_000L * 1_000L;
+        deal.step = Math.max(1_000L, Math.round(requested / 100_000d) * 1_000L);
+        deal.salary = asked;
+        deal.sendText = "ENVIAR OFERTA";
+        deal.opening = countered ? "Minha contraproposta continua de pé: " + money(asked) + " por ano, " + getYearsText(previous.getCounterYears()) + "."
+            : "Quero " + money(requested) + " por ano e " + getYearsText(deal.preferredYears) + " de contrato. Respondo no dia seguinte.";
+        NegotiationDesk.open(game, stage, "contract-negotiation", deal);
     }
 
     private void showMessage(String title, String message) {
@@ -741,22 +619,6 @@ public class FreeAgencyScreen implements Screen {
     private Color statusColor(FreeAgencyService.OfferStatus status) {
         return status == FreeAgencyService.OfferStatus.ACCEPTED ? ScreenUI.SUCCESS
             : status == FreeAgencyService.OfferStatus.REJECTED ? ScreenUI.DANGER : StyleFactory.SOFT_YELLOW;
-    }
-
-    private SalaryOption[] salaryOptions(long requested) {
-        double[] factors = { 0.70, 0.80, 0.90, 1.00, 1.08, 1.16, 1.28, 1.40, 1.55 };
-        SalaryOption[] options = new SalaryOption[factors.length];
-        for (int index = 0; index < factors.length; index++) {
-            long value = Math.max(120_000L, Math.round(requested * factors[index] / 10_000.0) * 10_000L);
-            options[index] = new SalaryOption(value);
-        }
-        return options;
-    }
-
-    private final class SalaryOption {
-        private final long salary;
-        private SalaryOption(long salary) { this.salary = salary; }
-        @Override public String toString() { return money(salary) + " / ano"; }
     }
 
     @Override public void render(float delta) { Gdx.gl.glClearColor(0.02f, 0.05f, 0.04f, 1f); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT); stage.act(delta); stage.draw(); }

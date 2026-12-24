@@ -163,7 +163,7 @@ public class TradeHubScreen implements Screen {
             .height(24f).padLeft(10f).left().expandX().row();
         Label wants = ScreenUI.createSubtitle(game.skin, TradeText.seeking(club) + "  •  " + TradeText.appetite(phase));
         wants.setEllipsis(true);
-        identity.add(wants).colspan(2).minWidth(0f).growX().left().padTop(3f);
+        identity.add(wants).colspan(2).minWidth(0f).growX().left().padTop(3f).padRight(12f);
 
         Table fit = new Table();
         fit.add(ScreenUI.createSubtitle(game.skin, "SEU TRUNFO")).right().row();

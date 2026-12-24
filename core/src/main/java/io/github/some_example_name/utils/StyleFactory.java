@@ -85,6 +85,61 @@ public class StyleFactory {
         return cachedDrawable("dialog", () -> generateRounded(SURFACE_DEEP, GOLD, 12, 2f, .03f));
     }
 
+    /** Mancha de luz redonda, branca, para receber a cor de quem desenha. */
+    public static Drawable createGlow() {
+        return cachedDrawable("glow", () -> generateLight(128, 128, (x, y) -> {
+            float dx = x * 2f - 1f, dy = y * 2f - 1f;
+            float light = Math.max(0f, 1f - (float) Math.sqrt(dx * dx + dy * dy));
+            return light * light;
+        }));
+    }
+
+    /** Facho de refletor: nasce estreito no alto e se abre até sumir embaixo. */
+    public static Drawable createBeam() {
+        return cachedDrawable("beam", () -> generateLight(128, 256, (x, y) -> {
+            float half = .05f + .43f * y, side = Math.abs(x - .5f) / half;
+            if (side >= 1f) return 0f;
+            float soft = 1f - side * side;
+            return soft * soft * (1f - y) * (1f - y * .35f);
+        }));
+    }
+
+    /** Cortina de veludo com pregas verticais. */
+    public static Drawable createCurtain() {
+        return cachedDrawable("curtain", StyleFactory::generateCurtain);
+    }
+
+    private interface Light { float at(float x, float y); }
+
+    private static Drawable generateLight(int width, int height, Light light) {
+        Pixmap pixmap = new Pixmap(width, height, Pixmap.Format.RGBA8888);
+        pixmap.setBlending(Pixmap.Blending.None);
+        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+            pixmap.drawPixel(x, y, Color.rgba8888(1f, 1f, 1f, light.at((x + .5f) / width, (y + .5f) / height)));
+        }
+        return keep(pixmap);
+    }
+
+    private static Drawable generateCurtain() {
+        int width = 256, height = 128;
+        Pixmap pixmap = new Pixmap(width, height, Pixmap.Format.RGBA8888);
+        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++) {
+            double wave = x / (double) width * Math.PI * 2d;
+            float fold = (float) (.5d + .34d * Math.sin(wave * 5d) + .16d * Math.sin(wave * 11d + 1.3d));
+            float shade = (.22f + .78f * fold) * (.55f + .45f * (1f - y / (float) height));
+            pixmap.drawPixel(x, y, Color.rgba8888(WINE_RED.r * shade, WINE_RED.g * shade, WINE_RED.b * shade, 1f));
+        }
+        return keep(pixmap);
+    }
+
+    private static Drawable keep(Pixmap pixmap) {
+        Texture texture = new Texture(pixmap);
+        texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        pixmap.dispose();
+        GENERATED_TEXTURES.add(texture);
+        return new TextureRegionDrawable(texture);
+    }
+
     public static boolean isDialogBoard(Drawable drawable) {
         Drawable board = DRAWABLE_CACHE.get("dialog");
         return board != null && drawable instanceof NinePatchDrawable

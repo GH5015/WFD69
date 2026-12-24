@@ -276,11 +276,13 @@ public class League implements java.io.Serializable {
         // só aplica um prêmio moderado. Assim um prospecto não supera uma
         // estrela consolidada apenas por ter sido escolhido cedo.
         long annualSalary = calculateRookieAnnualSalary(pick, player);
-        player.signContract(annualSalary, pick.getRound() == 1 ? 4 : 2, currentSeason);
+        player.signContract(annualSalary, rookieContractYears(pick), currentSeason);
         player.setDraftedYear(pick.getYear());
         player.transferTo(pick.getCurrentOwner());
     }
-    private long calculateRookieAnnualSalary(DraftPick pick, Player player) {
+    public static int rookieContractYears(DraftPick pick) { return pick.getRound() == 1 ? 4 : 2; }
+    /** Salário que o prospecto receberá se for escolhido com esta pick. */
+    public static long calculateRookieAnnualSalary(DraftPick pick, Player player) {
         int roundPosition = Math.max(1, pick.getProjectedPosition());
         double progress = (roundPosition - 1d) / Math.max(1, pick.getPicksPerRound() - 1);
         int potentialGap = Math.max(0, player.getPotential() - player.getOverall());

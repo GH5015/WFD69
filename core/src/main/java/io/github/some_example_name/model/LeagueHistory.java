@@ -85,7 +85,9 @@ public class LeagueHistory implements java.io.Serializable {
 
         List<Player> players = new ArrayList<>();
         for (Club club : league.getClubs()) players.addAll(club.getSquad());
-        Player mvp = players.stream().max(Comparator.comparingDouble(this::mvpScore)).orElse(null);
+        // Sem nota na temporada a pontuação cai no overall: quem não jogou não concorre com quem jogou.
+        List<Player> regulars = regulars(players);
+        Player mvp = regulars.stream().max(Comparator.comparingDouble(this::mvpScore)).orElse(null);
         Player topScorer = players.stream().max(Comparator
             .comparingInt(Player::getSeasonGoals)
             .thenComparingDouble(Player::getSeasonAverageRating)
@@ -94,22 +96,36 @@ public class LeagueHistory implements java.io.Serializable {
             .comparingInt(Player::getSeasonAssists)
             .thenComparingDouble(Player::getSeasonAverageRating)
             .thenComparingInt(Player::getOverall)).orElse(null);
-        Player bestYoung = players.stream().filter(player -> player.getAge() <= 21).max(Comparator
+        Player bestYoung = regulars.stream().filter(player -> player.getAge() <= 21).max(Comparator
             .comparingDouble(this::youngPlayerScore)).orElse(null);
-        Player rookie = players.stream()
+        Player rookie = regulars.stream()
             .filter(player -> player.getDraftedYear() == year)
             .max(Comparator.comparingDouble(this::youngPlayerScore)).orElse(null);
         if (rookie == null) {
-            rookie = players.stream().filter(player -> player.getAge() <= 20)
+            rookie = regulars.stream().filter(player -> player.getAge() <= 20)
                 .max(Comparator.comparingDouble(this::youngPlayerScore)).orElse(bestYoung);
         }
-        Player bestGoalkeeper = players.stream()
+        Player bestGoalkeeper = regulars.stream()
             .filter(player -> player.getPrimaryPosition() == Position.GK)
             .max(Comparator.comparingDouble(this::goalkeeperScore)).orElse(null);
-        Player bestDefender = players.stream()
+        Player bestDefender = regulars.stream()
             .filter(player -> isDefender(player.getPrimaryPosition()))
             .max(Comparator.comparingDouble(this::defenderScore)).orElse(null);
-        List<TeamOfYearMember> teamOfYear = buildTeamOfYear(players);
+        List<TeamOfYearMember> teamOfYear = buildTeamOfYear(regulars);
+        final Player rookieWinner = rookie;
+        java.util.EnumMap<AwardCategory, ArrayList<AwardNominee>> nominees = new java.util.EnumMap<>(AwardCategory.class);
+        nominees.put(AwardCategory.ROOKIE, nominees(regulars, rookie, player ->
+            rookieWinner != null && rookieWinner.getDraftedYear() == year ? player.getDraftedYear() == year : player.getAge() <= 21,
+            Comparator.comparingDouble(this::youngPlayerScore)));
+        nominees.put(AwardCategory.GOALKEEPER, nominees(regulars, bestGoalkeeper,
+            player -> player.getPrimaryPosition() == Position.GK, Comparator.comparingDouble(this::goalkeeperScore)));
+        nominees.put(AwardCategory.DEFENDER, nominees(regulars, bestDefender,
+            player -> isDefender(player.getPrimaryPosition()), Comparator.comparingDouble(this::defenderScore)));
+        nominees.put(AwardCategory.ASSISTS, nominees(players, assistLeader, player -> true, Comparator
+            .comparingInt(Player::getSeasonAssists).thenComparingDouble(Player::getSeasonAverageRating)));
+        nominees.put(AwardCategory.SCORER, nominees(players, topScorer, player -> true, Comparator
+            .comparingInt(Player::getSeasonGoals).thenComparingDouble(Player::getSeasonAverageRating)));
+        nominees.put(AwardCategory.MVP, nominees(regulars, mvp, player -> true, Comparator.comparingDouble(this::mvpScore)));
 
         for (Player player : players) {
             PlayerCareer career = playerCareers.computeIfAbsent(playerKey(player), key ->
@@ -153,6 +169,7 @@ public class LeagueHistory implements java.io.Serializable {
             teamOfYear,
             firstPick
         );
+        record.nominees = nominees;
         record.westChampion = west.isEmpty() ? null : west.get(0).club.getName();
         record.eastChampion = east.isEmpty() ? null : east.get(0).club.getName();
         seasons.add(record);
@@ -202,6 +219,48 @@ public class LeagueHistory implements java.io.Serializable {
         hallOfFame.add(new HallOfFameEntry(career.getPlayerId(), career.getPlayerName(), inductionYear, legacy));
         hallOfFame.sort(Comparator.comparingInt(HallOfFameEntry::getInductionYear).reversed()
             .thenComparing(Comparator.comparingInt(HallOfFameEntry::getLegacyPoints).reversed()));
+    }
+
+    /** Quem esteve em pelo menos um terço dos jogos de quem mais jogou; todos, se ninguém jogou. */
+    static List<Player> regulars(List<Player> players) {
+        int most = 0;
+        for (Player player : players) most = Math.max(most, player.getSeasonAppearances());
+        List<Player> result = new ArrayList<>();
+        for (Player player : players) if (player.getSeasonAppearances() * 3 >= most) result.add(player);
+        return result;
+    }
+
+    /** Os três finalistas, sempre com quem venceu na frente. */
+    private static ArrayList<AwardNominee> nominees(List<Player> players, Player winner,
+                                                    java.util.function.Predicate<Player> eligible, Comparator<Player> order) {
+        ArrayList<AwardNominee> result = new ArrayList<>();
+        if (winner == null) return result;
+        result.add(new AwardNominee(winner));
+        players.stream().filter(player -> player != winner && eligible.test(player)).sorted(order.reversed()).limit(2)
+            .forEach(player -> result.add(new AwardNominee(player)));
+        return result;
+    }
+
+    /**
+     * Finalistas de um prêmio, com o vencedor na frente. Temporadas arquivadas antes de
+     * os finalistas existirem devolvem só o vencedor, com os números da carreira dele.
+     */
+    public List<AwardNominee> getNominees(SeasonRecord season, AwardCategory category) {
+        if (season.nominees != null && season.nominees.get(category) != null) {
+            return new ArrayList<>(season.nominees.get(category));
+        }
+        List<AwardNominee> result = new ArrayList<>();
+        String name = season.winnerOf(category);
+        if (name == null || "—".equals(name)) return result;
+        PlayerSeason best = null;
+        for (PlayerCareer career : playerCareers.values()) {
+            if (!name.equals(career.getPlayerName())) continue;
+            for (PlayerSeason played : career.getSeasons()) {
+                if (played.year == season.year && (best == null || played.averageRating > best.averageRating)) best = played;
+            }
+        }
+        result.add(new AwardNominee(name, best));
+        return result;
     }
 
     private double mvpScore(Player player) {
@@ -316,6 +375,8 @@ public class LeagueHistory implements java.io.Serializable {
         /** Nulos em saves anteriores ao título de conferência. */
         private String westChampion;
         private String eastChampion;
+        /** Nulo em saves anteriores à cerimônia; ver {@link LeagueHistory#getNominees}. */
+        private java.util.EnumMap<AwardCategory, ArrayList<AwardNominee>> nominees;
 
         private SeasonRecord(int year, String champion, String runnerUp, String mvp, String topScorer,
                              int topScorerGoals, String bestYoung, String assistLeader, int assistLeaderAssists,
@@ -348,8 +409,74 @@ public class LeagueHistory implements java.io.Serializable {
         public String getRookieOfYear() { return rookieOfYear; }
         public String getBestGoalkeeper() { return bestGoalkeeper; }
         public String getBestDefender() { return bestDefender; }
+        public String winnerOf(AwardCategory category) {
+            switch (category) {
+                case ROOKIE: return rookieOfYear;
+                case GOALKEEPER: return bestGoalkeeper;
+                case DEFENDER: return bestDefender;
+                case ASSISTS: return assistLeader;
+                case SCORER: return topScorer;
+                default: return mvp;
+            }
+        }
         public List<TeamOfYearMember> getTeamOfYear() { return new ArrayList<>(teamOfYear); }
         public DraftRecord getFirstOverallPick() { return firstOverallPick; }
+    }
+
+    /** Retrato de quem concorreu a um prêmio, com os números daquela temporada. */
+    public static final class AwardNominee implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        private final String playerName;
+        private final String clubName;
+        private final String position;
+        private final int shirt;
+        private final int age;
+        private final int overall;
+        private final int appearances;
+        private final int goals;
+        private final int assists;
+        private final int cleanSheets;
+        private final double averageRating;
+        private AwardNominee(Player player) {
+            playerName = player.getName();
+            clubName = nameOf(player.getCurrentClub());
+            position = player.getPosition();
+            shirt = player.getSquadNumber();
+            age = player.getAge();
+            overall = player.getOverall();
+            appearances = player.getSeasonAppearances();
+            goals = player.getSeasonGoals();
+            assists = player.getSeasonAssists();
+            cleanSheets = player.getSeasonCleanSheets();
+            averageRating = player.getSeasonAverageRating();
+        }
+        private AwardNominee(String name, PlayerSeason season) {
+            playerName = name;
+            clubName = season != null ? season.clubName : null;
+            position = null;
+            shirt = 0;
+            age = season != null ? season.age : 0;
+            overall = season != null ? season.overall : 0;
+            appearances = season != null ? season.appearances : 0;
+            goals = season != null ? season.goals : 0;
+            assists = season != null ? season.assists : 0;
+            cleanSheets = season != null ? season.cleanSheets : 0;
+            averageRating = season != null ? season.averageRating : 0d;
+        }
+        public String getPlayerName() { return playerName; }
+        /** Nulo quando a temporada arquivada não guardou o clube. */
+        public String getClubName() { return clubName; }
+        /** Nulo nas temporadas arquivadas antes de os finalistas existirem. */
+        public String getPosition() { return position; }
+        /** Zero quando não foi guardado. */
+        public int getShirt() { return shirt; }
+        public int getAge() { return age; }
+        public int getOverall() { return overall; }
+        public int getAppearances() { return appearances; }
+        public int getGoals() { return goals; }
+        public int getAssists() { return assists; }
+        public int getCleanSheets() { return cleanSheets; }
+        public double getAverageRating() { return averageRating; }
     }
 
     public static final class TeamOfYearMember implements java.io.Serializable {
