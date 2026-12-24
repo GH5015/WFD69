@@ -418,8 +418,13 @@ public class OffSeasonScreen implements Screen {
         long firstRound = club.getDraftPicks().stream().filter(p -> p.getYear() == game.league.getCurrentSeason() + 1 && p.getRound() == 1 && p.isAvailableForTrade(game.league)).count();
         long secondRound = club.getDraftPicks().stream().filter(p -> p.getYear() == game.league.getCurrentSeason() + 1 && p.getRound() == 2 && p.isAvailableForTrade(game.league)).count();
         panel.add(ScreenUI.createStatusBox(game.skin, "ESCOLHAS NO DRAFT", "R1: " + firstRound + "  •  R2: " + secondRound, StyleFactory.INFO)).growX().uniformX().padRight(7f);
-        panel.add(ScreenUI.createStatusBox(game.skin, "REPUTAÇÃO", String.valueOf(club.getReputation()), StyleFactory.SOFT_YELLOW)).growX().uniformX();
+        panel.add(ScreenUI.createStatusBox(game.skin, "REPUTAÇÃO", club.describeReputation(), reputationColor())).growX().uniformX();
         return panel;
+    }
+
+    private com.badlogic.gdx.graphics.Color reputationColor() {
+        int change = club.getLastReputationChange();
+        return change > 0 ? ScreenUI.SUCCESS : change < 0 ? ScreenUI.DANGER : StyleFactory.SOFT_YELLOW;
     }
 
     private Table createFranchiseSituation() {
@@ -465,7 +470,7 @@ public class OffSeasonScreen implements Screen {
         }
         addSituationRow(panel, "PICKS", picks, StyleFactory.INFO);
         addSituationRow(panel, "SCOUTING", game.draftScoutManager.getActiveTargets().size() + " / " + game.draftScoutManager.getMaxScoutedPlayers(), StyleFactory.SOFT_YELLOW);
-        addSituationRow(panel, "REPUTAÇÃO", String.valueOf(club.getReputation()), StyleFactory.SOFT_YELLOW);
+        addSituationRow(panel, "REPUTAÇÃO", club.describeReputation(), reputationColor());
 
         panel.add(ScreenUI.createSectionTitle(game.skin, "PENDÊNCIAS")).left().padTop(7f).padBottom(3f).row();
         if (expiring > 0) addPending(panel, expiring + " contratos expiram em breve", true);

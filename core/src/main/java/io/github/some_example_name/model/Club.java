@@ -17,6 +17,7 @@ public class Club implements java.io.Serializable {
     private String country;
     private String confederation;
     private int reputation;
+    private int lastReputationChange;
     private double budget;
     private String stadiumName;
     private int stadiumCapacity = 30000;
@@ -1473,6 +1474,15 @@ public class Club implements java.io.Serializable {
 
     public int getReputation() { return reputation; }
     public void setReputation(int reputation) { this.reputation = reputation; }
+
+    /** Variação da última temporada encerrada; zero em saves anteriores. */
+    public int getLastReputationChange() { return lastReputationChange; }
+    /** "92", ou "92  ▲ +2" quando a última temporada mudou a reputação. */
+    public String describeReputation() {
+        if (lastReputationChange == 0) return String.valueOf(reputation);
+        return reputation + (lastReputationChange > 0 ? "  ▲ +" : "  ▼ ") + lastReputationChange;
+    }
+    public void setLastReputationChange(int change) { lastReputationChange = change; }
 
     public double getBudget() { return budget; }
     public void setBudget(double budget) { this.budget = budget; }

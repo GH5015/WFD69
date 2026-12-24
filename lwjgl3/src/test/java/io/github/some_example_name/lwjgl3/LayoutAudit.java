@@ -47,6 +47,9 @@ final class LayoutAudit {
         // Com um diálogo aberto, só ele importa: o resto está coberto.
         Actor top = stage.getRoot();
         for (Actor actor : stage.getActors()) if (actor instanceof Window && actor.isVisible()) top = actor;
+        // A faixa de gol cobre a partida de propósito enquanto está no ar.
+        Actor goal = stage.getRoot().findActor("match-goal-overlay");
+        if (goal != null && goal.isVisible() && !(top instanceof Window)) top = goal;
         audit.visit(top, screen, null, screen);
         audit.compareTexts();
         return audit.issues;

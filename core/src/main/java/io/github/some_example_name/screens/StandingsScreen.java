@@ -1134,7 +1134,7 @@ public class StandingsScreen implements Screen {
         addHeader(
             statsHeader,
             "JOGADOR",
-            215f,
+            221f,
             Align.left
         );
 
@@ -1212,20 +1212,13 @@ public class StandingsScreen implements Screen {
                     stat.player.getPosition() +
                     ")";
 
+            Label playerLabel = ScreenUI.createBoldValue(game.skin, playerName, Color.WHITE, Align.left);
+            playerLabel.setEllipsis(true);
             row
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        ScreenUI.shorten(
-                            playerName,
-                            23
-                        ),
-                        Color.WHITE,
-                        Align.left
-                    )
-                )
-                .width(215f)
-                .padLeft(6f);
+                .add(playerLabel)
+                .width(209f)
+                .padLeft(6f)
+                .padRight(6f);
 
             Club club =
                 findClubByPlayer(

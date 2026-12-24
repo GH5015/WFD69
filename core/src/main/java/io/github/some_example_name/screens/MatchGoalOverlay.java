@@ -58,6 +58,7 @@ final class MatchGoalOverlay {
         overlay = new Table() {
             @Override public void act(float delta) { super.act(paused ? 0f : delta); }
         };
+        overlay.setName("match-goal-overlay");
         overlay.setFillParent(true);
         overlay.setVisible(false);
         // O fundo escurece a transmissão, mas somente seus controles e o

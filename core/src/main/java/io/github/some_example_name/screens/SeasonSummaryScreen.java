@@ -171,11 +171,19 @@ public class SeasonSummaryScreen implements Screen {
         identity.add(ScreenUI.createSectionTitle(game.skin, club.getName().toUpperCase()))
             .left().padBottom(5f).row();
         identity.add(ScreenUI.createSubtitle(game.skin, "WFL • " + club.getCountry()))
-            .left().padBottom(12f).row();
+            .left().padBottom(8f).row();
         identity.add(ScreenUI.createBoldValue(
             game.skin,
             "CAMPANHA: " + record(),
             StyleFactory.SOFT_YELLOW,
+            Align.left
+        )).left().padBottom(5f).row();
+
+        int reputationChange = club.getLastReputationChange();
+        identity.add(ScreenUI.createBoldValue(
+            game.skin,
+            "REPUTAÇÃO: " + club.describeReputation(),
+            reputationChange > 0 ? ScreenUI.SUCCESS : reputationChange < 0 ? ScreenUI.DANGER : StyleFactory.CREME_AGED,
             Align.left
         )).left();
 

@@ -94,6 +94,18 @@ tasks.register('boardConfidenceRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.BoardConfidenceRegressionTest'
 }
 
+tasks.register('scorerSpreadRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.ScorerSpreadRegressionTest'
+}
+
+tasks.register('clubReputationRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.ClubReputationRegressionTest'
+}
+
 tasks.register('newsEraRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

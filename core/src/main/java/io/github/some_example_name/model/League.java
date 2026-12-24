@@ -827,6 +827,7 @@ public class League implements java.io.Serializable {
             }
         }
         SolidarityFundService.closeSeason(this);
+        ClubReputationService.closeSeason(this);
         // Caixa, envelhecimento, saídas e o resultado recém-encerrado podem
         // mudar completamente a janela de uma franquia.
         ClubNeedEvaluator.refreshLeagueStrategies(this, true);

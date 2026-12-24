@@ -162,19 +162,20 @@ public final class CareerScreensRegression extends Main {
             }
         });
         add("noticias", () -> setScreen(new ClubManagementScreen(this, playerClub)));
-        add("fim-temporada", () -> {
-            play(9999);
-            setScreen(new SeasonSummaryScreen(this, playerClub));
-        });
         add("playoffs-fim", () -> {
+            play(9999);
             StandingsScreen p = new StandingsScreen(this, playerClub);
             tab(p, "viewMode", "PLAYOFFS");
             setScreen(p);
         });
         add("avaliacao-final", () -> setScreen(new BoardFinalEvaluationScreen(this, playerClub)));
+        add("fim-temporada", () -> {
+            league.checkAndAdvanceStage();
+            require("OFFSEASON".equals(league.getCurrentStage()), "A temporada não foi encerrada.");
+            setScreen(new SeasonSummaryScreen(this, playerClub));
+        });
         add("premios", () -> setScreen(new WflAwardsScreen(this, playerClub)));
         add("aposentadorias", () -> {
-            league.beginOffseason();
             freeAgencyService.releaseExpiredContractsAtOffseasonStart();
             setScreen(new RetirementSummaryScreen(this, playerClub));
         });
