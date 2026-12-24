@@ -84,7 +84,7 @@ public final class CareerScreensRegression extends Main {
             league.advanceDateOneDay();
             boolean newMonth = month != league.getCurrentDate().getMonth();
             for (Club club : league.getClubs()) {
-                if (newMonth) club.getFinance().applyMonthlyBalance();
+                if (newMonth) club.getFinance().applyMonthlyBalance(league.getCurrentDate());
                 for (Player player : club.getSquad()) {
                     player.recover(1, 1d);
                     player.recoverFromInjury(1);
@@ -155,6 +155,16 @@ public final class CareerScreensRegression extends Main {
             consumeSquadAlert();
             new MatchResultDialog(this, last).show(stage());
         });
+        add("resultado-vitoria", () -> {
+            Match best = last;
+            for (Match match : league.getSchedule()) {
+                if (match.isPlayed() && match.getWinningClub() == playerClub) best = match;
+            }
+            setScreen(new ClubManagementScreen(this, playerClub));
+            consumeSquadAlert();
+            new MatchResultDialog(this, best).show(stage());
+        });
+        add("playoffs-previa", () -> setScreen(StandingsScreen.openPlayoffs(this, playerClub)));
         add("escalacao-dialogo", () -> {
             setScreen(new BoardScreen(this, playerClub));
             new LineupDialog(this, playerClub).show(stage());

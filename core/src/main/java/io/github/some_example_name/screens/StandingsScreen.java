@@ -1302,8 +1302,6 @@ public class StandingsScreen implements Screen {
 
     private Table createPlayoffsView() {
         List<PlayoffSeries> series = game.league.getPlayoffSeries();
-        if (series.isEmpty()) return createPlayoffsViewLegacy();
-
         Table page = new Table();
         page.top();
 
@@ -1316,201 +1314,15 @@ public class StandingsScreen implements Screen {
             framed.setClip(true);
             arena.add(framed);
         }
-        Image shade = new Image(StyleFactory.createSolid(new Color(.005f, .045f, .032f, .76f)));
-        arena.add(shade);
-
-        Table bracket = new Table();
-        bracket.center().pad(14f, 18f, 12f, 18f);
-
-        if (game.league.getPlayoffQualifierCount() > 8) {
-            String[] playInIds = game.league.getPlayoffQualifierCount() == 10
-                ? new String[]{"PIW1", "PIE1"}
-                : new String[]{"PIW1", "PIW2", "PIE1", "PIE2"};
-            bracket.add(createModernBracketRound("PLAY-IN", "JOGO ÚNICO", playInIds, series))
-                .width(248f).top();
-            bracket.add(createConnectorColumn(playInIds.length)).width(34f).top();
-        }
-
-        bracket.add(createModernBracketRound("QUARTAS DE FINAL", "MELHOR DE 3",
-            new String[]{"QF1", "QF2", "QF3", "QF4"}, series)).width(258f).top();
-        bracket.add(createConnectorColumn(4)).width(38f).top();
-        bracket.add(createModernBracketRound("SEMIFINAIS", "MELHOR DE 3",
-            new String[]{"SF1", "SF2"}, series)).width(258f).top();
-        bracket.add(createConnectorColumn(2)).width(38f).top();
-        bracket.add(createModernBracketRound("FINAL", "JOGO ÚNICO",
-            new String[]{"F"}, series)).width(278f).top();
-        bracket.add(createConnectorColumn(1)).width(38f).top();
-        bracket.add(createChampionColumn(findSeries("F", series))).width(218f).top();
-
-        ScrollPane bracketScroll = new ScrollPane(bracket, game.skin);
-        bracketScroll.setScrollingDisabled(false, true);
-        bracketScroll.setFadeScrollBars(false);
-        arena.add(bracketScroll);
+        arena.add(new Image(StyleFactory.createSolid(new Color(.005f, .045f, .032f, .76f))));
+        Table frame = new Table();
+        frame.pad(10f, 22f, 16f, 22f);
+        frame.add(new PlayoffBracket(game.skin, game.league, playerClub, finalVenueLabel(), this::loadClubLogo)).grow();
+        arena.add(frame);
 
         page.add(arena).grow().minHeight(455f).row();
         page.add(createPlayoffStatusStrip(series)).growX().height(104f).padTop(10f);
         return page;
-    }
-
-    private Table createModernBracketRound(String title, String format, String[] ids,
-                                           List<PlayoffSeries> allSeries) {
-        Table column = new Table();
-        column.top();
-
-        Label heading = ScreenUI.createSectionTitle(game.skin, title);
-        heading.setFontScale(ScreenUI.TEXT_VALUE);
-        column.add(heading).center().padBottom(1f).row();
-        Label subtitle = ScreenUI.createSubtitle(game.skin, format);
-        subtitle.setFontScale(ScreenUI.TEXT_CAPTION);
-        subtitle.setColor(StyleFactory.TEXT_MUTED);
-        column.add(subtitle).center().height(24f).padBottom(8f).row();
-
-        float topGap = ids.length == 2 ? 42f : ids.length == 1 ? 131f : 0f;
-        float between = ids.length == 2 ? 89f : 10f;
-        if (topGap > 0f) column.add().height(topGap).row();
-        for (int i = 0; i < ids.length; i++) {
-            column.add(createModernSeriesCard(findSeries(ids[i], allSeries), ids.length == 1))
-                .growX().height(ids.length == 1 ? 138f : 78f).row();
-            if (i + 1 < ids.length) column.add().height(between).row();
-        }
-        return column;
-    }
-
-    private Table createModernSeriesCard(PlayoffSeries series, boolean finalCard) {
-        Table card = new Table();
-        card.pad(finalCard ? 11f : 5f, 8f, finalCard ? 9f : 4f, 8f);
-        boolean complete = series != null && series.isComplete();
-        Color border = complete ? StyleFactory.SUCCESS
-            : finalCard ? StyleFactory.PLAYOFF_GOLD : StyleFactory.DARK_GOLD;
-        card.background(StyleFactory.createRoundedPanel(
-            complete ? new Color(.025f, .16f, .105f, .96f) : new Color(.025f, .095f, .07f, .96f), border));
-
-        if (series == null) {
-            addModernBracketTeam(card, null, 0, null);
-            card.row();
-            if (finalCard) {
-                Label versus = ScreenUI.createBoldValue(game.skin, "×", StyleFactory.SOFT_YELLOW, Align.center);
-                versus.setFontScale(ScreenUI.TEXT_HEADING);
-                card.add(versus).colspan(4).center().height(24f).row();
-            }
-            addModernBracketTeam(card, null, 0, null);
-            if (finalCard) {
-                card.row();
-                Label venue = ScreenUI.createSubtitle(game.skin, finalVenueLabel());
-                venue.setFontScale(ScreenUI.TEXT_CAPTION);
-                venue.setColor(StyleFactory.SOFT_YELLOW);
-                card.add(venue).colspan(4).center().padTop(5f);
-            }
-            return card;
-        }
-
-        addModernBracketTeam(card, series.getFirstSeed(), series.getFirstSeedWins(), series.getWinner());
-        card.row();
-        if (finalCard) {
-            Label versus = ScreenUI.createBoldValue(game.skin, "×", StyleFactory.SOFT_YELLOW, Align.center);
-            versus.setFontScale(ScreenUI.TEXT_VALUE);
-            card.add(versus).colspan(4).center().height(22f).row();
-        }
-        addModernBracketTeam(card, series.getSecondSeed(), series.getSecondSeedWins(), series.getWinner());
-        card.row();
-
-        String statusText = complete ? "CLASSIFICADO"
-            : series.getBestOf() == 1 ? "JOGO ÚNICO"
-            : "JOGO " + Math.min(series.getBestOf(), series.getGamesPlayed() + 1) + " DE " + series.getBestOf();
-        if (finalCard) statusText = complete ? "FINAL ENCERRADA" : finalVenueLabel();
-        Label status = ScreenUI.createSubtitle(game.skin, statusText);
-        status.setFontScale(ScreenUI.TEXT_CAPTION);
-        status.setColor(complete ? ScreenUI.SUCCESS : StyleFactory.SOFT_YELLOW);
-        card.add(status).colspan(4).right().padTop(2f);
-        return card;
-    }
-
-    private void addModernBracketTeam(Table card, Club club, int wins, Club winner) {
-        int seed = game.league.getPlayoffSeed(club);
-        Label seedLabel = ScreenUI.createBoldValue(game.skin, seed > 0 ? String.valueOf(seed) : "?",
-            seed > 0 ? StyleFactory.SOFT_YELLOW : ScreenUI.MUTED_TEXT, Align.center);
-        seedLabel.setFontScale(ScreenUI.TEXT_CAPTION);
-        card.add(seedLabel).width(24f).height(23f).padRight(4f);
-
-        Texture logoTexture = loadClubLogo(club);
-        if (logoTexture != null) {
-            Image logo = new Image(logoTexture);
-            logo.setScaling(Scaling.fit);
-            card.add(logo).size(27f).padRight(5f);
-        } else {
-            Label placeholder = ScreenUI.createBoldValue(game.skin, club == null ? "?" : "W",
-                ScreenUI.MUTED_TEXT, Align.center);
-            placeholder.setFontScale(ScreenUI.TEXT_CAPTION);
-            card.add(placeholder).size(27f).padRight(5f);
-        }
-
-        Label name = ScreenUI.createBoldValue(game.skin,
-            club == null ? "A DEFINIR" : ScreenUI.shorten(club.getName(), 20),
-            club != null && club == winner ? StyleFactory.CREME_AGED : Color.WHITE, Align.left);
-        name.setFontScale(ScreenUI.TEXT_CAPTION);
-        card.add(name).left().expandX();
-
-        Label score = ScreenUI.createBoldValue(game.skin, club == null ? "–" : String.valueOf(wins),
-            club != null && club == winner ? StyleFactory.SOFT_YELLOW : Color.WHITE, Align.right);
-        score.setFontScale(ScreenUI.TEXT_CAPTION);
-        card.add(score).width(22f).right();
-    }
-
-    private Table createConnectorColumn(int sources) {
-        Table connector = new Table();
-        connector.top().padTop(62f);
-        float topGap = sources == 2 ? 42f : sources == 1 ? 131f : 0f;
-        float between = sources == 2 ? 89f : 10f;
-        if (topGap > 0f) connector.add().height(topGap).row();
-        for (int i = 0; i < sources; i++) {
-            Table lineHolder = new Table();
-            Image line = new Image(StyleFactory.createSolid(StyleFactory.PLAYOFF_GOLD));
-            lineHolder.add(line).growX().height(2f);
-            connector.add(lineHolder).growX().height(sources == 1 ? 138f : 78f).row();
-            if (i + 1 < sources) connector.add().height(between).row();
-        }
-        return connector;
-    }
-
-    private Table createChampionColumn(PlayoffSeries finalSeries) {
-        Table column = new Table();
-        column.top();
-        Label heading = ScreenUI.createSectionTitle(game.skin, "CAMPEÃO");
-        heading.setFontScale(ScreenUI.TEXT_VALUE);
-        column.add(heading).center().height(48f).row();
-        column.add().height(52f).row();
-
-        Club champion = finalSeries == null ? null : finalSeries.getWinner();
-        Table card = new Table();
-        card.setName("playoff-champion-card");
-        card.pad(12f);
-        card.background(StyleFactory.createRoundedPanel(new Color(.02f, .09f, .065f, .97f), StyleFactory.PLAYOFF_GOLD));
-        Label crown = ScreenUI.createBoldValue(game.skin, "★", StyleFactory.SOFT_YELLOW, Align.center);
-        crown.setFontScale(1.05f);
-        card.add(crown).center().height(42f).row();
-        if (champion != null) {
-            Texture logoTexture = loadClubLogo(champion);
-            if (logoTexture != null) {
-                Image logo = new Image(logoTexture);
-                logo.setScaling(Scaling.fit);
-                card.add(logo).size(70f).center().padBottom(7f).row();
-            }
-        } else {
-            Label unknown = ScreenUI.createBoldValue(game.skin, "?", ScreenUI.MUTED_TEXT, Align.center);
-            unknown.setFontScale(1.15f);
-            card.add(unknown).height(70f).center().row();
-        }
-        Label championLabel = ScreenUI.createBoldValue(game.skin, "CAMPEÃO DA WFL",
-            StyleFactory.SOFT_YELLOW, Align.center);
-        championLabel.setFontScale(ScreenUI.TEXT_CAPTION);
-        card.add(championLabel).center().padBottom(7f).row();
-        Label clubName = ScreenUI.createBoldValue(game.skin,
-            champion == null ? "A DEFINIR" : ScreenUI.shorten(champion.getName(), 22),
-            champion == null ? ScreenUI.MUTED_TEXT : StyleFactory.CREME_AGED, Align.center);
-        clubName.setFontScale(ScreenUI.TEXT_CAPTION);
-        card.add(clubName).center();
-        column.add(card).growX().height(260f);
-        return column;
     }
 
     private Table createPlayoffStatusStrip(List<PlayoffSeries> series) {
@@ -1534,7 +1346,8 @@ public class StandingsScreen implements Screen {
 
         Image dividerTwo = new Image(StyleFactory.createSolid(StyleFactory.TRACK));
         strip.add(dividerTwo).width(1f).growY().pad(2f, 20f, 2f, 20f);
-        addPlayoffInfoBlock(strip, "FORMATO", "Quartas e semifinais: melhor de 3", "Final: jogo único em sede neutra");
+        addPlayoffInfoBlock(strip, "FORMATO", "Quartas e semifinais: melhor de 3", game.league.getConferencePlayoffPlaces("Ocidental") + " vagas no Ocidente e "
+            + game.league.getConferencePlayoffPlaces("Oriental") + " no Oriente. Final em jogo único.");
         return strip;
     }
 
@@ -1555,6 +1368,7 @@ public class StandingsScreen implements Screen {
     }
 
     private String playoffPhaseStatus(List<PlayoffSeries> series) {
+        if (series.isEmpty()) return "Fase regular em andamento";
         PlayoffSeries finalSeries = findSeries("F", series);
         if (finalSeries != null && finalSeries.isComplete()) return "Playoffs encerrados";
         for (PlayoffSeries item : series) {
@@ -1564,6 +1378,7 @@ public class StandingsScreen implements Screen {
     }
 
     private String playoffPhaseDetail(List<PlayoffSeries> series) {
+        if (series.isEmpty()) return "A chave mostra quem passaria se ela terminasse hoje.";
         PlayoffSeries finalSeries = findSeries("F", series);
         if (finalSeries != null && finalSeries.isComplete())
             return finalSeries.getWinner().getName() + " conquistou a WFL.";
@@ -1599,176 +1414,6 @@ public class StandingsScreen implements Screen {
             : "FINAL EM " + FinalHostCityCatalog.displayName(city).toUpperCase(Locale.ROOT);
     }
 
-    private Table createPlayoffsViewLegacy() {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        panel.top();
-
-        Label title =
-            ScreenUI.createSectionTitle(
-                game.skin,
-                "CHAVE DOS PLAYOFFS"
-            );
-
-        panel
-            .add(title)
-            .center()
-            .padBottom(18f)
-            .row();
-
-        List<PlayoffSeries> series =
-            game.league
-                .getPlayoffSeries();
-
-        if (
-            series.isEmpty()
-        ) {
-
-            Table empty =
-                ScreenUI.createSubtlePanel();
-
-            Label message =
-                new Label(
-                    "Os playoffs ainda não começaram.\n" +
-                        "Classificam-se " + game.league.getConferencePlayoffPlaces("Ocidental") + " clubes do Ocidente e "
-                        + game.league.getConferencePlayoffPlaces("Oriental") + " do Oriente."
-                        + (game.league.getPlayoffQualifierCount() > 8 ? "\nPlay-In em jogo único antes das quartas; os melhores recebem bye." : ""),
-                    game.skin
-                );
-
-            message.setWrap(
-                true
-            );
-
-            message.setAlignment(
-                Align.center
-            );
-
-            message.setColor(
-                ScreenUI.MUTED_TEXT
-            );
-
-            empty
-                .add(message)
-                .width(600f)
-                .pad(30f);
-
-            panel
-                .add(empty)
-                .center()
-                .padTop(40f);
-
-        } else {
-
-            Table bracket =
-                new Table();
-
-            bracket.top();
-
-            if (game.league.getPlayoffQualifierCount() > 8) {
-                bracket.add(createBracketRound("WILD CARD / PLAY-IN", "JOGO ÚNICO",
-                    game.league.getPlayoffQualifierCount() == 10
-                        ? new String[]{"PIW1", "PIE1"}
-                        : new String[]{"PIW1", "PIW2", "PIE1", "PIE2"}, series))
-                    .width(300f).top().padRight(18f);
-            }
-
-            bracket
-                .add(
-                    createBracketRound(
-                        "QUARTAS DE FINAL",
-                        "MELHOR DE 3",
-                        new String[] { "QF1", "QF2", "QF3", "QF4" },
-                        series
-                    )
-                )
-                .width(300f)
-                .top()
-                .padRight(18f);
-
-            bracket
-                .add(
-                    createBracketRound(
-                        "SEMIFINAIS",
-                        "MELHOR DE 3",
-                        new String[] { "SF1", "SF2" },
-                        series
-                    )
-                )
-                .width(300f)
-                .top()
-                .padRight(18f);
-
-            bracket
-                .add(
-                    createBracketRound(
-                        "FINAL",
-                        "JOGO ÚNICO",
-                        new String[] { "F" },
-                        series
-                    )
-                )
-                .width(300f)
-                .top();
-
-            ScrollPane bracketScroll = new ScrollPane(bracket, game.skin);
-            bracketScroll.setScrollingDisabled(false, true);
-            bracketScroll.setFadeScrollBars(false);
-            panel.add(bracketScroll).growX().expandY().top();
-        }
-
-        return panel;
-    }
-
-    private Table createBracketRound(
-        String title,
-        String format,
-        String[] seriesIds,
-        List<PlayoffSeries> allSeries
-    ) {
-
-        Table column =
-            new Table();
-
-        Label roundTitle =
-            ScreenUI.createSectionTitle(
-                game.skin,
-                title
-            );
-
-        roundTitle.setFontScale(ScreenUI.TEXT_BODY);
-        column.add(roundTitle).center().padBottom(2f).row();
-
-        Label formatLabel =
-            ScreenUI.createSubtitle(game.skin, format);
-
-        formatLabel.setFontScale(ScreenUI.TEXT_CAPTION);
-        formatLabel.setColor(ScreenUI.MUTED_TEXT);
-        column.add(formatLabel).center().padBottom(12f).row();
-
-        if (seriesIds.length == 2) {
-            column.add().height(42f).row();
-        } else if (seriesIds.length == 1) {
-            column.add().height(132f).row();
-        }
-
-        for (int i = 0; i < seriesIds.length; i++) {
-            column.add(createBracketSeriesCard(findSeries(seriesIds[i], allSeries)))
-                .width(286f)
-                .height(76f)
-                .padBottom(seriesIds.length == 1 ? 0f : 18f)
-                .row();
-
-            if (seriesIds.length == 2 && i == 0) {
-                column.add().height(76f).row();
-            }
-        }
-
-        return column;
-    }
-
     private PlayoffSeries findSeries(
         String id,
         List<PlayoffSeries> series
@@ -1779,73 +1424,6 @@ public class StandingsScreen implements Screen {
         }
 
         return null;
-    }
-
-    private Table createBracketSeriesCard(PlayoffSeries series) {
-
-        Table card =
-            ScreenUI.createSubtlePanel();
-
-        card.pad(6f, 9f, 6f, 9f);
-
-        if (series == null) {
-            Label pending =
-                ScreenUI.createSubtitle(game.skin, "A DEFINIR");
-            pending.setColor(ScreenUI.MUTED_TEXT);
-            card.add(pending).center().expand();
-            return card;
-        }
-
-        boolean complete = series.isComplete();
-        card.background(
-            StyleFactory.createRoundedPanel(
-                complete ? StyleFactory.SURFACE_ACTIVE : ScreenUI.PANEL_ALT,
-                complete ? ScreenUI.SUCCESS : StyleFactory.DARK_GOLD
-            )
-        );
-
-        addBracketTeam(card, series.getFirstSeed(), series.getFirstSeedWins(), series.getWinner());
-        card.row();
-        addBracketTeam(card, series.getSecondSeed(), series.getSecondSeedWins(), series.getWinner());
-        card.row();
-
-        Label status = ScreenUI.createSubtitle(
-            game.skin,
-            complete
-                ? "CLASSIFICADO"
-                : "JOGO " + (series.getGamesPlayed() + 1) + " DE " + series.getBestOf()
-        );
-        status.setFontScale(ScreenUI.TEXT_CAPTION);
-        status.setColor(complete ? ScreenUI.SUCCESS : ScreenUI.MUTED_TEXT);
-        card.add(status).right().padTop(2f);
-
-        return card;
-    }
-
-    private void addBracketTeam(
-        Table card,
-        Club club,
-        int wins,
-        Club winner
-    ) {
-
-        Label name = ScreenUI.createBoldValue(
-            game.skin,
-            ScreenUI.shorten(club.getName(), 24),
-            club == winner ? StyleFactory.SOFT_YELLOW : Color.WHITE,
-            Align.left
-        );
-        name.setFontScale(ScreenUI.TEXT_CAPTION);
-        card.add(name).left().expandX();
-
-        Label score = ScreenUI.createBoldValue(
-            game.skin,
-            String.valueOf(wins),
-            club == winner ? StyleFactory.SOFT_YELLOW : ScreenUI.MUTED_TEXT,
-            Align.right
-        );
-        score.setFontScale(ScreenUI.TEXT_BODY);
-        card.add(score).right().width(25f);
     }
 
     // =========================================================
