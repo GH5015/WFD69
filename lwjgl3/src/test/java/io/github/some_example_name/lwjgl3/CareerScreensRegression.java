@@ -173,6 +173,28 @@ public final class CareerScreensRegression extends Main {
         add("desenvolvimento", () -> setScreen(new SquadDevelopmentScreen(this, playerClub)));
         add("contratos", () -> setScreen(new ContractRenewalScreen(this, playerClub)));
         add("busca-trocas", () -> setScreen(new TradePlayerSearchScreen(this, playerClub)));
+        for (boolean mine : new boolean[] {true, false}) {
+            add(mine ? "trocas-possiveis" : "trocas-possiveis-alvo", () -> {
+                Club owner = mine ? playerClub : league.getClubs().get(2);
+                // Um titular comum: tem mercado, mas não é intocável.
+                Player asset = owner.getSquad().stream()
+                    .sorted(java.util.Comparator.comparingInt(Player::getOverall).reversed()).skip(12).findFirst().get();
+                TradePlayerSearchScreen finder = new TradePlayerSearchScreen(this, playerClub);
+                tab(finder, "ownerScope", mine ? "MEUS" : "LIGA");
+                tab(finder, "selected", asset);
+                setScreen(finder);
+                call(finder, "showTradeFinderResults");
+            });
+        }
+        add("trocas-possiveis-pick", () -> {
+            TradePlayerSearchScreen finder = new TradePlayerSearchScreen(this, playerClub);
+            tab(finder, "assetType", "PICKS");
+            tab(finder, "ownerScope", "MEUS");
+            tab(finder, "selectedPick", playerClub.getDraftPicks().get(0));
+            setScreen(finder);
+            tab(finder, "selected", null);
+            call(finder, "showTradeFinderResults");
+        });
         add("scouting", () -> setScreen(new DraftScoutingScreen(this, playerClub, draftScoutManager)));
         add("scouting-filtros", () -> {
             Player observed = draftClass.get(0);
@@ -287,6 +309,14 @@ public final class CareerScreensRegression extends Main {
         });
     }
 
+    private static void call(Object target, String method) {
+        try {
+            java.lang.reflect.Method found = target.getClass().getDeclaredMethod(method);
+            found.setAccessible(true);
+            found.invoke(target);
+        } catch (ReflectiveOperationException problem) { throw new AssertionError(problem); }
+    }
+
     private void press(String name) {
         com.badlogic.gdx.scenes.scene2d.Actor actor = stage().getRoot().findActor(name);
         require(actor != null, "Botão ausente: " + name);
@@ -354,7 +384,11 @@ public final class CareerScreensRegression extends Main {
     private final List<Actor> found = new ArrayList<>();
     private Actor header(int column) { headers(stage().getRoot(), new ArrayList<>()); return found.get(column); }
     private void headers(Group root, List<String> titles) {
-        if (root == stage().getRoot()) found.clear();
+        if (root == stage().getRoot()) {
+            found.clear();
+            // Com uma janela aberta, só os títulos dela podem ser clicados.
+            for (Actor child : stage().getActors()) if (child instanceof Window) root = (Group) child;
+        }
         for (Actor child : root.getChildren()) {
             if (child.getName() != null && child.getName().startsWith("sort-")) { titles.add(child.getName()); found.add(child); }
             else if (child instanceof Group) headers((Group) child, titles);
