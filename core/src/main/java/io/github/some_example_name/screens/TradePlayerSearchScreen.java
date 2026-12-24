@@ -253,7 +253,9 @@ public class TradePlayerSearchScreen implements Screen {
         String block = inside ? null : packageBlock(asset);
         Club target = packageTarget();
         String text = inside ? "−  TIRAR DA BUSCA CONJUNTA" : block == null ? "+  JUNTAR A OUTROS ATIVOS"
-            : target != null && owner(asset) != userClub && owner(asset) != target ? "VOCÊ JÁ PROCURA EM OUTRO CLUBE" : "NÃO DÁ PARA JUNTAR";
+            : target != null && owner(asset) != userClub && owner(asset) != target ? "VOCÊ JÁ PROCURA EM OUTRO CLUBE"
+            : packageSide(owner(asset) == userClub).size() >= TradeOffer.MAX_ASSETS_PER_SIDE
+            ? "LIMITE DE " + TradeOffer.MAX_ASSETS_PER_SIDE + " ATIVOS ATINGIDO" : "INDISPONÍVEL PARA TROCA";
         TextButton join = ScreenUI.createSecondaryButton(game.skin, text);
         join.setName("package-join");
         join.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
