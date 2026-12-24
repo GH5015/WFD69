@@ -44,6 +44,7 @@ public final class CareerBook implements java.io.Serializable {
         DEVELOPED("jovem desenvolvido", "jovens desenvolvidos"),
         SEASONS("temporada", "temporadas"), REPUTATION("ponto de reputação", "pontos de reputação"),
         AWARDS("prêmio de técnico", "prêmios de técnico"), OBJECTIVES("meta cumprida", "metas cumpridas"),
+        CLASSICS("clássico vencido", "clássicos vencidos"), REVENGES("revanche", "revanches"),
         RECORDS("recorde quebrado", "recordes quebrados");
         private final String one;
         private final String many;
@@ -69,6 +70,9 @@ public final class CareerBook implements java.io.Serializable {
         CLEAN_10(Group.FIELD, Tier.BRONZE, Metric.CLEAN_SHEETS, 10, "Muralha", "Termine 10 jogos sem sofrer gol."),
         CLEAN_30(Group.FIELD, Tier.SILVER, Metric.CLEAN_SHEETS, 30, "Defesa de aço", "Termine 30 jogos sem sofrer gol."),
         CLEAN_60(Group.FIELD, Tier.GOLD, Metric.CLEAN_SHEETS, 60, "Cofre fechado", "Termine 60 jogos sem sofrer gol."),
+        CLASSIC_1(Group.FIELD, Tier.BRONZE, Metric.CLASSICS, 1, "Clássico é clássico", "Vença um clássico."),
+        CLASSIC_15(Group.FIELD, Tier.SILVER, Metric.CLASSICS, 15, "Dono do clássico", "Vença 15 clássicos."),
+        CLASSIC_50(Group.FIELD, Tier.GOLD, Metric.CLASSICS, 50, "Pesadelo dos rivais", "Vença 50 clássicos."),
         GOALS_100(Group.FIELD, Tier.SILVER, Metric.GOALS, 100, "Rede cansada", "Marque 100 gols."),
         GOALS_250(Group.FIELD, Tier.SILVER, Metric.GOALS, 250, "Ataque dos sonhos", "Marque 250 gols."),
         GOALS_500(Group.FIELD, Tier.GOLD, Metric.GOALS, 500, "Futebol total", "Marque 500 gols."),
@@ -82,6 +86,8 @@ public final class CareerBook implements java.io.Serializable {
         TITLE_6(Group.GLORY, Tier.LEGEND, Metric.TITLES, 6, "Era de ouro", "Conquiste 6 títulos."),
         REPEAT_2(Group.GLORY, Tier.GOLD, Metric.TITLE_STREAK, 2, "Bicampeonato", "Vença a liga em duas temporadas seguidas."),
         REPEAT_3(Group.GLORY, Tier.LEGEND, Metric.TITLE_STREAK, 3, "Dinastia", "Vença a liga em três temporadas seguidas."),
+        REVENGE_1(Group.GLORY, Tier.SILVER, Metric.REVENGES, 1, "Prato que se come frio", "Elimine um clube que já eliminou o seu."),
+        REVENGE_4(Group.GLORY, Tier.GOLD, Metric.REVENGES, 4, "Contas acertadas", "Consuma 4 revanches nos playoffs."),
         TWO_CLUBS(Group.GLORY, Tier.LEGEND, Metric.TITLE_CLUBS, 2, "Campeão onde for", "Seja campeão por dois clubes diferentes."),
 
         SIGNING_1(Group.MARKET, Tier.BRONZE, Metric.SIGNINGS, 1, "Caneta na mão", "Contrate um jogador na Free Agency."),
@@ -176,6 +182,7 @@ public final class CareerBook implements java.io.Serializable {
             countedClub = club.getName();
             boolean played = countMatches(league, club, arriving);
             countMarket(league, club, arriving);
+            countDecisions(league, club, arriving);
             if (played && !arriving) detectRecords(league, club);
         }
         unlock(career);
@@ -197,6 +204,7 @@ public final class CareerBook implements java.io.Serializable {
             if (conceded == 0) add(Metric.CLEAN_SHEETS, 1);
             if (won) {
                 add(Metric.WINS, 1);
+                if (league.getRivalries().level(match.getHomeTeam(), match.getAwayTeam()) >= RivalryBook.CLASSIC_LEVEL) add(Metric.CLASSICS, 1);
                 if (!"REGULAR".equals(match.getStage())) add(Metric.PLAYOFF_WINS, 1);
                 best(Metric.MARGIN, scored - conceded);
             }
@@ -229,6 +237,24 @@ public final class CareerBook implements java.io.Serializable {
         List<DraftSelection> drafted = league.getDraftSelections();
         for (int i = 0; i < drafted.size(); i++) {
             if (drafted.get(i).getPick().getCurrentOwner() == club && counted.add("D" + i) && !arriving) add(Metric.DRAFTED, 1);
+        }
+    }
+
+    /** Cada série decisiva é um capítulo: avisa o rival que surge e reconhece a revanche. */
+    private void countDecisions(League league, Club club, boolean arriving) {
+        for (RivalryBook.Decision decision : league.getRivalries().decisionsOf(league, club, countedSeason)) {
+            boolean won = decision.getWinner().equals(club.getName());
+            String other = won ? decision.getLoser() : decision.getWinner();
+            if (!counted.add("R" + decision.getRoundName() + ":" + other) || arriving) continue;
+            RivalryBook.Rivalry rivalry = league.getRivalries().between(club.getName(), other);
+            // A decisão seguinte na lista é a anterior no tempo.
+            int index = rivalry.getDecisions().indexOf(decision);
+            boolean owed = index + 1 < rivalry.getDecisions().size() && rivalry.getDecisions().get(index + 1).getWinner().equals(other);
+            if (won && owed) add(Metric.REVENGES, 1);
+            if (rivalry.getLevel() == 0 && !(won && owed)) continue;
+            boolean born = rivalry.getDecisions().size() == 1 && ClubProfile.rivalryLevel(club.getName(), other) == 0;
+            notices().add(new Notice(won && owed ? "REVANCHE CONSUMADA" : born ? "NASCE UMA RIVALIDADE" : "RIVALIDADE EM ALTA",
+                club.getName() + " × " + other, decision.describe(), won ? Tier.GOLD : Tier.SILVER));
         }
     }
 

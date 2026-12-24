@@ -34,10 +34,10 @@ public final class AttendanceService {
         organicDemand *= opponentAppealMultiplier(away);
         organicDemand *= performanceMultiplier(league, home);
         organicDemand *= recentFormMultiplier(home);
-        organicDemand *= fixtureAffinityMultiplier(home, away);
+        organicDemand *= fixtureAffinityMultiplier(home, away, rivalryLevel(league, home, away));
         organicDemand *= importanceMultiplier(league, match);
         organicDemand *= calendarMultiplier(league, match);
-        organicDemand += travellingSupport(home, away);
+        organicDemand += travellingSupport(home, away, rivalryLevel(league, home, away));
         organicDemand *= deterministicVariation(home, away, match);
 
         // Limites orgânicos evitam explosões irreais antes do efeito do preço.
@@ -113,8 +113,11 @@ public final class AttendanceService {
         return clamp(.84d, 1.08d, 1d + winLift - lossPenalty);
     }
 
-    private static double fixtureAffinityMultiplier(Club home, Club away) {
-        int rivalry = ClubProfile.rivalryLevel(home, away);
+    private static int rivalryLevel(League league, Club home, Club away) {
+        return league == null ? ClubProfile.rivalryLevel(home, away) : league.getRivalries().level(home, away);
+    }
+
+    private static double fixtureAffinityMultiplier(Club home, Club away, int rivalry) {
         if (rivalry > 0) return 1d + rivalry * .045d;
         if (same(home.getCountry(), away.getCountry())) return 1.03d;
         if (same(home.getConference(), away.getConference())) return 1.015d;
@@ -164,11 +167,11 @@ public final class AttendanceService {
         return multiplier;
     }
 
-    private static double travellingSupport(Club home, Club away) {
+    private static double travellingSupport(Club home, Club away, int rivalry) {
         double visitors = away.getInitialAverageAttendance()
             * (.025d + Math.max(0, away.getReputation() - 75) * .0005d);
         if (same(home.getCountry(), away.getCountry())) visitors *= 1.30d;
-        if (ClubProfile.rivalryLevel(home, away) > 0) visitors *= 1.35d;
+        if (rivalry > 0) visitors *= 1.35d;
         return Math.min(home.getInitialAverageAttendance() * .14d, visitors);
     }
 

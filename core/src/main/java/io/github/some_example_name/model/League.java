@@ -123,6 +123,7 @@ public class League implements java.io.Serializable {
     private final Set<Long> displayedRoundSummaryDateKeys = new HashSet<>();
 
     public void nextSeason() {
+        getRivalries().coolDown();
         this.currentSeason++;
         this.currentStage = "REGULAR";
         this.tradeHistory.clear();
@@ -504,9 +505,36 @@ public class League implements java.io.Serializable {
         return null;
     }
 
+    private RivalryBook rivalries;
+
+    /** Saves anteriores às rivalidades recuperam as finais arquivadas e a temporada em andamento. */
+    public RivalryBook getRivalries() {
+        if (rivalries != null) return rivalries;
+        rivalries = new RivalryBook();
+        List<LeagueHistory.SeasonRecord> archived = history.getSeasons();
+        archived.sort(java.util.Comparator.comparingInt(LeagueHistory.SeasonRecord::getYear));
+        for (LeagueHistory.SeasonRecord season : archived) {
+            if (season.getYear() >= currentSeason) continue;
+            rivalries.storeArchivedFinal(season.getYear(), season.getChampion(), season.getRunnerUp());
+            rivalries.coolDown();
+        }
+        Map<String, Integer> lastGames = new HashMap<>();
+        int played = Math.min(currentMatchIndex, schedule.size());
+        for (int i = 0; i < played; i++) if (schedule.get(i).isPlayed()) lastGames.put(schedule.get(i).getPlayoffSeriesId(), i);
+        for (int i = 0; i < played; i++) {
+            Match match = schedule.get(i);
+            if (!match.isPlayed()) continue;
+            PlayoffSeries series = match.getPlayoffSeriesId() == null ? null : playoffSeries.get(match.getPlayoffSeriesId());
+            rivalries.store(currentSeason, match,
+                series != null && series.isComplete() && lastGames.get(series.getId()) == i ? series : null);
+        }
+        return rivalries;
+    }
+
     public void advanceMatch() {
         if (currentMatchIndex < schedule.size()) {
             Match completedMatch = schedule.get(currentMatchIndex);
+            RivalryBook book = getRivalries(); // antes do índice avançar: a reconstrução só vê o passado
             lastProcessedDate = completedMatch.getDate();
             if (currentDate == null || currentDate.before(lastProcessedDate)) currentDate = lastProcessedDate;
             currentMatchIndex++;
@@ -517,9 +545,14 @@ public class League implements java.io.Serializable {
                 ClubNeedEvaluator.refreshTeamPhase(this, completedMatch.getAwayTeam(), false);
             }
 
+            PlayoffSeries finishedSeries = null;
             if ("PLAYOFFS".equals(currentStage) && completedMatch.isPlayed()) {
+                PlayoffSeries series = playoffSeries.get(completedMatch.getPlayoffSeriesId());
+                boolean open = series != null && !series.isComplete();
                 advancePlayoffBracket(completedMatch);
+                if (open && series.isComplete()) finishedSeries = series;
             }
+            if (completedMatch.isPlayed()) book.record(currentSeason, completedMatch, finishedSeries);
         }
 
         // Ao fim da fase regular, a chave é criada imediatamente. Ao fim dos

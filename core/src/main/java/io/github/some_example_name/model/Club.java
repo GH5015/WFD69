@@ -275,6 +275,13 @@ public class Club implements java.io.Serializable {
         updateSquadMorale(resultType, opponentOverall, minutes, null);
     }
 
+    /** Vencer ou perder um clássico pesa além dos três pontos, para os dois lados igualmente. */
+    void applyClassicResult(int level, boolean won) {
+        int side = won ? 1 : -1;
+        squadMoraleModifier = Math.max(-10, Math.min(10, squadMoraleModifier + side));
+        supporterInterest = Math.max(65d, Math.min(145d, getSupporterInterest() + side * level * .30d));
+    }
+
     private void updateCollectiveMorale(int resultType) {
         int delta = resultType > 0 ? 1 : resultType < 0 ? -1 : Integer.compare(0, squadMoraleModifier);
         if (resultType > 0 && winStreak >= 3) delta++;

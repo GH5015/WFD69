@@ -25,4 +25,6 @@ Nome do arquivo; autor; fonte original; licença/contrato; comprovante; atribui�
 - Verificar instalação, abertura, salvamento, atualização e remoção sem apagar a carreira externa.
 - Definir assinatura digital, versão pública, changelog, canal de suporte e procedimento de rollback.
 
-Nenhum recurso foi removido nesta auditoria. Nenhuma conta, loja ou serviço externo foi alterado.
+Nenhum recurso foi removido nesta auditoria.
+
+Em dezembro de 2026 a versão 1.2.0 foi publicada nos Releases do GitHub, como projeto gratuito e sem assinatura digital. As pendências de procedência da tabela acima continuam abertas.
