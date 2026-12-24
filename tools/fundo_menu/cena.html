@@ -1,0 +1,157 @@
+<!doctype html><meta charset="utf-8">
+<style>
+@font-face{font-family:Condensada;src:url(../../assets/Barlow/BarlowCondensed-ExtraBold.ttf)}
+@font-face{font-family:Media;src:url(../../assets/Barlow/BarlowCondensed-Bold.ttf)}
+body{margin:0;background:#000}canvas{display:block}
+</style>
+<canvas id="arte"></canvas>
+<script id="fs" type="x-shader">
+precision highp float;
+uniform vec2 res; uniform vec2 origem; uniform int modo;
+float h1(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*ns(p);p=p*2.03+17.1;a*=.5;}return s;}
+
+// ---- estádio: campo + arquibancada elíptica em dois anéis ----
+const vec2 EIXO=vec2(78.,104.);
+float raio(vec2 p){vec2 q=abs(p)/EIXO;return pow(pow(q.x,2.6)+pow(q.y,2.6),1./2.6);}
+float altura(vec2 p){float r=raio(p);
+ float a=clamp((r-1.)*62.,0.,17.);
+ float b=clamp((r-1.33)*78.,0.,30.);
+ return r<1.?0.:max(a,(r>1.33?b+20.:0.));}
+vec3 campo(vec2 p){
+ float faixa=step(.5,fract(p.y/22.));
+ vec3 c=mix(vec3(.030,.120,.055),vec3(.050,.175,.078),faixa);
+ c*=.75+.5*fbm(p*1.7); c*=.8+.4*ns(p*vec2(9.,2.));
+ float l=0.; vec2 a=abs(p); float e=.22;
+ vec2 M=vec2(37.,56.);
+ if(a.x<M.x+e&&a.y<M.y+e){
+  l=max(l,smoothstep(e,0.,abs(a.x-M.x)));l=max(l,smoothstep(e,0.,abs(a.y-M.y)));
+  l=max(l,smoothstep(e,0.,a.y));l=max(l,smoothstep(e,0.,abs(length(p)-9.8)));
+  if(a.y>M.y-17.)l=max(l,smoothstep(e,0.,abs(a.x-20.))); if(a.x<20.)l=max(l,smoothstep(e,0.,abs(a.y-(M.y-17.))));
+  if(a.y>M.y-6.)l=max(l,smoothstep(e,0.,abs(a.x-9.))); if(a.x<9.)l=max(l,smoothstep(e,0.,abs(a.y-(M.y-6.))));
+ } else c*=.62;
+ c=mix(c,vec3(.62,.66,.55),l*.55);
+ return c*(1.15-.35*smoothstep(0.,95.,length(p)));
+}
+vec3 publico(vec3 p){
+ float r=raio(p.xz); float ang=atan(p.z/EIXO.y,p.x/EIXO.x);
+ float fila=floor(p.y/.95); float col=ang*150.; vec2 id=vec2(floor(col),fila);
+ float s=h1(id); vec2 f=vec2(fract(col),fract(p.y/.95))-.5;
+ float d=smoothstep(.46,.16,length(f*vec2(1.,.9)));
+ vec3 roupa=s<.30?vec3(.50,.40,.24):s<.55?vec3(.60,.55,.43):s<.72?vec3(.08,.26,.15):s<.84?vec3(.36,.11,.08):vec3(.16,.17,.16);
+ vec3 c=mix(vec3(.012,.026,.019),roupa,d*step(.10,h1(id+7.)));
+ float corredor=smoothstep(.10,.03,abs(fract(ang*7.0)-.5)); c=mix(c,vec3(.03,.05,.04),corredor);
+ float muro=smoothstep(17.6,17.,p.y)+smoothstep(20.5,21.4,p.y); c*=clamp(muro,.12,1.);
+ // refletor lava os anéis de baixo; o alto some na noite
+ float luz=mix(.95,.16,smoothstep(3.,46.,p.y));
+ if(h1(id*1.7+3.)>.9965)c+=vec3(1.7,1.5,1.1)*d; // flashes
+ return c*luz*vec3(1.05,1.,.86);
+}
+float disco(vec2 u,vec2 c,float r,float b){return smoothstep(r+b,r,length(u-c));}
+vec3 cena(vec2 u){
+ vec3 ro=vec3(0.,14.,-98.),al=vec3(0.,21.5,40.);
+ vec3 w=normalize(al-ro),r=normalize(cross(vec3(0,1,0),w)),v=cross(w,r);
+ vec3 rd=normalize(u.x*r+u.y*v+1.22*w);
+ // céu
+ float az=clamp(rd.y,0.,1.);
+ vec3 c=mix(vec3(.022,.080,.058),vec3(.002,.011,.010),smoothstep(.08,.55,az));
+ c+=vec3(.035,.055,.036)*fbm(u*2.6+3.)*smoothstep(.75,.1,az);
+ float t=1.,pt=1.;bool hit=false;
+ for(int i=0;i<420;i++){vec3 p=ro+rd*t;float d=p.y-altura(p.xz);if(d<0.){hit=true;break;}pt=t;t+=clamp(d*.30,.12,1.6);if(t>330.||p.y>60.)break;}
+ if(hit){for(int i=0;i<14;i++){float m=.5*(t+pt);vec3 p=ro+rd*m;if(p.y<altura(p.xz))t=m;else pt=m;}
+  vec3 p=ro+rd*t; c=(raio(p.xz)<1.)?campo(p.xz):publico(p);
+  c=mix(c,vec3(.030,.066,.046),1.-exp(-t*.0030));}
+ // torres de refletores
+ for(int k=0;k<4;k++){
+  float s=(k==0||k==2)?-1.:1.; bool longe=k>1;
+  vec2 L=longe?vec2(s*.62,.40):vec2(s*1.33,.66); float e=longe?.48:1.;
+  vec2 q=(u-L)/e; q.x+=s*q.y*.10;
+  if(abs(q.x)<.013+.012*step(abs(fract(q.y*16.)-.5),.10)&&q.y<-.09&&!hit)c*=.25;
+  if(abs(q.x)<.168&&abs(q.y)<.098)c=mix(c,vec3(.010,.016,.013),.95);
+  vec2 g=q/vec2(.052,.056); vec2 gi=clamp(floor(g+.5),vec2(-2.5,-1.),vec2(2.5,1.)); gi.x=clamp(floor(q.x/.052)+.5,-2.5,2.5);
+  vec2 cq=q-gi*vec2(.052,.056); float lamp=smoothstep(.0225,.015,length(cq));
+  c+=vec3(1.5,1.36,1.02)*lamp*3.4;
+  float dd=length(q*vec2(.8,1.)); c+=vec3(1.,.86,.56)*(.030/(dd*dd+.030)*e*.62+.07*exp(-dd*3.4)*e);
+  // facho apontado para o gramado
+  vec2 alvo=normalize(vec2(-s*.55,-.95)); vec2 w2=u-L; float ao=dot(w2,alvo),la=abs(dot(w2,vec2(-alvo.y,alvo.x)));
+  float larg=.10*e+ao*.30; float fx=ao>0.?exp(-pow(la/larg,2.)*1.7)*exp(-ao*1.35):0.;
+  c+=vec3(.40,.40,.25)*fx*.42*e*(.72+.55*fbm(u*3.4+vec2(float(k)*4.)));
+ }
+ // respiro escuro atrás do letreiro e dos botões
+ c*=1.-.42*exp(-dot((u-vec2(0.,.10))*vec2(.62,1.15),(u-vec2(0.,.10))*vec2(.62,1.15))*2.2);
+ c*=1.-.45*smoothstep(.95,1.95,length(u*vec2(.95,1.25)));
+ c*=1.-.72*smoothstep(-.40,-1.,u.y);
+ return c;
+}
+// ---- bola de couro de 18 gomos, como as dos anos 60 ----
+vec4 bola(vec2 u){
+ vec2 C=vec2(0.,.300);float R=.455;vec2 q=(u-C)/R;float d=dot(q,q);if(d>1.02)return vec4(0.);
+ vec3 n=vec3(q,sqrt(max(0.,1.-d)));
+ float a=.50,b=-.42,g=.20; vec3 p=n;
+ p.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xz;p.yz=mat2(cos(b),-sin(b),sin(b),cos(b))*p.yz;p.xy=mat2(cos(g),-sin(g),sin(g),cos(g))*p.xy;
+ vec3 m=abs(p);vec2 f;float id;
+ if(m.x>m.y&&m.x>m.z){f=p.yz/m.x;id=p.x>0.?1.:2.;}else if(m.y>m.z){f=p.zx/m.y;id=p.y>0.?3.:4.;}else{f=p.xy/m.z;id=p.z>0.?5.:6.;}
+ f=atan(f)*1.27324; // gomos com largura igual na esfera
+ float tira=(f.x+1.)*1.5,k=floor(tira);
+ float borda=min(min(fract(tira),1.-fract(tira))/1.5,1.-abs(f.y));
+ float costura=smoothstep(.030,.008,borda),dobra=smoothstep(.13,.02,borda);
+ float ponto=smoothstep(.040,.030,abs(borda-.052)*1.6)*step(.5,fract(f.y*13.+.25))*step(borda,.062)*step(.044,borda);
+ float gr=fbm(f*vec2(24.,24.)+id*9.),mancha=fbm(f*2.6+id*5.+k);
+ vec3 cor=mix(vec3(.36,.150,.055),vec3(.60,.290,.115),mancha); cor*=.90+.20*h1(vec2(id,k)); cor*=.80+.36*gr;
+ cor*=1.-.50*smoothstep(.62,.80,fbm(f*5.+id*3.))*.7;
+ vec3 nn=normalize(n+vec3(ns(f*40.+id)-.5,ns(f*40.+9.+id)-.5,0.)*.16);
+ vec3 l1=normalize(vec3(-.62,.62,.52)),l2=normalize(vec3(.75,.50,.30));
+ float df=max(dot(nn,l1),0.)*1.0+max(dot(nn,l2),0.)*.62;
+ float sp=pow(max(dot(reflect(-l1,nn),vec3(0,0,1)),0.),22.)*.30+pow(max(dot(reflect(-l2,nn),vec3(0,0,1)),0.),26.)*.20;
+ vec3 c=cor*(vec3(.07,.10,.08)+df*vec3(1.20,1.10,.86));
+ c*=1.-.40*dobra;c=mix(c,vec3(.030,.014,.007),costura);c+=vec3(.42,.32,.18)*ponto*.55*df;
+ c+=vec3(1.,.88,.62)*sp*(1.-costura);
+ float aro=pow(1.-n.z,3.);c+=vec3(.95,.74,.36)*aro*.50*smoothstep(-.1,.7,n.y);
+ float alfa=smoothstep(1.004,.990,sqrt(d));
+ return vec4(c,alfa);
+}
+vec3 tom(vec3 c,float e){c*=e;c=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);return pow(clamp(c,0.,1.),vec3(1./2.2));}
+void main(){
+ vec2 fc=gl_FragCoord.xy+origem;vec2 u=(2.*fc-res)/res.y;
+ if(modo==0)gl_FragColor=vec4(tom(cena(u),.56),1.);
+ else{vec4 b=bola(u);gl_FragColor=vec4(tom(b.rgb,.60)*b.a,b.a);}
+}
+</script>
+<script>
+// 21:9: em telas comuns o jogo corta só as laterais, nunca o letreiro.
+const W=5120,H=2160,Q=240;
+const arte=document.getElementById('arte');arte.width=W;arte.height=H;const x=arte.getContext('2d');
+const gc=document.createElement('canvas');gc.width=gc.height=Q;const gl=gc.getContext('webgl',{preserveDrawingBuffer:true,premultipliedAlpha:true});
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o};
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,'attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}'));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,document.getElementById('fs').text));gl.linkProgram(pr);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'p');gl.vertexAttribPointer(gl.getAttribLocation(pr,'p'),2,gl.FLOAT,false,0,0);
+const U=n=>gl.getUniformLocation(pr,n);gl.uniform2f(U('res'),W,H);
+async function camada(modo,x0,y0,x1,y1){gl.uniform1i(U('modo'),modo);
+ for(let y=y0;y<y1;y+=Q)for(let i=x0;i<x1;i+=Q){gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform2f(U('origem'),i,H-y-Q);gl.drawArrays(gl.TRIANGLES,0,3);x.drawImage(gc,i,y);}
+ await new Promise(r=>setTimeout(r));}
+function anel(cx,cy,rx,ry,rot,lw,al){x.save();x.translate(cx,cy);x.rotate(rot);x.beginPath();x.ellipse(0,0,rx,ry,0,0,7);const g=x.createLinearGradient(-rx,-rx,rx,rx);g.addColorStop(0,'#ffe9a8');g.addColorStop(.5,'#c8952f');g.addColorStop(1,'#7c5518');x.strokeStyle=g;x.globalAlpha=al;x.lineWidth=lw;x.stroke();x.restore();}
+function texto(s,cx,y,fonte,esp){x.font=fonte;x.letterSpacing=esp+'px';x.textAlign='center';x.fillText(s,cx+esp/2,y);}
+window.desenhar=async()=>{
+ await document.fonts.load('100px Condensada');await document.fonts.load('100px Media');
+ await camada(0,0,0,W,H);
+ const cx=W/2,cy=H/2-.300*H/2;
+ // globo: meridianos e paralelos dourados
+ x.save();x.shadowColor='rgba(255,205,110,.55)';x.shadowBlur=26;const R=640;
+ anel(cx,cy,R,R,0,9,.95);for(const k of[.82,.46])anel(cx,cy,R*k,R,0,5,.55);
+ for(const k of[-.62,-.3,.3,.62]){const w=Math.sqrt(1-k*k)*R;x.save();x.globalAlpha=.5;x.strokeStyle='#d8a640';x.lineWidth=5;x.beginPath();x.moveTo(cx-w,cy+k*R);x.quadraticCurveTo(cx,cy+k*R*1.28,cx+w,cy+k*R);x.stroke();x.restore();}
+ x.restore();
+ await camada(1,cx-720,240,cx+720,1440);
+ // letreiro em relevo
+ const F='900 1010px Condensada',base=1410;x.lineJoin='round';
+ x.save();x.shadowColor='rgba(0,0,0,.85)';x.shadowBlur=90;x.shadowOffsetY=50;x.fillStyle='#03130b';texto('WFL',cx,base+46,F,26);x.restore();
+ for(let i=46;i>0;i--){const t=i/46;x.fillStyle=`rgb(${Math.round(120-92*t)},${Math.round(84-54*t)},${Math.round(28-10*t)})`;texto('WFL',cx+i*.35,base+i,F,26);}
+ x.strokeStyle='#e9bb55';x.lineWidth=22;x.font=F;x.letterSpacing='26px';x.textAlign='center';x.strokeText('WFL',cx+13,base);
+ const g=x.createLinearGradient(0,base-720,0,base);g.addColorStop(0,'#fffaf0');g.addColorStop(.52,'#f6ead0');g.addColorStop(1,'#d9c08e');x.fillStyle=g;texto('WFL',cx,base,F,26);
+ // assinatura
+ x.save();x.shadowColor='rgba(0,0,0,.9)';x.shadowBlur=24;x.fillStyle='#f4d58a';texto('WORLD FOOTBALL LEAGUE',cx,base+190,'700 104px Media',30);
+ x.fillStyle='#d8a640';for(const l of[-1,1]){const a=cx+l*860,b=cx+l*1120,d=x.createLinearGradient(a,0,b,0);d.addColorStop(0,"#e9bb55");d.addColorStop(1,"rgba(216,166,64,0)");x.fillStyle=d;x.fillRect(Math.min(a,b),base+151,260,6);}x.restore();
+ return true;
+};
+</script>
