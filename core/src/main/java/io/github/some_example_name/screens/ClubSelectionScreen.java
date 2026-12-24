@@ -545,9 +545,9 @@ public class ClubSelectionScreen implements Screen {
             if (rival != null) row.add(logo(rival)).width(44f).height(44f).padRight(9f);
             Table text = new Table();
             text.left().add(value(profile.rivals[i], StyleFactory.CREME_AGED, Align.left)).growX().left().row();
-            int rivalryLevel = rival == null ? Math.max(1, 5 - i) : ClubProfile.rivalryLevel(selectedClub, rival);
+            int rivalryLevel = rival == null ? Math.max(1, 5 - i) : game.league.getRivalries().level(selectedClub, rival);
             Label type = ScreenUI.createSubtitle(game.skin,
-                rival == null ? "Rivalidade da WFL" : ClubProfile.rivalryLabel(selectedClub, rival));
+                rival == null ? "Rivalidade da WFL" : game.league.getRivalries().between(selectedClub, rival).getLabel());
             type.setFontScale(ScreenUI.TEXT_CAPTION);
             text.add(type).left();
             row.add(text).growX().left();

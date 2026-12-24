@@ -24,7 +24,7 @@ import io.github.some_example_name.engine.TacticalEngine;
 import io.github.some_example_name.engine.TacticalModifiers;
 import io.github.some_example_name.engine.MatchOddsService;
 import io.github.some_example_name.model.Club;
-import io.github.some_example_name.model.ClubProfile;
+import io.github.some_example_name.model.RivalryBook;
 import io.github.some_example_name.model.AttendanceService;
 import io.github.some_example_name.model.Formation;
 import io.github.some_example_name.model.Match;
@@ -395,7 +395,7 @@ public class PreMatchScreen implements Screen {
                         ? game.league
                         .getCurrentRound()
                         : 1
-                ) + (rivalry > 0 ? " • CLÁSSICO" : ""),
+                ) + (rivalry >= RivalryBook.CLASSIC_LEVEL ? " • CLÁSSICO" : rivalry > 0 ? " • RIVALIDADE" : ""),
             date
         );
     }
@@ -625,7 +625,8 @@ public class PreMatchScreen implements Screen {
             Color.WHITE
         );
 
-        center
+        // Em rivalidades a faixa toma o lugar do VS; os dois juntos não cabem no quadro.
+        if (rivalryLevel == 0) center
             .add(vs)
             .center()
             .padBottom(6f)
@@ -726,6 +727,7 @@ public class PreMatchScreen implements Screen {
     }
 
     private Table createRivalryPresentation(int level) {
+        RivalryBook.Rivalry rivalry = game.league.getRivalries().between(playerClub, getPlayerOpponent());
         Table banner = new Table();
         banner.background(
             StyleFactory.createRoundedPanel(
@@ -736,7 +738,7 @@ public class PreMatchScreen implements Screen {
         banner.pad(5f, 10f, 5f, 10f);
 
         Label title = new Label(
-            ClubProfile.rivalryLabel(playerClub, getPlayerOpponent()),
+            rivalry.getLabel(),
             game.skin,
             "font-bold"
         );
@@ -745,9 +747,14 @@ public class PreMatchScreen implements Screen {
         title.setAlignment(Align.center);
         banner.add(title).colspan(2).growX().center().row();
 
-        Club opponent = getPlayerOpponent();
+        String own = playerClub.getName();
+        String other = rivalry.opponentOf(own);
+        RivalryBook.Decision wound = rivalry.getOpenWound(own, game.league.getCurrentSeason());
+        String record = wound != null ? "REVANCHE DE " + wound.getSeason()
+            : rivalry.getMatches() == 0 ? "PRIMEIRO DUELO"
+            : rivalry.getWins(own) + "V  " + rivalry.getDraws() + "E  " + rivalry.getWins(other) + "D";
         Label pairing = new Label(
-            getShortName(playerClub) + "  ×  " + getShortName(opponent),
+            record,
             game.skin,
             "font-bold"
         );
@@ -772,7 +779,7 @@ public class PreMatchScreen implements Screen {
     }
 
     private int getRivalryLevel() {
-        return ClubProfile.rivalryLevel(playerClub, getPlayerOpponent());
+        return game.league.getRivalries().level(playerClub, getPlayerOpponent());
     }
 
     private Club getPlayerOpponent() {

@@ -196,7 +196,7 @@ public final class ClubProfile {
         RIVALRIES.put(rivalryKey(first, second), new RivalryInfo(Math.max(1, Math.min(5, level)), label));
     }
 
-    private static String rivalryKey(String first, String second) {
+    static String rivalryKey(String first, String second) {
         String a = first == null ? "" : first.trim().toLowerCase();
         String b = second == null ? "" : second.trim().toLowerCase();
         return a.compareTo(b) <= 0 ? a + "|" + b : b + "|" + a;
@@ -216,31 +216,33 @@ public final class ClubProfile {
         return Collections.unmodifiableMap(PROFILES);
     }
 
-    /** Intensidade histórica bilateral usada em todas as telas da WFL. */
+    /** Peso histórico cadastrado; o nível atual, com o que a liga viveu, vem de RivalryBook. */
     public static int rivalryLevel(Club first, Club second) {
-        if (first == null || second == null || first == second) return 0;
-        RivalryInfo registered = RIVALRIES.get(rivalryKey(first.getName(), second.getName()));
+        return first == null || second == null || first == second ? 0 : rivalryLevel(first.getName(), second.getName());
+    }
+
+    static int rivalryLevel(String first, String second) {
+        RivalryInfo registered = RIVALRIES.get(rivalryKey(first, second));
         if (registered != null) return registered.level;
         return Math.max(oneWayRivalryLevel(first, second), oneWayRivalryLevel(second, first));
     }
 
-    public static String rivalryLabel(Club first, Club second) {
-        if (first == null || second == null) return "RIVALIDADE";
-        RivalryInfo registered = RIVALRIES.get(rivalryKey(first.getName(), second.getName()));
+    /** Nome do clássico cadastrado, ou null quando a rivalidade nasceu em campo. */
+    static String rivalryLabel(String first, String second) {
+        RivalryInfo registered = RIVALRIES.get(rivalryKey(first, second));
         if (registered != null) return registered.label;
         int level = rivalryLevel(first, second);
         if (level >= 5) return "RIVALIDADE HISTÓRICA";
         if (level == 4) return "CLÁSSICO INTERNACIONAL";
         if (level == 3) return "RIVALIDADE FORTE";
-        if (level == 2) return "RIVALIDADE REGIONAL";
-        return "RIVALIDADE EM FORMAÇÃO";
+        return level == 2 ? "RIVALIDADE REGIONAL" : null;
     }
 
-    private static int oneWayRivalryLevel(Club source, Club target) {
-        ClubProfile profile = PROFILES.get(source.getName());
+    private static int oneWayRivalryLevel(String source, String target) {
+        ClubProfile profile = PROFILES.get(source);
         if (profile == null || profile.rivals == null) return 0;
         for (int index = 0; index < profile.rivals.length; index++) {
-            if (profile.rivals[index] != null && profile.rivals[index].equalsIgnoreCase(target.getName())) {
+            if (profile.rivals[index] != null && profile.rivals[index].equalsIgnoreCase(target)) {
                 return Math.max(1, 5 - index);
             }
         }

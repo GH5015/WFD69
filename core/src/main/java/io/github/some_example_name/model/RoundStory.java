@@ -51,6 +51,13 @@ public final class RoundStory {
             return new RoundStory(before, now, wins, wins + " vitórias seguidas: ninguém para o " + name + "!", Tone.GREAT);
         if (before > places && now <= places && now > 0)
             return new RoundStory(before, now, wins, name + " entra na zona de playoffs!", Tone.GREAT);
+        RivalryBook.Rivalry rivalry = league.getRivalries().between(last.getHomeTeam(), last.getAwayTeam());
+        if (margin != 0 && rivalry.getLevel() >= RivalryBook.CLASSIC_LEVEL) {
+            String other = rivalry.opponentOf(name);
+            return margin > 0
+                ? new RoundStory(before, now, wins, (margin >= 4 ? "Goleada no clássico! " : "O clássico é nosso! ") + name + " bate " + other + ".", Tone.GREAT)
+                : new RoundStory(before, now, wins, "Clássico perdido: " + other + " leva a melhor.", Tone.BAD);
+        }
         if (wins >= 3)
             return new RoundStory(before, now, wins, name + " embala: " + wins + " vitórias seguidas!", Tone.GOOD);
         if (margin >= 4)
@@ -75,6 +82,10 @@ public final class RoundStory {
         Match next = league == null || club == null ? null : league.getNextMatchForClub(club);
         if (next == null || next.isPlayed() || !"REGULAR".equals(next.getStage())) return "";
         Club rival = next.getHomeTeam() == club ? next.getAwayTeam() : next.getHomeTeam();
+        RivalryBook.Rivalry rivalry = league.getRivalries().between(club, rival);
+        RivalryBook.Decision wound = rivalry.getOpenWound(club.getName(), league.getCurrentSeason());
+        if (wound != null) return "Hora da revanche: " + wound.describe() + ".";
+        if (rivalry.getLevel() >= RivalryBook.CLASSIC_LEVEL) return "Semana de clássico: " + rivalry.getLabel() + ".";
         String conference = club.getConference();
         List<StandingsRow> table = league.getFullStandings(conference);
         int rank = rankOf(table, club);

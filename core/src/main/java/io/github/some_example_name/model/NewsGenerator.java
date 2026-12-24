@@ -37,9 +37,18 @@ public final class NewsGenerator {
             }
         }
 
-        Match featured = selectFeaturedMatch(weeklyMatches, weekKey(current));
+        List<RivalryBook.Decision> decisions = league.getRivalries().decisionsBetween(start, current);
+        if (!decisions.isEmpty()) {
+            RivalryBook.Decision decision = decisions.get(0);
+            news.add(new NewsEvent(current, NewsEvent.Category.HISTORIA,
+                decision.getWinner().toUpperCase() + (decision.isFinal() ? " É CAMPEÃO SOBRE " : " ELIMINA ") + decision.getLoser().toUpperCase(),
+                rivalryChapter(league, decision)));
+        }
+
+        Match classic = selectClassic(league, weeklyMatches, weekKey(current));
+        Match featured = classic != null ? classic : selectFeaturedMatch(weeklyMatches, weekKey(current));
         if (featured != null) {
-            news.add(new NewsEvent(current, NewsEvent.Category.RESULTADO, resultHeadline(featured, weekKey(current)),
+            news.add(new NewsEvent(current, NewsEvent.Category.RESULTADO, classic != null ? classicHeadline(league, classic) : resultHeadline(featured, weekKey(current)),
                 featured.getHomeTeam().getName() + " " + featured.getHomeGoals() + " x "
                     + featured.getAwayGoals() + " " + featured.getAwayTeam().getName() + "."));
         }
@@ -153,6 +162,35 @@ public final class NewsGenerator {
             comparator = Comparator.comparingInt(match -> match.getHomeGoals() + match.getAwayGoals());
         }
         return matches.stream().max(comparator).orElse(matches.get(0));
+    }
+
+    /** O clássico do usuário sempre vira manchete; os demais dividem espaço com outras histórias. */
+    private static Match selectClassic(League league, List<Match> matches, long key) {
+        Match best = null;
+        int bestLevel = 0;
+        for (Match match : matches) {
+            int level = league.getRivalries().level(match.getHomeTeam(), match.getAwayTeam());
+            boolean user = match.getHomeTeam().isUserControlled() || match.getAwayTeam().isUserControlled();
+            if (level < RivalryBook.CLASSIC_LEVEL || !user && (level < 5 || Math.floorMod(key, 3) != 0)) continue;
+            if (user) level += 10;
+            if (level > bestLevel) { best = match; bestLevel = level; }
+        }
+        return best;
+    }
+
+    private static String classicHeadline(League league, Match match) {
+        String label = league.getRivalries().between(match.getHomeTeam(), match.getAwayTeam()).getLabel();
+        Club winner = match.getWinningClub();
+        return winner == null ? "NINGUÉM CEDE: " + label + " TERMINA EMPATADO"
+            : winner.getName().toUpperCase() + (goalMargin(match) >= 3 ? " HUMILHA RIVAL: " : " LEVA A MELHOR: ") + label;
+    }
+
+    private static String rivalryChapter(League league, RivalryBook.Decision decision) {
+        RivalryBook.Rivalry rivalry = league.getRivalries().between(decision.getWinner(), decision.getLoser());
+        int total = rivalry.getDecisions().size();
+        if (total <= 1) return "Primeira decisão entre os dois. Pode estar nascendo uma grande rivalidade na WFL.";
+        return "Foi a " + total + "ª decisão entre os clubes: " + rivalry.getDecisionsWon(decision.getWinner()) + " para "
+            + decision.getWinner() + ", " + rivalry.getDecisionsWon(decision.getLoser()) + " para " + decision.getLoser() + ".";
     }
 
     private static String resultHeadline(Match match, long key) {

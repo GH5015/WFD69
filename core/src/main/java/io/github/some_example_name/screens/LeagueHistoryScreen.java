@@ -18,6 +18,7 @@ import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.LeagueHistory;
 import io.github.some_example_name.model.RecordBook;
+import io.github.some_example_name.model.RivalryBook;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -27,13 +28,14 @@ import java.util.Locale;
 
 /** Arquivo histórico da liga: temporadas, carreiras, Hall da Fama e recordes. */
 public class LeagueHistoryScreen implements Screen {
-    private enum Tab { SEASONS, CAREERS, HALL, RECORDS }
+    private enum Tab { SEASONS, CAREERS, HALL, RECORDS, RIVALRIES }
 
     private final Main game;
     private final Club playerClub;
     private final Stage stage;
     private Tab activeTab = Tab.SEASONS;
     private String selectedPlayerId;
+    private String selectedRivalry;
 
     public LeagueHistoryScreen(Main game, Club playerClub) {
         this.game = game;
@@ -61,6 +63,7 @@ public class LeagueHistoryScreen implements Screen {
         if (activeTab == Tab.SEASONS) content = createSeasons(history);
         else if (activeTab == Tab.CAREERS) content = createCareers(history);
         else if (activeTab == Tab.HALL) content = createHall(history);
+        else if (activeTab == Tab.RIVALRIES) content = createRivalries();
         else content = createRecords(history);
         page.add(content).grow().padBottom(9f).row();
 
@@ -83,6 +86,7 @@ public class LeagueHistoryScreen implements Screen {
         addTab(panel, "CARREIRAS", Tab.CAREERS);
         addTab(panel, "HALL DA FAMA", Tab.HALL);
         addTab(panel, "LIVRO DE RECORDES", Tab.RECORDS);
+        addTab(panel, "RIVALIDADES", Tab.RIVALRIES);
         return panel;
     }
 
@@ -352,6 +356,153 @@ public class LeagueHistoryScreen implements Screen {
             if (playerId.equals(player.getId())) return true;
         }
         return false;
+    }
+
+    /** À esquerda os rivais do clube e os maiores duelos da liga; à direita, o capítulo a capítulo. */
+    private Table createRivalries() {
+        RivalryBook book = game.league.getRivalries();
+        List<RivalryBook.Rivalry> own = playerClub == null ? new java.util.ArrayList<>() : book.of(game.league, playerClub);
+        List<RivalryBook.Rivalry> top = book.top(game.league, 8);
+        RivalryBook.Rivalry selected = null;
+        for (RivalryBook.Rivalry rivalry : own) if (rivalryId(rivalry).equals(selectedRivalry)) selected = rivalry;
+        for (RivalryBook.Rivalry rivalry : top) if (selected == null && rivalryId(rivalry).equals(selectedRivalry)) selected = rivalry;
+        if (selected == null) selected = !own.isEmpty() ? own.get(0) : top.isEmpty() ? null : top.get(0);
+
+        Table panel = ScreenUI.createTablePanel();
+        Table list = new Table();
+        list.top();
+        addRivalryList(list, "SEUS RIVAIS", own, selected, true);
+        addRivalryList(list, "MAIORES DA WFL", top, selected, false);
+        panel.add(verticalScroll(list, "rivalry-list")).minWidth(0f).grow().pad(6f);
+        Table columns = new Table();
+        columns.add(panel).width(490f).growY().padRight(12f);
+        columns.add(createRivalryProfile(selected)).minWidth(0f).grow();
+        return columns;
+    }
+
+    private static String rivalryId(RivalryBook.Rivalry rivalry) {
+        return rivalry.getFirst().compareTo(rivalry.getSecond()) < 0
+            ? rivalry.getFirst() + "|" + rivalry.getSecond() : rivalry.getSecond() + "|" + rivalry.getFirst();
+    }
+
+    private void addRivalryList(Table list, String title, List<RivalryBook.Rivalry> rivalries, RivalryBook.Rivalry selected, boolean own) {
+        list.add(ScreenUI.createSectionTitle(game.skin, title)).left().pad(8f).row();
+        if (rivalries.isEmpty()) {
+            Label none = ScreenUI.createSubtitle(game.skin, "Rivais nascem em decisões de playoffs.");
+            none.setWrap(true);
+            list.add(none).minWidth(0f).growX().pad(8f).row();
+        }
+        int index = 0;
+        for (RivalryBook.Rivalry rivalry : rivalries) {
+            Table row = ScreenUI.createRow(index++);
+            row.pad(6f, 12f, 6f, 12f);
+            boolean active = selected != null && rivalryId(rivalry).equals(rivalryId(selected));
+            if (active) row.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_ACTIVE, StyleFactory.GOLD)).pad(6f, 12f, 6f, 12f);
+            String text = own ? rivalry.opponentOf(playerClub.getName()) : rivalry.getFirst() + " × " + rivalry.getSecond();
+            Label name = ScreenUI.createBoldValue(game.skin, text, active ? StyleFactory.SOFT_YELLOW : Color.WHITE, Align.left);
+            name.setWrap(true);
+            Table texts = new Table();
+            texts.add(name).minWidth(0f).growX().left().row();
+            Label label = ScreenUI.createSubtitle(game.skin, rivalry.getLabel());
+            label.setEllipsis(true);
+            texts.add(label).minWidth(0f).growX().left();
+            row.add(texts).minWidth(0f).growX();
+            row.add(rivalryMeter(rivalry.getLevel(), 12f, 8f)).right().padLeft(8f);
+            row.addListener(new ClickListener() {
+                @Override public void clicked(InputEvent event, float x, float y) { selectedRivalry = rivalryId(rivalry); refreshUI(); }
+            });
+            list.add(row).minWidth(0f).growX().minHeight(60f).padRight(8f).padBottom(4f).row();
+        }
+    }
+
+    private Table rivalryMeter(int level, float width, float height) {
+        Table meter = new Table();
+        for (int i = 0; i < 5; i++) meter.add(new Image(StyleFactory.createSolid(i >= level ? StyleFactory.TRACK
+            : level >= 5 ? StyleFactory.DANGER : StyleFactory.GOLD))).size(width, height).padLeft(3f);
+        return meter;
+    }
+
+    private Table createRivalryProfile(RivalryBook.Rivalry rivalry) {
+        Table panel = ScreenUI.createTablePanel();
+        if (rivalry == null) {
+            panel.add(emptyState("Nenhuma rivalidade ainda.", "Finais e eliminações escrevem os primeiros capítulos.")).grow();
+            return panel;
+        }
+        // O clube do usuário fica sempre do lado esquerdo.
+        String left = playerClub != null && playerClub.getName().equals(rivalry.getSecond()) ? rivalry.getSecond() : rivalry.getFirst();
+        String right = rivalry.opponentOf(left);
+        Table content = new Table();
+        content.top();
+
+        Table hero = ScreenUI.createPanel();
+        hero.pad(14f, 20f, 14f, 20f);
+        Label title = new Label(rivalry.getLabel(), game.skin, "font-heading");
+        title.setColor(rivalry.getLevel() >= 5 ? StyleFactory.DANGER : StyleFactory.SOFT_YELLOW);
+        title.setWrap(true);
+        title.setAlignment(Align.center);
+        hero.add(title).minWidth(0f).growX().colspan(3).row();
+        hero.add(rivalryMeter(rivalry.getLevel(), 30f, 10f)).colspan(3).padTop(8f).padBottom(12f).row();
+        hero.add(rivalSide(left, rivalry)).minWidth(0f).growX().uniformX();
+        Table middle = new Table();
+        middle.add(ScreenUI.createBoldValue(game.skin, String.valueOf(rivalry.getDraws()), Color.WHITE, Align.center)).row();
+        middle.add(ScreenUI.createSubtitle(game.skin, rivalry.getDraws() == 1 ? "EMPATE" : "EMPATES"));
+        hero.add(middle).width(130f);
+        hero.add(rivalSide(right, rivalry)).minWidth(0f).growX().uniformX();
+        content.add(hero).growX().padBottom(9f).row();
+
+        Table facts = new Table();
+        facts.defaults().minWidth(0f).growX().uniformX().growY().pad(3f);
+        facts.add(ScreenUI.createStatusBox(game.skin, "JOGOS", String.valueOf(rivalry.getMatches()), Color.WHITE));
+        facts.add(ScreenUI.createStatusBox(game.skin, "GOLS", rivalry.getGoals(left) + " x " + rivalry.getGoals(right), StyleFactory.SOFT_YELLOW));
+        facts.add(ScreenUI.createStatusBox(game.skin, "DECISÕES", rivalry.getDecisionsWon(left) + " x " + rivalry.getDecisionsWon(right), StyleFactory.SOFT_YELLOW));
+        facts.add(ScreenUI.createStatusBox(game.skin, "TEMPERATURA", rivalry.getHeat() + "°", rivalry.getHeat() >= 60 ? ScreenUI.DANGER : ScreenUI.WARNING));
+        content.add(facts).growX().height(84f).padBottom(9f).row();
+
+        Table decisions = ScreenUI.createPanel();
+        decisions.pad(12f, 18f, 12f, 18f);
+        decisions.add(ScreenUI.createSectionTitle(game.skin, "CAPÍTULOS DECISIVOS")).left().padBottom(6f).row();
+        for (RivalryBook.Decision decision : rivalry.getDecisions()) {
+            boolean mine = playerClub != null && playerClub.getName().equals(decision.getWinner());
+            boolean lost = playerClub != null && playerClub.getName().equals(decision.getLoser());
+            Label text = ScreenUI.createValueLabel(game.skin, decision.describe(), mine ? ScreenUI.SUCCESS : lost ? ScreenUI.DANGER : Color.WHITE, Align.left);
+            text.setWrap(true);
+            decisions.add(text).minWidth(0f).growX().left().padTop(4f).row();
+        }
+        if (rivalry.getDecisions().isEmpty()) decisions.add(ScreenUI.createSubtitle(game.skin, "Os dois ainda não se enfrentaram em playoffs.")).left().row();
+        content.add(decisions).growX().padBottom(9f).row();
+
+        Table meetings = ScreenUI.createPanel();
+        meetings.pad(12f, 18f, 12f, 18f);
+        meetings.add(ScreenUI.createSectionTitle(game.skin, "ÚLTIMOS ENCONTROS")).left().padBottom(6f).row();
+        int index = 0;
+        for (RivalryBook.Meeting meeting : rivalry.getMeetings()) {
+            Table row = ScreenUI.createRow(index++);
+            Color result = meeting.getWinner() == null ? Color.WHITE : meeting.getWinner().equals(left) ? ScreenUI.SUCCESS : ScreenUI.DANGER;
+            row.add(ScreenUI.createSubtitle(game.skin, meeting.getSeason() + (meeting.isPlayoffs() ? " • PLAYOFFS" : ""))).width(170f).left();
+            row.add(ScreenUI.createValueLabel(game.skin, meeting.getHome(), Color.WHITE, Align.right)).minWidth(0f).growX().uniformX();
+            row.add(ScreenUI.createBoldValue(game.skin, meeting.getHomeGoals() + " x " + meeting.getAwayGoals(), result, Align.center)).width(90f);
+            row.add(ScreenUI.createValueLabel(game.skin, meeting.getAway(), Color.WHITE, Align.left)).minWidth(0f).growX().uniformX();
+            meetings.add(row).minWidth(0f).growX().height(38f).padBottom(3f).row();
+        }
+        if (index == 0) meetings.add(ScreenUI.createSubtitle(game.skin, "O primeiro duelo ainda vai acontecer.")).left();
+        content.add(meetings).growX().row();
+        panel.add(verticalScroll(content, "rivalry-profile")).minWidth(0f).grow().pad(9f);
+        return panel;
+    }
+
+    private Table rivalSide(String club, RivalryBook.Rivalry rivalry) {
+        Table side = new Table();
+        Label name = ScreenUI.createBoldValue(game.skin, club, Color.WHITE, Align.center);
+        name.setWrap(true);
+        side.add(name).minWidth(0f).growX().row();
+        Label wins = new Label(String.valueOf(rivalry.getWins(club)), game.skin, "font-title");
+        wins.setFontScale(ScreenUI.TEXT_TITLE);
+        side.add(wins).row();
+        RivalryBook.Meeting best = rivalry.getBiggestWin(club);
+        Label biggest = ScreenUI.createSubtitle(game.skin, best == null ? "SEM VITÓRIAS" : "MAIOR VITÓRIA: "
+            + Math.max(best.getHomeGoals(), best.getAwayGoals()) + " x " + Math.min(best.getHomeGoals(), best.getAwayGoals()) + " (" + best.getSeason() + ")");
+        side.add(biggest);
+        return side;
     }
 
     private Table metric(String label, String value, Color color) {
