@@ -136,7 +136,8 @@ public class LeagueHistory implements java.io.Serializable {
         // O Draft exibido no resumo é o realizado na Off Season imediatamente
         // posterior (temporada 1970 -> Draft 1971).
         DraftRecord firstPick = firstOverallPicks.get(year + 1);
-        seasons.add(new SeasonRecord(
+        List<StandingsRow> west = league.getFullStandings("Ocidental"), east = league.getFullStandings("Oriental");
+        SeasonRecord record = new SeasonRecord(
             year,
             nameOf(champion),
             nameOf(runnerUp),
@@ -151,8 +152,31 @@ public class LeagueHistory implements java.io.Serializable {
             nameOf(bestDefender),
             teamOfYear,
             firstPick
-        ));
+        );
+        record.westChampion = west.isEmpty() ? null : west.get(0).club.getName();
+        record.eastChampion = east.isEmpty() ? null : east.get(0).club.getName();
+        seasons.add(record);
         seasons.sort(Comparator.comparingInt(SeasonRecord::getYear).reversed());
+    }
+
+    /**
+     * Campeão de uma conferência em uma temporada arquivada. Registros anteriores ao
+     * título de conferência usam a classificação guardada por cada clube; null se não houver.
+     */
+    public static String conferenceChampion(League league, SeasonRecord season, String conference) {
+        String stored = "Ocidental".equals(conference) ? season.westChampion : season.eastChampion;
+        if (stored != null || league == null) return stored;
+        int best = Integer.MAX_VALUE;
+        for (Club club : league.getClubs()) {
+            if (!conference.equals(club.getConference())) continue;
+            for (SeasonHistory history : club.getSeasonHistories()) {
+                String result = history.getLigaResult();
+                if (history.getYear() != season.year || result == null || !result.matches("\\d+º.*")) continue;
+                int rank = Integer.parseInt(result.substring(0, result.indexOf('º')));
+                if (rank < best) { best = rank; stored = club.getName(); }
+            }
+        }
+        return stored;
     }
 
     public void recordDraftSelection(DraftPick pick, Player player) {
@@ -289,6 +313,9 @@ public class LeagueHistory implements java.io.Serializable {
         private final String bestDefender;
         private final List<TeamOfYearMember> teamOfYear;
         private DraftRecord firstOverallPick;
+        /** Nulos em saves anteriores ao título de conferência. */
+        private String westChampion;
+        private String eastChampion;
 
         private SeasonRecord(int year, String champion, String runnerUp, String mvp, String topScorer,
                              int topScorerGoals, String bestYoung, String assistLeader, int assistLeaderAssists,

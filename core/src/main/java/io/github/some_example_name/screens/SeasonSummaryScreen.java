@@ -171,7 +171,7 @@ public class SeasonSummaryScreen implements Screen {
         int clubs = game.league.getClubs().size();
         if (getChampion() == club) return "CAMPEÕES DA WFL!";
         if (playoffs.equals("VICE-CAMPEÃO")) return "A UM PASSO DA GLÓRIA";
-        if (finalPosition == 1) return "OS MELHORES DA FASE REGULAR";
+        if (game.league.getConferenceChampion(club.getConference()) == club) return "CAMPEÕES DA CONFERÊNCIA " + club.getConference().toUpperCase(new java.util.Locale("pt", "BR"));
         if (!playoffs.equals("FORA DOS PLAYOFFS")) return "TEMPORADA DE PLAYOFFS";
         if (finalPosition <= clubs / 2) return "FALTOU POUCO";
         return finalPosition <= clubs * 3 / 4 ? "UM ANO DE LIÇÕES" : "UM ANO PARA VIRAR A PÁGINA";

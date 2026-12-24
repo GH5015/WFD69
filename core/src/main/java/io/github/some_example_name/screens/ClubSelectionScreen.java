@@ -535,10 +535,20 @@ public class ClubSelectionScreen implements Screen {
         ClubHonours honours = ClubHonours.of(game.league, selectedClub);
         Table column = column("NA SALA DE TROFÉUS");
         Table shelf = new Table();
-        shelf.add(trophyBox("trofeus/liga.png", honours.leagues(), "Ligas")).growX().uniformX();
-        shelf.add(trophyBox("trofeus/mundial.png", honours.worldCups, "Mundiais")).growX().uniformX();
-        shelf.add(trophyBox("trofeus/regional.png", honours.regionals, "Regionais")).growX().uniformX();
-        column.add(shelf).colspan(2).growX();
+        shelf.add(trophyBox("trofeus/liga.png", honours.leagues, "WFL")).growX().uniformX();
+        shelf.add(trophyBox("trofeus/conferencia.png", honours.conferences, "Conferência")).growX().uniformX();
+        ClubProfile before = honours.before;
+        String[] names = {"mundiais", "continentais", "nacionais", "copas e regionais"}, single = {"mundial", "continental", "nacional", "copa ou regional"};
+        int[] amounts = {before.worldTitles, before.continentalTitles, before.nationalTitles, before.cupTitles};
+        StringBuilder earlier = new StringBuilder();
+        for (int index = 0; index < names.length; index++) {
+            if (amounts[index] > 0) earlier.append(earlier.length() == 0 ? "" : "  •  ").append(amounts[index]).append(' ').append((amounts[index] == 1 ? single : names)[index]);
+        }
+        column.add(shelf).colspan(2).growX().row();
+        column.add(value("Antes da WFL", StyleFactory.SOFT_YELLOW, Align.left)).colspan(2).left().padTop(14f).row();
+        Label history = value(before.hasEarlierTitles() ? earlier.toString() : "Clube novo, sem conquistas anteriores", StyleFactory.TEXT_SECONDARY, Align.left);
+        history.setWrap(true);
+        column.add(history).colspan(2).growX().minWidth(0f).padTop(4f);
         return column;
     }
 

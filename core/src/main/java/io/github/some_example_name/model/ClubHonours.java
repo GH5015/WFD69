@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Conquistas de um clube: o acervo histórico do catálogo somado ao que foi vencido nesta carreira. */
+/** Conquistas de um clube: os títulos da WFL e de conferência vencidos desde 1969 e, à parte, os de antes da liga. */
 public final class ClubHonours {
     /** Uma linha do mural: ano, conquista e se foi título. */
     public static final class Entry {
@@ -22,32 +22,35 @@ public final class ClubHonours {
         }
     }
 
-    public final int historicLeagues;
-    public final int worldCups;
-    public final int regionals;
-    public final int careerLeagues;
-    public final int careerRunnerUps;
-    /** Decisões disputadas nesta carreira, da mais recente para a mais antiga. */
+    /** Conquistas anteriores à criação da liga. */
+    public final ClubProfile before;
+    public final int leagues;
+    public final int conferences;
+    public final int runnerUps;
+    /** Finais da WFL disputadas, da mais recente para a mais antiga. */
     public final List<Entry> finals;
+    /** Finais da WFL e títulos de conferência, do mais recente para o mais antigo. */
+    public final List<Entry> campaign;
     /** Prêmios individuais recebidos por atletas que defendiam o clube. */
     public final List<Entry> awards;
 
-    private ClubHonours(ClubProfile profile, List<Entry> finals, List<Entry> awards) {
-        this.historicLeagues = profile.wflTitles;
-        this.worldCups = profile.worldCups;
-        this.regionals = profile.regionalTitles;
+    private ClubHonours(ClubProfile profile, List<Entry> finals, List<Entry> conferenceTitles, List<Entry> awards) {
+        this.before = profile;
         this.finals = finals;
         this.awards = awards;
         int titles = 0;
         for (Entry entry : finals) if (entry.champion) titles++;
-        this.careerLeagues = titles;
-        this.careerRunnerUps = finals.size() - titles;
+        this.leagues = titles;
+        this.runnerUps = finals.size() - titles;
+        this.conferences = conferenceTitles.size();
+        this.campaign = new ArrayList<>(finals);
+        campaign.addAll(conferenceTitles);
+        campaign.sort((a, b) -> Integer.compare(b.year, a.year)); // estável: a final vem antes no mesmo ano
     }
 
-    public int leagues() { return historicLeagues + careerLeagues; }
-
     public static ClubHonours of(League league, Club club) {
-        List<Entry> finals = new ArrayList<>(), awards = new ArrayList<>();
+        List<Entry> finals = new ArrayList<>(), awards = new ArrayList<>(), conferences = new ArrayList<>();
+        String conference = club.getConference();
         LeagueHistory history = league == null ? null : league.getHistory();
         if (history != null) {
             String name = club.getName();
@@ -63,6 +66,7 @@ public final class ClubHonours {
                 int year = season.getYear();
                 if (name.equals(season.getChampion())) finals.add(new Entry(year, "CAMPEÃO DA WFL", "Final contra " + season.getRunnerUp(), true));
                 else if (name.equals(season.getRunnerUp())) finals.add(new Entry(year, "VICE-CAMPEÃO", "Título de " + season.getChampion(), false));
+                if (name.equals(LeagueHistory.conferenceChampion(league, season, conference))) conferences.add(conferenceTitle(year, conference));
                 String[][] winners = {{"MVP DA TEMPORADA", season.getMvp()}, {"ARTILHEIRO", season.getTopScorer()},
                     {"LÍDER EM ASSISTÊNCIAS", season.getAssistLeader()}, {"MELHOR JOVEM", season.getBestYoung()},
                     {"ESTREANTE DO ANO", season.getRookieOfYear()}, {"MELHOR GOLEIRO", season.getBestGoalkeeper()},
@@ -72,6 +76,15 @@ public final class ClubHonours {
                 }
             }
         }
-        return new ClubHonours(ClubProfile.forClub(club), finals, awards);
+        // A taça sai no fim da fase regular, antes de a temporada ser arquivada.
+        if (league != null && (history == null || history.findSeason(league.getCurrentSeason()) == null)
+            && league.getConferenceChampion(conference) == club) {
+            conferences.add(conferenceTitle(league.getCurrentSeason(), conference));
+        }
+        return new ClubHonours(ClubProfile.forClub(club), finals, conferences, awards);
+    }
+
+    private static Entry conferenceTitle(int year, String conference) {
+        return new Entry(year, "CAMPEÃO DA CONFERÊNCIA", "Conferência " + conference, true);
     }
 }

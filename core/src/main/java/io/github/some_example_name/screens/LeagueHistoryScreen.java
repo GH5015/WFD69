@@ -111,7 +111,7 @@ public class LeagueHistoryScreen implements Screen {
         List<LeagueHistory.SeasonRecord> records = history.getSeasons();
         if (records.isEmpty()) {
             list.add(emptyState("A história começa ao fim da temporada atual.",
-                "Campeão, vice, MVP, artilheiro, melhor jovem e Pick #1 serão arquivados automaticamente.")).grow().center();
+                "Campeões da WFL e das conferências, vice, MVP, artilheiro, melhor jovem e Pick #1 serão arquivados automaticamente.")).grow().center();
         } else {
             int index = 0;
             for (LeagueHistory.SeasonRecord record : records) {
@@ -135,7 +135,9 @@ public class LeagueHistoryScreen implements Screen {
         awards.add(metric("CAMPEÃO", record.getChampion(), ScreenUI.SUCCESS));
         awards.add(metric("VICE-CAMPEÃO", record.getRunnerUp(), Color.WHITE));
         awards.add(metric("MVP", record.getMvp(), StyleFactory.SOFT_YELLOW)).row();
-        awards.add(metric("ARTILHEIRO", record.getTopScorer() + "  •  " + record.getTopScorerGoals() + " gols", Color.WHITE));
+        awards.add(metric("CONFERÊNCIA OCIDENTAL", conferenceChampion(record, "Ocidental"), Color.WHITE));
+        awards.add(metric("CONFERÊNCIA ORIENTAL", conferenceChampion(record, "Oriental"), Color.WHITE));
+        awards.add(metric("ARTILHEIRO", record.getTopScorer() + "  •  " + record.getTopScorerGoals() + " gols", Color.WHITE)).row();
         awards.add(metric("MELHOR JOVEM", record.getBestYoung(), ScreenUI.SUCCESS));
         LeagueHistory.DraftRecord pick = record.getFirstOverallPick();
         String pickText = pick == null ? "Ainda não registrado" : pick.getPlayerName() + " → " + pick.getOwnerClub()
@@ -143,6 +145,11 @@ public class LeagueHistoryScreen implements Screen {
         awards.add(metric("PICK #1", pickText, StyleFactory.SOFT_YELLOW)).row();
         row.add(awards).minWidth(0f).growX();
         return row;
+    }
+
+    private String conferenceChampion(LeagueHistory.SeasonRecord record, String conference) {
+        String name = LeagueHistory.conferenceChampion(game.league, record, conference);
+        return name == null ? "Sem registro" : name;
     }
 
     private Table createCareers(LeagueHistory history) {

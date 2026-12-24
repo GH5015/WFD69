@@ -274,7 +274,8 @@ public class ClubProfileScreen implements Screen {
         panel.add(bannerFact("OVERALL", bannerNumber(String.valueOf(Math.round(club.getOverall())), StyleFactory.SOFT_YELLOW))).padRight(38f);
         panel.add(bannerFact("ELENCO", bannerNumber(club.getSquad().size() + "/26",
             club.getSquad().size() >= 23 ? ScreenUI.SUCCESS : ScreenUI.WARNING))).padRight(38f);
-        panel.add(bannerFact("LIGAS", bannerNumber(String.valueOf(honours.leagues()), StyleFactory.SOFT_YELLOW)));
+        panel.add(bannerFact("TÍTULOS WFL", bannerNumber(String.valueOf(honours.leagues), StyleFactory.SOFT_YELLOW))).padRight(38f);
+        panel.add(bannerFact("CONFERÊNCIA", bannerNumber(String.valueOf(honours.conferences), StyleFactory.SOFT_YELLOW)));
         return panel;
     }
 
@@ -454,21 +455,50 @@ public class ClubProfileScreen implements Screen {
         root.top();
         Table cabinet = new Table();
         cabinet.background(StyleFactory.createRoundedPanel(CABINET, CABINET_EDGE)).pad(14f);
-        boolean expansion = honours.historicLeagues + honours.worldCups + honours.regionals == 0;
-        String inherited = expansion ? "nenhuma herdada" : honours.historicLeagues + " de antes da carreira";
-        cabinet.add(showcase("trofeus/liga.png", honours.leagues(), "LIGA", honours.careerLeagues + " nesta carreira  •  " + inherited))
+        cabinet.add(showcase("trofeus/liga.png", honours.leagues, "WFL",
+            honours.runnerUps == 0 ? "Campeão da liga mundial" : honours.runnerUps + (honours.runnerUps == 1 ? " vice-campeonato" : " vice-campeonatos")))
             .grow().uniformX().padRight(12f);
-        cabinet.add(showcase("trofeus/mundial.png", honours.worldCups, "COPA MUNDIAL", "Acervo histórico")).grow().uniformX().padRight(12f);
-        cabinet.add(showcase("trofeus/regional.png", honours.regionals, "REGIONAIS", "Acervo histórico")).grow().uniformX();
+        cabinet.add(showcase("trofeus/conferencia.png", honours.conferences, "CONFERÊNCIA " + club.getConference().toUpperCase(new Locale("pt", "BR")),
+            "Melhor campanha da fase regular")).grow().uniformX().padRight(12f);
+        cabinet.add(earlierTitles()).grow().uniformX();
         root.add(cabinet).growX().height(404f).padBottom(12f).row();
 
         Table lower = new Table();
-        lower.add(honoursPanel("DECISÕES DA WFL", honours.finals,
-            "Nenhuma final nesta carreira. A primeira placa deste mural espera por você.")).grow().uniformX().padRight(12f);
+        lower.add(honoursPanel("TÍTULOS E FINAIS", honours.campaign,
+            "Nenhum título ainda. A primeira placa deste mural espera por você.")).grow().uniformX().padRight(12f);
         lower.add(honoursPanel("PRÊMIOS INDIVIDUAIS", honours.awards,
             "Os prêmios dos seus jogadores aparecem aqui ao fim de cada temporada.")).grow().uniformX();
         root.add(lower).grow();
         return root;
+    }
+
+    /** Conquistas de antes de a liga existir: contam a origem do clube, mas não somam aos títulos dele na WFL. */
+    private Table earlierTitles() {
+        Table glass = new Table();
+        glass.background(StyleFactory.createRoundedPanel(CABINET_GLASS, CABINET_EDGE)).pad(18f, 26f, 16f, 26f);
+        glass.add(text("ANTES DA WFL", StyleFactory.TEXT_PRIMARY, ScreenUI.TEXT_HEADING)).left().expandX().row();
+        ClubProfile before = honours.before;
+        if (!before.hasEarlierTitles()) {
+            Label message = text("O clube nasceu com a WFL e começa sua história do zero.", StyleFactory.TEXT_MUTED, ScreenUI.TEXT_VALUE);
+            message.setEllipsis(false);
+            message.setWrap(true);
+            glass.add(message).growX().expandY();
+            return glass;
+        }
+        glass.add(text("Conquistas até 1968", StyleFactory.TEXT_SECONDARY, ScreenUI.TEXT_BODY)).left().padTop(2f).padBottom(8f).row();
+        String[] names = {"Mundiais", "Continentais", "Campeonatos nacionais", "Copas e regionais"};
+        int[] amounts = {before.worldTitles, before.continentalTitles, before.nationalTitles, before.cupTitles};
+        for (int index = 0; index < names.length; index++) {
+            glass.add(new Image(StyleFactory.createSolid(CABINET_EDGE))).growX().height(2f).row();
+            Table row = new Table();
+            row.add(text(names[index], amounts[index] == 0 ? StyleFactory.TEXT_MUTED : StyleFactory.CREME_AGED, ScreenUI.TEXT_VALUE)).growX().minWidth(0f).left();
+            Label number = new Label(amounts[index] == 0 ? "—" : String.valueOf(amounts[index]), game.skin, "font-title");
+            number.setFontScale(1f);
+            number.setColor(amounts[index] == 0 ? StyleFactory.TEXT_MUTED : StyleFactory.SOFT_YELLOW);
+            row.add(number).right();
+            glass.add(row).grow().row();
+        }
+        return glass;
     }
 
     private Table showcase(String path, int amount, String title, String detail) {
