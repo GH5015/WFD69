@@ -21,9 +21,9 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 ## O que há no jogo
 
 - **Liga mundial fechada:** 20 clubes fundadores em 1969 e expansões até 30 em 1990, com duas conferências, playoffs e final.
-- **Partidas ao vivo:** narração, xG, domínio do jogo, substituições, pênaltis e técnicos adversários que mudam de plano em campo.
+- **Partidas ao vivo:** narração, embalo do jogo, chance de vitória ao vivo, ordens do banco, conversa no intervalo, pênaltis e técnicos adversários que mudam de plano em campo.
 - **29 formações** e instruções de ritmo, pressão, passe, amplitude e mentalidade.
-- **Mercado no estilo das ligas americanas:** trocas de jogadores e picks, Free Agency, renovações e salary cap.
+- **Mercado no estilo das ligas americanas:** trocas com clubes que explicam o que querem e perdem a paciência, Free Agency, renovações e salary cap.
 - **Draft e scouting:** classes com jogadores reais de 1970 a 2026, cada um na sua geração. O potencial só aparece com observação.
 - **Carreira longa:** desenvolvimento, moral, fadiga, lesões, comissão técnica, finanças e cobranças da diretoria.
 - **Notícias de cada época:** a semana chega pelo jornal em 1969, depois pela TV (1977), pelo teletexto (1986), pelo portal (1995) e pelo celular (2008).
@@ -46,6 +46,7 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 | --- | --- |
 | `Espaço` | Avança o dia; na partida, pausa ou continua |
 | `1` `2` `3` | Ritmo da partida: 1x, 2.5x e AUTO |
+| `Q` `W` `E` `R` | Ordens do banco: Pra cima!, Segura!, Acredita!, Calma! |
 | `T` | Abre as táticas durante a partida |
 | `Enter` | Confirma o botão principal do pré-jogo, do intervalo e dos resumos |
 | `Esc` | Fecha as janelas de menu |

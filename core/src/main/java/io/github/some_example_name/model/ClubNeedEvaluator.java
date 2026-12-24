@@ -57,6 +57,22 @@ public class ClubNeedEvaluator {
         return needs;
     }
 
+    /** Posições que o clube realmente procura; alas e segundo atacante só contam sem o titular equivalente. */
+    public static List<String> topNeeds(Club club, int limit) {
+        Map<String, Integer> needs = calculatePositionNeeds(club);
+        List<String> wanted = new ArrayList<>();
+        for (String position : new String[] {"GK", "CB", "LB", "RB", "CDM", "CM", "CAM", "LW", "RW", "ST"}) {
+            boolean empty = club.getSquad().stream().noneMatch(player -> player.getPosition().equals(position));
+            boolean covered = empty && ("CAM".equals(position) && needs.get("CM") <= 3
+                || "CDM".equals(position) && needs.get("CM") <= 3
+                || "LB".equals(position) && needs.get("LWB") <= 3 || "RB".equals(position) && needs.get("RWB") <= 3
+                || "ST".equals(position) && needs.get("CF") <= 3);
+            if (needs.get(position) >= 4 && !covered) wanted.add(position);
+        }
+        wanted.sort((first, second) -> Integer.compare(needs.get(second), needs.get(first)));
+        return new ArrayList<>(wanted.subList(0, Math.min(limit, wanted.size())));
+    }
+
     /**
      * Recalcula a carência da posição sem contar o atleta que está sendo
      * negociado. Isso impede que um titular de elite barateie a própria saída

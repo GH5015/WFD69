@@ -40,11 +40,11 @@ public class BoardFinalEvaluationScreen implements Screen {
         this.stage = new Stage(new ResponsiveViewport());
         this.starTexture = ScreenUI.loadTintableIcon("Icons8/icons8-estrela-48.png");
         this.season = game.league.getCurrentSeason();
-        this.evaluation = BoardObjectiveService.evaluate(game.league, club);
-        this.historyBonus = game.managerCareer.calculateHistoryConfidenceBonus(club, season);
+        this.evaluation = BoardObjectiveService.evaluate(game.league, club, game.managerCareer);
+        this.historyBonus = evaluation.getHistoryBonus();
 
         if (club.getFinalBoardEvaluationSeason() != season) {
-            int score = Math.min(100, evaluation.getConfidence() + historyBonus);
+            int score = evaluation.getConfidence();
             club.recordFinalBoardEvaluation(season, score, shouldDismiss(score));
         }
         game.managerCareer.recordSeason(
@@ -121,7 +121,7 @@ public class BoardFinalEvaluationScreen implements Screen {
         overview.add(ScreenUI.createSubtitle(game.skin, "Confiança anterior: " + previous)).left().row();
         overview.add(ScreenUI.createSubtitle(
             game.skin,
-            "Avaliação dos objetivos: " + evaluation.getConfidence()
+            "Avaliação dos objetivos: " + evaluation.getObjectivesScore()
                 + "  •  Histórico: +" + historyBonus
         )).left().padTop(3f).row();
         Label current = ScreenUI.createBoldValue(

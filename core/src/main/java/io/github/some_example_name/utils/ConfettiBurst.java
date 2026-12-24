@@ -10,21 +10,27 @@ import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import java.util.Random;
 
 /** Estouro único de papel picado a partir de dois pontos; some sozinho. */
-final class ConfettiBurst extends Actor {
+public final class ConfettiBurst extends Actor {
     private static final float LIFE = 2.8f;
     private static final float GRAVITY = 720f;
     private static final Color[] COLORS = {
         StyleFactory.GOLD, StyleFactory.SOFT_YELLOW, StyleFactory.SUCCESS, StyleFactory.CREME_AGED
     };
 
-    private final Drawable[] papers = new Drawable[COLORS.length];
+    private final Drawable[] papers;
     private final float[] x, y, speedX, speedY, size;
     private float elapsed;
 
     /** width: distância entre os dois canhões; os dois ficam em y = 0. */
     ConfettiBurst(int pieces, float width) {
+        this(pieces, width, COLORS);
+    }
+
+    /** Papéis nas cores de quem comemora. */
+    public ConfettiBurst(int pieces, float width, Color... colors) {
         setTouchable(Touchable.disabled);
-        for (int index = 0; index < COLORS.length; index++) papers[index] = StyleFactory.createSolid(COLORS[index]);
+        papers = new Drawable[colors.length];
+        for (int index = 0; index < colors.length; index++) papers[index] = StyleFactory.createSolid(colors[index]);
         x = new float[pieces];
         y = new float[pieces];
         speedX = new float[pieces];

@@ -313,6 +313,33 @@ tasks.register('clubScreensRegression', JavaExec) {
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+tasks.register('matchDayRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.MatchDayRegression'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/release-ui/partida').absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+tasks.register('tradeDeskRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.TradeDeskRegression'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/release-ui/trocas').absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
+tasks.register('boardScreenRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.BoardScreenRegression'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/release-ui/diretoria').absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
 tasks.register('exitConfirmationRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
@@ -362,7 +389,7 @@ tasks.named('test') { failOnNoDiscoveredTests = false }
 
 tasks.register('desktopCheck') {
   group = 'verification'
-  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression', 'exitConfirmationRegression', 'keyboardShortcutRegression', 'momentMotionRegression', 'settingsDialogRegression', 'clubScreensRegression'
+  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression', 'exitConfirmationRegression', 'keyboardShortcutRegression', 'momentMotionRegression', 'settingsDialogRegression', 'clubScreensRegression', 'matchDayRegression', 'tradeDeskRegression', 'boardScreenRegression'
 }
 
 // Helps if debugging on Linux with an Nvidia GPU.

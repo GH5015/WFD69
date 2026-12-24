@@ -194,7 +194,7 @@ public final class InboxScreen implements Screen {
     private String actionLabel(String action) {
         if ("SCOUTING".equals(action)) return "VER RELATÓRIO";
         if ("FREE_AGENCY".equals(action)) return "ABRIR FREE AGENCY";
-        if ("CLUB_PROFILE".equals(action)) return "VER OBJETIVOS";
+        if ("BOARD".equals(action) || "CLUB_PROFILE".equals(action)) return "VER OBJETIVOS";
         if ("TACTICS".equals(action)) return "REVISAR TÁTICAS";
         if ("NEWS".equals(action)) return WflNewsDialog.openLabel(game);
         return "ABRIR";
@@ -210,8 +210,8 @@ public final class InboxScreen implements Screen {
             game.setScreen(new DraftScoutingScreen(game, club, game.draftScoutManager, player));
         } else if ("FREE_AGENCY".equals(action)) {
             game.setScreen(new FreeAgencyScreen(game, club));
-        } else if ("CLUB_PROFILE".equals(action)) {
-            game.setScreen(new ClubProfileScreen(game, club));
+        } else if ("BOARD".equals(action) || "CLUB_PROFILE".equals(action)) {
+            game.setScreen(new BoardScreen(game, club));
         } else if ("TACTICS".equals(action)) {
             game.setScreen(new TacticsScreen(game, club));
         } else if ("NEWS".equals(action)) {

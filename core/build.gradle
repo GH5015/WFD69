@@ -64,7 +64,7 @@ tasks.register('matchMoraleRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.MatchMoraleRegressionTest'
 }
 
-tasks.register('careerBookRegression', 'clubHonoursRegression', JavaExec) {
+tasks.register('careerBookRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
   mainClass = 'io.github.some_example_name.CareerBookRegressionTest'
@@ -74,6 +74,24 @@ tasks.register('clubHonoursRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
   mainClass = 'io.github.some_example_name.ClubHonoursRegressionTest'
+}
+
+tasks.register('tradeTableRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.TradeTableRegressionTest'
+}
+
+tasks.register('matchFlowRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.MatchFlowRegressionTest'
+}
+
+tasks.register('boardConfidenceRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.BoardConfidenceRegressionTest'
 }
 
 tasks.register('newsEraRegression', JavaExec) {

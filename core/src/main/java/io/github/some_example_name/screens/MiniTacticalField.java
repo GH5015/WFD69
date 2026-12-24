@@ -1,22 +1,23 @@
 package io.github.some_example_name.screens;
 
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
-import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.Timer;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.FieldSector;
 import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.PossessionSequence;
+import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.StyleFactory;
 
 import java.util.List;
 
@@ -36,9 +37,8 @@ public class MiniTacticalField extends Actor {
         RESULT
     }
 
-    private final ShapeRenderer shapeRenderer;
-    private final BitmapFont markerNumberFont;
-    private final GlyphLayout markerNumberLayout;
+    private final BitmapFont font;
+    private final GlyphLayout layout = new GlyphLayout();
 
     private Club homeClub;
     private Club awayClub;
@@ -62,7 +62,6 @@ public class MiniTacticalField extends Actor {
     private final Vector2 passTargetPos = new Vector2();
     private final Vector2 actionControlPos = new Vector2();
     private final Vector2 curveSampleA = new Vector2();
-    private final Vector2 curveSampleB = new Vector2();
     private float passProgress = 0f;
     private BallState ballState = BallState.CARRIED;
 
@@ -109,25 +108,32 @@ public class MiniTacticalField extends Actor {
     private float goalAnimationTimer = 0f;
     private float shakeIntensity = 0f;
 
-    private final Color COLOR_GRASS = new Color(0.12f, 0.45f, 0.22f, 1f);
-    private final Color COLOR_GRASS_ALT = new Color(0.10f, 0.39f, 0.19f, 1f);
-    private final Color COLOR_GRASS_LIGHT = new Color(0.18f, 0.52f, 0.25f, 1f);
-    private final Color COLOR_PITCH_EDGE = new Color(0.015f, 0.05f, 0.025f, 0.92f);
-    private final Color COLOR_PITCH_LINE = new Color(0.88f, 0.96f, 0.89f, 0.78f);
-    private final Color COLOR_NET = new Color(0.95f, 1f, 0.96f, 0.26f);
-    private final Color COLOR_PLAYER_SHADOW = new Color(0f, 0.05f, 0.02f, 0.42f);
-    private final Color COLOR_HOME = new Color(0.15f, 0.55f, 0.98f, 1f);
-    private final Color COLOR_HOME_GK = new Color(0.0f, 0.8f, 0.8f, 1f);
-    private final Color COLOR_AWAY = new Color(0.95f, 0.25f, 0.25f, 1f);
-    private final Color COLOR_AWAY_GK = new Color(0.95f, 0.60f, 0.1f, 1f);
-    private final Color COLOR_HIGHLIGHT = new Color(1.0f, 0.9f, 0.2f, 0.8f);
-    private final Color COLOR_GOAL_FLASH = new Color(1.0f, 0.84f, 0.0f, 0.6f);
+    static final float MARGIN_X = 26f, MARGIN_Y = 18f;
+    private static final float ANNOUNCEMENT_TIME = 1.5f;
+    private static final int TRAIL = 14;
+    private static final Color COLOR_HIGHLIGHT = StyleFactory.PLAYOFF_GOLD;
+    private static final Color[] KEEPERS = {
+        Color.valueOf("F2D13B"), Color.valueOf("22C7B5"), Color.valueOf("F07AB8"), Color.valueOf("A8B0B8")};
 
-    public MiniTacticalField() {
-        this.shapeRenderer = new ShapeRenderer();
-        this.markerNumberFont = new BitmapFont();
-        this.markerNumberFont.setUseIntegerPositions(false);
-        this.markerNumberLayout = new GlyphLayout();
+    private final ClubColors[] colors;
+    private final Color[] keepers = new Color[2];
+    private final Texture plainDisc = PitchArt.disc(false), shadedDisc = PitchArt.disc(true);
+    private final Texture glow = PitchArt.glow(), ring = PitchArt.ring();
+    private final Drawable solid = StyleFactory.createSolid(Color.WHITE);
+    private Texture pitch;
+    private final float[] trailX = new float[TRAIL], trailY = new float[TRAIL];
+    private int trailHead;
+    private float trailTimer;
+    private float targetMomentum, displayedMomentum;
+    private String announcement;
+    private Color announcementColor = Color.WHITE;
+    private float announcementAge;
+
+    MiniTacticalField(BitmapFont font, ClubColors[] colors) {
+        this.font = font;
+        this.colors = colors;
+        keepers[0] = keeperColor(null);
+        keepers[1] = keeperColor(keepers[0]);
 
         for (int i = 0; i < 11; i++) {
             homePlayers[i] = new Vector2();
@@ -140,6 +146,14 @@ public class MiniTacticalField extends Actor {
 
         applyFormations();
         snapToTargets();
+    }
+
+    private Color keeperColor(Color taken) {
+        for (Color candidate : KEEPERS) {
+            if (candidate != taken && !ClubColors.similar(candidate, colors[0].shirt)
+                && !ClubColors.similar(candidate, colors[1].shirt)) return candidate;
+        }
+        return KEEPERS[3];
     }
 
     public void setTeams(Club home, Club away) {
@@ -432,6 +446,15 @@ public class MiniTacticalField extends Actor {
         if (animationPaused) return;
 
         super.act(delta);
+        announcementAge += delta;
+        displayedMomentum = MathUtils.lerp(displayedMomentum, targetMomentum, Math.min(1f, delta * 1.5f));
+        trailTimer += delta;
+        if (trailTimer >= 0.022f) {
+            trailTimer = 0f;
+            trailHead = (trailHead + 1) % TRAIL;
+            trailX[trailHead] = ballPos.x;
+            trailY[trailHead] = ballPos.y;
+        }
 
         if (isGoalFrozen) {
             goalAnimationTimer += delta;
@@ -922,32 +945,6 @@ public class MiniTacticalField extends Actor {
         );
     }
 
-    /** Desenha um trecho da trajetória real no ShapeRenderer já em modo Line. */
-    private void drawCurvedTrajectory(
-        float originX,
-        float originY,
-        float width,
-        float height,
-        float start,
-        float end
-    ) {
-
-        int segments = 16;
-        evaluateTrajectory(start, curveSampleA);
-
-        for (int index = 1; index <= segments; index++) {
-            float progress = start + (end - start) * index / segments;
-            evaluateTrajectory(progress, curveSampleB);
-            shapeRenderer.line(
-                originX + curveSampleA.x * width,
-                originY + curveSampleA.y * height,
-                originX + curveSampleB.x * width,
-                originY + curveSampleB.y * height
-            );
-            curveSampleA.set(curveSampleB);
-        }
-    }
-
     private void switchPossession() {
         isHomeBallPossession = !isHomeBallPossession;
         currentCarrierIndex = 0;
@@ -1393,273 +1390,266 @@ public class MiniTacticalField extends Actor {
 
     @Override
     public void draw(Batch batch, float parentAlpha) {
-        batch.end();
+        ensurePitch();
+        float shakeX = shakeIntensity > 0f ? MathUtils.random(-shakeIntensity, shakeIntensity) : 0f;
+        float shakeY = shakeIntensity > 0f ? MathUtils.random(-shakeIntensity, shakeIntensity) : 0f;
+        float scale = 1f + dangerFocusAmount * 0.10f;
+        float fullWidth = getWidth() * scale, fullHeight = getHeight() * scale;
+        float left = getX() + shakeX - (fullWidth - getWidth()) * 0.5f;
+        float bottom = getY() + shakeY - (fullHeight - getHeight()) * 0.5f;
 
-        shapeRenderer.setProjectionMatrix(batch.getProjectionMatrix());
-        shapeRenderer.setTransformMatrix(batch.getTransformMatrix());
-
-        float offsetX = (shakeIntensity > 0) ? MathUtils.random(-shakeIntensity, shakeIntensity) : 0f;
-        float offsetY = (shakeIntensity > 0) ? MathUtils.random(-shakeIntensity, shakeIntensity) : 0f;
-
-        float x = getX() + offsetX;
-        float y = getY() + offsetY;
-        float w = getWidth();
-        float h = getHeight();
-
-        float focusScale = 1f + dangerFocusAmount * 0.12f;
-        float focusedWidth = w * focusScale;
-        float focusedHeight = h * focusScale;
-        x -= (focusedWidth - w) * 0.5f;
-        y -= (focusedHeight - h) * 0.5f;
-        w = focusedWidth;
-        h = focusedHeight;
-
-        float playerRadius = MathUtils.clamp(
-            Math.min(w, h) * 0.016f,
-            8f,
-            13f
-        );
-        float goalDepth = Math.max(10f, w * 0.010f);
-        float goalHeight = h * 0.28f;
-        float goalY = y + (h - goalHeight) / 2f;
-
-        Gdx.gl.glEnable(GL20.GL_BLEND);
-        Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-
-        // 1. GRAMADO COM FAIXAS E BORDA DE TRANSMISSÃO
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        shapeRenderer.setColor(COLOR_PITCH_EDGE);
-        shapeRenderer.rect(x - 4f, y - 4f, w + 8f, h + 8f);
+        // O campo ocupa a área interna; a margem guarda as redes e o recuo da linha lateral.
+        float x = left + MARGIN_X * scale, y = bottom + MARGIN_Y * scale;
+        float w = fullWidth - MARGIN_X * 2f * scale, h = fullHeight - MARGIN_Y * 2f * scale;
+        float radius = MathUtils.clamp(Math.min(w, h) * 0.0235f, 9f, 17f);
 
         if (dangerFocusAmount > 0.01f) {
-            shapeRenderer.setColor(new Color(1f, 0.72f, 0.10f, 0.24f * dangerFocusAmount));
-            shapeRenderer.rect(x - 11f, y - 11f, w + 22f, h + 22f);
-            shapeRenderer.setColor(COLOR_PITCH_EDGE);
-            shapeRenderer.rect(x - 5f, y - 5f, w + 10f, h + 10f);
+            Color attack = isHomeBallPossession ? colors[0].accent : colors[1].accent;
+            tint(batch, attack, 0.55f * dangerFocusAmount, parentAlpha);
+            solid.draw(batch, left - 5f, bottom - 5f, fullWidth + 10f, fullHeight + 10f);
         }
+        batch.setColor(1f, 1f, 1f, parentAlpha);
+        batch.draw(pitch, left, bottom, fullWidth, fullHeight);
+        drawPressureLight(batch, x, y, w, h, parentAlpha);
 
-        shapeRenderer.setColor(COLOR_GRASS);
-        shapeRenderer.rect(x, y, w, h);
+        float goalHeight = h * 0.20f, goalDepth = MARGIN_X * scale * 0.72f;
+        drawGoal(batch, x - goalDepth, y + (h - goalHeight) * 0.5f, goalDepth, goalHeight, parentAlpha);
+        drawGoal(batch, x + w, y + (h - goalHeight) * 0.5f, goalDepth, goalHeight, parentAlpha);
 
-        float stripeWidth = w / 12f;
-        for (int stripe = 0; stripe < 12; stripe++) {
-            shapeRenderer.setColor(stripe % 2 == 0 ? COLOR_GRASS_ALT : COLOR_GRASS_LIGHT);
-            shapeRenderer.rect(x + stripe * stripeWidth, y, stripeWidth, h);
-        }
-
-        // Tom mais escuro nas áreas para criar leitura de profundidade.
-        shapeRenderer.setColor(new Color(0f, 0.12f, 0.045f, 0.14f));
-        shapeRenderer.rect(x, y + h * 0.20f, w * 0.16f, h * 0.60f);
-        shapeRenderer.rect(x + w * 0.84f, y + h * 0.20f, w * 0.16f, h * 0.60f);
-
-        // Fundo das redes, para dar profundidade aos gols.
-        shapeRenderer.setColor(new Color(0.95f, 1f, 0.96f, 0.16f));
-        shapeRenderer.rect(x - goalDepth, goalY, goalDepth, goalHeight);
-        shapeRenderer.rect(x + w, goalY, goalDepth, goalHeight);
-        shapeRenderer.end();
-
-        // 2. LINHAS DE CAMPO
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
-        shapeRenderer.setColor(COLOR_PITCH_LINE);
-        shapeRenderer.rect(x, y, w, h);
-        shapeRenderer.line(x + w / 2f, y, x + w / 2f, y + h);
-        shapeRenderer.circle(x + w / 2f, y + h / 2f, h * 0.14f);
-
-        shapeRenderer.rect(x, y + h * 0.20f, w * 0.16f, h * 0.60f);
-        shapeRenderer.rect(x + w - (w * 0.16f), y + h * 0.20f, w * 0.16f, h * 0.60f);
-        shapeRenderer.rect(x, y + h * 0.36f, w * 0.055f, h * 0.28f);
-        shapeRenderer.rect(x + w - (w * 0.055f), y + h * 0.36f, w * 0.055f, h * 0.28f);
-        shapeRenderer.rect(x - goalDepth, goalY, goalDepth, goalHeight);
-        shapeRenderer.rect(x + w, goalY, goalDepth, goalHeight);
-
-        drawGoalNet(x - goalDepth, goalY, goalDepth, goalHeight, false);
-        drawGoalNet(x + w, goalY, goalDepth, goalHeight, true);
-        shapeRenderer.end();
-
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        shapeRenderer.setColor(COLOR_PITCH_LINE);
-        shapeRenderer.circle(x + w / 2f, y + h / 2f, 2.5f);
-        shapeRenderer.circle(x + w * 0.11f, y + h / 2f, 2.5f);
-        shapeRenderer.circle(x + w * 0.89f, y + h / 2f, 2.5f);
-        shapeRenderer.end();
-
-        // 3. TRAJETÓRIA DA JOGADA: passes e chutes ficam legíveis no radar.
-        if ((ballState == BallState.IN_PASS || ballState == BallState.IN_SHOT) && !isGoalFrozen) {
-            shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
-            Color actionColor = isHomeBallPossession ? COLOR_HOME : COLOR_AWAY;
-            shapeRenderer.setColor(new Color(actionColor.r, actionColor.g, actionColor.b, 0.72f));
-            drawCurvedTrajectory(x, y, w, h, 0f, 1f);
-            shapeRenderer.circle(x + passTargetPos.x * w, y + passTargetPos.y * h, playerRadius * 0.56f);
-            shapeRenderer.end();
-        }
-
-        // 4. ANIMAÇÃO DE GOL NO RADAR
+        drawPlayPath(batch, x, y, w, h, radius, parentAlpha);
         if (isGoalFrozen) {
-            shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-            Gdx.gl.glEnable(GL20.GL_BLEND);
-            Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
-
-            float pulseRadius = 15.0f + (goalAnimationTimer * 50.0f) % 45.0f;
-            float alphaPulse = MathUtils.clamp(1.0f - (pulseRadius / 60.0f), 0.1f, 0.85f);
-
-            COLOR_GOAL_FLASH.a = alphaPulse;
-            shapeRenderer.setColor(COLOR_GOAL_FLASH);
-            shapeRenderer.circle(x + (ballPos.x * w), y + (ballPos.y * h), pulseRadius);
-            shapeRenderer.end();
+            for (int wave = 0; wave < 3; wave++) {
+                float progress = (goalAnimationTimer * 0.9f + wave / 3f) % 1f;
+                glow(batch, scoringAccent(), x + ballPos.x * w, y + ballPos.y * h, 30f + progress * 190f, 0.75f * (1f - progress), parentAlpha);
+            }
         }
-
-        // Resultado de uma cobrança: a rede pulsa no gol; numa defesa, o
-        // destaque acompanha as mãos do goleiro no ponto da intervenção.
         if (penaltyPhase == PenaltyPhase.RESULT) {
-            shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-            float pulse = 13f + MathUtils.sin(penaltyPhaseTimer * 9f) * 4f;
-            Color resultColor = penaltyScored
-                ? new Color(1f, .82f, .12f, .62f)
-                : new Color(.28f, .72f, 1f, .62f);
-            shapeRenderer.setColor(resultColor);
-            shapeRenderer.circle(x + ballPos.x * w, y + ballPos.y * h, pulse);
-            shapeRenderer.end();
+            Color result = penaltyScored ? COLOR_HIGHLIGHT : StyleFactory.INFO;
+            glow(batch, result, x + ballPos.x * w, y + ballPos.y * h, 46f + MathUtils.sin(penaltyPhaseTimer * 9f) * 9f, 0.85f, parentAlpha);
         }
 
-        // 5. VETOR DE CHUTE
-        if (showActionVector && !isGoalFrozen) {
-            shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
-            shapeRenderer.setColor(COLOR_HIGHLIGHT);
+        drawPlayers(batch, x, y, w, h, radius, parentAlpha);
+        drawBall(batch, x, y, w, h, radius, parentAlpha);
+        drawNames(batch, x, y, w, h, radius, parentAlpha);
+        drawAnnouncement(batch, left, bottom, fullWidth, fullHeight, parentAlpha);
+        batch.setColor(Color.WHITE);
+    }
 
-            float tailLengthFraction = 0.35f;
-            float tailProgress = Math.max(0f, (passProgress - tailLengthFraction) / (1.0f - tailLengthFraction));
+    private void ensurePitch() {
+        int width = Math.max(64, Math.round(getWidth())), height = Math.max(64, Math.round(getHeight()));
+        if (pitch != null && pitch.getWidth() == width && pitch.getHeight() == height) return;
+        if (pitch != null) pitch.dispose();
+        pitch = PitchArt.pitch(width, height, MARGIN_X, MARGIN_Y);
+    }
 
-            float ballProgress = Math.min(1f, passProgress);
-            drawCurvedTrajectory(x, y, w, h, tailProgress, ballProgress);
-
-            shapeRenderer.circle(
-                x + ballPos.x * w,
-                y + ballPos.y * h,
-                playerRadius * 0.80f
-            );
-
-            shapeRenderer.end();
+    /** O lado que está sendo empurrado fica banhado pela cor de quem pressiona. */
+    private void drawPressureLight(Batch batch, float x, float y, float w, float h, float parentAlpha) {
+        float strength = Math.abs(displayedMomentum);
+        if (strength < 0.08f) return;
+        Color color = displayedMomentum > 0f ? colors[0].accent : colors[1].accent;
+        float centerX = displayedMomentum > 0f ? x + w : x;
+        float width = w * 0.55f;
+        tint(batch, color, Math.min(0.42f, strength * 0.5f), parentAlpha);
+        // Metade do clarão fica fora do campo; o recorte evita que ele cubra o painel.
+        batch.flush();
+        if (clipBegin(x, y, w, h)) {
+            batch.draw(glow, centerX - width, y - h * 0.35f, width * 2f, h * 1.7f);
+            batch.flush();
+            clipEnd();
         }
+    }
 
-        // 6. SOMBRA E DESTAQUE DO PORTADOR DA BOLA
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+    private void drawGoal(Batch batch, float goalX, float goalY, float width, float height, float parentAlpha) {
+        tint(batch, Color.BLACK, 0.28f, parentAlpha);
+        solid.draw(batch, goalX, goalY, width, height);
+        tint(batch, Color.WHITE, 0.30f, parentAlpha);
+        for (float line = 0f; line <= width; line += 5f) solid.draw(batch, goalX + line, goalY, 0.8f, height);
+        for (float line = 0f; line <= height; line += 7f) solid.draw(batch, goalX, goalY + line, width, 0.8f);
+        tint(batch, Color.WHITE, 0.95f, parentAlpha);
+        solid.draw(batch, goalX, goalY - 2f, width, 2.6f);
+        solid.draw(batch, goalX, goalY + height, width, 2.6f);
+    }
 
-        for (int i = 0; i < 11; i++) {
-            shapeRenderer.setColor(COLOR_PLAYER_SHADOW);
-            shapeRenderer.circle(
-                x + homePlayers[i].x * w + 2f,
-                y + homePlayers[i].y * h - 2f,
-                playerRadius + 2f
-            );
-            shapeRenderer.circle(
-                x + awayPlayers[i].x * w + 2f,
-                y + awayPlayers[i].y * h - 2f,
-                playerRadius + 2f
-            );
+    /** Pontilhado do passe em curso e cauda luminosa do chute. */
+    private void drawPlayPath(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
+        if (isGoalFrozen || ballState == BallState.CARRIED) return;
+        Color color = isHomeBallPossession ? colors[0].accent : colors[1].accent;
+        boolean shot = ballState == BallState.IN_SHOT || showActionVector;
+        int dots = shot ? 34 : 26;
+        for (int dot = 0; dot <= dots; dot++) {
+            evaluateTrajectory(dot / (float) dots, curveSampleA);
+            boolean travelled = dot / (float) dots <= passProgress;
+            glow(batch, shot ? COLOR_HIGHLIGHT : color, x + curveSampleA.x * w, y + curveSampleA.y * h,
+                shot ? 7f : 5f, travelled ? 0.95f : 0.45f, parentAlpha);
         }
+        ring(batch, shot ? COLOR_HIGHLIGHT : Color.WHITE, x + passTargetPos.x * w, y + passTargetPos.y * h,
+            radius * (1.35f + 0.18f * MathUtils.sin(organicTimer * 9f)), 0.85f, parentAlpha);
+    }
 
-        Vector2[] possessionTeam = isHomeBallPossession
-            ? homePlayers
-            : awayPlayers;
-        Vector2 carrier = possessionTeam[currentCarrierIndex];
-        shapeRenderer.setColor(new Color(COLOR_HIGHLIGHT.r, COLOR_HIGHLIGHT.g, COLOR_HIGHLIGHT.b, 0.24f));
-        shapeRenderer.circle(
-            x + carrier.x * w,
-            y + carrier.y * h,
-            playerRadius + 7f
-        );
-
-        // 7. JOGADORES E BOLA
-
-        for (int i = 0; i < 11; i++) {
-            float px = x + (homePlayers[i].x * w);
-            float py = y + (homePlayers[i].y * h);
-            drawPlayerMarker(px, py, playerRadius, i == 0 ? COLOR_HOME_GK : COLOR_HOME);
+    private void drawPlayers(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
+        for (int slot = 0; slot < 11; slot++) {
+            shadow(batch, x + homePlayers[slot].x * w, y + homePlayers[slot].y * h, radius, parentAlpha);
+            shadow(batch, x + awayPlayers[slot].x * w, y + awayPlayers[slot].y * h, radius, parentAlpha);
         }
+        Vector2 carrier = carrierPosition();
+        float carrierX = x + carrier.x * w, carrierY = y + carrier.y * h;
+        glow(batch, COLOR_HIGHLIGHT, carrierX, carrierY, radius * 2.6f, 0.75f, parentAlpha);
 
-        for (int i = 0; i < 11; i++) {
-            float px = x + (awayPlayers[i].x * w);
-            float py = y + (awayPlayers[i].y * h);
-            drawPlayerMarker(px, py, playerRadius, i == 0 ? COLOR_AWAY_GK : COLOR_AWAY);
+        for (int slot = 0; slot < 11; slot++) {
+            drawPlayer(batch, homeClub, slot, homePlayers[slot], slot == 0 ? keepers[0] : colors[0].shirt,
+                slot == 0 ? StyleFactory.SURFACE_DEEP : colors[0].trim, x, y, w, h, radius, parentAlpha);
         }
-
-        float ballX = x + ballPos.x * w;
-        float ballY = y + ballPos.y * h;
-        float ballLift = 0f;
-
-        if (ballState == BallState.IN_PASS || ballState == BallState.IN_SHOT) {
-            float arc = MathUtils.sin(Math.min(1f, passProgress) * MathUtils.PI);
-            ballLift = arc * playerRadius * (ballState == BallState.IN_SHOT ? 1.30f : 0.46f);
+        for (int slot = 0; slot < 11; slot++) {
+            drawPlayer(batch, awayClub, slot, awayPlayers[slot], slot == 0 ? keepers[1] : colors[1].shirt,
+                slot == 0 ? StyleFactory.SURFACE_DEEP : colors[1].trim, x, y, w, h, radius, parentAlpha);
         }
-
-        shapeRenderer.setColor(COLOR_PLAYER_SHADOW);
-        shapeRenderer.circle(ballX + 2f, ballY - 2f, playerRadius * 0.62f);
-        shapeRenderer.setColor(Color.valueOf("E8EFE8"));
-        shapeRenderer.circle(ballX, ballY + ballLift, isGoalFrozen ? playerRadius * 0.82f : playerRadius * 0.62f);
-        shapeRenderer.setColor(Color.valueOf("26352A"));
-        shapeRenderer.circle(ballX, ballY + ballLift, playerRadius * 0.21f);
-        shapeRenderer.circle(ballX + playerRadius * 0.23f, ballY + ballLift + playerRadius * 0.08f, playerRadius * 0.09f);
-        shapeRenderer.circle(ballX - playerRadius * 0.19f, ballY + ballLift - playerRadius * 0.13f, playerRadius * 0.08f);
-        shapeRenderer.end();
-
-        // Anel fino acima de todos os marcadores: identifica instantaneamente quem conduz a bola.
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
         if (duelOpponentSlot >= 0) {
-            Vector2[] defendingTeam = duelOpponentIsHome ? homePlayers : awayPlayers;
-            Vector2 opponent = defendingTeam[validSlot(duelOpponentSlot)];
-            float duelPulse = MathUtils.sin(organicTimer * 6f) * 1.5f;
-            shapeRenderer.setColor(new Color(1f, 0.48f, 0.16f, 0.94f));
-            shapeRenderer.circle(
-                x + opponent.x * w,
-                y + opponent.y * h,
-                playerRadius + 7f + duelPulse
-            );
+            Vector2 rival = (duelOpponentIsHome ? homePlayers : awayPlayers)[validSlot(duelOpponentSlot)];
+            ring(batch, StyleFactory.WARNING, x + rival.x * w, y + rival.y * h,
+                radius * 1.6f + MathUtils.sin(organicTimer * 6f) * 1.5f, 0.95f, parentAlpha);
         }
-        shapeRenderer.setColor(COLOR_HIGHLIGHT);
-        shapeRenderer.circle(x + carrier.x * w, y + carrier.y * h, playerRadius + 5f + MathUtils.sin(organicTimer * 5f) * 1.5f);
-        shapeRenderer.end();
-
-        batch.begin();
-        drawPlayerNumbers(batch, x, y, w, h, playerRadius, parentAlpha);
+        ring(batch, COLOR_HIGHLIGHT, carrierX, carrierY, radius * 1.55f + MathUtils.sin(organicTimer * 5f) * 1.5f, 1f, parentAlpha);
     }
 
-    /**
-     * Numera os onze postos táticos de cada equipe. O número pertence ao posto,
-     * portanto continua estável durante a partida e passa ao substituto que entrar nele.
-     */
-    private void drawPlayerNumbers(
-        Batch batch,
-        float fieldX,
-        float fieldY,
-        float fieldWidth,
-        float fieldHeight,
-        float markerRadius,
-        float parentAlpha
-    ) {
-
-        float fontScale = MathUtils.clamp(markerRadius * 0.061f, 0.52f, 0.79f);
-        markerNumberFont.getData().setScale(fontScale);
-
-        for (int slot = 0; slot < 11; slot++) {
-            drawMarkerNumber(
-                batch,
-                Integer.toString(squadNumberForSlot(homeClub, slot)),
-                fieldX + homePlayers[slot].x * fieldWidth,
-                fieldY + homePlayers[slot].y * fieldHeight,
-                parentAlpha
-            );
-        }
-
-        for (int slot = 0; slot < 11; slot++) {
-            drawMarkerNumber(
-                batch,
-                Integer.toString(squadNumberForSlot(awayClub, slot)),
-                fieldX + awayPlayers[slot].x * fieldWidth,
-                fieldY + awayPlayers[slot].y * fieldHeight,
-                parentAlpha
-            );
-        }
+    private void drawPlayer(Batch batch, Club club, int slot, Vector2 position, Color shirt, Color trim,
+                            float x, float y, float w, float h, float radius, float parentAlpha) {
+        // Vaga vazia é expulsão ou lesão sem reposição: o time joga com um a menos à vista.
+        if (club != null && club.getTacticsMap() != null && !club.getTacticsMap().isEmpty()
+            && club.getTacticsMap().get(slot) == null) return;
+        float centerX = x + position.x * w, centerY = y + position.y * h;
+        // Aro externo claro separa camisas escuras do gramado; o interno traz o detalhe do uniforme.
+        disc(batch, plainDisc, ClubColors.luminance(shirt) > 0.62f ? StyleFactory.SURFACE_DEEP : Color.WHITE,
+            centerX, centerY, radius * 1.16f, parentAlpha);
+        disc(batch, plainDisc, trim, centerX, centerY, radius * 1.04f, parentAlpha);
+        disc(batch, shadedDisc, shirt, centerX, centerY, radius * 0.86f, parentAlpha);
+        text(batch, Integer.toString(squadNumberForSlot(club, slot)), centerX, centerY, radius * 0.92f, ClubColors.textOn(shirt), parentAlpha);
     }
+
+    private void drawBall(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
+        float ballX = x + ballPos.x * w, ballY = y + ballPos.y * h, lift = 0f;
+        if (ballState != BallState.CARRIED) {
+            lift = MathUtils.sin(Math.min(1f, passProgress) * MathUtils.PI) * radius * (ballState == BallState.IN_SHOT ? 1.3f : 0.6f);
+        }
+        for (int age = TRAIL - 1; age > 0; age--) {
+            int index = Math.floorMod(trailHead - age, TRAIL);
+            float fade = 1f - age / (float) TRAIL;
+            glow(batch, ballState == BallState.IN_SHOT ? COLOR_HIGHLIGHT : Color.WHITE,
+                x + trailX[index] * w, y + trailY[index] * h, radius * (0.35f + 0.5f * fade), 0.55f * fade, parentAlpha);
+        }
+        shadow(batch, ballX + lift * 0.4f, ballY - lift * 0.3f, radius * 0.5f, parentAlpha);
+        float size = radius * (isGoalFrozen ? 0.68f : 0.52f);
+        disc(batch, plainDisc, StyleFactory.SURFACE_DEEP, ballX, ballY + lift, size * 1.22f, parentAlpha);
+        disc(batch, shadedDisc, Color.WHITE, ballX, ballY + lift, size, parentAlpha);
+        disc(batch, plainDisc, StyleFactory.SURFACE_DEEP, ballX, ballY + lift, size * 0.34f, parentAlpha);
+    }
+
+    /** Só quem está com a bola e quem o enfrenta ganham nome: o resto do campo fica limpo. */
+    private void drawNames(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
+        if (penaltyPhase == PenaltyPhase.NONE && duelOpponentSlot >= 0 && dangerFocusAmount > 0.3f) {
+            int slot = validSlot(duelOpponentSlot);
+            Vector2 rival = (duelOpponentIsHome ? homePlayers : awayPlayers)[slot];
+            drawName(batch, duelOpponentIsHome ? homeClub : awayClub, slot, duelOpponentIsHome ? 0 : 1,
+                x + rival.x * w, y + rival.y * h - radius * 2.2f, radius, 0.8f * parentAlpha);
+        }
+        Vector2 carrier = carrierPosition();
+        drawName(batch, isHomeBallPossession ? homeClub : awayClub, currentCarrierIndex, isHomeBallPossession ? 0 : 1,
+            x + carrier.x * w, y + carrier.y * h + radius * 2.3f, radius, parentAlpha);
+    }
+
+    private void drawName(Batch batch, Club club, int slot, int side, float centerX, float centerY, float radius, float alpha) {
+        io.github.some_example_name.model.Player player = club == null || club.getTacticsMap() == null
+            ? null : club.getTacticsMap().get(slot);
+        if (player == null || player.getName() == null) return;
+        String name = shortName(player.getName());
+        float height = radius * 1.45f;
+        float width = measure(name, radius * 0.86f) + 16f;
+        tint(batch, StyleFactory.SURFACE_DEEP, 0.86f, alpha);
+        solid.draw(batch, centerX - width * 0.5f, centerY - height * 0.5f, width, height);
+        tint(batch, colors[side].accent, 1f, alpha);
+        solid.draw(batch, centerX - width * 0.5f, centerY - height * 0.5f, 4f, height);
+        text(batch, name, centerX + 2f, centerY, radius * 0.86f, Color.WHITE, alpha);
+    }
+
+    static String shortName(String fullName) {
+        String[] parts = fullName.trim().split("\\s+");
+        String last = parts[parts.length - 1];
+        // "Neto", "Júnior" e partículas não identificam ninguém sozinhos.
+        if (parts.length > 1 && (last.length() <= 3 || last.matches("(?i)j[uú]nior|neto|filho|silva|santos")))
+            return parts[parts.length - 2].length() <= 3 ? fullName.trim() : parts[parts.length - 2] + " " + last;
+        return last;
+    }
+
+    private void drawAnnouncement(Batch batch, float left, float bottom, float width, float height, float parentAlpha) {
+        if (announcement == null || announcementAge > ANNOUNCEMENT_TIME) return;
+        float enter = Interpolation.swingOut.apply(MathUtils.clamp(announcementAge / 0.22f, 0f, 1f));
+        float alpha = MathUtils.clamp((ANNOUNCEMENT_TIME - announcementAge) / 0.35f, 0f, 1f) * parentAlpha;
+        float bandHeight = height * 0.17f * enter, centerY = bottom + height * 0.5f;
+        tint(batch, StyleFactory.SURFACE_DEEP, 0.80f, alpha);
+        solid.draw(batch, left, centerY - bandHeight * 0.5f, width, bandHeight);
+        tint(batch, announcementColor, 1f, alpha);
+        solid.draw(batch, left, centerY + bandHeight * 0.5f - 3f, width, 3f);
+        solid.draw(batch, left, centerY - bandHeight * 0.5f, width, 3f);
+        text(batch, announcement, left + width * 0.5f, centerY, height * 0.085f * enter, announcementColor, alpha);
+    }
+
+    private Vector2 carrierPosition() { return (isHomeBallPossession ? homePlayers : awayPlayers)[currentCarrierIndex]; }
+
+    private Color scoringAccent() { return ballPos.x > 0.5f ? colors[0].accent : colors[1].accent; }
+
+    private static void tint(Batch batch, Color color, float alpha, float parentAlpha) {
+        batch.setColor(color.r, color.g, color.b, alpha * parentAlpha);
+    }
+
+    private void glow(Batch batch, Color color, float x, float y, float radius, float alpha, float parentAlpha) {
+        tint(batch, color, alpha, parentAlpha);
+        batch.draw(glow, x - radius, y - radius, radius * 2f, radius * 2f);
+    }
+
+    private void shadow(Batch batch, float x, float y, float radius, float parentAlpha) {
+        tint(batch, Color.BLACK, 0.65f, parentAlpha);
+        batch.draw(glow, x - radius * 1.5f + 3f, y - radius * 1.45f - 4f, radius * 3f, radius * 2.7f);
+    }
+
+    private void ring(Batch batch, Color color, float x, float y, float radius, float alpha, float parentAlpha) {
+        tint(batch, color, alpha, parentAlpha);
+        batch.draw(ring, x - radius, y - radius, radius * 2f, radius * 2f);
+    }
+
+    private static void disc(Batch batch, Texture texture, Color color, float x, float y, float radius, float parentAlpha) {
+        tint(batch, color, 1f, parentAlpha);
+        batch.draw(texture, x - radius, y - radius, radius * 2f, radius * 2f);
+    }
+
+    /** height: altura das maiúsculas. A fonte é a do jogo, por isso a escala volta ao que era. */
+    private void text(Batch batch, String value, float centerX, float centerY, float height, Color color, float alpha) {
+        float scaleX = font.getData().scaleX, scaleY = font.getData().scaleY;
+        font.getData().setScale(1f);
+        font.getData().setScale(Math.max(0.01f, height / font.getCapHeight()));
+        layout.setText(font, value);
+        font.setColor(color.r, color.g, color.b, alpha);
+        font.draw(batch, value, centerX - layout.width * 0.5f, centerY + layout.height * 0.5f);
+        font.setColor(Color.WHITE);
+        font.getData().setScale(scaleX, scaleY);
+    }
+
+    private float measure(String value, float height) {
+        float scaleX = font.getData().scaleX, scaleY = font.getData().scaleY;
+        font.getData().setScale(1f);
+        font.getData().setScale(height / font.getCapHeight());
+        layout.setText(font, value);
+        font.getData().setScale(scaleX, scaleY);
+        return layout.width;
+    }
+
+    /** Frase curta que atravessa o campo: ordem do banco, defesa, chute para fora. */
+    void announce(String text, Color color) {
+        announcement = text;
+        announcementColor = color;
+        announcementAge = 0f;
+    }
+
+    /** De -1 (visitante) a 1 (mandante); muda a luz do gramado. */
+    void setMomentum(float momentum) { targetMomentum = momentum; }
 
     private int squadNumberForSlot(Club team, int slot) {
         if (team != null && team.getTacticsMap() != null) {
@@ -1671,73 +1661,11 @@ public class MiniTacticalField extends Actor {
         return slot + 1;
     }
 
-    private void drawMarkerNumber(
-        Batch batch,
-        String number,
-        float centerX,
-        float centerY,
-        float parentAlpha
-    ) {
-
-        markerNumberLayout.setText(markerNumberFont, number);
-        float textX = centerX - markerNumberLayout.width * 0.5f;
-        float textY = centerY + markerNumberLayout.height * 0.5f;
-
-        markerNumberFont.setColor(0.01f, 0.03f, 0.02f, 0.88f * parentAlpha);
-        markerNumberFont.draw(batch, number, textX + 1f, textY - 1f);
-        markerNumberFont.setColor(1f, 1f, 1f, parentAlpha);
-        markerNumberFont.draw(batch, number, textX, textY);
-    }
-
-    /** Desenha a malha leve do gol dentro do ShapeType.Line já ativo. */
-    private void drawGoalNet(
-        float goalX,
-        float goalY,
-        float goalWidth,
-        float goalHeight,
-        boolean rightSide
-    ) {
-
-        shapeRenderer.setColor(COLOR_NET);
-
-        for (int line = 1; line < 4; line++) {
-            float netX = goalX + goalWidth * line / 4f;
-            shapeRenderer.line(netX, goalY, netX, goalY + goalHeight);
-        }
-
-        for (int line = 1; line < 5; line++) {
-            float netY = goalY + goalHeight * line / 5f;
-            shapeRenderer.line(goalX, netY, goalX + goalWidth, netY);
-        }
-
-        // Profundidade sutil na face externa da rede.
-        float outsideX = rightSide ? goalX + goalWidth : goalX;
-        float inset = rightSide ? -goalWidth * 0.24f : goalWidth * 0.24f;
-        shapeRenderer.line(outsideX, goalY, outsideX + inset, goalY + goalHeight * 0.10f);
-        shapeRenderer.line(outsideX, goalY + goalHeight, outsideX + inset, goalY + goalHeight * 0.90f);
-    }
-
-    /** Marcador com aro claro, cor do clube e reflexo para separar os atletas do gramado. */
-    private void drawPlayerMarker(
-        float x,
-        float y,
-        float radius,
-        Color color
-    ) {
-
-        shapeRenderer.setColor(new Color(0.96f, 1f, 0.97f, 0.88f));
-        shapeRenderer.circle(x, y, radius + 1.6f);
-        shapeRenderer.setColor(color);
-        shapeRenderer.circle(x, y, radius);
-        shapeRenderer.setColor(new Color(0f, 0.05f, 0.02f, 0.20f));
-        shapeRenderer.circle(x + radius * 0.16f, y - radius * 0.18f, radius * 0.65f);
-        shapeRenderer.setColor(new Color(1f, 1f, 1f, 0.42f));
-        shapeRenderer.circle(x - radius * 0.25f, y + radius * 0.27f, radius * 0.34f);
-    }
-
     public void dispose() {
-
-        shapeRenderer.dispose();
-        markerNumberFont.dispose();
+        if (pitch != null) pitch.dispose();
+        plainDisc.dispose();
+        shadedDisc.dispose();
+        glow.dispose();
+        ring.dispose();
     }
 }

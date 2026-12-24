@@ -16,11 +16,9 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
-import com.badlogic.gdx.utils.Scaling;
 import io.github.some_example_name.utils.ResponsiveViewport;
 
 import io.github.some_example_name.Main;
-import io.github.some_example_name.model.BoardObjective;
 import io.github.some_example_name.model.BoardObjectiveService;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Formation;
@@ -46,8 +44,6 @@ public class ClubManagementScreen implements Screen {
 
     private final Texture fieldTexture;
 
-    private final Texture boardStarTexture;
-
     private Texture clubLogoTexture;
 
     private String playerSearch = "";
@@ -59,9 +55,6 @@ public class ClubManagementScreen implements Screen {
 
     private String positionFilter =
         "TODOS";
-
-    private boolean boardObjectivesCollapsed =
-        true;
 
     public ClubManagementScreen(
         Main game,
@@ -85,8 +78,6 @@ public class ClubManagementScreen implements Screen {
                     "campo.png"
                 )
             );
-
-        boardStarTexture = ScreenUI.loadTintableIcon("Icons8/icons8-estrela-48.png");
 
         clubLogoTexture =
             loadLogo(
@@ -279,7 +270,7 @@ public class ClubManagementScreen implements Screen {
         float usable = stage.getWidth() - ScreenUI.PAGE_LEFT_OPEN - ScreenUI.PAGE_RIGHT;
         Table body = new Table();
         Table left = new Table();
-        left.add(createBoardPanel()).growX().minWidth(0).height(boardObjectivesCollapsed ? 76f : 172f).padBottom(12f).row();
+        left.add(createBoardStrip()).growX().minWidth(0).height(54f).padBottom(12f).row();
         left.add(createRosterPanel()).grow();
         Table right = new Table();
         right.add(createFieldPreview()).growX().padBottom(10f).row();
@@ -492,321 +483,32 @@ public class ClubManagementScreen implements Screen {
     // DIRETORIA
     // =========================================================
 
-    private Table createBoardPanel() {
+    /** Faixa de uma linha; o detalhe dos objetivos fica na tela da Diretoria. */
+    private Table createBoardStrip() {
         BoardObjectiveService.Evaluation evaluation =
-            BoardObjectiveService.evaluate(game.league, club);
+            BoardObjectiveService.evaluate(game.league, club, game.managerCareer);
+        int confidence = evaluation.getConfidence();
+        Color color = BoardScreen.confidenceColor(confidence);
 
-        Table panel = new Table();
-        panel.background(
-            StyleFactory.createRoundedPanel(
-                StyleFactory.SURFACE,
-                StyleFactory.BORDER_SOFT
-            )
-        );
-        panel.pad(10f);
-
-        if (boardObjectivesCollapsed) {
-            panel.add(createCollapsedBoardSummary(
-                evaluation,
-                game.managerCareer.calculateHistoryConfidenceBonus(
-                    club,
-                    game.league.getCurrentSeason()
-                )
-            )).grow();
-            return panel;
-        }
-
-        panel
-            .add(createBoardConfidence(
-                evaluation,
-                game.managerCareer.calculateHistoryConfidenceBonus(
-                    club,
-                    game.league.getCurrentSeason()
-                )
-            ))
-            .width(300f)
-            .growY()
-            .padRight(10f);
-
-        Table objectives = new Table();
-        List<BoardObjectiveService.ObjectiveProgress> progress =
-            evaluation.getObjectives();
-
-        for (int i = 0; i < progress.size(); i++) {
-            objectives
-                .add(createObjectiveCard(progress.get(i)))
-                .grow()
-                .uniformX()
-                .padRight(i < progress.size() - 1 ? 7f : 0f);
-        }
-
-        ScrollPane objectiveScroll = new ScrollPane(objectives, game.skin);
-        objectiveScroll.setScrollingDisabled(false, true);
-        objectiveScroll.setFadeScrollBars(false);
-        panel.add(objectiveScroll).grow().minWidth(0);
-        return panel;
-    }
-
-    private Table createCollapsedBoardSummary(
-        BoardObjectiveService.Evaluation evaluation,
-        int historyBonus
-    ) {
-        int confidence = Math.min(100, evaluation.getConfidence() + historyBonus);
-        Color statusColor = boardStatusColor(confidence);
-        Table summary = new Table();
-        summary.pad(0f, 6f, 0f, 6f);
-
-        Label title = new Label("DIRETORIA", game.skin, "font-bold");
-        title.setFontScale(ScreenUI.TEXT_CAPTION);
-        title.setColor(StyleFactory.SOFT_YELLOW);
-        summary.add(title).width(105f).left().padRight(10f);
-
-        Label status = new Label(boardStatusLabel(confidence), game.skin, "font-bold");
-        status.setFontScale(ScreenUI.TEXT_BODY);
-        status.setColor(statusColor);
-        summary.add(status).width(150f).left().padRight(12f);
-
-        summary.add(createSegmentedProgress(confidence, statusColor, 18))
-            .growX().height(10f).padRight(10f);
-
-        Label percentage = new Label(confidence + "%", game.skin, "font-bold");
-        percentage.setFontScale(ScreenUI.TEXT_CAPTION);
-        percentage.setColor(statusColor);
-        summary.add(percentage).width(48f).right().padRight(14f);
-
-        Label hint = new Label("OBJETIVOS RECOLHIDOS", game.skin, "font-bold");
-        hint.setFontScale(ScreenUI.TEXT_CAPTION);
-        hint.setColor(ScreenUI.MUTED_TEXT);
-        summary.add(hint).width(175f).right().padRight(10f);
-        summary.add(createBoardToggle("EXPANDIR  ▼")).width(132f).height(30f);
-        return summary;
-    }
-
-    private Table createBoardConfidence(
-        BoardObjectiveService.Evaluation evaluation,
-        int historyBonus
-    ) {
-        int effectiveConfidence = Math.min(100, evaluation.getConfidence() + historyBonus);
-        Color statusColor = boardStatusColor(effectiveConfidence);
-
-        Table box = new Table();
-        box.top().left();
-        box.background(
-            StyleFactory.createRoundedPanel(
-                StyleFactory.SURFACE,
-                statusColor
-            )
-        );
-        box.pad(10f, 13f, 9f, 13f);
-
-        Label title = new Label(
-            "CONFIANÇA DA DIRETORIA",
-            game.skin,
-            "font-bold"
-        );
-        title.setFontScale(ScreenUI.TEXT_BODY);
-        title.setColor(StyleFactory.SOFT_YELLOW);
-
-        Label status = new Label(
-            evaluation.getStatus(),
-            game.skin,
-            "font-title"
-        );
-        status.setFontScale(ScreenUI.TEXT_HEADING);
-        status.setColor(statusColor);
-
-        Label description = new Label(
-            boardStatusDescription(evaluation.getConfidence()),
-            game.skin
-        );
-        description.setFontScale(ScreenUI.TEXT_CAPTION);
-        description.setColor(ScreenUI.MUTED_TEXT);
-        description.setWrap(true);
-
-        Table heading = new Table();
-        heading.add(title).growX().left();
-        heading.add(createBoardToggle("▲")).width(30f).height(25f).padLeft(6f);
-
-        status.setText(boardStatusLabel(effectiveConfidence));
-        description.setText(
-            "Histórico: +" + historyBonus + " • Prestígio "
-                + String.format(Locale.US, "%.1f", game.managerCareer.getReputationDisplayRating()) + "/5\n"
-                + boardStatusDescription(effectiveConfidence)
-        );
-
-        box.add(heading).growX().left().row();
-        box.add(status).left().padTop(2f).row();
-        Table confidenceProgress = new Table();
-        confidenceProgress.add(createSegmentedProgress(effectiveConfidence, statusColor, 18))
-            .growX().height(9f).padRight(6f);
-        Label confidencePercentage = new Label(effectiveConfidence + "%", game.skin, "font-bold");
-        confidencePercentage.setFontScale(ScreenUI.TEXT_CAPTION);
-        confidencePercentage.setColor(statusColor);
-        confidenceProgress.add(confidencePercentage).width(36f).right();
-        box.add(confidenceProgress).growX().padTop(5f).padBottom(5f).row();
-        box.add(description).growX().left();
-        return box;
-    }
-
-    private TextButton createBoardToggle(String text) {
-        TextButton toggle = ScreenUI.createInteractiveButton(text, game.skin);
-        toggle.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        toggle.addListener(new ClickListener() {
+        Table strip = ScreenUI.createPanel();
+        strip.setName("board-strip");
+        strip.pad(6f, 14f, 6f, 14f);
+        strip.setTouchable(com.badlogic.gdx.scenes.scene2d.Touchable.enabled);
+        strip.add(ScreenUI.createBoldValue(game.skin, "DIRETORIA", StyleFactory.SOFT_YELLOW, Align.left)).padRight(18f);
+        strip.add(ScreenUI.createBoldValue(game.skin, evaluation.getStatus(), color, Align.left)).padRight(18f);
+        MatchBar bar = new MatchBar(color, StyleFactory.BORDER_STRONG);
+        bar.set(confidence, 100 - confidence);
+        strip.add(bar).growX().height(10f).padRight(14f);
+        strip.add(ScreenUI.createBoldValue(game.skin, confidence + "%", color, Align.right)).padRight(24f);
+        strip.add(ScreenUI.createSubtitle(game.skin, evaluation.getCompleted() + " de "
+            + evaluation.getObjectives().size() + " objetivos cumpridos")).padRight(24f);
+        strip.add(ScreenUI.createBoldValue(game.skin, "VER OBJETIVOS  →", StyleFactory.CREME_AGED, Align.right));
+        strip.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                boardObjectivesCollapsed = !boardObjectivesCollapsed;
-                refreshUI();
+                game.setScreen(new BoardScreen(game, club));
             }
         });
-        return toggle;
-    }
-
-    private Table createObjectiveCard(
-        BoardObjectiveService.ObjectiveProgress progress
-    ) {
-        BoardObjective objective = progress.getObjective();
-        Color priorityColor = objective.getPriority() == BoardObjective.Priority.CRITICAL
-            ? StyleFactory.GOLD
-            : objective.getPriority() == BoardObjective.Priority.IMPORTANT
-                ? StyleFactory.SOFT_YELLOW
-                : ScreenUI.MUTED_TEXT;
-
-        Table card = new Table();
-        card.top().left();
-        card.background(
-            StyleFactory.createRoundedPanel(
-                StyleFactory.SURFACE_RAISED,
-                StyleFactory.TRACK
-            )
-        );
-        card.pad(8f, 9f, 7f, 9f);
-
-        Table priority = new Table();
-        for (int i = 0; i < objective.getPriority().getStars(); i++) {
-            Image star = new Image(
-                new TextureRegionDrawable(boardStarTexture)
-            );
-            star.setColor(priorityColor);
-            star.setScaling(Scaling.fit);
-            priority.add(star).size(13f).padRight(1f);
-        }
-
-        Label priorityName = new Label(
-            objective.getPriority().getLabel(),
-            game.skin,
-            "font-bold"
-        );
-        priorityName.setFontScale(ScreenUI.TEXT_CAPTION);
-        priorityName.setColor(priorityColor);
-        priority.add(priorityName).padLeft(4f).left();
-
-        Label category = new Label(
-            objective.getCategory().getLabel(),
-            game.skin,
-            "font-bold"
-        );
-        category.setFontScale(ScreenUI.TEXT_CAPTION);
-        category.setColor(ScreenUI.MUTED_TEXT);
-
-        Table top = new Table();
-        top.add(priority).left();
-        top.add().growX();
-        top.add(category).right();
-
-        Label objectiveTitle = new Label(
-            objective.getTitle(),
-            game.skin,
-            "font-bold"
-        );
-        objectiveTitle.setFontScale(ScreenUI.TEXT_CAPTION);
-        objectiveTitle.setColor(StyleFactory.TEXT_PRIMARY);
-        objectiveTitle.setWrap(true);
-        objectiveTitle.setAlignment(Align.left);
-
-        Label detail = new Label(
-            progress.getDetail() + "  •  " + progress.getState(),
-            game.skin
-        );
-        detail.setFontScale(ScreenUI.TEXT_CAPTION);
-        detail.setColor(objectiveProgressColor((int) Math.round(progress.getPercentage())));
-        detail.setEllipsis(true);
-
-        int percentage = (int) Math.round(progress.getPercentage());
-        Label percentageLabel = new Label(
-            percentage + "%",
-            game.skin,
-            "font-bold"
-        );
-        percentageLabel.setFontScale(ScreenUI.TEXT_CAPTION);
-        percentageLabel.setColor(objectiveProgressColor(percentage));
-
-        Table progressLine = new Table();
-        progressLine.add(
-            createSegmentedProgress(
-                percentage,
-                objectiveProgressColor(percentage),
-                12
-            )
-        ).growX().height(9f).padRight(7f);
-        progressLine.add(percentageLabel).right();
-
-        card.add(top).growX().row();
-        card.add(objectiveTitle).growX().left().height(39f).padTop(4f).row();
-        card.add(detail).growX().left().padTop(1f).row();
-        card.add(progressLine).growX().padTop(5f);
-        return card;
-    }
-
-    private Table createSegmentedProgress(
-        int percentage,
-        Color activeColor,
-        int segments
-    ) {
-        Table bar = new Table();
-        int active = Math.round(segments * Math.max(0, Math.min(100, percentage)) / 100f);
-        Color inactiveColor = StyleFactory.BORDER_SUBTLE;
-
-        for (int i = 0; i < segments; i++) {
-            Image segment = new Image(
-                StyleFactory.createSolid(i < active ? activeColor : inactiveColor)
-            );
-            bar.add(segment)
-                .growX()
-                .uniformX()
-                .height(8f)
-                .padRight(i < segments - 1 ? 3f : 0f);
-        }
-        return bar;
-    }
-
-    private Color boardStatusColor(int confidence) {
-        if (confidence >= 80) return StyleFactory.SUCCESS;
-        if (confidence >= 65) return StyleFactory.SUCCESS;
-        if (confidence >= 45) return StyleFactory.SOFT_YELLOW;
-        if (confidence >= 25) return ScreenUI.WARNING;
-        return ScreenUI.DANGER;
-    }
-
-    private Color objectiveProgressColor(int percentage) {
-        if (percentage >= 80) return ScreenUI.SUCCESS;
-        if (percentage >= 45) return StyleFactory.SOFT_YELLOW;
-        if (percentage >= 25) return ScreenUI.WARNING;
-        return ScreenUI.DANGER;
-    }
-
-    private String boardStatusDescription(int confidence) {
-        if (confidence >= 80) return "A franquia aprova plenamente a direção do projeto.";
-        if (confidence >= 65) return "A diretoria está satisfeita com o trabalho atual.";
-        if (confidence >= 45) return "O projeto está dentro do esperado, mas exige atenção.";
-        if (confidence >= 25) return "Resultados e decisões recentes aumentaram a cobrança.";
-        return "O cargo está ameaçado e uma reação é necessária.";
-    }
-
-    private String boardStatusLabel(int confidence) {
-        if (confidence >= 80) return "EXCELENTE";
-        if (confidence >= 65) return "ALTA";
-        if (confidence >= 45) return "ESTÁVEL";
-        if (confidence >= 25) return "SOB PRESSÃO";
-        return "CRÍTICA";
+        return strip;
     }
 
     // =========================================================
@@ -2302,7 +2004,6 @@ public class ClubManagementScreen implements Screen {
         stage.dispose();
 
         fieldTexture.dispose();
-        boardStarTexture.dispose();
 
         if (
             clubLogoTexture != null

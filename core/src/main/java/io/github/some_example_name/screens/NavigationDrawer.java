@@ -157,6 +157,9 @@ public final class NavigationDrawer
                 )
         );
 
+        addItem(game, "DIRETORIA", "Icons8/icons8-conta-verificada-50.png", active,
+            () -> game.setScreen(new BoardScreen(game, club)));
+
         addItem(
             game,
             "ELENCO",

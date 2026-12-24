@@ -21,6 +21,7 @@ public class League implements java.io.Serializable {
     private final List<TradeRecord> tradeHistory = new ArrayList<>();
     private TradeOffer pendingIncomingTradeOffer;
     private Set<String> generatedDraftTradeOfferKeys = new HashSet<>();
+    private TradeDesk tradeDesk;
     private final List<Club> draftLotteryOrder = new ArrayList<>();
     /** Seed persistida: recarregar o mesmo save nunca altera o sorteio preparado. */
     private long draftLotterySeed;
@@ -153,6 +154,11 @@ public class League implements java.io.Serializable {
     public List<Match> getSchedule() { return schedule; }
     public List<TradeRecord> getTradeHistory() { return new ArrayList<>(tradeHistory); }
     public void recordTrade(TradeRecord record) { if (record != null) tradeHistory.add(0, record); }
+    /** Lista de transferíveis do usuário e paciência dos clubes; saves antigos começam zerados. */
+    public TradeDesk getTradeDesk() {
+        if (tradeDesk == null) tradeDesk = new TradeDesk();
+        return tradeDesk;
+    }
     public TradeOffer getPendingIncomingTradeOffer() { return pendingIncomingTradeOffer; }
     public boolean queueIncomingTradeOffer(TradeOffer offer) {
         if (offer == null || pendingIncomingTradeOffer != null) return false;

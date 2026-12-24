@@ -27,29 +27,101 @@ public final class BoardObjectiveService {
             if (percentage >= 25d) return "ABAIXO DA EXPECTATIVA";
             return "EM RISCO";
         }
+        public boolean isWaiting() { return "AGUARDANDO".equals(getState()); }
+        public boolean isMet() { return "CUMPRIDO".equals(getState()); }
     }
 
     public static final class Evaluation {
         private final List<ObjectiveProgress> objectives;
-        private final int confidence;
-        Evaluation(List<ObjectiveProgress> objectives, int confidence) {
+        private final int objectivesScore;
+        private final int historyBonus;
+        Evaluation(List<ObjectiveProgress> objectives, int objectivesScore, int historyBonus) {
             this.objectives = objectives;
-            this.confidence = Math.max(0, Math.min(100, confidence));
+            this.objectivesScore = Math.max(0, Math.min(100, objectivesScore));
+            this.historyBonus = Math.max(0, historyBonus);
         }
         public List<ObjectiveProgress> getObjectives() { return objectives; }
-        public int getConfidence() { return confidence; }
-        public String getStatus() {
-            if (confidence >= 80) return "EXCELENTE";
-            if (confidence >= 65) return "ALTA";
-            if (confidence >= 45) return "ESTÁVEL";
-            if (confidence >= 25) return "SOB PRESSÃO";
-            return "CRÍTICA";
+        /** Confiança efetiva: objetivos da temporada mais o crédito das anteriores. */
+        public int getConfidence() { return Math.min(100, objectivesScore + historyBonus); }
+        public int getObjectivesScore() { return objectivesScore; }
+        public int getHistoryBonus() { return historyBonus; }
+        public int getCompleted() {
+            int completed = 0;
+            for (ObjectiveProgress progress : objectives) if (progress.isMet()) completed++;
+            return completed;
+        }
+        /** Pontos de confiança que o objetivo pode render no total. */
+        public int getWorth(ObjectiveProgress progress) {
+            int total = 0;
+            for (ObjectiveProgress other : objectives) total += other.getObjective().getPriority().getWeight();
+            return total == 0 ? 0 : (int) Math.round(progress.getObjective().getPriority().getWeight() * 100d / total);
+        }
+        public int getEarned(ObjectiveProgress progress) {
+            return (int) Math.round(getWorth(progress) * progress.getPercentage() / 100d);
+        }
+        /** Objetivo em que ainda há mais confiança a ganhar; nulo se tudo foi cumprido. */
+        public ObjectiveProgress getNextStep() {
+            ObjectiveProgress best = null;
+            for (ObjectiveProgress progress : objectives) {
+                if (progress.isMet()) continue;
+                if (best == null || getWorth(progress) - getEarned(progress) > getWorth(best) - getEarned(best)) best = progress;
+            }
+            return best;
+        }
+        public String getStatus() { return statusFor(getConfidence()); }
+        public String getDescription() {
+            int confidence = getConfidence();
+            if (confidence >= 80) return "A franquia aprova plenamente a direção do projeto.";
+            if (confidence >= 65) return "A diretoria está satisfeita com o trabalho atual.";
+            if (confidence >= 45) return "O projeto está dentro do esperado, mas exige atenção.";
+            if (confidence >= 25) return "Resultados e decisões recentes aumentaram a cobrança.";
+            return "O cargo está ameaçado e uma reação é necessária.";
+        }
+    }
+
+    public static String statusFor(int confidence) {
+        if (confidence >= 80) return "EXCELENTE";
+        if (confidence >= 65) return "ALTA";
+        if (confidence >= 45) return "ESTÁVEL";
+        if (confidence >= 25) return "SOB PRESSÃO";
+        return "CRÍTICA";
+    }
+
+    /** Conselho curto sobre o que move o objetivo. */
+    public static String adviceFor(BoardObjective objective) {
+        switch (objective.getType()) {
+            case CHAMPION:
+            case REACH_FINAL: return "Uma boa campanha rende uma chave melhor nos playoffs.";
+            case MAKE_PLAYOFFS:
+            case TABLE_POSITION: return "Vencer um rival direto soma pontos e ainda tira os dele.";
+            case WIN_RATE: return "Poupe quem está cansado e adapte a tática ao adversário.";
+            case ATTACK_RANK: return "Uma mentalidade mais ofensiva rende gols, e o time se expõe mais.";
+            case DEFENSE_RANK: return "Uma mentalidade mais cautelosa e a defesa descansada reduzem os gols sofridos.";
+            case DEVELOP_YOUNG: return "Escale jogadores de até 23 anos em pelo menos um quarto dos jogos.";
+            case DEVELOP_YOUNG_OVR: return "Plano de treino e minutos em campo aceleram a evolução.";
+            case DRAFTED_MINUTES: return "Dê minutos a quem chegou nos dois últimos Drafts.";
+            case HIGH_POTENTIAL_PROSPECT: return "Observe a próxima classe e proteja a sua escolha.";
+            case SALARY_CAP: return "Trocas por salários menores abrem espaço na folha.";
+            case FIRST_ROUND_PICKS: return "Não envie a sua escolha de 1ª rodada em trocas.";
+            case AVERAGE_AGE: return "Troque veteranos por jogadores mais jovens.";
+            case ROSTER_SIZE: return "Mantenha contratos em dia e complete o elenco com agentes livres.";
+            case TEAM_OVERALL: return "Reforce a posição mais fraca do time titular.";
+            case STADIUM_PROJECT: return "Aprove uma obra no perfil do clube.";
+            default: return "";
         }
     }
 
     private BoardObjectiveService() { }
 
-    public static Evaluation evaluate(League league, Club club) {
+    /** Avaliação vista pelo treinador, com o crédito das temporadas anteriores no clube. */
+    public static Evaluation evaluate(League league, Club club, ManagerCareer career) {
+        int bonus = career == null ? 0 : career.calculateHistoryConfidenceBonus(club, league.getCurrentSeason());
+        return evaluate(league, club, bonus);
+    }
+
+    public static Evaluation evaluate(League league, Club club) { return evaluate(league, club, 0); }
+
+    private static Evaluation evaluate(League league, Club club, int historyBonus) {
         List<ObjectiveProgress> progress = new ArrayList<>();
         double points = 0d;
         int totalWeight = 0;
@@ -61,7 +133,7 @@ public final class BoardObjectiveService {
             totalWeight += weight;
         }
         int confidence = totalWeight == 0 ? 50 : (int) Math.round(points / totalWeight);
-        return new Evaluation(progress, confidence);
+        return new Evaluation(progress, confidence, historyBonus);
     }
 
     public static List<BoardObjective> objectivesFor(Club club) {

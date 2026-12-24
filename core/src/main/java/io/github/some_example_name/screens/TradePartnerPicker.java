@@ -46,8 +46,8 @@ final class TradePartnerPicker extends GameDialog {
             row.add(ScreenUI.createBoldValue(skin, candidate.getName(),
                 candidate == current ? StyleFactory.GOLD : Color.WHITE, Align.left)).left().expandX().padLeft(12f);
             row.add(ScreenUI.createSubtitle(skin, "OVR " + Math.round(candidate.getOverall()))).width(75f).center();
-            row.add(ScreenUI.createBadge(skin, phase.name(), TradeText.phaseColor(phase)))
-                .width(118f).height(26f).padRight(7f);
+            row.add(ScreenUI.createBadge(skin, TradeText.phase(phase), TradeText.phaseColor(phase)))
+                .width(190f).height(26f).padRight(7f);
             row.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) {
                     hide();

@@ -16,6 +16,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.Align;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.PossessionSequence;
+import io.github.some_example_name.utils.ClubColors;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
@@ -30,6 +31,7 @@ final class MatchDangerFocus {
     private final Stage stage;
     private final MiniTacticalField field;
     private final ScrollPane narrationArea;
+    private final ClubColors[] colors;
     private final Group layer = new Group();
     private final Image[] shades = new Image[4];
     private final Table banner = new Table();
@@ -40,7 +42,8 @@ final class MatchDangerFocus {
     private final Label commentaryLabel;
     private boolean visible;
 
-    MatchDangerFocus(Skin skin, Stage stage, MiniTacticalField field, ScrollPane narrationArea) {
+    MatchDangerFocus(Skin skin, Stage stage, MiniTacticalField field, ScrollPane narrationArea, ClubColors[] colors) {
+        this.colors = colors;
         this.stage = stage;
         this.field = field;
         this.narrationArea = narrationArea;
@@ -122,7 +125,7 @@ final class MatchDangerFocus {
         String clubName = attacker == null ? "ATAQUE EM CURSO" : attacker.getName().toUpperCase(Locale.ROOT);
         Color phaseColor = MatchDangerText.color(phase);
         clubLabel.setText("●  AO VIVO  •  " + clubName + " ATACA");
-        clubLabel.setColor(awayAttacks ? MatchStatsPanel.AWAY : MatchStatsPanel.HOME);
+        clubLabel.setColor(colors[awayAttacks ? 1 : 0].accent);
         phaseLabel.setText(MatchDangerText.intensity(phase));
         phaseLabel.setColor(phaseColor);
         headlineLabel.setText(MatchDangerText.headline(phase, commentary));

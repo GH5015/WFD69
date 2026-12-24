@@ -1,11 +1,13 @@
 package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.actions.TemporalAction;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -13,12 +15,19 @@ import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.Align;
+import com.badlogic.gdx.utils.Scaling;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
+import io.github.some_example_name.model.MatchFlow;
 import io.github.some_example_name.model.Player;
+import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.ClubUniformAssets;
+import io.github.some_example_name.utils.ConfettiBurst;
 import io.github.some_example_name.utils.IconTextButton;
+import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
@@ -31,12 +40,19 @@ final class MatchGoalOverlay {
     private final Runnable onTactics;
     private final Runnable onPause;
     private final Table overlay;
+    private final ClubColors[] colors;
+    private final Texture[] shirtTextures = new Texture[2];
+    private final Drawable[] shirts = new Drawable[2];
     private TextButton pauseButton;
     private boolean paused;
 
-    MatchGoalOverlay(Skin skin, Match match, Stage stage, Runnable onTactics, Runnable onPause) {
+    MatchGoalOverlay(Skin skin, Match match, ClubColors[] colors, Stage stage, Runnable onTactics, Runnable onPause) {
         this.skin = skin;
         this.match = match;
+        this.colors = colors;
+        shirtTextures[0] = ClubUniformAssets.load(ClubUniformAssets.forClub(match.getHomeTeam()));
+        shirtTextures[1] = ClubUniformAssets.load(ClubUniformAssets.forClub(match.getAwayTeam()));
+        for (int side = 0; side < 2; side++) shirts[side] = ClubUniformAssets.drawable(shirtTextures[side]);
         this.onTactics = onTactics;
         this.onPause = onPause;
         overlay = new Table() {
@@ -44,12 +60,15 @@ final class MatchGoalOverlay {
         };
         overlay.setFillParent(true);
         overlay.setVisible(false);
-        overlay.setTransform(true);
         // O fundo escurece a transmissão, mas somente seus controles e o
         // banner capturam cliques. A barra normal permanece alcançável.
         overlay.setTouchable(Touchable.childrenOnly);
-        overlay.setBackground(StyleFactory.createSolid(new Color(0.005f, 0.018f, 0.012f, 0.82f)));
+        overlay.setBackground(StyleFactory.createSolid(new Color(0.005f, 0.018f, 0.012f, 0.55f)));
         stage.addActor(overlay);
+    }
+
+    void dispose() {
+        for (Texture texture : shirtTextures) texture.dispose();
     }
 
     void setPaused(boolean paused) {
@@ -57,24 +76,37 @@ final class MatchGoalOverlay {
         if (pauseButton != null) pauseButton.setText(MatchControlBar.pauseLabel(paused));
     }
 
-    void show(MatchEvent event, Runnable onFinished) {
+    /** @param celebrate gol do clube do usuário (ou de quem ele assiste): papel picado e festa */
+    void show(MatchEvent event, boolean celebrate, Runnable onFinished) {
         overlay.clearActions();
         overlay.clear();
         overlay.setVisible(true);
         overlay.getColor().a = 0f;
-        overlay.setScale(0.82f);
-        overlay.setOrigin(Align.center);
-        overlay.add(createBanner(event)).center().row();
-        overlay.add(createControls()).center().padTop(13f);
+        overlay.add(createBanner(event)).growX().row();
+        overlay.add(createControls()).center().padTop(16f);
         overlay.addAction(Actions.sequence(
-            Actions.parallel(Actions.fadeIn(0.25f), Actions.scaleTo(1f, 1f, 0.25f, Interpolation.swingOut)),
-            Actions.delay(2.15f),
-            Actions.parallel(Actions.fadeOut(0.30f), Actions.scaleTo(0.90f, 0.90f, 0.30f)),
+            Actions.fadeIn(0.14f),
+            Actions.delay(celebrate ? 2.9f : 2.3f),
+            Actions.fadeOut(0.28f),
             Actions.run(() -> {
                 overlay.setVisible(false);
                 pauseButton = null;
                 if (onFinished != null) onFinished.run();
             })));
+        if (!Motion.isEnabled()) return;
+        Image flash = new Image(StyleFactory.createSolid(Color.WHITE));
+        flash.setTouchable(Touchable.disabled);
+        flash.setBounds(0f, 0f, overlay.getStage().getWidth(), overlay.getStage().getHeight());
+        flash.getColor().a = celebrate ? .55f : .25f;
+        flash.addAction(Actions.sequence(Actions.fadeOut(.30f), Actions.removeActor()));
+        overlay.addActor(flash);
+        if (celebrate) {
+            ClubColors kit = colors[event.isHomeTeam ? 0 : 1];
+            float width = overlay.getStage().getWidth();
+            ConfettiBurst confetti = new ConfettiBurst(130, width * .86f, kit.shirt, kit.trim, kit.accent, StyleFactory.PLAYOFF_GOLD);
+            confetti.setPosition(width * .07f, overlay.getStage().getHeight() * .22f);
+            overlay.addActor(confetti);
+        }
     }
 
     private Table createBanner(MatchEvent event) {
@@ -82,44 +114,100 @@ final class MatchGoalOverlay {
         if (scorer == null && !match.getGoalScorers().isEmpty()) {
             scorer = match.getGoalScorers().get(match.getGoalScorers().size() - 1);
         }
+        int side = event.isHomeTeam ? 0 : 1;
         Club club = event.isHomeTeam ? match.getHomeTeam() : match.getAwayTeam();
+        ClubColors kit = colors[side];
         String scorerName = scorer != null ? scorer.getName() : club.getName();
         int seasonGoals = event.getScorerSeasonGoals() > 0
             ? event.getScorerSeasonGoals() : scorer != null ? scorer.getSeasonGoals() : 0;
         Player assister = event.getGoalAssister();
 
-        Table banner = new Table();
-        banner.setBackground(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.PLAYOFF_GOLD));
-        banner.pad(18f, 58f, 20f, 58f);
-        banner.add(rule(StyleFactory.PLAYOFF_GOLD)).width(650f).height(2f).padBottom(12f).row();
-        banner.add(label("GOOOOOL", "font-title", 1.36f, StyleFactory.PLAYOFF_GOLD)).center().padBottom(5f).row();
-        banner.add(label(scorerName.toUpperCase(Locale.ROOT), "font-title", 1.02f, Color.WHITE)).width(700f).center().row();
-        banner.add(label(event.minute + "'", "font-bold", 0.70f, StyleFactory.SOFT_YELLOW))
-            .center().padTop(2f).padBottom(10f).row();
+        Table text = new Table();
+        Label shout = label("GOL!", "font-title", 1.75f, kit.accent);
+        shout.setAlignment(Align.left);
+        stretchShout(shout);
+        text.add(shout).left().height(96f).row();
+        text.add(left(scorerName.toUpperCase(Locale.ROOT), "font-title", 0.98f, Color.WHITE)).left().row();
+        text.add(left(event.minute + "'  •  " + storyline(event), "font-bold", ScreenUI.TEXT_SUBTITLE, StyleFactory.PLAYOFF_GOLD))
+            .left().padTop(4f).row();
+        text.add(left(assister != null ? "Assistência de " + assister.getName() : "Jogada individual",
+            "default", ScreenUI.TEXT_VALUE, StyleFactory.TEXT_SECONDARY)).left().padTop(6f).row();
+        text.add(createScorerStat(event, seasonGoals)).left().padTop(4f);
 
-        Label score = label(match.getHomeTeam().getName().toUpperCase(Locale.ROOT)
-            + "  " + match.getHomeGoals() + "  -  " + match.getAwayGoals() + "  "
-            + match.getAwayTeam().getName().toUpperCase(Locale.ROOT), "font-bold", 0.66f, StyleFactory.PLAYOFF_GOLD);
-        score.setWrap(true);
-        banner.add(score).width(740f).center().padBottom(8f).row();
-        banner.add(label(assister != null ? "Assistência: " + assister.getName() : "Gol sem assistência",
-            "default", 0.52f, StyleFactory.TEXT_SECONDARY)).center().padBottom(11f).row();
-        banner.add(rule(StyleFactory.DARK_GOLD)).width(520f).height(1f).padBottom(10f).row();
-        banner.add(createScorerStat(event, scorerName, seasonGoals)).center().padBottom(11f).row();
-        banner.add(rule(StyleFactory.PLAYOFF_GOLD)).width(650f).height(2f).row();
+        Table result = new Table();
+        result.add(label(match.getHomeGoals() + " - " + match.getAwayGoals(), "font-title", 1.9f, StyleFactory.CREME_AGED)).row();
+        result.add(label(ScreenUI.shorten(match.getHomeTeam().getName(), 20).toUpperCase(Locale.ROOT) + "  x  "
+            + ScreenUI.shorten(match.getAwayTeam().getName(), 20).toUpperCase(Locale.ROOT),
+            "font-bold", ScreenUI.TEXT_CAPTION, StyleFactory.TEXT_SECONDARY)).padTop(4f);
+
+        Image shirt = new Image(shirts[side]);
+        shirt.setScaling(Scaling.fit);
+        Table content = new Table();
+        content.setBackground(StyleFactory.createSolid(new Color(.035f, .062f, .048f, .97f)));
+        content.pad(18f, 90f, 18f, 90f);
+        content.add(shirt).size(330f).padRight(46f);
+        content.add(text).expandX().left();
+        content.add(result).width(480f).right();
+
+        Table banner = new Table();
+        banner.add(rule(kit.shirt)).growX().height(16f).row();
+        banner.add(rule(kit.trim)).growX().height(6f).row();
+        banner.add(content).growX().height(372f).row();
+        banner.add(rule(kit.trim)).growX().height(6f).row();
+        banner.add(rule(kit.shirt)).growX().height(16f).row();
+        if (Motion.isEnabled()) {
+            shirt.setOrigin(165f, 165f);
+            shirt.setScale(.55f);
+            shirt.addAction(Actions.scaleTo(1f, 1f, .34f, Interpolation.swingOut));
+            result.getColor().a = 0f;
+            result.addAction(Actions.sequence(Actions.delay(.35f), Actions.fadeIn(.2f)));
+        }
         return banner;
     }
 
-    private Table createScorerStat(MatchEvent event, String scorerName, int seasonGoals) {
+    /** O locutor estica o grito enquanto a faixa entra. */
+    private static void stretchShout(Label shout) {
+        if (!Motion.isEnabled()) return;
+        shout.addAction(new TemporalAction(1.05f) {
+            @Override protected void update(float percent) {
+                StringBuilder text = new StringBuilder("G");
+                for (int index = 0; index < 1 + Math.round(percent * 8f); index++) text.append('O');
+                shout.setText(text.append("L!"));
+            }
+        });
+    }
+
+    /** O que este gol muda na história do jogo. */
+    private String storyline(MatchEvent event) {
+        int scored = event.isHomeTeam ? match.getHomeGoals() : match.getAwayGoals();
+        int conceded = event.isHomeTeam ? match.getAwayGoals() : match.getHomeGoals();
+        String late = event.minute >= 85 ? " NO APAGAR DAS LUZES" : "";
+        if (scored + conceded == 1) return "ABRE O PLACAR" + late;
+        if (scored == conceded) return "TUDO IGUAL" + late;
+        if (scored == conceded + 1) return (trailedBefore(event.isHomeTeam) ? "É A VIRADA" : "NA FRENTE DE NOVO") + late;
+        if (scored < conceded) return "AINDA DÁ" + late;
+        return scored - conceded >= 4 ? "É GOLEADA" : "AMPLIA A VANTAGEM";
+    }
+
+    private boolean trailedBefore(boolean home) {
+        int difference = 0;
+        for (MatchFlow.Moment moment : match.getFlow().getMoments()) {
+            if (moment.type != MatchFlow.MomentType.GOAL) continue;
+            difference += moment.home == home ? 1 : -1;
+            if (difference < 0) return true;
+        }
+        return false;
+    }
+
+    private Table createScorerStat(MatchEvent event, int seasonGoals) {
         Table stat = new Table();
         stat.getColor().a = 0f;
-        stat.add(label(scorerName, "font-bold", 0.56f, Color.WHITE)).center().row();
         stat.add(label(seasonGoals + (seasonGoals == 1 ? " gol na temporada" : " gols na temporada"),
-            "default", 0.53f, ScreenUI.SUCCESS)).center().padTop(2f).row();
+            "font-bold", ScreenUI.TEXT_VALUE, ScreenUI.SUCCESS)).left().row();
         if (event.hasCareerGoalMilestone()) {
             Label milestone = label("★  " + event.getScorerCareerGoals() + "º GOL NA WFL",
                 "font-bold", 0.62f, StyleFactory.PLAYOFF_GOLD);
-            stat.add(milestone).center().padTop(8f).row();
+            stat.add(milestone).left().padTop(8f).row();
             milestone.addAction(Actions.forever(Actions.sequence(
                 Actions.alpha(0.58f, 0.40f), Actions.alpha(1f, 0.40f))));
         }
@@ -148,6 +236,12 @@ final class MatchGoalOverlay {
     }
 
     private static Image rule(Color color) { return new Image(StyleFactory.createSolid(color)); }
+
+    private Label left(String text, String style, float scale, Color color) {
+        Label label = label(text, style, scale, color);
+        label.setAlignment(Align.left);
+        return label;
+    }
 
     private Label label(String text, String style, float scale, Color color) {
         Label label = new Label(text, skin, style);

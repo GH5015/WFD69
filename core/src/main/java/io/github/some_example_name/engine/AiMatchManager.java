@@ -6,6 +6,8 @@ import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.StaffRole;
+import io.github.some_example_name.model.TeamTalk;
+import io.github.some_example_name.model.TouchlineShout;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -96,10 +98,20 @@ public final class AiMatchManager {
         if (tactical) {
             int difference = goalDifference();
             updatePlan(minute, difference, events);
+            // Só os melhores treinadores acham sempre a frase certa no vestiário.
+            if (minute == 46) match.getFlow().teamTalk(home, coachDelay <= 2 ? TeamTalk.best(difference) : TeamTalk.FOCUS, difference);
+            shout(minute, difference, events);
             for (int window : windows) if (window == minute) makeTacticalSubstitutions(minute, difference, events);
         }
         lastLineup = new HashMap<>(club.getTacticsMap());
         return events;
+    }
+
+    /** As mesmas ordens, com os mesmos limites, que o usuário tem na beira do campo. */
+    private void shout(int minute, int difference, List<MatchEvent> events) {
+        TouchlineShout order = match.getFlow().suggestShout(home, difference, minute - coachDelay / 2);
+        if (order == null || !match.getFlow().shout(home, order, minute)) return;
+        events.add(event(minute, "O banco de " + club.getName() + " " + order.getNarration(), "TATICA"));
     }
 
     private void replaceInjured(int minute, List<MatchEvent> events) {

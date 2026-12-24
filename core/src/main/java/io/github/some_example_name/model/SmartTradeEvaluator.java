@@ -108,102 +108,31 @@ public class SmartTradeEvaluator {
         for (Player player : players) {
             playerValues.add(getPerceivedPlayerValue(evaluatingClub, player, currentSeasonYear));
         }
-        playerValues.sort(Comparator.reverseOrder());
-
-        /* Vários reservas não substituem uma estrela e ainda consomem vagas
-         * de elenco. Cada jogador adicional sofre retorno decrescente. */
-        double[] playerWeights = {1d, 0.68d, 0.50d, 0.38d, 0.30d};
-        long playerVal = 0L;
-        for (int i = 0; i < playerValues.size(); i++) {
-            playerVal += Math.round(playerValues.get(i) * playerWeights[Math.min(i, playerWeights.length - 1)]);
-        }
-
         List<Long> pickValues = new ArrayList<>();
         for (DraftPick pick : picks) {
             pickValues.add(DraftPickEvaluator.getPerceivedPickValue(evaluatingClub, pick, currentSeasonYear));
         }
-        pickValues.sort(Comparator.reverseOrder());
-        double[] pickWeights = {1d, 0.88d, 0.78d, 0.70d, 0.64d};
-        long pickVal = 0L;
-        for (int i = 0; i < pickValues.size(); i++) {
-            pickVal += Math.round(pickValues.get(i) * pickWeights[Math.min(i, pickWeights.length - 1)]);
-        }
-        return playerVal + pickVal;
+        return combineValues(playerValues, pickValues);
     }
+
+    private static final double[] PLAYER_WEIGHTS = {1d, 0.68d, 0.50d, 0.38d, 0.30d};
+    private static final double[] PICK_WEIGHTS = {1d, 0.88d, 0.78d, 0.70d, 0.64d};
 
     /**
-     * Decisão Final da IA sobre aceitar ou recusar a proposta
+     * Vários reservas não substituem uma estrela e ainda consomem vagas
+     * de elenco. Cada ativo adicional sofre retorno decrescente.
      */
-    public static TradeResult evaluateContextualOffer(TradeOffer offer) {
-        TradeRulesValidator.ValidationResult ruleCheck = TradeRulesValidator.validateRules(offer);
-        if (!ruleCheck.isValid) {
-            return new TradeResult(false, "A proposta não atende ao regulamento: " + ruleCheck.reason);
-        }
-
-        Club targetClub = offer.getTargetClub();
-
-        long valueTargetReceives = calculateTotalPerceivedValue(
-            targetClub, offer.getUserPlayers(), offer.getUserPicks(), -1
-        );
-
-        long valueTargetGivesUp = calculateTotalPerceivedValue(
-            targetClub, offer.getTargetPlayers(), offer.getTargetPicks(), -1
-        );
-
-        long newPayroll = targetClub.getFinance().getAnnualPayroll()
-            - offer.getTargetPlayers().stream().mapToLong(Player::getAnnualSalary).sum()
-            + offer.getUserPlayers().stream().mapToLong(Player::getAnnualSalary).sum();
-
-        if (!targetClub.getFinance().isWithinHardCap(newPayroll)) {
-            return new TradeResult(false, "A IA recusou: o negócio violaria o Hard Cap do " + targetClub.getName() + ".");
-        }
-
-        long taxCost = targetClub.getFinance().getLuxuryTaxAmount(newPayroll);
-        if (taxCost > 0L) valueTargetReceives -= Math.max(1L, taxCost / 25_000L);
-
-        if (valueTargetReceives >= valueTargetGivesUp) {
-            return new TradeResult(true, "A proposta foi aceita! O " + targetClub.getName() + " considerou o negócio estratégico para o elenco.");
-        } else {
-            return new TradeResult(false, "Proposta recusada. O " + targetClub.getName() + " não vê sentido em acumular esses ativos na situação atual do elenco.");
-        }
+    static long combineValues(List<Long> playerValues, List<Long> pickValues) {
+        return weighted(playerValues, PLAYER_WEIGHTS) + weighted(pickValues, PICK_WEIGHTS);
     }
 
-    /**
-     * Calcula a pontuação de interesse do clube alvo na proposta (0 a 100).
-     */
-    public static int calculateInterestScore(TradeOffer offer) {
-        return calculateInterestScore(offer, -1);
-    }
-
-    public static int calculateInterestScore(TradeOffer offer, int currentSeasonYear) {
-        Club targetClub = offer.getTargetClub();
-
-        long valueReceived = calculateTotalPerceivedValue(
-            targetClub, offer.getUserPlayers(), offer.getUserPicks(), currentSeasonYear
-        );
-
-        long valueGivenUp = calculateTotalPerceivedValue(
-            targetClub, offer.getTargetPlayers(), offer.getTargetPicks(), currentSeasonYear
-        );
-
-        if (valueGivenUp == 0) {
-            // Até que os dois lados tenham ativos, não existe uma proposta
-            // completa para a IA demonstrar interesse real.
-            return 0;
+    private static long weighted(List<Long> values, double[] weights) {
+        List<Long> sorted = new ArrayList<>(values);
+        sorted.sort(Comparator.reverseOrder());
+        long total = 0L;
+        for (int i = 0; i < sorted.size(); i++) {
+            total += Math.round(sorted.get(i) * weights[Math.min(i, weights.length - 1)]);
         }
-
-        double ratio = (double) valueReceived / (double) valueGivenUp;
-        int score = (int) Math.round(ratio * 70.0);
-        return Math.min(100, Math.max(0, score));
-    }
-
-    public static class TradeResult {
-        public final boolean accepted;
-        public final String message;
-
-        public TradeResult(boolean accepted, String message) {
-            this.accepted = accepted;
-            this.message = message;
-        }
+        return total;
     }
 }

@@ -33,6 +33,32 @@ final class TradeText {
         return owner != null && owner != origin ? description + "  •  atual: " + owner.getName() : description;
     }
 
+    static String phase(ClubNeedEvaluator.TeamPhase phase) {
+        switch (phase) {
+            case CONTENDER: return "BRIGA PELO TÍTULO";
+            case BUYER: return "QUER REFORÇOS";
+            case SELLER: return "VENDEDOR";
+            case REBUILDING:
+            default: return "RECONSTRUÇÃO";
+        }
+    }
+
+    /** O tipo de ativo que move o clube, pela fase em que ele está. */
+    static String appetite(ClubNeedEvaluator.TeamPhase phase) {
+        switch (phase) {
+            case CONTENDER: return "quer titulares prontos";
+            case BUYER: return "quer talento jovem";
+            case SELLER: return "vende por jovens e escolhas";
+            case REBUILDING:
+            default: return "quer jovens e escolhas";
+        }
+    }
+
+    static String seeking(Club club) {
+        java.util.List<String> needs = ClubNeedEvaluator.topNeeds(club, 3);
+        return needs.isEmpty() ? "Sem carências claras" : "Procura " + String.join(", ", needs);
+    }
+
     static Color phaseColor(ClubNeedEvaluator.TeamPhase phase) {
         switch (phase) {
             case CONTENDER: return StyleFactory.DARK_GOLD;

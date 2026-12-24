@@ -56,6 +56,8 @@ public class Club implements java.io.Serializable {
     private int boardConfidence = 50;
     private int previousBoardConfidence = 50;
     private Set<String> shownBoardReviews = new HashSet<>();
+    /** Confiança registrada em cada avaliação da temporada corrente. */
+    private java.util.Map<String, Integer> boardCheckpoints = new java.util.HashMap<>();
     private int finalBoardEvaluationSeason = -1;
     private int finalBoardPreviousConfidence = 50;
     private int finalBoardScore = 50;
@@ -230,6 +232,14 @@ public class Club implements java.io.Serializable {
         if (shownBoardReviews == null) shownBoardReviews = new HashSet<>();
         shownBoardReviews.add(season + ":" + checkpoint);
     }
+    public void recordBoardCheckpoint(int season, String checkpoint, int confidence) {
+        if (boardCheckpoints == null) boardCheckpoints = new java.util.HashMap<>();
+        boardCheckpoints.put(season + ":" + checkpoint, Math.max(0, Math.min(100, confidence)));
+    }
+    /** Confiança na avaliação indicada, ou -1 se ela ainda não aconteceu. */
+    public int getBoardCheckpoint(int season, String checkpoint) {
+        return boardCheckpoints == null ? -1 : boardCheckpoints.getOrDefault(season + ":" + checkpoint, -1);
+    }
     public void recordFinalBoardEvaluation(int season, int score, boolean dismissed) {
         if (finalBoardEvaluationSeason == season) return;
         finalBoardEvaluationSeason = season;
@@ -238,6 +248,7 @@ public class Club implements java.io.Serializable {
         finalBoardDismissed = dismissed;
         updateBoardConfidence(finalBoardScore);
         markBoardReviewShown(season, "FINAL");
+        recordBoardCheckpoint(season, "FINAL", finalBoardScore);
     }
     public int getFinalBoardEvaluationSeason() { return finalBoardEvaluationSeason; }
     public int getFinalBoardPreviousConfidence() { return finalBoardPreviousConfidence; }

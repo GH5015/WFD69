@@ -9,6 +9,7 @@ import io.github.some_example_name.model.League;
 import io.github.some_example_name.model.LeagueHistory;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
+import io.github.some_example_name.model.MatchFlow;
 import io.github.some_example_name.model.NarrativeCategory;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.PossessionSequence;
@@ -49,6 +50,9 @@ public class MatchEngine {
     private static final double DIRECT_RED_CHANCE = .010d;
     /** Faltas leves por minuto e por time: só estatística, sem parar a jogada. */
     private static final double MINOR_FOUL_CHANCE = .065d;
+
+    /** A partir deste xG um chute perdido entra para os momentos do jogo. */
+    private static final double BIG_CHANCE_XG = .30d;
 
     private final Random random = new Random();
     private final League league;
@@ -129,7 +133,41 @@ public class MatchEngine {
         }
     }
 
+    /** Joga um minuto e deixa o que aconteceu nele mexer no embalo da partida. */
     public MatchEvent simulateMinute(Match match, int minute) {
+        MatchFlow flow = match.getFlow();
+        flow.beginMinute(minute);
+        int homeOnTarget = match.getHomeShotsOnTarget(), awayOnTarget = match.getAwayShotsOnTarget();
+        int homeShots = match.getHomeShots(), awayShots = match.getAwayShots();
+        int homeReds = match.getHomeRedCards(), awayReds = match.getAwayRedCards();
+        double homeXG = match.getHomeXG(), awayXG = match.getAwayXG();
+        MatchEvent event = playMinute(match, minute);
+
+        flow.push(true, (match.getHomePossession() - 50) * .0012f
+            + (match.getHomeShots() - homeShots) * .05f + (match.getHomeShotsOnTarget() - homeOnTarget) * .09f);
+        flow.push(false, (match.getAwayShots() - awayShots) * .05f
+            + (match.getAwayShotsOnTarget() - awayOnTarget) * .09f);
+        if (event == null) return null;
+
+        String player = event.getGoalScorer() != null ? event.getGoalScorer().getName() : "";
+        if ("GOL".equals(event.type)) {
+            flow.push(event.isHomeTeam, .30f);
+            flow.remember(MatchFlow.MomentType.GOAL, event.isHomeTeam, player);
+        } else if (match.getHomeRedCards() > homeReds || match.getAwayRedCards() > awayReds) {
+            boolean homeSentOff = match.getHomeRedCards() > homeReds;
+            flow.push(!homeSentOff, .30f);
+            flow.remember(MatchFlow.MomentType.RED_CARD, homeSentOff, "Expulsão");
+        } else if ("LESIONADO".equals(event.type)) {
+            flow.remember(MatchFlow.MomentType.INJURY, event.isHomeTeam, "Lesão");
+        } else if ("RECUPERACAO_ALTA".equals(event.type)) {
+            flow.push(event.isHomeTeam, .06f);
+        } else if (match.getHomeXG() - homeXG >= BIG_CHANCE_XG || match.getAwayXG() - awayXG >= BIG_CHANCE_XG) {
+            flow.remember(MatchFlow.MomentType.BIG_CHANCE, match.getHomeXG() > homeXG, "Grande chance");
+        }
+        return event;
+    }
+
+    private MatchEvent playMinute(Match match, int minute) {
         Club home = match.getHomeTeam();
         Club away = match.getAwayTeam();
 
@@ -142,8 +180,8 @@ public class MatchEngine {
         );
         TacticalModifiers hMods = tacticalContext.getHomeModifiers();
         TacticalModifiers aMods = tacticalContext.getAwayModifiers();
-        applyMinuteFatigue(home, hStarters, hMods.fatigueMultiplier);
-        applyMinuteFatigue(away, aStarters, aMods.fatigueMultiplier);
+        applyMinuteFatigue(home, hStarters, hMods.fatigueMultiplier * match.getFlow().fatigueMultiplier(true));
+        applyMinuteFatigue(away, aStarters, aMods.fatigueMultiplier * match.getFlow().fatigueMultiplier(false));
         match.recordTacticalSample(
             true,
             home,
@@ -310,7 +348,7 @@ public class MatchEngine {
             return processShotSequence(match, minute, homeAttacking, attacker, defender,
                 attStarters, defStarters, atkPower, defPower, attMods, defMods,
                 isCounterAttack, highRegain,
-                contextDuelEdge(neutralVenue, homeAttacking, attacker, defender, defMods,
+                contextDuelEdge(match, neutralVenue, homeAttacking, attacker, defender, defMods,
                     isCounterAttack, pressBroken));
         }
 
@@ -959,11 +997,13 @@ public class MatchEngine {
      * consegue chegar até ele.
      */
     private int contextDuelEdge(
+        Match match,
         boolean neutralVenue, boolean homeAttacking, Club attacker, Club defender,
         TacticalModifiers defenseModifiers, boolean counterAttack, boolean pressBroken
     ) {
         double edge = neutralVenue ? 0d : homeAttacking ? HOME_DUEL_EDGE : -HOME_DUEL_EDGE;
         edge += (coachMultiplier(attacker) - coachMultiplier(defender)) * COACH_DUEL_WEIGHT;
+        edge += match.getFlow().attackEdge(homeAttacking, match.getHomeGoals() - match.getAwayGoals());
         if (counterAttack) {
             edge += (defenseModifiers.counterVulnerabilityMultiplier - 1d) * COUNTER_EXPOSURE_WEIGHT;
         }
