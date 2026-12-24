@@ -34,7 +34,7 @@ public final class AiStadiumRenovationService {
 
         long balance = club.getFinance().getBalance();
         long reserve = Math.max(
-            MINIMUM_CASH_RESERVE,
+            LeagueEconomy.scale(MINIMUM_CASH_RESERVE),
             club.getFinance().getTotalMonthlyExpenses() * 4L
         );
         if (balance < StadiumRenovationPlan.STANDS.getCost() + reserve) return null;

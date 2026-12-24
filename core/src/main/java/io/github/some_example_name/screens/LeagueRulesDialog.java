@@ -10,6 +10,9 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.model.ClubFinance;
+import io.github.some_example_name.model.Money;
+import io.github.some_example_name.model.SolidarityFundService;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.ScreenUI;
@@ -220,13 +223,17 @@ public final class LeagueRulesDialog {
             case 3:
                 addRule(content, game, "SALARY CAP",
                     "• Todos os salários do elenco contam para o teto anual.\n" +
-                    "• Salary Cap: WFL$ 14,5 mi — pode ser ultrapassado.\n" +
-                    "• Luxury Tax: WFL$ 16,0 mi — imposto financeiro pesado.\n" +
-                    "• Hard Cap: WFL$ 17,5 mi — nenhuma operação pode ultrapassá-lo.\n" +
+                    "• Salary Cap: " + Money.format(ClubFinance.leagueSalaryCap()) + " — pode ser ultrapassado.\n" +
+                    "• Luxury Tax: " + Money.format(ClubFinance.leagueLuxuryTax()) + " — imposto financeiro pesado.\n" +
+                    "• Hard Cap: " + Money.format(ClubFinance.leagueHardCap()) + " — nenhuma operação pode ultrapassá-lo.\n" +
                     "• A tela de finanças mostra folha, teto e espaço disponível em tempo real.");
                 addRule(content, game, "LUXURY TAX",
-                    "É permitido ultrapassar o Salary Cap. Acima de WFL$ 16,0 mi, a franquia paga " +
+                    "É permitido ultrapassar o Salary Cap. Acima de " + Money.format(ClubFinance.leagueLuxuryTax()) + ", a franquia paga " +
                     "250% sobre tudo que exceder a linha da Luxury Tax. O valor é debitado mensalmente.");
+                addRule(content, game, "ECONOMIA DA LIGA",
+                    "Na virada de cada ano, teto, receitas, custos, obras e novas propostas sobem juntos. " +
+                    "A cada nova era das notícias, um novo contrato de TV traz um reajuste extra, dividido em partes iguais. " +
+                    "Contratos já assinados ficam no valor combinado até a renovação.");
                 addRule(content, game, "IMPACTO DO STAFF",
                     "• Treinador: tática, desempenho e desenvolvimento.\n" +
                     "• Scout: velocidade e precisão dos relatórios.\n" +
@@ -237,11 +244,12 @@ public final class LeagueRulesDialog {
                     "Parte das receitas comerciais da liga é distribuída entre as franquias. " +
                     "A divisão combina uma parcela igualitária com reputação e desempenho, evitando domínio financeiro permanente.");
                 addRule(content, game, "FUNDO DE SOLIDARIEDADE",
-                    "No fim da temporada, cada clube contribui com 25% do caixa que passar de WFL$ 60,0 mi. " +
-                    "Clubes sem dívida abaixo desse valor recebem até WFL$ 4,0 mi, começando pelos mais pobres.");
+                    "No fim da temporada, cada clube contribui com 25% do caixa que passar de " + Money.format(SolidarityFundService.getFreeReserve()) + ". " +
+                    "Clubes sem dívida abaixo desse valor recebem até " + Money.format(SolidarityFundService.getMaximumAid()) + ", começando pelos mais pobres.");
                 addRule(content, game, "INFRAESTRUTURA",
-                    "Cada clube administra estádio, centro de treinamento, academia, departamento médico e scouting. " +
-                    "Os níveis vão de uma a cinco estrelas e afetam somente seus sistemas correspondentes.");
+                    "Cada clube administra estádio, centro de treinamento, departamento médico e central de scouting. " +
+                    "O profissional define a qualidade do trabalho e a estrutura, do nível 1 ao 5, define quanto dela aparece. " +
+                    "Níveis altos custam mais por ano; reduzir economiza na hora, mas não devolve o dinheiro da obra.");
                 break;
             case 4:
                 addRule(content, game, "MERCADO DA WFL",

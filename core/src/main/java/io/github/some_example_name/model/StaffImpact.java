@@ -56,4 +56,29 @@ public final class StaffImpact {
     public static double relapseRiskMultiplier(int stars) {
         return Math.max(1.04d, 1.34d - clampStars(stars) * 0.06d);
     }
+
+    // Estruturas: nível 3 deixa o profissional como está; abaixo limita, acima amplia.
+
+    public static double facilityDevelopmentMultiplier(int level) {
+        return new double[]{.94d, .97d, 1d, 1.04d, 1.08d}[clampStars(level) - 1];
+    }
+
+    public static double facilityRecoveryMultiplier(int level) { return 1d + (clampStars(level) - 3) * .015d; }
+
+    public static double facilityInjuryMultiplier(int level) {
+        return new double[]{1.10d, 1.05d, 1d, .94d, .88d}[clampStars(level) - 1];
+    }
+
+    /** Dias extras de recuperação por semana, somando médico e departamento. */
+    public static int medicalRecoveryBonus(int stars, int level) {
+        return Math.max(0, Math.min(3, clampStars(stars) - 3 + clampStars(level) - 3));
+    }
+
+    public static double facilityScoutingMultiplier(int level) {
+        return new double[]{.80d, .90d, 1d, 1.12d, 1.25d}[clampStars(level) - 1];
+    }
+
+    public static int facilityScoutingSlots(int level) {
+        return new int[]{-1, 0, 0, 1, 2}[clampStars(level) - 1];
+    }
 }

@@ -42,14 +42,20 @@ public final class LeagueExpansionService {
 
     /** Instância independente para prévia; não insere a franquia na liga. */
     public static Club createClub(Franchise f) {
-        Club club = new Club(f.name, f.country, f.conference, f.reputation, f.balance, f.stadium, f.logo);
+        return createClub(f, LeagueEconomy.projectedIndex(1969, f.year));
+    }
+
+    private static Club createClub(Franchise f, double economicIndex) {
+        long balance = Math.round(f.balance * economicIndex);
+        Club club = new Club(f.name, f.country, f.conference, f.reputation, balance, f.stadium, f.logo);
         club.setStartYear(f.year);
         club.setCurrentYear(f.year);
         club.setStadiumCapacity(f.capacity);
         club.setStadiumCondition(f.condition);
         club.setInitialAverageAttendance(initialAttendance(f));
         club.setPhilosophy(f.identity);
-        club.getFinance().setBalance(f.balance);
+        club.getFinance().setBalance(balance);
+        club.setFacilities(ClubFacilities.fromHistory(club, f.balance, ClubFacilities.FOUNDING_AVERAGE_CASH));
         club.replaceExpiredStaff(f.year);
         return club;
     }
@@ -91,7 +97,8 @@ public final class LeagueExpansionService {
         for (Franchise f : forYear(year)) {
             Club club = league.getClubs().stream().filter(c -> f.name.equals(c.getName())).findFirst().orElse(null);
             if (club == null) {
-                club = createClub(f);
+                // Criada na Off Season, mas já nos preços do ano em que estreia.
+                club = createClub(f, league.getEconomicIndex() * LeagueEconomy.projectedIndex(year - 1, year));
                 league.addClub(club);
             }
             newcomers.add(club);

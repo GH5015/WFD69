@@ -48,35 +48,16 @@ public class ClubFinance implements java.io.Serializable {
         this.club = club;
     }
 
-    // --- REGRAS DE SALARY CAP DINÂMICO (WFL$) ---
+    // --- SALARY CAP (WFL$ de 1969, corrigidos pelo índice da liga) ---
 
-    /**
-     * Retorna a receita média estimada por clube na liga WFL.
-     */
-    public long getLeagueAverageRevenue() {
-        return 100_000_000L; // Média base da WFL ($100M)
-    }
-
-    /**
-     * Retorna o Multiplicador de Desempenho do clube (baseado na reputação e campanha).
-     * Padrão = 1.0 (pode variar entre 0.95 e 1.10).
-     */
-    public double getPerformanceMultiplier() {
-        // Exemplo: pequenas variações com base na reputação do clube
-        double baseFactor = 0.95 + (club.getReputation() / 70.0) * 0.10;
-        return Math.min(1.10, Math.max(0.95, baseFactor));
-    }
-
-    /**
-     * CALCULA O SALARY CAP ANUAL PROPORCIONAL À RECEITA DA LIGA.
-     * Travado para ficar firme em torno de WFL$ 45.000.000.
-     */
     /** Teto-base igual para todas as franquias; qualidade do elenco não concede vantagem financeira. */
-    public long getSalaryCap() {
-        return BASE_SALARY_CAP;
-    }
+    public long getSalaryCap() { return leagueSalaryCap(); }
 
-    // --- PREMIAÇÕES ESPORTIVAS (em WFL$) ---
+    public static long leagueSalaryCap() { return LeagueEconomy.scaleRounded(BASE_SALARY_CAP); }
+    public static long leagueLuxuryTax() { return leagueSalaryCap() + LeagueEconomy.scaleRounded(LUXURY_TAX_OFFSET); }
+    public static long leagueHardCap() { return leagueSalaryCap() + LeagueEconomy.scaleRounded(HARD_CAP_OFFSET); }
+
+    // --- PREMIAÇÕES ESPORTIVAS (WFL$ de 1969) ---
     public static final long PRIZE_MATCH_WIN = 50_000L;
     public static final long PRIZE_PLAYOFFS_QUAL = 500_000L;
     public static final long PRIZE_FINAL_QUAL = 1_000_000L;
@@ -123,27 +104,27 @@ public class ClubFinance implements java.io.Serializable {
     }
 
     /**
-     * Retorna a receita mensal de direitos de TV (em WFL$).
-     * Cota de referência: WFL$ 500M anuais divididos por 20 clubes.
-     * 70% dividido igualmente + 30% baseado na reputação do clube.
+     * Cota mensal de TV. Referência: WFL$ 500M anuais de 1969 divididos por 20
+     * clubes, 70% iguais e 30% por reputação. O que os contratos assinados nas
+     * viradas de era acrescentam é repartido em partes iguais entre todos.
      */
     public long getTvRevenue() {
-        int totalLeagueClubs = 20;
-        long totalTvPoolMensal = 500_000_000L / 12; // ~WFL$ 41,7M/mês
-
-        // Cota Igualitária (70%): ~WFL$ 1,46M/mês para cada clube
-        long equalShare = (long) ((totalTvPoolMensal * 0.70) / totalLeagueClubs);
-
-        // Cota de Mérito/Reputação (30%): Escala conforme o nível do clube
-        double reputationFactor = club.getReputation() / 70.0;
-        long meritShare = (long) (((totalTvPoolMensal * 0.30) / totalLeagueClubs) * reputationFactor);
-
-        return equalShare + meritShare;
+        double clubShare = 500_000_000L / 12 / 20d;
+        double equalShare = clubShare * .70d;
+        double meritShare = clubShare * .30d / 70d;
+        League league = LeagueEconomy.currentLeague();
+        double eraIndex = league == null ? 1d : league.getEraIndex();
+        double eraBonus = 0d;
+        if (eraIndex > 1d) {
+            double reputation = league.getClubs().stream().mapToInt(Club::getReputation).average().orElse(club.getReputation());
+            eraBonus = (eraIndex - 1d) * (equalShare + meritShare * reputation);
+        }
+        double base = (long) equalShare + (long) (meritShare * club.getReputation()) + eraBonus;
+        return LeagueEconomy.scale(base / eraIndex);
     }
 
     public long getShirtSalesRevenue() {
-        double squadOverall = club.getOverall();
-        return (long) (Math.pow(squadOverall, 2) * 222.22);
+        return LeagueEconomy.scale((long) (Math.pow(club.getOverall(), 2) * 222.22));
     }
 
     public long getPrizeMoneyRevenue() {
@@ -170,16 +151,17 @@ public class ClubFinance implements java.io.Serializable {
         return getAnnualPayroll() / 12;
     }
 
+    /** Sede, viagens e administração; o centro de treinamento tem custo próprio. */
     public long getInfrastructureExpense() {
-        return (long) (club.getReputation() * 12_000L);
+        return LeagueEconomy.scale(club.getReputation() * 12_000L - 4_000_000L / 12L);
     }
 
-    public long getMedicalExpense() {
-        return 420_000L;
-    }
+    public long getTrainingExpense() { return facilityExpense(ClubFacility.TRAINING); }
+    public long getMedicalExpense() { return facilityExpense(ClubFacility.MEDICAL); }
+    public long getScoutingExpense() { return facilityExpense(ClubFacility.SCOUTING); }
 
-    public long getScoutingExpense() {
-        return 250_000L;
+    private long facilityExpense(ClubFacility facility) {
+        return facility.getAnnualCost(club.getFacilityLevel(facility)) / 12L;
     }
 
     /**
@@ -189,7 +171,7 @@ public class ClubFinance implements java.io.Serializable {
     public long getStadiumMaintenanceExpense() {
         long base = club.getStadiumCapacity() * 6L;
         double conditionMultiplier = 1d + (100 - club.getStadiumCondition()) / 50d;
-        return Math.round(base * conditionMultiplier);
+        return LeagueEconomy.scale(base * conditionMultiplier);
     }
 
     /** Folha anual real dos profissionais atualmente vinculados ao clube. */
@@ -211,7 +193,7 @@ public class ClubFinance implements java.io.Serializable {
     public long getStaffExpense() { return getAnnualStaffPayroll() / 12L; }
 
     public long getTotalMonthlyExpenses() {
-        return getPlayerSalariesExpense() + getInfrastructureExpense() + getMedicalExpense()
+        return getPlayerSalariesExpense() + getInfrastructureExpense() + getTrainingExpense() + getMedicalExpense()
             + getScoutingExpense() + getStaffExpense() + getStadiumMaintenanceExpense()
             + getMonthlyLuxuryTaxExpense();
     }
@@ -225,8 +207,8 @@ public class ClubFinance implements java.io.Serializable {
         return getSalaryCap() - getAnnualPayroll();
     }
 
-    public long getLuxuryTaxThreshold() { return getSalaryCap() + LUXURY_TAX_OFFSET; }
-    public long getHardCap() { return getSalaryCap() + HARD_CAP_OFFSET; }
+    public long getLuxuryTaxThreshold() { return leagueLuxuryTax(); }
+    public long getHardCap() { return leagueHardCap(); }
     public long getAvailableHardCapSpace() { return getHardCap() - getAnnualPayroll(); }
     public boolean isWithinHardCap(long projectedPayroll) { return projectedPayroll <= getHardCap(); }
 

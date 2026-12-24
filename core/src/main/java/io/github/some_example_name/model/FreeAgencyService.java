@@ -153,7 +153,7 @@ public class FreeAgencyService implements java.io.Serializable {
 
     public long getRequestedAnnualSalary(Player player) {
         if (player == null) return 0L;
-        return roundAnnual(Math.max(360_000L,
+        return roundAnnual(Math.max(LeagueEconomy.scale(360_000L),
             Math.round(Math.max(player.getAnnualSalary(), player.getMarketAnnualSalary()) * 1.08d)));
     }
 
@@ -750,7 +750,7 @@ public class FreeAgencyService implements java.io.Serializable {
             age,
             new TechnicalAttributes(attack, passing, defense, physical, dribbling, goalkeeper),
             potential,
-            7_000 + random.nextInt(16_000)
+            LeagueEconomy.scale(7_000 + random.nextInt(16_000))
         );
         return player.getOverall() <= 73 ? player : null;
     }
@@ -778,7 +778,7 @@ public class FreeAgencyService implements java.io.Serializable {
     }
 
     private long roundAnnual(long amount) {
-        return Math.max(120_000L, Math.round(amount / 10_000.0) * 10_000L);
+        return Math.max(LeagueEconomy.scale(120_000L), Math.round(amount / 10_000.0) * 10_000L);
     }
 
     private int clamp(int value, int min, int max) {

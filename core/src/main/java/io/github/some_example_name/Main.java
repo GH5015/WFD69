@@ -91,6 +91,7 @@ public class Main extends Game {
         }
 
         selectedClub.setUserControlled(true);
+        if (draftScoutManager != null) draftScoutManager.syncWith(selectedClub);
         playerClub = selectedClub;
         managerCareer.startJob(selectedClub);
         careerStarted = true;

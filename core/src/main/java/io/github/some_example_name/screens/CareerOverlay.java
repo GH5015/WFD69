@@ -23,15 +23,18 @@ import com.badlogic.gdx.utils.Scaling;
 
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
+import io.github.some_example_name.model.Money;
+import io.github.some_example_name.model.ClubFacility;
+import io.github.some_example_name.model.AiFacilityService;
 import io.github.some_example_name.model.AiTradeService;
 import io.github.some_example_name.model.AiStadiumRenovationService;
 import io.github.some_example_name.model.IncomingTradeOfferService;
+import io.github.some_example_name.model.LockerRoomService;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.InboxMessage;
 import io.github.some_example_name.model.ScoutTarget;
 import io.github.some_example_name.model.StaffRole;
-import io.github.some_example_name.model.StaffImpact;
 import io.github.some_example_name.utils.DayAdvanceTransition;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ResponsiveViewport;
@@ -1068,10 +1071,11 @@ public final class CareerOverlay
     ) {
         if (changedMonth(previousDate, newDate)) {
             processMonthlyFinances(game);
+            AiFacilityService.processMonthly(game.league);
             AiStadiumRenovationService.processMonthly(game.league);
         }
         if (game.draftScoutManager != null) {
-            game.draftScoutManager.setScoutStars(club.getStaffLevel(StaffRole.SCOUT));
+            game.draftScoutManager.syncWith(club);
             java.util.Set<String> completedBefore = new java.util.HashSet<>();
             for (ScoutTarget target : game.draftScoutManager.getCompletedTargets()) {
                 completedBefore.add(target.getPlayer().getId());
@@ -1093,6 +1097,16 @@ public final class CareerOverlay
         for (Club team : game.league.getClubs()) {
             for (Player player : team.getSquad()) player.advanceTradeEligibilityDay();
             team.advanceStadiumRenovationDay();
+            ClubFacility delivered = team.advanceFacilityDay();
+            if (delivered != null && team == club) {
+                int level = club.getFacilityLevel(delivered);
+                game.league.postInboxMessage(new InboxMessage(
+                    "facility:" + delivered.name() + ":" + newDate.getTime(), newDate, "CLUBE",
+                    "Obra entregue: " + delivered.getLabel(),
+                    "A estrutura chegou ao nível " + level + ". A manutenção passa a ser de "
+                        + Money.format(delivered.getAnnualCost(level)) + " por ano.",
+                    "STAFF", null));
+            }
         }
         if (changedWeek(previousDate, newDate) && game.developmentEngine != null) {
             game.developmentEngine.updateWeekly(game.league);
@@ -1105,6 +1119,7 @@ public final class CareerOverlay
                     player.applyWeeklyMoraleMaintenance(game.league.getCurrentSeason(), staffQuality);
                 }
             }
+            LockerRoomService.processWeekly(game.league, club);
             AiTradeService.processWeeklyTrade(game.league, club);
             IncomingTradeOfferService.processWeeklyOffer(game.league, club);
             game.league.generateWeeklyNewsIfNeeded();
@@ -1328,7 +1343,7 @@ public final class CareerOverlay
 
                 player.recover(
                     days,
-                    StaffImpact.fitnessRecoveryMultiplier(team.getStaffLevel(StaffRole.FITNESS_COACH))
+                    team.getFitnessRecoveryMultiplier()
                 );
                 player.recoverFromInjury(days);
                 player.advanceRelapseWindowDay();
@@ -1338,7 +1353,7 @@ public final class CareerOverlay
 
     private static void applyMedicalRecovery(Main game) {
         for (Club team : game.league.getClubs()) {
-            int extraRecovery = StaffImpact.medicalRecoveryBonus(team.getStaffLevel(StaffRole.DOCTOR));
+            int extraRecovery = team.getMedicalRecoveryBonus();
             for (Player player : team.getSquad()) {
                 player.recoverFromInjury(extraRecovery);
             }

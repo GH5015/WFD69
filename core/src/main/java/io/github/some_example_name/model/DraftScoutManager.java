@@ -11,6 +11,8 @@ public class DraftScoutManager implements java.io.Serializable {
     private final List<ScoutTarget> activeTargets;
     private final List<ScoutTarget> completedTargets;
     private int scoutStars = 3;
+    /** Zero em saves anteriores às estruturas; vale como nível 3. */
+    private int facilityLevel;
     private final Set<String> favoritePlayerIds = new HashSet<>();
 
     public DraftScoutManager(int scoutStars) {
@@ -19,9 +21,9 @@ public class DraftScoutManager implements java.io.Serializable {
         this.scoutStars = Math.max(1, Math.min(5, scoutStars));
     }
 
-    /** Ritmo diário definido pela qualidade do scout: 1,0% a 2,1%. */
+    /** Ritmo diário: 1,0% a 2,1% conforme o scout, ajustado pela central de scouting. */
     public double getDailyProgressRate() {
-        return StaffImpact.scoutingDailyProgress(scoutStars);
+        return StaffImpact.scoutingDailyProgress(scoutStars) * StaffImpact.facilityScoutingMultiplier(getFacilityLevel());
     }
 
     public void advanceDay() {
@@ -80,7 +82,15 @@ public class DraftScoutManager implements java.io.Serializable {
         for (ScoutTarget target : activeTargets) target.setScoutStars(scoutStars);
         for (ScoutTarget target : completedTargets) target.setScoutStars(scoutStars);
     }
-    public int getMaxScoutedPlayers() { return 2 + scoutStars; }
+    public int getFacilityLevel() { return facilityLevel <= 0 ? 3 : facilityLevel; }
+    /** Atualiza scout e central de scouting conforme o clube. */
+    public void syncWith(Club club) {
+        setScoutStars(club.getStaffLevel(StaffRole.SCOUT));
+        facilityLevel = club.getFacilityLevel(ClubFacility.SCOUTING);
+    }
+    public int getMaxScoutedPlayers() {
+        return Math.max(2, 2 + scoutStars + StaffImpact.facilityScoutingSlots(getFacilityLevel()));
+    }
     public boolean isFavorite(Player player) { return player != null && favoritePlayerIds.contains(player.getId()); }
     public void toggleFavorite(Player player) { if (player == null) return; if (!favoritePlayerIds.add(player.getId())) favoritePlayerIds.remove(player.getId()); }
 }

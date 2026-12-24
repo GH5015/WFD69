@@ -29,6 +29,13 @@ public final class NewsGenerator {
                     + "As novas franquias formarão elencos de 20 jogadores antes da Free Agency e do Draft."));
         }
 
+        String tvHeadline = "NOVO CONTRATO DE TV MUDA A WFL EM " + league.getCurrentSeason();
+        if (league.isEraJumpSeason() && !alreadyPublished(league, tvHeadline)) {
+            news.add(new NewsEvent(current, NewsEvent.Category.LIGA, tvHeadline,
+                "O acordo eleva a receita de todas as franquias e o reajuste é dividido em partes iguais. O Salary Cap sobe para "
+                    + Money.format(ClubFinance.leagueSalaryCap()) + "."));
+        }
+
         List<Match> weeklyMatches = new ArrayList<>();
         for (Match match : league.getSchedule()) {
             if (match.isPlayed() && match.getDate() != null

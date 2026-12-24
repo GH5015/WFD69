@@ -29,6 +29,6 @@ public enum StadiumRenovationPlan {
     public String getDisplayName() { return displayName; }
     public int getAdditionalCapacity() { return additionalCapacity; }
     public int getDurationDays() { return durationDays; }
-    public long getCost() { return cost; }
+    public long getCost() { return LeagueEconomy.scale(cost); }
     public String getDescription() { return description; }
 }

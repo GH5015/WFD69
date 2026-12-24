@@ -40,10 +40,10 @@ public final class AiStaffService {
         }
         // Temporada ruim no fim do contrato custa o cargo do treinador.
         boolean dismissed = role == StaffRole.COACH && AiTacticalIdentityService.hadPoorSeason(league, club);
-        boolean canRenew = current != null && !dismissed && current.getAnnualSalary() <= budget;
+        StaffMember renewal = club.staffRenewalTerms(role, year);
+        boolean canRenew = renewal != null && !dismissed && renewal.getAnnualSalary() <= budget;
         if (canRenew && (best == null || best.getQuality() < current.getQuality() + MINIMUM_IMPROVEMENT)) {
-            return new StaffMember(role, current.getName(), current.getQuality(), current.getAnnualSalary(),
-                year + 2, current.getNationality(), current.getSpecialty());
+            return renewal;
         }
         return best;
     }

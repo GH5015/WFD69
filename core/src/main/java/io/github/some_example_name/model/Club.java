@@ -266,14 +266,15 @@ public class Club implements java.io.Serializable {
      */
     public void updateSquadMorale(int resultType, double opponentOverall,
                                   Map<Player, Integer> minutes, Match match) {
-        updateCollectiveMorale(resultType);
         Map<Player, Integer> safeMinutes = minutes != null ? minutes : java.util.Collections.emptyMap();
+        updateCollectiveMorale(resultType, safeMinutes.containsKey(getCaptain()));
         boolean bigWin = match != null && resultType > 0
             && Math.abs(match.getHomeGoals() - match.getAwayGoals()) >= 3;
 
         for (Player player : squad) {
             int played = safeMinutes.getOrDefault(player, 0);
-            boolean eligible = played > 0 || player.canPlay();
+            boolean eligible = played > 0
+                || (player.canPlay() && (match == null || !match.wasUnavailable(player)));
             int goals = match == null ? 0 : (int) match.getGoalScorers().stream().filter(player::equals).count();
             int assists = match == null ? 0 : (int) match.getAssisters().stream().filter(player::equals).count();
             double rating = estimateMatchRating(player, resultType, goals, assists, match);
@@ -295,10 +296,17 @@ public class Club implements java.io.Serializable {
         supporterInterest = Math.max(65d, Math.min(145d, getSupporterInterest() + side * level * .30d));
     }
 
-    private void updateCollectiveMorale(int resultType) {
+    private void updateCollectiveMorale(int resultType, boolean captainPlayed) {
         int delta = resultType > 0 ? 1 : resultType < 0 ? -1 : Integer.compare(0, squadMoraleModifier);
         if (resultType > 0 && winStreak >= 3) delta++;
         if (resultType < 0 && lossStreak >= 3) delta--;
+        if (resultType < 0 && captainPlayed) {
+            captainRelief += CaptainService.relief(CaptainService.leadership(captain));
+            if (captainRelief >= 1d) {
+                captainRelief -= 1d;
+                delta++;
+            }
+        }
         squadMoraleModifier = Math.max(-10, Math.min(10, squadMoraleModifier + delta));
     }
 
@@ -314,6 +322,57 @@ public class Club implements java.io.Serializable {
 
     public int getSquadMoraleModifier() { return Math.max(-10, Math.min(10, squadMoraleModifier)); }
     public void resetSquadMorale() { squadMoraleModifier = 0; }
+    void adjustSquadMorale(int delta) {
+        squadMoraleModifier = Math.max(-10, Math.min(10, squadMoraleModifier + delta));
+    }
+
+    private Player captain;
+    private java.util.Date captainSince;
+    private boolean captainChosen;
+    private double captainRelief;
+    private String captainVacancy;
+    private List<java.util.Date> talkDates;
+
+    /** Sem escolha do usuário, ou quando o capitão sai, a faixa fica com o líder natural do elenco. */
+    public Player getCaptain() {
+        if (captain == null || captain.getCurrentClub() != this) {
+            if (captain != null && captainChosen) captainVacancy = captain.getName();
+            captain = CaptainService.naturalLeader(squad);
+            captainChosen = false;
+            captainSince = null;
+        }
+        return captain;
+    }
+
+    public boolean isCaptainChosen() { return captainChosen; }
+    java.util.Date getCaptainSince() { return captainSince; }
+
+    void chooseCaptain(Player player, java.util.Date date) {
+        captain = player;
+        captainSince = date;
+        captainChosen = true;
+        captainVacancy = null;
+    }
+
+    String consumeCaptainVacancy() {
+        String former = captainVacancy;
+        captainVacancy = null;
+        return former;
+    }
+
+    void recordTalk(java.util.Date date) {
+        if (talkDates == null) talkDates = new ArrayList<>();
+        talkDates.add(date);
+        while (talkDates.size() > LockerRoomService.TALKS_PER_WEEK) talkDates.remove(0);
+    }
+
+    int countTalksSince(java.util.Date today, int days) {
+        int count = 0;
+        if (talkDates != null) for (java.util.Date date : talkDates) {
+            if (LockerRoomService.daysBetween(date, today) < days) count++;
+        }
+        return count;
+    }
     public void applySeasonMoraleEvent(int delta, String reason) {
         for (Player player : squad) player.recordMoraleEvent(delta, reason);
     }
@@ -365,11 +424,51 @@ public class Club implements java.io.Serializable {
     public void hireStaff(StaffMember member) { if (member != null) staffMembers.put(member.getRole(), member); }
 
     /** Renovação simples de staff: dois anos, sem slider ou contraoferta. */
-    public void renewStaff(StaffRole role, int currentYear) {
+    public void renewStaff(StaffRole role, int currentYear) { hireStaff(staffRenewalTerms(role, currentYear)); }
+
+    /** Na renovação o profissional pede o valor de mercado da época, nunca menos do que já ganha. */
+    public StaffMember staffRenewalTerms(StaffRole role, int currentYear) {
         StaffMember current = staffMembers.get(role);
-        if (current == null) return;
-        staffMembers.put(role, new StaffMember(role, current.getName(), current.getQuality(),
-            current.getAnnualSalary(), currentYear + 2, current.getNationality(), current.getSpecialty()));
+        if (current == null) return null;
+        return new StaffMember(role, current.getName(), current.getQuality(),
+            Math.max(current.getAnnualSalary(), StaffSalaryScale.annualSalary(role, current.getQuality())),
+            currentYear + 2, current.getNationality(), current.getSpecialty());
+    }
+
+    /** Nulo em carreiras anteriores às estruturas. */
+    private ClubFacilities facilities;
+
+    public boolean hasFacilities() { return facilities != null; }
+    void setFacilities(ClubFacilities facilities) { this.facilities = facilities; }
+    /** Franquia fundadora: níveis conforme a história e o caixa de 1969. */
+    public void initializeFacilities() {
+        facilities = ClubFacilities.fromHistory(this, getFinance().getBalance(), ClubFacilities.FOUNDING_AVERAGE_CASH);
+    }
+    public ClubFacilities getFacilities() {
+        if (facilities == null) facilities = new ClubFacilities();
+        return facilities;
+    }
+    public int getFacilityLevel(ClubFacility facility) { return facilities == null ? 3 : facilities.getLevel(facility); }
+    public boolean startFacilityUpgrade(ClubFacility facility) { return getFacilities().startUpgrade(facility, getFinance()); }
+    public boolean reduceFacility(ClubFacility facility) { return getFacilities().reduce(facility); }
+    /** Avança as obras das estruturas e devolve a que foi entregue hoje, se houver. */
+    public ClubFacility advanceFacilityDay() { return facilities == null ? null : facilities.advanceDay(); }
+
+    // Efeito somado do profissional e da estrutura em que ele trabalha.
+    public double getFitnessRecoveryMultiplier() {
+        return StaffImpact.fitnessRecoveryMultiplier(getStaffLevel(StaffRole.FITNESS_COACH))
+            * StaffImpact.facilityRecoveryMultiplier(getFacilityLevel(ClubFacility.TRAINING));
+    }
+    public double getDevelopmentMultiplier() {
+        return StaffImpact.developmentMultiplier(getStaffLevel(StaffRole.COACH), getStaffLevel(StaffRole.DEVELOPMENT_DIRECTOR))
+            * StaffImpact.facilityDevelopmentMultiplier(getFacilityLevel(ClubFacility.TRAINING));
+    }
+    public double getInjuryRiskMultiplier() {
+        return StaffImpact.injuryRiskMultiplier(getStaffLevel(StaffRole.DOCTOR))
+            * StaffImpact.facilityInjuryMultiplier(getFacilityLevel(ClubFacility.MEDICAL));
+    }
+    public int getMedicalRecoveryBonus() {
+        return StaffImpact.medicalRecoveryBonus(getStaffLevel(StaffRole.DOCTOR), getFacilityLevel(ClubFacility.MEDICAL));
     }
 
     /** Evita que um clube inicie a temporada sem um profissional em alguma função. */
@@ -1555,12 +1654,22 @@ public class Club implements java.io.Serializable {
     }
 
     public void setAverageTicketPrice(int price) {
-        averageTicketPrice = Math.max(10, Math.min(100, price));
+        averageTicketPrice = Math.max(getMinimumTicketPrice(), Math.min(getMaximumTicketPrice(), price));
+    }
+
+    public int getMinimumTicketPrice() { return (int) LeagueEconomy.scale(10); }
+    public int getMaximumTicketPrice() { return (int) LeagueEconomy.scale(100); }
+
+    /** Reajuste anual: o preço escolhido mantém a mesma relação com o sugerido. */
+    void adjustTicketPrice(int previousSuggestion) {
+        if (averageTicketPrice > 0) {
+            setAverageTicketPrice(Math.round(averageTicketPrice * getSuggestedTicketPrice() / (float) previousSuggestion));
+        }
     }
 
     /** Referência sustentável baseada no poder de atração histórico do clube. */
     public int getSuggestedTicketPrice() {
-        return Math.max(18, Math.min(45, Math.round(20f + (getReputation() - 75) * .8f)));
+        return (int) LeagueEconomy.scale(Math.max(18, Math.min(45, Math.round(20f + (getReputation() - 75) * .8f))));
     }
 
     public int getStadiumCondition() { return Math.max(0, Math.min(100, stadiumCondition)); }
@@ -1570,11 +1679,11 @@ public class Club implements java.io.Serializable {
     public void recordHomeMatchStadiumWear() { setStadiumCondition(getStadiumCondition() - 2); }
 
     public long getPitchTreatmentCost() {
-        return Math.max(350_000L, stadiumCapacity * 18L);
+        return LeagueEconomy.scale(Math.max(350_000L, stadiumCapacity * 18L));
     }
 
     public long getPitchReplacementCost() {
-        return Math.max(1_200_000L, stadiumCapacity * 52L);
+        return LeagueEconomy.scale(Math.max(1_200_000L, stadiumCapacity * 52L));
     }
 
     /** Tratamento localizado: recuperação parcial de 15 pontos. */

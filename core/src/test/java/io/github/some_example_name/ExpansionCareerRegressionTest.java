@@ -18,7 +18,9 @@ public final class ExpansionCareerRegressionTest {
         require(date.get(Calendar.MONTH) == Calendar.NOVEMBER && date.get(Calendar.DAY_OF_MONTH) == 1, "Início da off-season");
         require(league.getClubs().size() == LeagueExpansionService.projectedClubCount(franchise.year), "Quantidade de clubes");
         require(result.club.getSquad().isEmpty(), "Elenco antes do Expansion Draft");
-        require(result.club.getFinance().getBalance() == franchise.balance, "Caixa inaugural intacto");
+        long openingCash = Math.round(franchise.balance * LeagueEconomy.projectedIndex(1969, franchise.year));
+        require(Math.abs(result.club.getFinance().getBalance() - openingCash) <= 1L, "Caixa inaugural nos preços da estreia");
+        require(LeagueExpansionService.createClub(franchise).getFinance().getBalance() == openingCash, "Prévia diferente da carreira");
         require(LeagueExpansionService.isPending(league), "Expansion Draft pendente");
         require(!league.isDraftLotteryCompleted() && !league.isDraftFinalized(), "Lottery e Draft pendentes");
         require(result.club.getDraftPicks().stream().filter(p -> p.getYear() == franchise.year).count() == 2, "Duas picks inaugurais");

@@ -239,7 +239,7 @@ public class ClubNeedEvaluator {
 
     private static double calculateFinancialFlexibility(Club club) {
         ClubFinance finance = club.getFinance();
-        double cash = clamp((finance.getBalance() + 2_000_000d) * 100d / 42_000_000d);
+        double cash = clamp((finance.getBalance() / LeagueEconomy.index() + 2_000_000d) * 100d / 42_000_000d);
         double hardCapRoom = clamp(finance.getAvailableHardCapSpace() * 100d
             / Math.max(1d, finance.getHardCap() * .35d));
         return cash * .55d + hardCapRoom * .45d;

@@ -124,6 +124,31 @@ public final class CareerScreensRegression extends Main {
             play(192);
             setScreen(new ClubManagementScreen(this, playerClub));
         });
+        add("vestiario", () -> {
+            LockerRoomService.processWeekly(league, playerClub);
+            setScreen(new LockerRoomScreen(this, playerClub));
+        });
+        add("vestiario-promessa", () -> {
+            Player reserve = null;
+            for (Player player : playerClub.getSquad()) {
+                if (LockerRoomService.promiseBlock(league, playerClub, player, PlayingTimeGoal.MEDIUM) == null) { reserve = player; break; }
+            }
+            require(reserve != null, "Nenhum reserva aceita promessa de minutos.");
+            setScreen(new LockerRoomScreen(this, playerClub, reserve));
+            press("promise-MEDIUM");
+            require(reserve.getRelationship().getPromise() != null && stage().getRoot().findActor("promise-goal") != null,
+                "A promessa não apareceu na tela.");
+        });
+        add("vestiario-capitao", () -> {
+            Player first = playerClub.getSquad().get(0), second = playerClub.getSquad().get(1);
+            setScreen(new LockerRoomScreen(this, playerClub, first));
+            press("captain-appoint");
+            require(playerClub.getCaptain() == first && playerClub.isCaptainChosen(), "O capitão não foi escolhido.");
+            setScreen(new LockerRoomScreen(this, playerClub, second));
+            press("captain-appoint");
+            require(playerClub.getCaptain() == first, "A faixa mudou sem respeitar o intervalo.");
+        });
+        add("vestiario-caixa", () -> setScreen(new InboxScreen(this, playerClub)));
         add("resumo-rodada", () -> {
             setScreen(new BoardScreen(this, playerClub));
             RoundSummaryDialog.showPending(stage(), this, playerClub);
@@ -232,6 +257,17 @@ public final class CareerScreensRegression extends Main {
             managerCareer.startJob(null);
             setScreen(new UnemployedScreen(this));
         });
+    }
+
+    private void press(String name) {
+        com.badlogic.gdx.scenes.scene2d.Actor actor = stage().getRoot().findActor(name);
+        require(actor != null, "Botão ausente: " + name);
+        for (com.badlogic.gdx.scenes.scene2d.EventListener listener : actor.getListeners()) {
+            if (listener.getClass().getName().contains("LockerRoomScreen")) {
+                ((com.badlogic.gdx.scenes.scene2d.utils.ClickListener) listener)
+                    .clicked(new com.badlogic.gdx.scenes.scene2d.InputEvent(), 1f, 1f);
+            }
+        }
     }
 
     private int index = -1, wait;

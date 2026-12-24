@@ -25,7 +25,7 @@ public final class AiContractRenewalService {
                 if (rank >= 20 && !prospect && positionCount > 2) continue;
                 ContractRenewalService.Demand demand = ContractRenewalService.calculateDemand(player, club, year);
                 long ceiling = club.getFinance().getBalance() < 0 ? club.getFinance().getSalaryCap()
-                    : club.getFinance().getBalance() < 20_000_000L ? club.getFinance().getLuxuryTaxThreshold()
+                    : club.getFinance().getBalance() < LeagueEconomy.scale(20_000_000L) ? club.getFinance().getLuxuryTaxThreshold()
                     : club.getFinance().getHardCap();
                 long available = ceiling - club.getFinance().getAnnualPayroll() + player.getAnnualSalary();
                 if (available < demand.desiredAnnualSalary) continue;

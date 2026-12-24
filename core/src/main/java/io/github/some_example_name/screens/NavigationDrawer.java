@@ -174,6 +174,9 @@ public final class NavigationDrawer
                 )
         );
 
+        addItem(game, "VESTIÁRIO", "Icons8/icons8-balão-de-fala-50.png", active,
+            () -> game.setScreen(new LockerRoomScreen(game, club)));
+
         addItem(
             game,
             "TÁTICAS",

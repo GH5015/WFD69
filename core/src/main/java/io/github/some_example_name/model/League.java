@@ -126,6 +126,7 @@ public class League implements java.io.Serializable {
     public void nextSeason() {
         getRivalries().coolDown();
         this.currentSeason++;
+        advanceEconomy();
         this.currentStage = "REGULAR";
         this.tradeHistory.clear();
         this.pendingIncomingTradeOffer = null;
@@ -147,6 +148,37 @@ public class League implements java.io.Serializable {
         this.schedule = new ArrayList<>();
         this.currentSeason = initialSeason;
         this.draftLotterySeed = createDraftLotterySeed(initialSeason);
+        LeagueEconomy.activate(this);
+    }
+
+    /** Zero em carreiras anteriores ao índice, que começam a crescer do ano em que estão. */
+    private double economicIndex;
+    private double eraIndex;
+    private int lastEraJumpSeason;
+
+    public double getEconomicIndex() { return economicIndex <= 0d ? 1d : economicIndex; }
+    /** Parte do índice que veio dos contratos de TV assinados nas viradas de era. */
+    double getEraIndex() { return eraIndex <= 0d ? 1d : eraIndex; }
+    public boolean isEraJumpSeason() { return lastEraJumpSeason == currentSeason; }
+
+    /** Virada do ano: sobe todos os preços juntos e reajusta o ingresso definido pelo usuário. */
+    private void advanceEconomy() {
+        int[] suggested = new int[clubs.size()];
+        for (int index = 0; index < suggested.length; index++) suggested[index] = clubs.get(index).getSuggestedTicketPrice();
+        long previousCap = ClubFinance.leagueSalaryCap();
+        boolean newEra = LeagueEconomy.isEraChange(currentSeason - 1, currentSeason);
+        economicIndex = getEconomicIndex() * LeagueEconomy.ANNUAL_GROWTH * (newEra ? LeagueEconomy.ERA_JUMP : 1d);
+        if (newEra) {
+            eraIndex = getEraIndex() * LeagueEconomy.ERA_JUMP;
+            lastEraJumpSeason = currentSeason;
+        }
+        for (int index = 0; index < suggested.length; index++) clubs.get(index).adjustTicketPrice(suggested[index]);
+        postInboxMessage(new InboxMessage("economy:" + currentSeason, currentDate, "FINANÇAS",
+            "Salary Cap de " + currentSeason + ": " + Money.format(ClubFinance.leagueSalaryCap()),
+            (newEra ? "O novo contrato de TV aumentou a receita de todos os clubes, com o reajuste dividido em partes iguais. " : "")
+                + "O teto era de " + Money.format(previousCap) + ". Receitas, custos, obras e novas propostas acompanham o reajuste. "
+                + "Contratos já assinados continuam no valor combinado.",
+            "FINANCES", null));
     }
 
     public void addClub(Club club) { this.clubs.add(club); }
@@ -259,10 +291,10 @@ public class League implements java.io.Serializable {
         double pickPremium = pick.getRound() == 1
             ? 1.22d - Math.min(1d, progress) * 0.342d
             : 0.70d - Math.min(1d, progress) * 0.228d;
-        long annual = Math.round(marketMonthly * Math.max(0.45d, pickPremium) * 12d / 10_000d) * 10_000L;
+        long annual = Math.round(marketMonthly * Math.max(0.45d, pickPremium) * 12d * LeagueEconomy.index() / 10_000d) * 10_000L;
         return pick.getRound() == 1
-            ? Math.max(260_000L, Math.min(780_000L, annual))
-            : Math.max(120_000L, Math.min(360_000L, annual));
+            ? Math.max(LeagueEconomy.scale(260_000L), Math.min(LeagueEconomy.scale(780_000L), annual))
+            : Math.max(LeagueEconomy.scale(120_000L), Math.min(LeagueEconomy.scale(360_000L), annual));
     }
     public List<Club> getDraftLotteryParticipants() {
         List<Club> participants = new ArrayList<>();
@@ -726,6 +758,7 @@ public class League implements java.io.Serializable {
 
     public void beginOffseason() {
         history.captureSeason(this);
+        LockerRoomService.closeSeason(this);
         this.currentStage = "OFFSEASON";
         this.finalHostCity = null;
         this.finalHostClubName = null;
@@ -763,6 +796,7 @@ public class League implements java.io.Serializable {
             throw new IllegalStateException("Conclua o WFL Expansion antes da nova temporada.");
         }
         this.currentSeason++;
+        advanceEconomy();
         this.currentStage = "REGULAR";
         this.tradeHistory.clear();
         this.pendingIncomingTradeOffer = null;
@@ -813,8 +847,8 @@ public class League implements java.io.Serializable {
             List<Player> retiring = new ArrayList<>();
 
             for (Player player : club.getSquad()) {
-                player.recover(30, StaffImpact.fitnessRecoveryMultiplier(club.getStaffLevel(StaffRole.FITNESS_COACH)));
-                player.recoverFromInjury(30 + StaffImpact.medicalRecoveryBonus(club.getStaffLevel(StaffRole.DOCTOR)) * 3);
+                player.recover(30, club.getFitnessRecoveryMultiplier());
+                player.recoverFromInjury(30 + club.getMedicalRecoveryBonus() * 3);
                 player.setAge(player.getAge() + 1);
 
                 if (shouldRetire(player)) {
@@ -831,6 +865,7 @@ public class League implements java.io.Serializable {
         // Caixa, envelhecimento, saídas e o resultado recém-encerrado podem
         // mudar completamente a janela de uma franquia.
         ClubNeedEvaluator.refreshLeagueStrategies(this, true);
+        AiFacilityService.closeSeason(this);
         AiStadiumRenovationService.processMonthly(this);
         LeagueExpansionService.prepare(this, currentSeason + 1);
     }

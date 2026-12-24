@@ -1,6 +1,7 @@
 package io.github.some_example_name.database;
 
 import io.github.some_example_name.model.Club;
+import io.github.some_example_name.model.LeagueEconomy;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.utils.NameGenerator;
 import io.github.some_example_name.utils.ContractGenerator;
@@ -35,6 +36,7 @@ public class GameDatabase implements java.io.Serializable {
     }
 
     public GameDatabase() {
+        LeagueEconomy.reset(); // Um novo mundo nasce em preços de 1969.
         this.clubs = new ArrayList<>();
         initializeClubs();
         initializeSantosSquad();
@@ -118,6 +120,7 @@ public class GameDatabase implements java.io.Serializable {
         club.setStadiumCondition(stadiumCondition);
         club.setInitialAverageAttendance(initialAverageAttendance);
         club.getFinance().setBalance(initialBalance);
+        club.initializeFacilities();
         clubs.add(club);
     }
 

@@ -1,6 +1,6 @@
 package io.github.some_example_name.model;
 
-/** Shared annual asking salaries for initial staff and the market, not signed contracts. */
+/** Shared annual asking salaries for initial staff and the market, not signed contracts. Values in 1969 prices. */
 public final class StaffSalaryScale {
     private static final int[] QUALITY = {50, 58, 64, 72, 80, 88, 95, 100};
     private static final long[] ANNUAL = {120_000L, 200_000L, 320_000L, 500_000L,
@@ -23,6 +23,6 @@ public final class StaffSalaryScale {
             case SCOUT: roleFactor = .85d; break;
             default: roleFactor = 1d;
         }
-        return Math.round(base * roleFactor / 10_000d) * 10_000L;
+        return Math.round(base * roleFactor * LeagueEconomy.index() / 10_000d) * 10_000L;
     }
 }
