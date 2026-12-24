@@ -125,7 +125,7 @@ public class FreeAgencyScreen implements Screen {
         KeyboardShortcuts.bind(stage, Input.Keys.SPACE, advance);
         advance.setWidth(200f);
         boolean marketOpen = SeasonCalendar.isFreeAgentSigningOpen(game.league);
-        page.add(ScreenUI.createHeader(game.skin, "JOGADORES LIVRES", "FREE AGENCY • WFL " + game.league.getCurrentSeason(), null, advance))
+        page.add(ScreenUI.createHeader(game.skin, "JOGADORES LIVRES", SeasonCalendar.getFreeAgencyStatus(game.league) + " • WFL " + game.league.getCurrentSeason(), null, advance))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(8f).row();
         page.add(createCompactFinanceStrip()).growX().height(78f).padBottom(8f).row();
         if (marketOpen || "HISTÓRICO".equals(tab)) {

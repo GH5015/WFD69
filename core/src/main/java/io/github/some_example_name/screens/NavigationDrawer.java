@@ -56,6 +56,7 @@ public final class NavigationDrawer extends Group {
     private static final float ITEM_HEIGHT = 38f;
     private static final float SECTION_HEIGHT = 25f;
     private static final float ADVANCE_HEIGHT = 124f;
+    static final String OFFSEASON_HOME = "OFF SEASON";
 
     private final Main game;
     private final Club club;
@@ -89,6 +90,7 @@ public final class NavigationDrawer extends Group {
         NavigationDrawer drawer = new NavigationDrawer(game, club, active);
         stage.addActor(drawer);
         drawer.resize(stage.getHeight());
+        OffseasonBar.attach(stage, game, club, active);
         // Na off season o avanço pula semanas: ali a tecla fica só na tela dela.
         if (club != null && !"OFFSEASON".equals(game.league.getCurrentStage())) drawer.bindShortcut(stage);
         return drawer;
@@ -113,6 +115,9 @@ public final class NavigationDrawer extends Group {
         content.add(createIdentity()).growX().height(56f).padBottom(8f).row();
         if (club != null) content.add(createAdvance()).growX().minWidth(0f).height(ADVANCE_HEIGHT).padBottom(4f).row();
 
+        if (club != null && offseason()) {
+            item(content, OFFSEASON_HOME, "Painel da off season", "página-inicial-50", () -> new OffSeasonScreen(game, club));
+        }
         section(content, "CLUBE");
         item(content, "CAIXA DE ENTRADA", "Caixa de entrada", "e-mail-50", () -> new InboxScreen(game, club));
         item(content, "PERFIL", "Meu clube", "estádio-50", () -> new ClubProfileScreen(game, club));
@@ -142,6 +147,8 @@ public final class NavigationDrawer extends Group {
         panel.add(content).width(targetWidth()).growY().left();
         update();
     }
+
+    private boolean offseason() { return "OFFSEASON".equals(game.league.getCurrentStage()); }
 
     private Table createIdentity() {
         Table identity = new Table();
@@ -226,7 +233,8 @@ public final class NavigationDrawer extends Group {
             line.setTouchable(Touchable.disabled);
             heading.add(line).growX().height(1f).pad(0f, 6f, 0f, 6f);
         }
-        content.add(heading).growX().height(SECTION_HEIGHT).padBottom(1f).row();
+        // Com o item da off season, a faixa de ícones precisa de seções mais baixas.
+        content.add(heading).growX().height(!open && offseason() ? 13f : SECTION_HEIGHT).padBottom(1f).row();
     }
 
     private interface Destination { com.badlogic.gdx.Screen create(); }

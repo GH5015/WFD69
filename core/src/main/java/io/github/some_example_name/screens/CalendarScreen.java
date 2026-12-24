@@ -18,6 +18,7 @@ import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.LeagueExpansionService;
 import io.github.some_example_name.model.Match;
+import io.github.some_example_name.model.OffseasonPhase;
 import io.github.some_example_name.model.SeasonCalendar;
 import io.github.some_example_name.utils.ClubLogoAssets;
 import io.github.some_example_name.utils.Motion;
@@ -93,7 +94,7 @@ public class CalendarScreen implements Screen {
         root.add(new Image(game.background));
 
         Table page = ScreenUI.createPage(true);
-        page.add(ScreenUI.createHeader(game.skin, "CALENDÁRIO DE JOGOS", "TEMPORADA " + currentYear + "  •  RODADA " + game.league.getCurrentRound()))
+        page.add(ScreenUI.createHeader(game.skin, "CALENDÁRIO DE JOGOS", "TEMPORADA " + currentYear + (OffseasonPhase.isOffseason(game.league) ? "  •  OFF SEASON" : "  •  RODADA " + game.league.getCurrentRound())))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
         page.add(createControls()).growX().height(66f).padBottom(10f).row();
         if (yearView) {
@@ -245,6 +246,10 @@ public class CalendarScreen implements Screen {
         if (month == SeasonCalendar.TRADE_DEADLINE_MONTH && day == SeasonCalendar.TRADE_DEADLINE_DAY) return "FIM DAS TROCAS";
         if (month == Calendar.NOVEMBER && day == 6) return "FREE AGENCY";
         if (month == Calendar.NOVEMBER && day == 1 && LeagueExpansionService.isExpansionYear(currentYear + 1)) return "EXPANSÃO";
+        if (month == Calendar.NOVEMBER && day == 1) return "OFF SEASON";
+        if (month == Calendar.DECEMBER && day == 1) return "LOTERIA";
+        if (month == Calendar.DECEMBER && day == 20) return "DRAFT";
+        if (month == Calendar.DECEMBER && day == 21) return "SEDE DA FINAL";
         return null;
     }
 
@@ -263,12 +268,21 @@ public class CalendarScreen implements Screen {
         String event = eventOf(selectedDay);
         if (event != null) day.add(ScreenUI.createBoldValue(game.skin, event, ScreenUI.WARNING, Align.left)).left().padBottom(8f).row();
 
+        boolean offseason = calendar.get(Calendar.MONTH) >= Calendar.NOVEMBER;
+        if (offseason) {
+            OffseasonPhase phase = OffseasonPhase.at(calendar.getTime());
+            day.add(ScreenUI.createBoldValue(game.skin, phase.title + "  •  " + phase.date, StyleFactory.SOFT_YELLOW, Align.left)).left().padBottom(4f).row();
+            Label task = ScreenUI.createSubtitle(game.skin, phase.description);
+            task.setWrap(true);
+            day.add(task).growX().padBottom(8f).row();
+        }
+
         Table list = new Table();
         list.top();
         Match own = ownMatch(selectedDay);
         if (own != null) list.add(matchRow(own, 0)).growX().height(50f).padBottom(6f).row();
         for (Match match : games) if (match != own) list.add(matchRow(match, list.getRows())).growX().height(42f).padBottom(3f).row();
-        if (games.isEmpty()) list.add(ScreenUI.createSubtitle(game.skin, "Nenhuma partida neste dia.")).left().padTop(6f);
+        if (games.isEmpty() && !offseason) list.add(ScreenUI.createSubtitle(game.skin, "Nenhuma partida neste dia.")).left().padTop(6f);
         ScrollPane scroll = new ScrollPane(list, game.skin);
         scroll.setFadeScrollBars(false);
         scroll.setScrollingDisabled(true, false);

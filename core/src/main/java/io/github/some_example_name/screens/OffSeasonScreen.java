@@ -27,6 +27,7 @@ import io.github.some_example_name.model.LeagueExpansionService;
 import io.github.some_example_name.model.FinalHostCityCatalog;
 import io.github.some_example_name.model.ClubFinance;
 import io.github.some_example_name.model.PlayoffSeries;
+import io.github.some_example_name.model.OffseasonPhase;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.SeasonCalendar;
 import io.github.some_example_name.utils.DayAdvanceTransition;
@@ -39,22 +40,8 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 
-/** Painel exclusivo da intertemporada, sem HUD de partidas ou menu regular. */
+/** Painel da off season: a base da carreira entre a final e a nova temporada. */
 public class OffSeasonScreen implements Screen {
-    private enum OffseasonPhase {
-        EXPANSION("1 NOV", "WFL EXPANSION", "Proteja seu elenco antes da entrada das novas franquias."),
-        STAFF("1 - 5 NOV", "STAFF", "Contrate, renove ou substitua membros da comissão técnica."),
-        SCOUTING("6 - 30 NOV", "PROSPECÇÃO", "Acompanhe a classe e construa seu Big Board."),
-        LOTTERY("1 DEZ", "LOTERIA DO DRAFT", "Acompanhe a revelação da ordem oficial das escolhas."),
-        WORKOUTS("2 - 19 DEZ", "WORKOUTS", "Finalize relatórios e organize seu Big Board."),
-        DRAFT("20 DEZ", "WFL DRAFT", "Selecione os futuros jogadores da franquia."),
-        FINAL_HOST("21 DEZ", "SORTEIO DA FINAL", "Defina a cidade que receberá a grande final da próxima temporada."),
-        FREE_AGENCY("22 - 25 DEZ", "FREE AGENCY", "Contrate jogadores livres e acompanhe propostas."),
-        TRADES("26 - 31 DEZ", "TROCAS", "Negocie jogadores e escolhas após o Draft."),
-        NEW_SEASON("1 JAN", "NOVA TEMPORADA", "A nova temporada está pronta para começar.");
-        final String date, title, description;
-        OffseasonPhase(String date, String title, String description) { this.date=date; this.title=title; this.description=description; }
-    }
     private final Main game;
     private final Club club;
     private final Stage stage;
@@ -89,7 +76,7 @@ public class OffSeasonScreen implements Screen {
         advance.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) { CareerOverlay.continueCareer(game, club, stage); } });
         advance.setWidth(315f);
         page.add(ScreenUI.createHeader(game.skin, "OFF SEASON",
-            "PRÓXIMA ETAPA: " + nextPhase(phase).title + " • " + nextPhase(phase).date, null, advance))
+            "PRÓXIMA ETAPA: " + phase.next().title + " • " + phase.next().date, null, advance))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10).row();
         page.add(createPhaseTimeline(phase)).growX().height(122).padBottom(12).row();
         Table hero = ScreenUI.createPanel();
@@ -109,8 +96,20 @@ public class OffSeasonScreen implements Screen {
         body.add(right).width(490).growY();
         page.add(body).grow().padBottom(10).row();
         page.add(createSeasonRecap()).growX().height(65);
-        NavigationDrawer.attach(stage, game, club, "OFF SEASON");
+        NavigationDrawer.attach(stage, game, club, NavigationDrawer.OFFSEASON_HOME);
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
+        showActiveTask();
+    }
+
+    /** A lista é maior que o painel: a tarefa da etapa atual precisa aparecer sem rolar. */
+    private void showActiveTask() {
+        com.badlogic.gdx.scenes.scene2d.ui.ScrollPane tasks = stage.getRoot().findActor("offseason-tasks");
+        com.badlogic.gdx.scenes.scene2d.Actor row = stage.getRoot().findActor("offseason-active-task");
+        if (tasks == null || row == null) return;
+        ((Table) stage.getRoot().findActor(ScreenUI.CAREER_PAGE)).validate();
+        tasks.validate();
+        tasks.setScrollY(tasks.getActor().getHeight() - row.getY() - row.getHeight() * 2f);
+        tasks.updateVisualScroll();
     }
 
     private Table createChronologicalTasks(OffseasonPhase active) {
@@ -121,6 +120,7 @@ public class OffSeasonScreen implements Screen {
             if (phase == OffseasonPhase.EXPANSION && !LeagueExpansionService.isExpansionYear(game.league.getCurrentSeason() + 1)) continue;
             boolean current = phase == active;
             Table row = new Table(); row.pad(10);
+            if (current) row.setName("offseason-active-task");
             row.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, current ? StyleFactory.GOLD : StyleFactory.BORDER_SUBTLE));
             row.add(ScreenUI.createBoldValue(game.skin, phase.date, StyleFactory.SOFT_YELLOW, Align.center)).width(118).padRight(12);
             Table copy = new Table(); copy.left();
@@ -140,6 +140,7 @@ public class OffSeasonScreen implements Screen {
         }
         com.badlogic.gdx.scenes.scene2d.ui.ScrollPane scroll = new com.badlogic.gdx.scenes.scene2d.ui.ScrollPane(list, game.skin);
         scroll.setScrollingDisabled(true, false); scroll.setFadeScrollBars(false);
+        scroll.setName("offseason-tasks");
         panel.add(scroll).grow().minWidth(0);
         return panel;
     }
@@ -230,7 +231,7 @@ public class OffSeasonScreen implements Screen {
     }
 
     private Table createNextPhasePanel(OffseasonPhase current) {
-        OffseasonPhase next = nextPhase(current); Table panel = ScreenUI.createPanel(); panel.top();
+        OffseasonPhase next = current.next(); Table panel = ScreenUI.createPanel(); panel.top();
         panel.add(ScreenUI.createSectionTitle(game.skin, "PRÓXIMO EVENTO")).left().row();
         panel.add(ScreenUI.createBoldValue(game.skin, next.title, StyleFactory.SOFT_YELLOW, Align.left)).left().padTop(14f).row();
         panel.add(ScreenUI.createBoldValue(game.skin, next.date, StyleFactory.SOFT_YELLOW, Align.left)).left().padTop(4f).row();
@@ -257,7 +258,7 @@ public class OffSeasonScreen implements Screen {
     }
 
     private Table createAdvancePhasePanel(final OffseasonPhase phase) {
-        OffseasonPhase next=nextPhase(phase); Table panel=ScreenUI.createPanel();
+        OffseasonPhase next=phase.next(); Table panel=ScreenUI.createPanel();
         panel.add(ScreenUI.createSectionTitle(game.skin, "PRÓXIMO MARCO: " + next.date + " • " + next.title)).left().expandX();
         TextButton advance=ScreenUI.createPrimaryButton(game.skin, phase==OffseasonPhase.NEW_SEASON?"INICIAR NOVA TEMPORADA":"AVANÇAR PARA O PRÓXIMO EVENTO");
         advance.addListener(new ClickListener(){ @Override public void clicked(InputEvent e,float x,float y){ advanceToNextPhase(phase); }});
@@ -413,13 +414,13 @@ public class OffSeasonScreen implements Screen {
     private Table createFranchiseSummary() {
         ClubFinance finance = club.getFinance();
         Table panel = ScreenUI.createPanel();
-        panel.add(ScreenUI.createStatusBox(game.skin, "SALDO", formatMoney(finance.getBalance()), ScreenUI.SUCCESS)).growX().uniformX().padRight(7f);
-        panel.add(ScreenUI.createStatusBox(game.skin, "SALARY CAP", formatMoney(finance.getAnnualPayroll()) + " / " + formatMoney(finance.getSalaryCap()), StyleFactory.SOFT_YELLOW)).growX().uniformX().padRight(7f);
-        panel.add(ScreenUI.createStatusBox(game.skin, "ELENCO", club.getSquad().size() + "/" + 26, StyleFactory.CREME_AGED)).growX().uniformX().padRight(7f);
+        panel.add(ScreenUI.createStatusBox(game.skin, "SALDO", formatMoney(finance.getBalance()), ScreenUI.SUCCESS)).growX().uniformX().minWidth(0f).padRight(7f);
+        panel.add(ScreenUI.createStatusBox(game.skin, "SALARY CAP", formatMoney(finance.getAnnualPayroll()) + " / " + formatMoney(finance.getSalaryCap()), StyleFactory.SOFT_YELLOW)).growX().uniformX().minWidth(0f).padRight(7f);
+        panel.add(ScreenUI.createStatusBox(game.skin, "ELENCO", club.getSquad().size() + "/" + 26, StyleFactory.CREME_AGED)).growX().uniformX().minWidth(0f).padRight(7f);
         long firstRound = club.getDraftPicks().stream().filter(p -> p.getYear() == game.league.getCurrentSeason() + 1 && p.getRound() == 1 && p.isAvailableForTrade(game.league)).count();
         long secondRound = club.getDraftPicks().stream().filter(p -> p.getYear() == game.league.getCurrentSeason() + 1 && p.getRound() == 2 && p.isAvailableForTrade(game.league)).count();
-        panel.add(ScreenUI.createStatusBox(game.skin, "ESCOLHAS NO DRAFT", "R1: " + firstRound + "  •  R2: " + secondRound, StyleFactory.INFO)).growX().uniformX().padRight(7f);
-        panel.add(ScreenUI.createStatusBox(game.skin, "REPUTAÇÃO", club.describeReputation(), reputationColor())).growX().uniformX();
+        panel.add(ScreenUI.createStatusBox(game.skin, "ESCOLHAS NO DRAFT", "R1: " + firstRound + "  •  R2: " + secondRound, StyleFactory.INFO)).growX().uniformX().minWidth(0f).padRight(7f);
+        panel.add(ScreenUI.createStatusBox(game.skin, "REPUTAÇÃO", club.describeReputation(), reputationColor())).growX().uniformX().minWidth(0f);
         return panel;
     }
 
@@ -552,24 +553,7 @@ public class OffSeasonScreen implements Screen {
         return button;
     }
 
-    private OffseasonPhase currentPhase() {
-        if (LeagueExpansionService.isPending(game.league)) return OffseasonPhase.EXPANSION;
-        Date date = game.league.getCurrentDate();
-        if (date == null) return OffseasonPhase.STAFF;
-        Calendar c = Calendar.getInstance(); c.setTime(date); int month=c.get(Calendar.MONTH), day=c.get(Calendar.DAY_OF_MONTH);
-        if (month == Calendar.NOVEMBER) return day <= 5 ? OffseasonPhase.STAFF : OffseasonPhase.SCOUTING;
-        if (month == Calendar.DECEMBER) return day == 1 ? OffseasonPhase.LOTTERY
-            : day <= 19 ? OffseasonPhase.WORKOUTS
-            : day == 20 ? OffseasonPhase.DRAFT
-            : day == 21 ? OffseasonPhase.FINAL_HOST
-            : day <= 25 ? OffseasonPhase.FREE_AGENCY : OffseasonPhase.TRADES;
-        return OffseasonPhase.NEW_SEASON;
-    }
-
-    private OffseasonPhase nextPhase(OffseasonPhase phase) {
-        int next = Math.min(OffseasonPhase.values().length - 1, phase.ordinal() + 1);
-        return OffseasonPhase.values()[next];
-    }
+    private OffseasonPhase currentPhase() { return OffseasonPhase.current(game.league); }
 
     private String actionLabel(OffseasonPhase phase) {
         switch (phase) {
@@ -624,7 +608,7 @@ public class OffSeasonScreen implements Screen {
             case TRADES: game.setScreen(new TradeHubScreen(game, club)); break;
             case FREE_AGENCY: game.setScreen(new FreeAgencyScreen(game, club)); break;
             case LOTTERY: game.setScreen(new DraftLotteryScreen(game, club)); break;
-            case SCOUTING: game.setScreen(new DraftScoutingScreen(game, club, game.draftScoutManager)); break;
+            case SCOUTING:
             case WORKOUTS: game.setScreen(new DraftScoutingScreen(game, club, game.draftScoutManager)); break;
             case DRAFT: game.setScreen(new DraftScreen(game, club, game.draftScoutManager)); break;
             case FINAL_HOST: game.setScreen(new FinalHostDrawScreen(game, club)); break;

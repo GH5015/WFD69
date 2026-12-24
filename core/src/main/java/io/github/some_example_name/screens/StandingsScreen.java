@@ -177,7 +177,8 @@ public class StandingsScreen implements Screen {
                         : "PLAYOFFS DA WFL",
                     "TEMPORADA " +
                         game.league
-                            .getCurrentSeason()
+                            .getCurrentSeason() +
+                        ("OFFSEASON".equals(game.league.getCurrentStage()) ? " ENCERRADA" : "")
                 )
             )
             .growX()
@@ -1374,10 +1375,12 @@ public class StandingsScreen implements Screen {
         strip.add(dividerOne).width(1f).growY().pad(2f, 20f, 2f, 20f);
 
         Match next = nextPlayoffMatch();
-        String nextTitle = next == null ? "PRÓXIMO JOGO" : "PRÓXIMO JOGO";
-        String nextMain = next == null ? "Aguardando definição"
+        PlayoffSeries last = findSeries("F", series);
+        boolean finished = last != null && last.isComplete();
+        String nextTitle = finished ? "CAMPEÃO" : "PRÓXIMO JOGO";
+        String nextMain = finished ? last.getWinner().getName() : next == null ? "Aguardando definição"
             : ScreenUI.shorten(next.getHomeTeam().getName(), 16) + "  ×  " + ScreenUI.shorten(next.getAwayTeam().getName(), 16);
-        String nextDetail = next == null ? "A chave será atualizada automaticamente."
+        String nextDetail = finished ? "A próxima temporada começa em janeiro." : next == null ? "A chave será atualizada automaticamente."
             : playoffRoundName(next.getPlayoffSeriesId()) + " • " + formatMatchDate(next);
         addPlayoffInfoBlock(strip, nextTitle, nextMain, nextDetail);
 

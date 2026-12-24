@@ -17,6 +17,7 @@ import com.badlogic.gdx.utils.Align;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.InboxMessage;
+import io.github.some_example_name.model.OffseasonPhase;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
@@ -85,10 +86,10 @@ public final class InboxScreen implements Screen {
         columns.add(createDetail(selected)).grow().minWidth(0f);
         page.add(columns).grow().minHeight(0f).row();
 
-        TextButton back = ScreenUI.createInteractiveButton("VOLTAR À CARREIRA", game.skin);
+        TextButton back = ScreenUI.createInteractiveButton(OffseasonPhase.isOffseason(game.league) ? "VOLTAR À OFF SEASON" : "VOLTAR À CARREIRA", game.skin);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                game.setScreen(new ClubManagementScreen(game, club));
+                game.setScreen(OffseasonPhase.isOffseason(game.league) ? new OffSeasonScreen(game, club) : new ClubManagementScreen(game, club));
             }
         });
         page.add(back).width(260f).height(44f).left().padTop(10f);

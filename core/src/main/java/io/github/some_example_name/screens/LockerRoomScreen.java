@@ -110,8 +110,8 @@ public final class LockerRoomScreen implements Screen {
             mood > 0 ? ScreenUI.SUCCESS : mood < 0 ? ScreenUI.DANGER : StyleFactory.TEXT_PRIMARY);
         box(summary, club.isCaptainChosen() ? "CAPITÃO" : "CAPITÃO PROVISÓRIO",
             captain == null ? "—" : ScreenUI.shorten(captain.getName(), 22), StyleFactory.SOFT_YELLOW);
-        box(summary, "CONVERSAS NA SEMANA", LockerRoomService.talksLeft(game.league, club) + " de "
-            + LockerRoomService.TALKS_PER_WEEK + " livres", StyleFactory.TEXT_PRIMARY);
+        box(summary, "CONVERSAS NA SEMANA", "OFFSEASON".equals(game.league.getCurrentStage()) ? "Voltam em janeiro"
+            : LockerRoomService.talksLeft(game.league, club) + " de " + LockerRoomService.TALKS_PER_WEEK + " livres", StyleFactory.TEXT_PRIMARY);
         box(summary, "PROMESSAS", LockerRoomService.activePromises(club) + " de "
             + LockerRoomService.MAXIMUM_PROMISES, StyleFactory.TEXT_PRIMARY);
         return summary;

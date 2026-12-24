@@ -89,7 +89,7 @@ public class BoardScreen implements Screen {
         body.add(createObjectives()).grow();
 
         Table page = ScreenUI.createPage(true);
-        page.add(ScreenUI.createHeader(game.skin, "DIRETORIA E METAS", "TEMPORADA " + season + "  •  "
+        page.add(ScreenUI.createHeader(game.skin, "DIRETORIA E METAS", "TEMPORADA " + season + (seasonOver() ? " ENCERRADA  •  " : "  •  ")
             + evaluation.getCompleted() + " DE " + evaluation.getObjectives().size() + " OBJETIVOS CUMPRIDOS"))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
         page.add(body).grow();
@@ -176,7 +176,9 @@ public class BoardScreen implements Screen {
             panel.add(step).growX().uniformX().padRight(6f);
         }
         Label warning = ScreenUI.createSubtitle(game.skin,
-            "A avaliação final decide a sua permanência. Abaixo de 35%, o cargo corre risco.");
+            seasonOver()
+            ? "A avaliação final já foi feita. A diretoria define as novas metas em janeiro."
+            : "A avaliação final decide a sua permanência. Abaixo de 35%, o cargo corre risco.");
         warning.setWrap(true);
         panel.row();
         panel.add(warning).colspan(4).growX().padTop(16f);
@@ -229,10 +231,11 @@ public class BoardScreen implements Screen {
         Table panel = ScreenUI.createPanel();
         panel.top();
         panel.add(ScreenUI.createSectionTitle(game.skin, "OBJETIVOS DA TEMPORADA")).left().expandX();
-        panel.add(ScreenUI.createSubtitle(game.skin, "Cada objetivo cumprido vale pontos de confiança")).right().row();
+        panel.add(ScreenUI.createSubtitle(game.skin, seasonOver() ? "Resultado final"
+            : "Cada objetivo cumprido vale pontos de confiança")).right().row();
         int index = 0;
         for (BoardObjectiveService.ObjectiveProgress progress : evaluation.getObjectives()) {
-            Table row = createObjective(progress, progress == next);
+            Table row = createObjective(progress, progress == next && !seasonOver());
             Motion.reveal(row, 0.08f * index++);
             panel.add(row).colspan(2).grow().uniformY().padTop(10f).row();
         }
@@ -264,7 +267,7 @@ public class BoardScreen implements Screen {
         copy.add(title).growX().padTop(4f).row();
         copy.add(situation).growX().padTop(8f).row();
         copy.add(bar).growX().height(10f).padTop(6f).row();
-        if (!progress.isMet()) {
+        if (!progress.isMet() && !seasonOver()) {
             copy.add(ScreenUI.createSubtitle(game.skin, BoardObjectiveService.adviceFor(objective))).left().padTop(9f);
         }
 
@@ -274,7 +277,7 @@ public class BoardScreen implements Screen {
         points.setColor(color);
         reward.add(points).row();
         reward.add(ScreenUI.createSubtitle(game.skin, "de " + evaluation.getWorth(progress) + " pontos")).padTop(2f).row();
-        if (!progress.isMet()) {
+        if (!progress.isMet() && !seasonOver()) {
             TextButton go = ScreenUI.createSecondaryButton(game.skin, destinationLabel(objective));
             go.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) { open(objective); }
@@ -295,7 +298,11 @@ public class BoardScreen implements Screen {
         return progress.getDetail().replace(" • CUMPRIDO", "").replace(" • EM RISCO", "");
     }
 
-    private static String stateLabel(BoardObjectiveService.ObjectiveProgress progress) {
+    /** Depois da final não há mais como mudar o resultado das metas. */
+    private boolean seasonOver() { return "OFFSEASON".equals(game.league.getCurrentStage()); }
+
+    private String stateLabel(BoardObjectiveService.ObjectiveProgress progress) {
+        if (seasonOver() && !progress.isMet()) return "NÃO CUMPRIDO";
         return "DENTRO DA EXPECTATIVA".equals(progress.getState()) ? "NO CAMINHO"
             : "ABAIXO DA EXPECTATIVA".equals(progress.getState()) ? "ABAIXO DO ESPERADO" : progress.getState();
     }

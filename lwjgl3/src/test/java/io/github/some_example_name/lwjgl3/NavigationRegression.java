@@ -11,6 +11,7 @@ import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import io.github.some_example_name.Main;
+import io.github.some_example_name.model.OffseasonPhase;
 import io.github.some_example_name.screens.*;
 import io.github.some_example_name.utils.GameSettings;
 import io.github.some_example_name.utils.ScreenUI;
@@ -123,6 +124,12 @@ public final class NavigationRegression extends Main {
             league.setCurrentStage("OFFSEASON");
             for (Supplier<Screen> screen : new java.util.ArrayList<>(screens().values())) {
                 setScreen(screen.get());
+                settle(.1f);
+                require(find("navigation-OFF SEASON") != null, "Sem o painel da off season no menu em " + getScreen().getClass().getSimpleName());
+                require(find("offseason-bar") != null, "Sem a etapa da off season em " + getScreen().getClass().getSimpleName());
+                click("offseason-home");
+                require(getScreen() instanceof OffSeasonScreen && find("offseason-bar") == null, "A faixa não voltou ao painel");
+                setScreen(screen.get());
                 require(find("career-continue-button") != null, "Off season sem continuar em " + getScreen().getClass().getSimpleName());
             }
             // No dia da loteria a off season para e pede o sorteio, sem pular etapas.
@@ -131,9 +138,47 @@ public final class NavigationRegression extends Main {
             setScreen(new TradeHubScreen(this, playerClub));
             click("career-continue-button");
             require(getScreen() instanceof OffSeasonScreen, "A off season não continuou a partir das trocas");
+            offseasonHome();
             finished = true;
             Gdx.app.exit();
         }
+    }
+
+    /** A caixa devolve ao painel, e o tempo não passa por cima da loteria nem do Draft. */
+    private void offseasonHome() {
+        league.getInbox().forEach(io.github.some_example_name.model.InboxMessage::markRead);
+        league.clearPendingIncomingTradeOffer(null);
+        league.getSchedule().clear();
+        java.util.Date lottery = league.getCurrentDate();
+        setScreen(new InboxScreen(this, playerClub));
+        click("career-continue-button");
+        require(getScreen() instanceof OffSeasonScreen && league.getCurrentDate().equals(lottery), "A caixa pulou a etapa em vez de voltar ao painel");
+        setScreen(new FreeAgencyScreen(this, playerClub));
+        CareerOverlay.advanceOneDay(this, playerClub);
+        require(league.getCurrentDate().equals(lottery), "O dia passou sem a loteria");
+        require(getScreen() instanceof OffSeasonScreen, "A loteria pendente não levou ao painel");
+        league.runDraftLottery();
+        league.setCurrentDate(new java.util.GregorianCalendar(league.getCurrentSeason(), 11, 22, 12, 0).getTime());
+        require(OffseasonPhase.current(league) == OffseasonPhase.DRAFT, "Um Draft que ficou para trás não segurou a etapa");
+        CareerOverlay.advanceOneDay(this, playerClub);
+        require(OffseasonPhase.current(league) == OffseasonPhase.DRAFT, "O tempo passou sem o Draft");
+        league.finalizeDraft();
+        require(OffseasonPhase.current(league) == OffseasonPhase.FINAL_HOST, "Faltou pedir a sede da final");
+        league.drawFinalHostCity();
+        require(OffseasonPhase.current(league) == OffseasonPhase.FREE_AGENCY, "A etapa não seguiu o calendário");
+        league.setCurrentDate(new java.util.GregorianCalendar(league.getCurrentSeason(), 11, 27, 12, 0).getTime());
+        setScreen(new OffSeasonScreen(this, playerClub));
+        settle(1f);
+        stage().draw();
+        Actor row = find("offseason-active-task");
+        com.badlogic.gdx.math.Vector2 place = row.localToAscendantCoordinates(find("offseason-tasks"), new com.badlogic.gdx.math.Vector2(0f, row.getHeight() / 2f));
+        require(place.y > 0f && place.y < find("offseason-tasks").getHeight(), "A tarefa atual ficou fora da lista: " + place.y);
+        capture("off-season-trocas");
+        require(find("offseason-tasks").localToStageCoordinates(new com.badlogic.gdx.math.Vector2(0f, 0f)).x > 0f && right() <= stage().getWidth() - ScreenUI.PAGE_RIGHT + 2f, "O painel passa da margem: " + right());
+        // Na temporada seguinte tudo volta ao normal.
+        league.setCurrentStage("REGULAR");
+        setScreen(new BoardScreen(this, playerClub));
+        require(find("offseason-bar") == null && find("navigation-OFF SEASON") == null, "A off season continuou depois de terminar");
     }
 
     private Screen draftScouting() { return new DraftScoutingScreen(this, playerClub, draftScoutManager); }

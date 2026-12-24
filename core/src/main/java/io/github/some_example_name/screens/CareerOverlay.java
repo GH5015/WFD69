@@ -26,6 +26,7 @@ import io.github.some_example_name.model.AiStadiumRenovationService;
 import io.github.some_example_name.model.IncomingTradeOfferService;
 import io.github.some_example_name.model.LockerRoomService;
 import io.github.some_example_name.model.Match;
+import io.github.some_example_name.model.OffseasonPhase;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.InboxMessage;
 import io.github.some_example_name.model.ScoutTarget;
@@ -142,8 +143,10 @@ public final class CareerOverlay
             return;
         }
         if ("OFFSEASON".equals(game.league.getCurrentStage())) {
-            if (game.league.getPendingIncomingTradeOffer() != null && !(game.getScreen() instanceof OffSeasonScreen)) {
-                // Ao abrir, a tela da off season já apresenta a oferta.
+            if (!(game.getScreen() instanceof OffSeasonScreen)
+                && (game.league.getPendingIncomingTradeOffer() != null || game.getScreen() instanceof InboxScreen)) {
+                // O painel apresenta a oferta ao abrir. E a caixa se abre sozinha a cada
+                // etapa: dali, seguir direto pularia a etapa sem mostrar a tarefa dela.
                 game.setScreen(new OffSeasonScreen(game, club));
                 return;
             }
@@ -165,7 +168,10 @@ public final class CareerOverlay
     public static String continueLabel(Main game, Club club) {
         if (isReadingInbox(game)) return "PRÓXIMA MENSAGEM";
         if ("OFFSEASON".equals(game.league.getCurrentStage())) {
-            return game.league.getPendingIncomingTradeOffer() == null ? "PRÓXIMA ETAPA ▶" : "REVISAR ⚠";
+            if (game.league.getPendingIncomingTradeOffer() != null) return "REVISAR ⚠";
+            if (game.getScreen() instanceof InboxScreen) return "VER A ETAPA ▶";
+            OffseasonPhase phase = OffseasonPhase.current(game.league);
+            return phase.next() == OffseasonPhase.NEW_SEASON || phase == OffseasonPhase.NEW_SEASON ? "NOVA TEMPORADA ▶" : "PRÓXIMA ETAPA ▶";
         }
         if (hasImmediateAttention(game)) return "REVISAR ⚠";
         return isMatchDay(game, club) ? "IR PARA O JOGO ▶" : "CONTINUAR ▶";
@@ -174,7 +180,10 @@ public final class CareerOverlay
     /** Uma linha sobre o que o botão de continuar vai encontrar. */
     public static String continueDetail(Main game, Club club) {
         if (game.league.getPendingIncomingTradeOffer() != null) return "Oferta de troca pendente";
-        if ("OFFSEASON".equals(game.league.getCurrentStage())) return "Off season";
+        if ("OFFSEASON".equals(game.league.getCurrentStage())) {
+            OffseasonPhase phase = OffseasonPhase.current(game.league);
+            return phase.title + "  •  " + phase.date;
+        }
         if (game.league.hasPendingRoundSummary()) return "Resumo da rodada";
         int unread = game.league.getUnreadInboxCount();
         if (unread > 0) return unread == 1 ? "1 mensagem não lida" : unread + " mensagens não lidas";
@@ -851,7 +860,8 @@ public final class CareerOverlay
         Main game,
         Club club
     ) {
-        if (io.github.some_example_name.model.LeagueExpansionService.isPending(game.league)) {
+        // Expansão, loteria, Draft e sede da final não acontecem sozinhos: o tempo espera por eles.
+        if (OffseasonPhase.pending(game.league) != null) {
             game.setScreen(new OffSeasonScreen(game, club));
             return;
         }

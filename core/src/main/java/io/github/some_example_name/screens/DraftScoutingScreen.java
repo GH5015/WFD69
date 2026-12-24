@@ -651,17 +651,16 @@ public class DraftScoutingScreen implements Screen {
         StaffMember scout = club.getStaffMember(StaffRole.SCOUT);
         String scoutName = scout == null ? "Equipe de prospecção" : scout.getName();
         Table author = new Table();
-        author.add(ScreenUI.createBoldValue(game.skin, scoutName, Color.WHITE, Align.left)).left().expandX();
+        author.add(ScreenUI.createBoldValue(game.skin, scoutName, Color.WHITE, Align.left)).left().padRight(12f);
+        int stars = scoutManager == null ? 0 : scoutManager.getScoutStars();
+        Label quality = ScreenUI.createBoldValue(game.skin, ScreenUI.formatStars(stars), StyleFactory.GOLD, Align.left);
+        quality.setFontScale(ScreenUI.TEXT_BODY);
+        author.add(quality).left().expandX();
         author.add(ScreenUI.createBoldValue(game.skin,
             target == null ? "SEM RELATÓRIO" : String.format(Locale.US, "%.0f%%", target.getKnowledgePercentage()),
             target == null ? ScreenUI.MUTED_TEXT : target.isFullyScouted() ? ScreenUI.SUCCESS : StyleFactory.SOFT_YELLOW,
             Align.right)).right();
-        report.add(author).growX().padBottom(4f).row();
-
-        int stars = scoutManager == null ? 0 : scoutManager.getScoutStars();
-        Label quality = ScreenUI.createBoldValue(game.skin, ScreenUI.formatStars(stars), StyleFactory.GOLD, Align.left);
-        quality.setFontScale(ScreenUI.TEXT_BODY);
-        report.add(quality).growX().left().padBottom(6f).row();
+        report.add(author).growX().padBottom(6f).row();
         if (target != null) {
             report.add(ScreenUI.createBlockProgress(game.skin, target.getKnowledgePercentage(), 18,
                 target.isFullyScouted() ? ScreenUI.SUCCESS : StyleFactory.GOLD)).growX().height(11f).padBottom(8f).row();

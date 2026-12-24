@@ -121,6 +121,9 @@ public final class ScreenUI {
         18f;
 
     /** Largura ocupada pelo menu agora, inclusive no meio da animação. */
+    /** Nome da página que acompanha o menu lateral. */
+    public static final String CAREER_PAGE = "career-page";
+
     private static float navigationWidth =
         -1f;
 
@@ -230,6 +233,7 @@ public final class ScreenUI {
                 }
             };
 
+        if (besideNavigation) page.setName(CAREER_PAGE);
         page.top();
         page.left();
 
