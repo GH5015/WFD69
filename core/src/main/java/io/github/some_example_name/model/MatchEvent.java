@@ -8,6 +8,8 @@ public class MatchEvent implements java.io.Serializable {
     public boolean isHomeTeam; // Indica se a ação foi realizada pelo mandante
     private PossessionSequence possessionSequence;
     private NarrativeCategory narrativeCategory;
+    /** Ausente em saves antigos e em lances de bola rolando. */
+    private SetPiece setPiece;
     private Player goalScorer;
     private Player goalAssister;
     private int scorerSeasonGoals;
@@ -33,6 +35,13 @@ public class MatchEvent implements java.io.Serializable {
     public PossessionSequence getPossessionSequence() {
         return possessionSequence;
     }
+
+    public MatchEvent withSetPiece(SetPiece piece) {
+        this.setPiece = piece;
+        return this;
+    }
+
+    public SetPiece getSetPiece() { return setPiece; }
 
     public MatchEvent withNarrativeCategory(NarrativeCategory category) {
         this.narrativeCategory = category;

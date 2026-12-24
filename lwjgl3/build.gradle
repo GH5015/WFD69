@@ -322,6 +322,15 @@ tasks.register('clubScreensRegression', JavaExec) {
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+tasks.register('setPieceRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.SetPieceRegression'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/release-ui/bola-parada').absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
 tasks.register('matchDayRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
@@ -398,7 +407,7 @@ tasks.named('test') { failOnNoDiscoveredTests = false }
 
 tasks.register('desktopCheck') {
   group = 'verification'
-  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression', 'exitConfirmationRegression', 'keyboardShortcutRegression', 'momentMotionRegression', 'settingsDialogRegression', 'clubScreensRegression', 'matchDayRegression', 'tradeDeskRegression', 'boardScreenRegression', 'careerScreensRegression'
+  dependsOn 'releaseUiSmoke', 'matchTacticsLayoutRegression', 'benchSelectionLayoutRegression', 'exitConfirmationRegression', 'keyboardShortcutRegression', 'momentMotionRegression', 'settingsDialogRegression', 'clubScreensRegression', 'matchDayRegression', 'setPieceRegression', 'tradeDeskRegression', 'boardScreenRegression', 'careerScreensRegression'
 }
 
 // Helps if debugging on Linux with an Nvidia GPU.

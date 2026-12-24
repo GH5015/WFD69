@@ -11,12 +11,13 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
-import com.badlogic.gdx.utils.Timer;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.FieldSector;
 import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.PossessionSequence;
+import io.github.some_example_name.model.SetPiece;
 import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.utils.StyleFactory;
 
 import java.util.List;
@@ -25,16 +26,13 @@ public class MiniTacticalField extends Actor {
 
     private enum BallState {
         CARRIED,
-        IN_PASS,
-        IN_SHOT
+        IN_PASS
     }
 
-    private enum PenaltyPhase {
-        NONE,
-        SETUP,
-        RUN_UP,
-        SHOT,
-        RESULT
+    /** Choque, defesa ou chute no travessão: um anel que abre e some. */
+    private static final class Impact {
+        private float x, y, age = Float.MAX_VALUE;
+        private Color color = Color.WHITE;
     }
 
     private final BitmapFont font;
@@ -66,7 +64,6 @@ public class MiniTacticalField extends Actor {
     private BallState ballState = BallState.CARRIED;
 
     private boolean isHomeBallPossession = true;
-    private boolean pendingPossessionChange = false;
     private int currentCarrierIndex = 9;
     private int targetReceiverIndex = -1;
 
@@ -78,10 +75,8 @@ public class MiniTacticalField extends Actor {
     private float animationSpeed = 1.0f;
     private float organicTimer = 0f;
 
-    private float shotSpeedMultiplier = 1.0f;
     private float passSpeedMultiplier = 1.0f;
     private Runnable onPassCompletedCallback = null;
-    private Runnable onShotCompletedCallback = null;
     private boolean releaseActionLocksWhenPassCompletes = false;
     private boolean eventSequenceRunning = false;
     private boolean animationPaused = false;
@@ -93,23 +88,33 @@ public class MiniTacticalField extends Actor {
 
     private float dangerFocusAmount = 0f;
     private float dangerFocusTarget = 0f;
+    /** Para onde a câmera olha quando aproxima: acompanha a bola, sem perder o gol de vista. */
+    private final Vector2 camera = new Vector2(.5f, .5f);
 
-    private PenaltyPhase penaltyPhase = PenaltyPhase.NONE;
-    private boolean penaltyHomeKicker;
-    private boolean penaltyScored;
-    private float penaltyPhaseTimer;
-    private final Vector2 penaltyKickerStart = new Vector2();
-    private final Vector2 penaltyKickerContact = new Vector2();
-    private final Vector2 penaltyKeeperStart = new Vector2();
-    private final Vector2 penaltyKeeperTarget = new Vector2();
-    private Runnable onPenaltyCompletedCallback;
+    /** Roteiro em andamento: enquanto existe, é ele quem move os atletas e a bola. */
+    private PitchPlay play;
+    private float playTempo = 1f;
+    private boolean flying, flyingShot;
+    private float ballHeight, flightStartHeight, flightPeak, flightEndHeight, passHeight;
+    private final float[][] lifts = new float[2][11];
+    private final Impact[] impacts = {new Impact(), new Impact(), new Impact()};
+    private int nextImpact;
+    private float netTimer = Float.MAX_VALUE, netY;
+    private boolean netRight;
+    private float incidentAge;
+    private final Vector2 refereePos = new Vector2();
+    private boolean refereeVisible, fallenHome, cardHome, cardRed, sentOffHome;
+    private int fallenSlot = -1, cardSlot = -1, sentOffSlot = -1, sentOffNumber;
+    private float sentOffAlpha;
 
     private boolean isGoalFrozen = false;
     private float goalAnimationTimer = 0f;
     private float shakeIntensity = 0f;
 
     static final float MARGIN_X = 26f, MARGIN_Y = 18f;
-    private static final float ANNOUNCEMENT_TIME = 1.5f;
+    private static final float ANNOUNCEMENT_TIME = 1.5f, IMPACT_TIME = .55f, NET_TIME = 1.1f;
+    /** Meia altura do gol em relação ao campo. */
+    static final float GOAL_HALF = .10f;
     private static final int TRAIL = 14;
     private static final Color COLOR_HIGHLIGHT = StyleFactory.PLAYOFF_GOLD;
     private static final Color[] KEEPERS = {
@@ -128,6 +133,7 @@ public class MiniTacticalField extends Actor {
     private String announcement;
     private Color announcementColor = Color.WHITE;
     private float announcementAge;
+    private boolean announcementBelow;
 
     MiniTacticalField(BitmapFont font, ClubColors[] colors) {
         this.font = font;
@@ -171,7 +177,8 @@ public class MiniTacticalField extends Actor {
         }
 
         applyFormations();
-        snapToTargets();
+        // Voltar das táticas no meio de um lance não teleporta ninguém.
+        if (play == null && !eventSequenceRunning) snapToTargets();
     }
 
     public void setHomeFormation(String formation) {
@@ -194,11 +201,6 @@ public class MiniTacticalField extends Actor {
     }
 
     public void applyFormations() {
-        if (currentPhase == MatchPhase.ESCANTEIO) {
-            applyCornerKickFormations();
-            return;
-        }
-
         MatchPhase homePhase = isHomeBallPossession ? currentPhase : MatchPhase.DEFESA;
         MatchPhase awayPhase = !isHomeBallPossession ? currentPhase : MatchPhase.DEFESA;
 
@@ -261,25 +263,6 @@ public class MiniTacticalField extends Actor {
         }
     }
 
-    private void applyCornerKickFormations() {
-        boolean homeAttacking = isHomeBallPossession;
-        float targetBoxX = homeAttacking ? 0.88f : 0.12f;
-
-        if (homeAttacking) {
-            homeTargets[10].set(0.98f, 0.05f);
-            for (int i = 1; i < 10; i++) {
-                homeTargets[i].set(targetBoxX + MathUtils.random(-0.08f, 0.02f), 0.35f + (i * 0.035f));
-                awayTargets[i].set(targetBoxX + MathUtils.random(-0.04f, 0.04f), 0.35f + (i * 0.035f));
-            }
-        } else {
-            awayTargets[10].set(0.02f, 0.95f);
-            for (int i = 1; i < 10; i++) {
-                awayTargets[i].set(targetBoxX + MathUtils.random(-0.02f, 0.08f), 0.35f + (i * 0.035f));
-                homeTargets[i].set(targetBoxX + MathUtils.random(-0.04f, 0.04f), 0.35f + (i * 0.035f));
-            }
-        }
-    }
-
     private void snapToTargets() {
         releaseActionLocks();
         for (int i = 0; i < 11; i++) {
@@ -293,152 +276,220 @@ public class MiniTacticalField extends Actor {
     public void triggerGoalCelebration() {
         this.isGoalFrozen = true;
         this.goalAnimationTimer = 0f;
-        this.shakeIntensity = 10.0f;
+        if (play == null) shake(8f);
     }
 
+    /** O banner saiu: quem sofreu o gol recomeça do centro. */
     public void resumeFromGoal() {
+        boolean conceded = ballPos.x < .5f;
+        cancelCurrentActionSequence();
         this.isGoalFrozen = false;
         this.shakeIntensity = 0f;
+        kickOff(conceded, false);
+    }
+
+    // =========================================================
+    // ROTEIROS
+    // =========================================================
+
+    private void startPlay(PitchPlay next, float tempo) {
+        play = next;
+        playTempo = tempo;
+        ballState = BallState.CARRIED;
         showActionVector = false;
+        releaseActionLocks();
+    }
+
+    /** Bola parada resolvida pelo motor. O retorno só chega depois do desfecho. */
+    void playSetPiece(MatchEvent event, Runnable onWhistle, Runnable onComplete) {
+        SetPiece piece = event.getSetPiece();
+        cancelCurrentActionSequence();
+        eventSequenceRunning = true;
+        setDangerFocus(piece.getKind().isDangerous());
+        Runnable finished = () -> {
+            eventSequenceRunning = false;
+            setDangerFocus(false);
+            hideIncident();
+            applyFormations();
+            if (onComplete != null) onComplete.run();
+        };
+        switch (piece.getKind()) {
+            case CORNER:
+                // Depois de uma defesa a bola já saiu; no duelo da ponta, a disputa aparece antes.
+                startPlay(PitchPlay.corner(this, piece, event.getPossessionSequence() == null, finished), 1f);
+                break;
+            case FREE_KICK:
+                startPlay(PitchPlay.freeKick(this, piece, "GOL".equals(event.type), finished), 1f);
+                break;
+            default:
+                startPlay(PitchPlay.foul(this, piece, onWhistle, finished), 1f);
+                break;
+        }
+    }
+
+    /** Rede balançando e abraço; o banner entra em seguida. */
+    void celebrateGoal(boolean home, int scorerSlot, Runnable onBanner) {
+        cancelCurrentActionSequence();
+        if (!Motion.isEnabled()) {
+            onBanner.run();
+            return;
+        }
+        eventSequenceRunning = true;
+        setCarrier(home, scorerSlot > 0 ? validSlot(scorerSlot) : Math.max(1, currentCarrierIndex));
+        startPlay(PitchPlay.celebration(this, home, currentCarrierIndex, onBanner), 1f);
+    }
+
+    /** @param opening início de tempo: os times já aparecem posicionados */
+    void kickOff(boolean home, boolean opening) {
+        if (!Motion.isEnabled()) {
+            setCarrier(home, 9);
+            applyFormations();
+            snapToTargets();
+            return;
+        }
+        cancelCurrentActionSequence();
+        startPlay(PitchPlay.kickOff(this, home, opening), 1f);
+    }
+
+    void goalKick(boolean home) {
+        if (!Motion.isEnabled() || eventSequenceRunning) return;
+        cancelCurrentActionSequence();
+        startPlay(PitchPlay.goalKick(this, home), 1f);
+    }
+
+    /** Interrompe o lance em curso sem avisar ninguém: a partida foi pulada. */
+    void stopAction() {
+        cancelCurrentActionSequence();
+        isGoalFrozen = false;
         applyFormations();
         snapToTargets();
     }
 
-    /**
-     * Apresenta uma cobrança completa no radar: posicionamento, corrida,
-     * batida, salto do goleiro e a reação visual do resultado.
-     */
-    public void animatePenaltyKick(boolean homeKicker, boolean scored, Runnable onComplete) {
+    /** Caminhada, corrida, batida, salto do goleiro e reação. */
+    public void animatePenaltyKick(boolean homeKicker, boolean scored, int kickerSlot, Runnable onComplete) {
         cancelCurrentActionSequence();
         isGoalFrozen = false;
         shakeIntensity = 0f;
-        penaltyHomeKicker = homeKicker;
-        penaltyScored = scored;
-        penaltyPhase = PenaltyPhase.SETUP;
-        penaltyPhaseTimer = 0f;
-        onPenaltyCompletedCallback = onComplete;
-        isHomeBallPossession = homeKicker;
-        currentCarrierIndex = 9;
         eventSequenceRunning = true;
-        ballState = BallState.CARRIED;
-        showActionVector = false;
         setDangerFocus(true);
-        arrangePenaltyFormation();
-    }
-
-    public boolean isPenaltyAnimationRunning() {
-        return penaltyPhase != PenaltyPhase.NONE;
-    }
-
-    private void arrangePenaltyFormation() {
-        float direction = penaltyHomeKicker ? 1f : -1f;
-        float kickerX = penaltyHomeKicker ? .79f : .21f;
-        float contactX = penaltyHomeKicker ? .865f : .135f;
-        float spotX = penaltyHomeKicker ? .89f : .11f;
-        float keeperX = penaltyHomeKicker ? .965f : .035f;
-
-        for (int slot = 0; slot < 11; slot++) {
-            float row = slot % 5;
-            float offsetY = .28f + row * .11f;
-            float homeX = slot <= 5 ? .43f : .48f;
-            float awayX = slot <= 5 ? .57f : .52f;
-            homePlayers[slot].set(homeX, offsetY);
-            awayPlayers[slot].set(awayX, offsetY + (slot >= 6 ? .025f : 0f));
-            homeTargets[slot].set(homePlayers[slot]);
-            awayTargets[slot].set(awayPlayers[slot]);
-        }
-
-        homePlayers[0].set(.035f, .50f);
-        awayPlayers[0].set(.965f, .50f);
-        homeTargets[0].set(homePlayers[0]);
-        awayTargets[0].set(awayPlayers[0]);
-
-        Vector2[] attacking = penaltyHomeKicker ? homePlayers : awayPlayers;
-        Vector2[] attackingTargets = penaltyHomeKicker ? homeTargets : awayTargets;
-        Vector2[] defending = penaltyHomeKicker ? awayPlayers : homePlayers;
-        Vector2[] defendingTargets = penaltyHomeKicker ? awayTargets : homeTargets;
-
-        penaltyKickerStart.set(kickerX, .50f);
-        penaltyKickerContact.set(contactX, .50f);
-        attacking[9].set(penaltyKickerStart);
-        attackingTargets[9].set(penaltyKickerStart);
-
-        penaltyKeeperStart.set(keeperX, .50f);
-        float targetY = MathUtils.randomBoolean() ? MathUtils.random(.34f, .43f) : MathUtils.random(.57f, .66f);
-        penaltyKeeperTarget.set(keeperX - direction * .006f, targetY);
-        defending[0].set(penaltyKeeperStart);
-        defendingTargets[0].set(penaltyKeeperStart);
-
-        passStartPos.set(spotX, .50f);
-        float targetX = penaltyScored
-            ? (penaltyHomeKicker ? 1.018f : -.018f)
-            : penaltyKeeperTarget.x;
-        passTargetPos.set(targetX, targetY);
-        configureTrajectory(penaltyScored ? .035f : .018f, true);
-        passProgress = 0f;
-        ballPos.set(passStartPos);
-    }
-
-    private void actPenalty(float delta) {
-        penaltyPhaseTimer += delta * animationSpeed;
-        Vector2[] attacking = penaltyHomeKicker ? homePlayers : awayPlayers;
-        Vector2[] defending = penaltyHomeKicker ? awayPlayers : homePlayers;
-
-        if (penaltyPhase == PenaltyPhase.SETUP) {
-            ballPos.set(passStartPos);
-            if (penaltyPhaseTimer >= .55f) {
-                penaltyPhase = PenaltyPhase.RUN_UP;
-                penaltyPhaseTimer = 0f;
-            }
-            return;
-        }
-
-        if (penaltyPhase == PenaltyPhase.RUN_UP) {
-            float progress = MathUtils.clamp(penaltyPhaseTimer / .72f, 0f, 1f);
-            attacking[9].set(penaltyKickerStart).lerp(penaltyKickerContact, Interpolation.sine.apply(progress));
-            ballPos.set(passStartPos);
-            if (progress >= 1f) {
-                penaltyPhase = PenaltyPhase.SHOT;
-                penaltyPhaseTimer = 0f;
-                passProgress = 0f;
-                ballState = BallState.IN_SHOT;
-                showActionVector = true;
-                lockActionPlayer(penaltyHomeKicker, 9, attacking[9]);
-            }
-            return;
-        }
-
-        if (penaltyPhase == PenaltyPhase.SHOT) {
-            float progress = MathUtils.clamp(penaltyPhaseTimer / .68f, 0f, 1f);
-            passProgress = progress;
-            evaluateTrajectory(Interpolation.pow2Out.apply(progress), ballPos);
-            float diveProgress = MathUtils.clamp((progress - .10f) / .76f, 0f, 1f);
-            defending[0].set(penaltyKeeperStart).lerp(
-                penaltyKeeperTarget,
-                Interpolation.pow2Out.apply(diveProgress)
-            );
-            if (progress >= 1f) {
-                ballPos.set(passTargetPos);
-                ballState = BallState.CARRIED;
-                showActionVector = false;
-                penaltyPhase = PenaltyPhase.RESULT;
-                penaltyPhaseTimer = 0f;
-                if (penaltyScored) shakeIntensity = 3.5f;
-            }
-            return;
-        }
-
-        if (penaltyPhase == PenaltyPhase.RESULT
-            && penaltyPhaseTimer >= (penaltyScored ? .90f : 1.05f)) {
-            penaltyPhase = PenaltyPhase.NONE;
+        startPlay(PitchPlay.penalty(this, homeKicker, scored, kickerSlot, () -> {
             eventSequenceRunning = false;
-            shakeIntensity = 0f;
             setDangerFocus(false);
-            releaseActionLocks();
-            Runnable callback = onPenaltyCompletedCallback;
-            onPenaltyCompletedCallback = null;
-            if (callback != null) callback.run();
-        }
+            if (onComplete != null) onComplete.run();
+        }), 1f);
+    }
+
+    private void followBall(float delta) {
+        float pull = Math.min(1f, delta * 3.2f);
+        camera.x = MathUtils.lerp(camera.x, MathUtils.clamp(.5f + (ballPos.x - .5f) * 1.9f, 0f, 1f), pull);
+        camera.y = MathUtils.lerp(camera.y, MathUtils.clamp(.5f + (ballPos.y - .5f) * 1.15f, 0f, 1f), pull);
+    }
+
+    private void actPlay(float delta) {
+        PitchPlay active = play;
+        for (float[] team : lifts) java.util.Arrays.fill(team, 0f);
+        if (active.act(delta) || play != active) return;
+        play = null;
+        landBall();
+        for (float[] team : lifts) java.util.Arrays.fill(team, 0f);
+        active.finish();
+    }
+
+    // ---- O que os roteiros enxergam do campo ----
+
+    Vector2[] team(boolean home) { return home ? homePlayers : awayPlayers; }
+    Vector2[] shape(boolean home) { return home ? homeTargets : awayTargets; }
+    Vector2 ball() { return ballPos; }
+
+    boolean isAvailable(boolean home, int slot) {
+        Club club = home ? homeClub : awayClub;
+        return club == null || club.getTacticsMap() == null || club.getTacticsMap().isEmpty() || club.getTacticsMap().get(slot) != null;
+    }
+
+    /** Largura do gramado para cada altura: o campo é mais comprido que largo. */
+    float aspect() {
+        float width = getWidth() - MARGIN_X * 2f, height = getHeight() - MARGIN_Y * 2f;
+        return width > 0f && height > 0f ? width / height : 2.5f;
+    }
+
+    float distance(float x1, float y1, float x2, float y2) {
+        float dx = (x1 - x2) * aspect(), dy = y1 - y2;
+        return (float) Math.sqrt(dx * dx + dy * dy);
+    }
+
+    void shapeFor(boolean homePossession) {
+        isHomeBallPossession = homePossession;
+        setMatchPhase(MatchPhase.CONSTRUCAO);
+    }
+
+    void setCarrier(boolean home, int slot) {
+        isHomeBallPossession = home;
+        currentCarrierIndex = validSlot(slot);
+    }
+
+    /** @param bend desvio lateral da curva; @param peak altura máxima, em corpos de jogador */
+    void fly(float targetX, float targetY, float bend, float peak, float endHeight, boolean shot) {
+        passStartPos.set(ballPos);
+        passTargetPos.set(targetX, targetY);
+        float dx = targetX - ballPos.x, dy = targetY - ballPos.y;
+        float length = Math.max(.001f, (float) Math.sqrt(dx * dx + dy * dy));
+        actionControlPos.set((ballPos.x + targetX) * .5f - dy / length * bend, (ballPos.y + targetY) * .5f + dx / length * bend);
+        passProgress = 0f;
+        flightStartHeight = ballHeight;
+        flightPeak = peak;
+        flightEndHeight = endHeight;
+        flying = true;
+        flyingShot = shot;
+    }
+
+    void flight(float progress) {
+        passProgress = progress;
+        evaluateTrajectory(progress, ballPos);
+        ballHeight = MathUtils.lerp(flightStartHeight, flightEndHeight, progress) + 4f * flightPeak * progress * (1f - progress);
+    }
+
+    void landBall() {
+        flying = false;
+        flyingShot = false;
+        ballHeight = 0f;
+    }
+
+    void ballHeight(float height) { ballHeight = height; flying = false; }
+    void lift(boolean home, int slot, float height) { lifts[home ? 0 : 1][validSlot(slot)] = height; }
+
+    void impact(float x, float y, Color color) {
+        Impact impact = impacts[nextImpact];
+        nextImpact = (nextImpact + 1) % impacts.length;
+        impact.x = x;
+        impact.y = y;
+        impact.color = color;
+        impact.age = 0f;
+    }
+
+    void hitNet() {
+        flying = false;
+        flyingShot = false;
+        netTimer = 0f;
+        netRight = ballPos.x > .5f;
+        netY = ballPos.y;
+        impact(ballPos.x, ballPos.y, COLOR_HIGHLIGHT);
+        shake(6f);
+    }
+
+    private void shake(float intensity) { if (Motion.isEnabled()) shakeIntensity = intensity; }
+
+    void fallen(boolean home, int slot) { fallenHome = home; fallenSlot = slot; }
+    void referee(float x, float y) { refereePos.set(x, y); refereeVisible = true; }
+    void showCard(boolean home, int slot, boolean red) { cardHome = home; cardSlot = slot; cardRed = red; incidentAge = 0f; }
+    /** Quem é expulso já saiu da escalação, mas ainda precisa ser visto deixando o campo. */
+    void showSentOff(boolean home, int slot, int number) { sentOffHome = home; sentOffSlot = slot; sentOffNumber = number; sentOffAlpha = 1f; }
+    void fadeSentOff(float alpha) { sentOffAlpha = alpha; }
+
+    void hideIncident() {
+        refereeVisible = false;
+        fallenSlot = -1;
+        cardSlot = -1;
+        sentOffSlot = -1;
     }
 
     @Override
@@ -456,11 +507,15 @@ public class MiniTacticalField extends Actor {
             trailY[trailHead] = ballPos.y;
         }
 
+        shakeIntensity = Math.max(0f, shakeIntensity - delta * 8f);
+        netTimer += delta;
+        incidentAge += delta;
+        for (Impact impact : impacts) impact.age += delta;
+
         if (isGoalFrozen) {
             goalAnimationTimer += delta;
-            if (shakeIntensity > 0) {
-                shakeIntensity = Math.max(0, shakeIntensity - delta * 8f);
-            }
+            followBall(delta);
+            if (play != null) actPlay(delta);
             return;
         }
 
@@ -472,14 +527,16 @@ public class MiniTacticalField extends Actor {
             Math.min(1f, delta * (dangerFocusTarget > dangerFocusAmount ? 5.5f : 7f))
         );
 
+        followBall(delta);
+
         currentDisplayedPossession = MathUtils.lerp(
             currentDisplayedPossession,
             targetHomePossessionPercent,
             Math.min(1.0f, delta * 1.2f * animationSpeed)
         );
 
-        if (penaltyPhase != PenaltyPhase.NONE) {
-            actPenalty(delta);
+        if (play != null) {
+            actPlay(delta * animationSpeed * playTempo);
             return;
         }
 
@@ -500,7 +557,8 @@ public class MiniTacticalField extends Actor {
             float waveX = MathUtils.sin(organicTimer * 1.1f + i * 1.7f) * 0.006f;
             float waveY = MathUtils.cos(organicTimer * 1.3f + i * 1.3f) * 0.008f;
 
-            if (i == 0) { waveX = 0f; waveY = 0f; }
+            // O goleiro fecha o ângulo: acompanha a bola sobre a linha.
+            if (i == 0) { waveX = 0f; waveY = (ballPos.y - .5f) * .24f; }
 
             float extraHomeDef = (!isHomeBallPossession && i >= 1 && i <= 4) ? -0.03f : 0f;
             float extraAwayDef = (isHomeBallPossession && i >= 1 && i <= 4) ? 0.03f : 0f;
@@ -532,7 +590,9 @@ public class MiniTacticalField extends Actor {
             float dribbleOffsetY = 0.005f * MathUtils.cos(organicTimer * 3f);
 
             Vector2 targetBallFootPos = new Vector2(currentCarrierPos.x + dribbleOffsetX, currentCarrierPos.y + dribbleOffsetY);
-            ballPos.lerp(targetBallFootPos, Math.min(1.0f, delta * 10f));
+            // Bola fora ou na rede fica onde parou até o reinício.
+            boolean dead = eventSequenceRunning && (ballPos.x < 0f || ballPos.x > 1f);
+            if (!dead) ballPos.lerp(targetBallFootPos, Math.min(1.0f, delta * 10f));
 
             float activePossession = isHomeBallPossession ? targetHomePossessionPercent : (100f - targetHomePossessionPercent);
             float passDelayFactor = MathUtils.clamp(2.5f - (activePossession / 50f), 0.8f, 2.0f);
@@ -550,9 +610,11 @@ public class MiniTacticalField extends Actor {
 
             float alpha = Interpolation.pow2Out.apply(progressClamped);
             evaluateTrajectory(alpha, ballPos);
+            ballHeight = MathUtils.sin(alpha * MathUtils.PI) * passHeight;
 
             if (passProgress >= 1.0f) {
                 ballPos.set(passTargetPos);
+                ballHeight = 0f;
                 currentCarrierIndex = targetReceiverIndex;
                 ballState = BallState.CARRIED;
                 passSpeedMultiplier = 1.0f;
@@ -567,32 +629,6 @@ public class MiniTacticalField extends Actor {
                     Runnable callback = onPassCompletedCallback;
                     onPassCompletedCallback = null;
                     callback.run();
-                }
-            }
-        }
-        else if (ballState == BallState.IN_SHOT) {
-            passProgress += delta * 0.55f * shotSpeedMultiplier * animationSpeed;
-            float progressClamped = Math.min(1.0f, passProgress);
-
-            float alpha = Interpolation.pow2Out.apply(progressClamped);
-            evaluateTrajectory(alpha, ballPos);
-
-            if (passProgress >= 1.0f) {
-                ballPos.set(passTargetPos);
-                ballState = BallState.CARRIED;
-                showActionVector = false;
-
-                if (onShotCompletedCallback != null) {
-                    Runnable cb = onShotCompletedCallback;
-                    onShotCompletedCallback = null;
-                    cb.run();
-                }
-
-                if (pendingPossessionChange) {
-                    switchPossession();
-                    pendingPossessionChange = false;
-                } else {
-                    currentCarrierIndex = selectRealisticNextCarrier();
                 }
             }
         }
@@ -658,35 +694,29 @@ public class MiniTacticalField extends Actor {
             }
         }
 
-        final int winningPlayerIndex = tacklerIndex;
-
-        defendingTeam[winningPlayerIndex].lerp(carrierPos, 0.65f);
-
+        final int winner = tacklerIndex;
+        defendingTeam[winner].lerp(carrierPos, 0.65f);
+        impact(carrierPos.x, carrierPos.y, StyleFactory.WARNING);
         switchPossession();
+        currentCarrierIndex = winner;
 
-        currentCarrierIndex = winningPlayerIndex;
-        ballState = BallState.CARRIED;
-
-        Timer.schedule(new Timer.Task() {
-            @Override
-            public void run() {
-                targetReceiverIndex = MathUtils.random(1, 6);
-                if (targetReceiverIndex == currentCarrierIndex) {
-                    targetReceiverIndex = (currentCarrierIndex % 10) + 1;
-                }
-
-                passStartPos.set(ballPos);
-                passTargetPos.set(currentTeam[targetReceiverIndex]);
-                configureTrajectory(0.040f, false);
-                passProgress = 0f;
-                passSpeedMultiplier = 1.1f;
-                ballState = BallState.IN_PASS;
-            }
-        }, 0.25f);
+        // Fila do próprio campo, e não um relógio à parte: respeita a pausa e o próximo lance.
+        final int sequenceId = actionSequenceId;
+        addAction(Actions.sequence(Actions.delay(0.25f), Actions.run(() -> {
+            if (sequenceId != actionSequenceId || play != null || ballState != BallState.CARRIED) return;
+            int receiver = MathUtils.random(1, 6);
+            startPass(winner, receiver == winner ? winner % 10 + 1 : receiver, 1.1f);
+        })));
     }
 
     public void triggerSmartPass() {
-        if (ballState != BallState.CARRIED) return;
+        if (ballState != BallState.CARRIED || play != null) return;
+
+        // Perto da linha, a marcação às vezes manda para fora: lateral.
+        if (Motion.isEnabled() && Math.abs(ballPos.y - .5f) > .33f && MathUtils.randomBoolean(.16f)) {
+            startPlay(PitchPlay.throwIn(this, isHomeBallPossession), 1f);
+            return;
+        }
 
         int receiver;
 
@@ -710,10 +740,6 @@ public class MiniTacticalField extends Actor {
         }
 
         startPass(currentCarrierIndex, receiver, 0.85f);
-    }
-
-    private int selectRealisticNextCarrier() {
-        return MathUtils.random(1, 10);
     }
 
     public void startPass(int fromIndex, int toIndex, float speedMultiplier) {
@@ -750,7 +776,8 @@ public class MiniTacticalField extends Actor {
         passStartPos.set(team[fromIndex]);
         lockActionPlayer(isHomeBallPossession, fromIndex, passStartPos);
         passTargetPos.set(team[toIndex]);
-        configureTrajectory(passCurveForCue(visualCue), false);
+        configureTrajectory(passCurveForCue(visualCue));
+        passHeight = passHeightForCue(visualCue);
         passProgress = 0f;
         this.passSpeedMultiplier = speedMultiplier * passSpeedForCue(visualCue);
         this.onPassCompletedCallback = onComplete;
@@ -824,6 +851,17 @@ public class MiniTacticalField extends Actor {
         }
     }
 
+    /** Passe rasteiro quase não sai do chão; cruzamento e virada viajam por cima. */
+    private float passHeightForCue(PossessionSequence.VisualCue cue) {
+        if (cue == null) return .2f;
+        switch (cue) {
+            case CROSS: case SWITCH_PLAY: return 2.8f;
+            case LONG_PASS: return 2.4f;
+            case SECOND_BALL: return 1.4f;
+            default: return .2f;
+        }
+    }
+
     private float passSpeedForCue(PossessionSequence.VisualCue cue) {
         if (cue == null) return 1f;
         switch (cue) {
@@ -838,76 +876,16 @@ public class MiniTacticalField extends Actor {
         }
     }
 
-    private void startShot(int shooterIndex, float targetX, float targetY, float speedMultiplier, Runnable onComplete) {
-        startShot(shooterIndex, targetX, targetY, speedMultiplier, true, onComplete);
-    }
-
-    private void startShot(
-        int shooterIndex,
-        float targetX,
-        float targetY,
-        float speedMultiplier,
-        boolean finishEventOnShot,
-        Runnable onComplete
-    ) {
-        startShot(
-            shooterIndex,
-            targetX,
-            targetY,
-            speedMultiplier,
-            PossessionSequence.VisualCue.POWER_SHOT,
-            finishEventOnShot,
-            onComplete
-        );
-    }
-
-    private void startShot(
-        int shooterIndex,
-        float targetX,
-        float targetY,
-        float speedMultiplier,
-        PossessionSequence.VisualCue visualCue,
-        boolean finishEventOnShot,
-        Runnable onComplete
-    ) {
-        Vector2[] team = isHomeBallPossession ? homePlayers : awayPlayers;
-        currentCarrierIndex = shooterIndex;
-
-        passStartPos.set(team[shooterIndex]);
-        lockActionPlayer(isHomeBallPossession, shooterIndex, passStartPos);
-        passTargetPos.set(targetX, targetY);
-        float shotCurve = visualCue == PossessionSequence.VisualCue.PLACED_SHOT
-            ? .095f
-            : visualCue == PossessionSequence.VisualCue.FIRST_TIME_SHOT
-                ? .040f
-                : .024f;
-        configureTrajectory(shotCurve, true);
-        passProgress = 0f;
-        float cueSpeed = visualCue == PossessionSequence.VisualCue.POWER_SHOT
-            ? 1.20f
-            : visualCue == PossessionSequence.VisualCue.FIRST_TIME_SHOT ? 1.12f : .88f;
-        this.shotSpeedMultiplier = speedMultiplier * cueSpeed;
-        this.onShotCompletedCallback = () -> {
-            if (finishEventOnShot) {
-                eventSequenceRunning = false;
-                releaseActionLocks();
-            }
-            if (onComplete != null) {
-                onComplete.run();
-            }
-        };
-        ballState = BallState.IN_SHOT;
-        showActionVector = true;
+    private void startShot(int shooter, PossessionSequence.VisualCue cue, String outcome, Runnable onComplete) {
+        currentCarrierIndex = shooter;
+        startPlay(PitchPlay.shot(this, isHomeBallPossession, shooter, cue, PitchPlay.Ending.of(outcome), onComplete), 1f);
     }
 
     /**
      * Define uma curva quadrática. O desvio lateral deixa os passes mais
-     * orgânicos; nos chutes, um arco maior dá a sensação de efeito/elevação.
+     * orgânicos.
      */
-    private void configureTrajectory(
-        float curveAmount,
-        boolean shot
-    ) {
+    private void configureTrajectory(float curveAmount) {
 
         float dx = passTargetPos.x - passStartPos.x;
         float dy = passTargetPos.y - passStartPos.y;
@@ -922,10 +900,6 @@ public class MiniTacticalField extends Actor {
             (passStartPos.y + passTargetPos.y) * 0.5f + lateralY
         );
 
-        if (shot) {
-            // Chutes direcionados tendem a "subir" na visualização antes de cair no alvo.
-            actionControlPos.y += MathUtils.random(-0.028f, 0.045f);
-        }
     }
 
     /** Avalia a curva de Bézier quadrática no ponto solicitado. */
@@ -990,13 +964,24 @@ public class MiniTacticalField extends Actor {
         currentCarrierIndex = validSlot(first.getFromSlot());
         setMatchPhase(visualPhase(first.getPhase()));
         applySequenceSectorTargets(sequence, first);
-        Vector2[] team = isHomeBallPossession ? homePlayers : awayPlayers;
-        Vector2[] targets = isHomeBallPossession ? homeTargets : awayTargets;
-        team[currentCarrierIndex].set(targets[currentCarrierIndex]);
-        ballPos.set(team[currentCarrierIndex]);
-        ballState = BallState.CARRIED;
+        Runnable begin = () -> playPossessionStep(sequence, event, 0, sequenceId, stepListener, onComplete);
+        Vector2 starter = carrierPosition();
+        if (distance(ballPos.x, ballPos.y, starter.x, starter.y) < .12f) begin.run();
+        else bringBallTo(currentCarrierIndex, begin);
+    }
 
-        playPossessionStep(sequence, event, 0, sequenceId, stepListener, onComplete);
+    /** A bola rola até quem começa a jogada, em vez de aparecer no pé dele. */
+    private void bringBallTo(int slot, Runnable next) {
+        targetReceiverIndex = slot;
+        passStartPos.set(ballPos);
+        passTargetPos.set(carrierPosition());
+        configureTrajectory(.02f);
+        passProgress = 0f;
+        passHeight = .3f;
+        passSpeedMultiplier = 2.6f;
+        onPassCompletedCallback = next;
+        releaseActionLocksWhenPassCompletes = false;
+        ballState = BallState.IN_PASS;
     }
 
     private void playPossessionStep(
@@ -1049,12 +1034,7 @@ public class MiniTacticalField extends Actor {
                 startSequenceCarry(step, sequenceId, next);
                 break;
             case SHOT:
-                float targetX = sequence.isHomeTeam() ? 1.025f : -0.025f;
-                float targetY = shotTargetY(sequence.getOutcome(), step.getVisualCue());
-                startShot(
-                    validSlot(step.getFromSlot()), targetX, targetY,
-                    0.92f * actionSpeed, step.getVisualCue(), false, next
-                );
+                startShot(validSlot(step.getFromSlot()), step.getVisualCue(), sequence.getOutcome(), next);
                 break;
             case RESULT:
                 scheduleSequenceBeat(sequenceId, 0.18f, next);
@@ -1217,23 +1197,6 @@ public class MiniTacticalField extends Actor {
         ));
     }
 
-    private float shotTargetY(
-        String outcome,
-        PossessionSequence.VisualCue visualCue
-    ) {
-        String normalized = outcome == null ? "" : outcome.toLowerCase();
-        if (normalized.contains("fora")) {
-            return MathUtils.randomBoolean() ? 0.16f : 0.84f;
-        }
-        if (visualCue == PossessionSequence.VisualCue.PLACED_SHOT) {
-            return MathUtils.randomBoolean() ? .42f : .58f;
-        }
-        if (visualCue == PossessionSequence.VisualCue.POWER_SHOT) {
-            return MathUtils.random(.46f, .54f);
-        }
-        return MathUtils.random(0.40f, 0.60f);
-    }
-
     private int validSlot(int slot) {
         return Math.max(0, Math.min(10, slot));
     }
@@ -1247,86 +1210,26 @@ public class MiniTacticalField extends Actor {
          * Um gol sempre tem prioridade visual: encerra uma animação menor
          * pendente para que a construção e a finalização do gol apareçam.
          */
-        if (isGoalEvent && (eventSequenceRunning || ballState != BallState.CARRIED)) {
-            cancelCurrentActionSequence();
-        } else if (eventSequenceRunning || ballState != BallState.CARRIED) {
-            // Não deixa uma nova narração cortar um passe ou chute ainda visível.
-            return;
-        }
+        if (isGoalEvent) cancelCurrentActionSequence();
+        // Não deixa uma nova narração cortar um passe, chute ou reinício ainda visível.
+        else if (eventSequenceRunning || play != null || ballState != BallState.CARRIED) return;
 
         showActionVector = false;
-
-        boolean eventHomeTeam = event.isHomeTeam;
-
-        if (this.isHomeBallPossession != eventHomeTeam) {
-            this.isHomeBallPossession = eventHomeTeam;
+        if (this.isHomeBallPossession != event.isHomeTeam) {
+            this.isHomeBallPossession = event.isHomeTeam;
             this.currentCarrierIndex = MathUtils.random(6, 10);
-            this.ballState = BallState.CARRIED;
             applyFormations();
         }
 
-        if (isGoalEvent) {
+        if (isGoalEvent || "CHUTE".equals(event.type)) {
             setMatchPhase(MatchPhase.ATAQUE);
             eventSequenceRunning = true;
-
-            int defenderOrMid = MathUtils.random(2, 6);
-            int builderIndex = MathUtils.random(5, 7);
-            int shooterIndex = MathUtils.random(8, 10);
-
-            startPass(defenderOrMid, builderIndex, 0.80f, () ->
-                startPass(builderIndex, shooterIndex, 0.80f, () -> {
-                    float goalTargetX = eventHomeTeam ? 1.035f : -0.035f;
-                    float goalTargetY = MathUtils.random(0.42f, 0.58f);
-                    startShot(shooterIndex, goalTargetX, goalTargetY, 0.95f, onGoalNetHitCallback);
-                    pendingPossessionChange = true;
-                })
-            );
-        }
-        else if ("CHUTE".equals(event.type)) {
-            setMatchPhase(MatchPhase.ATAQUE);
-            eventSequenceRunning = true;
-
-            int builderIndex = MathUtils.random(4, 7);
-            int shooterIndex = MathUtils.random(7, 10);
-
-            startPass(currentCarrierIndex, builderIndex, 0.80f, () -> {
-                float shotTargetX = eventHomeTeam ? 0.97f : 0.03f;
-                float shotTargetY = MathUtils.random(0.28f, 0.72f);
-                startShot(shooterIndex, shotTargetX, shotTargetY, 0.95f, null);
-                if (MathUtils.randomBoolean(0.6f)) pendingPossessionChange = true;
-            });
-        }
-        // ANIMAÇÃO DE ESCANTEIO (Velocidade Cadenciada)
-        else if ("ESCANTEIO".equals(event.type)) {
-            setMatchPhase(MatchPhase.ESCANTEIO);
-            eventSequenceRunning = true;
-
-            float cornerX = eventHomeTeam ? 0.98f : 0.02f;
-            float cornerY = MathUtils.randomBoolean() ? 0.05f : 0.95f;
-
-            ballPos.set(cornerX, cornerY);
-            currentCarrierIndex = 10;
-
-            startPass(10, 9, 0.42f, () -> {
-                float goalTargetX = eventHomeTeam ? 1.02f : -0.02f;
-                float goalTargetY = MathUtils.random(0.40f, 0.60f);
-                startShot(9, goalTargetX, goalTargetY, 0.65f, null);
-            });
-        }
-        // ANIMAÇÃO DE TIRO LIVRE / FALTA (Velocidade Cadenciada)
-        else if ("FALTA".equals(event.type) || "TIRO_LIVRE".equals(event.type)) {
-            setMatchPhase(MatchPhase.ATAQUE);
-            eventSequenceRunning = true;
-
-            float freeKickX = eventHomeTeam ? 0.75f : 0.25f;
-            float freeKickY = 0.50f + MathUtils.random(-0.18f, 0.18f);
-
-            ballPos.set(freeKickX, freeKickY);
-            currentCarrierIndex = 8;
-
-            float goalTargetX = eventHomeTeam ? 1.02f : -0.02f;
-            float goalTargetY = MathUtils.random(0.42f, 0.58f);
-            startShot(8, goalTargetX, goalTargetY, 0.60f, null);
+            int builder = MathUtils.random(5, 7), shooter = MathUtils.random(8, 10);
+            bringBallTo(builder, () -> startPass(builder, shooter, 0.80f, () ->
+                startShot(shooter, PossessionSequence.VisualCue.POWER_SHOT, isGoalEvent ? "gol" : "defesa do goleiro", () -> {
+                    eventSequenceRunning = false;
+                    if (onGoalNetHitCallback != null) onGoalNetHitCallback.run();
+                })));
         }
         else if ("ROUBADA".equals(event.type) || "DESARME".equals(event.type) || "INTERCEPTACAO".equals(event.type)) {
             setMatchPhase(MatchPhase.CONSTRUCAO);
@@ -1345,20 +1248,15 @@ public class MiniTacticalField extends Actor {
         duelOpponentSlot = -1;
         setDangerFocus(false);
         onPassCompletedCallback = null;
-        onShotCompletedCallback = null;
         releaseActionLocksWhenPassCompletes = false;
         releaseActionLocks();
-        pendingPossessionChange = false;
         showActionVector = false;
         passProgress = 0f;
         ballState = BallState.CARRIED;
-        penaltyPhase = PenaltyPhase.NONE;
-        penaltyPhaseTimer = 0f;
-        onPenaltyCompletedCallback = null;
-
-        Vector2[] team = isHomeBallPossession ? homePlayers : awayPlayers;
-        currentCarrierIndex = MathUtils.clamp(currentCarrierIndex, 0, team.length - 1);
-        ballPos.set(team[currentCarrierIndex]);
+        play = null;
+        landBall();
+        hideIncident();
+        for (float[] team : lifts) java.util.Arrays.fill(team, 0f);
     }
 
     /** Mantém passadores e finalizadores exatamente no ponto em que soltaram a bola. */
@@ -1391,30 +1289,42 @@ public class MiniTacticalField extends Actor {
     @Override
     public void draw(Batch batch, float parentAlpha) {
         ensurePitch();
+        // A aproximação e o tremor ficam dentro do quadro, sem invadir os painéis vizinhos.
+        batch.flush();
+        if (!clipBegin(getX(), getY(), getWidth(), getHeight())) return;
+        drawField(batch, parentAlpha);
+        batch.flush();
+        clipEnd();
+        if (dangerFocusAmount > 0.01f) {
+            tint(batch, isHomeBallPossession ? colors[0].accent : colors[1].accent, dangerFocusAmount, parentAlpha);
+            solid.draw(batch, getX() - 3f, getY() - 3f, getWidth() + 6f, 3f);
+            solid.draw(batch, getX() - 3f, getY() + getHeight(), getWidth() + 6f, 3f);
+            solid.draw(batch, getX() - 3f, getY(), 3f, getHeight());
+            solid.draw(batch, getX() + getWidth(), getY(), 3f, getHeight());
+        }
+        batch.setColor(Color.WHITE);
+    }
+
+    private void drawField(Batch batch, float parentAlpha) {
         float shakeX = shakeIntensity > 0f ? MathUtils.random(-shakeIntensity, shakeIntensity) : 0f;
         float shakeY = shakeIntensity > 0f ? MathUtils.random(-shakeIntensity, shakeIntensity) : 0f;
-        float scale = 1f + dangerFocusAmount * 0.10f;
+        float scale = 1f + dangerFocusAmount * 0.18f;
         float fullWidth = getWidth() * scale, fullHeight = getHeight() * scale;
-        float left = getX() + shakeX - (fullWidth - getWidth()) * 0.5f;
-        float bottom = getY() + shakeY - (fullHeight - getHeight()) * 0.5f;
+        float left = getX() + shakeX - (fullWidth - getWidth()) * camera.x;
+        float bottom = getY() + shakeY - (fullHeight - getHeight()) * camera.y;
 
         // O campo ocupa a área interna; a margem guarda as redes e o recuo da linha lateral.
         float x = left + MARGIN_X * scale, y = bottom + MARGIN_Y * scale;
         float w = fullWidth - MARGIN_X * 2f * scale, h = fullHeight - MARGIN_Y * 2f * scale;
         float radius = MathUtils.clamp(Math.min(w, h) * 0.0235f, 9f, 17f);
 
-        if (dangerFocusAmount > 0.01f) {
-            Color attack = isHomeBallPossession ? colors[0].accent : colors[1].accent;
-            tint(batch, attack, 0.55f * dangerFocusAmount, parentAlpha);
-            solid.draw(batch, left - 5f, bottom - 5f, fullWidth + 10f, fullHeight + 10f);
-        }
         batch.setColor(1f, 1f, 1f, parentAlpha);
         batch.draw(pitch, left, bottom, fullWidth, fullHeight);
         drawPressureLight(batch, x, y, w, h, parentAlpha);
 
-        float goalHeight = h * 0.20f, goalDepth = MARGIN_X * scale * 0.72f;
-        drawGoal(batch, x - goalDepth, y + (h - goalHeight) * 0.5f, goalDepth, goalHeight, parentAlpha);
-        drawGoal(batch, x + w, y + (h - goalHeight) * 0.5f, goalDepth, goalHeight, parentAlpha);
+        float goalHeight = h * GOAL_HALF * 2f, goalDepth = MARGIN_X * scale * 0.72f;
+        drawGoal(batch, x - goalDepth, y + (h - goalHeight) * 0.5f, goalDepth, goalHeight, y, h, false, parentAlpha);
+        drawGoal(batch, x + w, y + (h - goalHeight) * 0.5f, goalDepth, goalHeight, y, h, true, parentAlpha);
 
         drawPlayPath(batch, x, y, w, h, radius, parentAlpha);
         if (isGoalFrozen) {
@@ -1423,16 +1333,19 @@ public class MiniTacticalField extends Actor {
                 glow(batch, scoringAccent(), x + ballPos.x * w, y + ballPos.y * h, 30f + progress * 190f, 0.75f * (1f - progress), parentAlpha);
             }
         }
-        if (penaltyPhase == PenaltyPhase.RESULT) {
-            Color result = penaltyScored ? COLOR_HIGHLIGHT : StyleFactory.INFO;
-            glow(batch, result, x + ballPos.x * w, y + ballPos.y * h, 46f + MathUtils.sin(penaltyPhaseTimer * 9f) * 9f, 0.85f, parentAlpha);
+        for (Impact impact : impacts) {
+            float progress = impact.age / IMPACT_TIME;
+            if (progress >= 1f) continue;
+            float impactX = x + impact.x * w, impactY = y + impact.y * h;
+            glow(batch, impact.color, impactX, impactY, radius * (1.6f + progress * 2.6f), .8f * (1f - progress), parentAlpha);
+            ring(batch, impact.color, impactX, impactY, radius * (1f + progress * 3.4f), 1f - progress, parentAlpha);
         }
 
         drawPlayers(batch, x, y, w, h, radius, parentAlpha);
         drawBall(batch, x, y, w, h, radius, parentAlpha);
+        drawIncident(batch, x, y, w, h, radius, parentAlpha);
         drawNames(batch, x, y, w, h, radius, parentAlpha);
-        drawAnnouncement(batch, left, bottom, fullWidth, fullHeight, parentAlpha);
-        batch.setColor(Color.WHITE);
+        drawAnnouncement(batch, getX(), getY(), getWidth(), getHeight(), parentAlpha);
     }
 
     private void ensurePitch() {
@@ -1459,12 +1372,29 @@ public class MiniTacticalField extends Actor {
         }
     }
 
-    private void drawGoal(Batch batch, float goalX, float goalY, float width, float height, float parentAlpha) {
+    private void drawGoal(Batch batch, float goalX, float goalY, float width, float height, float fieldY, float fieldHeight,
+                          boolean right, float parentAlpha) {
         tint(batch, Color.BLACK, 0.28f, parentAlpha);
         solid.draw(batch, goalX, goalY, width, height);
         tint(batch, Color.WHITE, 0.30f, parentAlpha);
-        for (float line = 0f; line <= width; line += 5f) solid.draw(batch, goalX + line, goalY, 0.8f, height);
         for (float line = 0f; line <= height; line += 7f) solid.draw(batch, goalX, goalY + line, width, 0.8f);
+        float bulge = netTimer < NET_TIME && right == netRight
+            ? (1f - netTimer / NET_TIME) * MathUtils.cos(netTimer * 13f) * width * .55f : 0f;
+        if (bulge == 0f) {
+            for (float line = 0f; line <= width; line += 5f) solid.draw(batch, goalX + line, goalY, 0.8f, height);
+        } else {
+            // A malha estufa em volta do ponto em que a bola entrou.
+            tint(batch, Color.WHITE, 0.75f, parentAlpha);
+            float hitY = fieldY + netY * fieldHeight;
+            for (float line = 0f; line <= width; line += 5f) {
+                float depth = right ? line / width : 1f - line / width;
+                for (float segment = 0f; segment < height; segment += 4f) {
+                    float away = (goalY + segment + 2f - hitY) / (height * .24f);
+                    float push = bulge * depth * (float) Math.exp(-away * away);
+                    solid.draw(batch, goalX + line + (right ? push : -push), goalY + segment, 1.2f, Math.min(4f, height - segment));
+                }
+            }
+        }
         tint(batch, Color.WHITE, 0.95f, parentAlpha);
         solid.draw(batch, goalX, goalY - 2f, width, 2.6f);
         solid.draw(batch, goalX, goalY + height, width, 2.6f);
@@ -1472,17 +1402,20 @@ public class MiniTacticalField extends Actor {
 
     /** Pontilhado do passe em curso e cauda luminosa do chute. */
     private void drawPlayPath(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
-        if (isGoalFrozen || ballState == BallState.CARRIED) return;
+        if (isGoalFrozen || ballState == BallState.CARRIED && !flying) return;
         Color color = isHomeBallPossession ? colors[0].accent : colors[1].accent;
-        boolean shot = ballState == BallState.IN_SHOT || showActionVector;
+        boolean shot = flyingShot || showActionVector;
         int dots = shot ? 34 : 26;
         for (int dot = 0; dot <= dots; dot++) {
-            evaluateTrajectory(dot / (float) dots, curveSampleA);
             boolean travelled = dot / (float) dots <= passProgress;
+            // O chute só deixa rastro: mostrar o alvo entregaria o desfecho.
+            if (shot && !travelled) break;
+            evaluateTrajectory(dot / (float) dots, curveSampleA);
             glow(batch, shot ? COLOR_HIGHLIGHT : color, x + curveSampleA.x * w, y + curveSampleA.y * h,
                 shot ? 7f : 5f, travelled ? 0.95f : 0.45f, parentAlpha);
         }
-        ring(batch, shot ? COLOR_HIGHLIGHT : Color.WHITE, x + passTargetPos.x * w, y + passTargetPos.y * h,
+        if (shot) return;
+        ring(batch, Color.WHITE, x + passTargetPos.x * w, y + passTargetPos.y * h,
             radius * (1.35f + 0.18f * MathUtils.sin(organicTimer * 9f)), 0.85f, parentAlpha);
     }
 
@@ -1496,11 +1429,11 @@ public class MiniTacticalField extends Actor {
         glow(batch, COLOR_HIGHLIGHT, carrierX, carrierY, radius * 2.6f, 0.75f, parentAlpha);
 
         for (int slot = 0; slot < 11; slot++) {
-            drawPlayer(batch, homeClub, slot, homePlayers[slot], slot == 0 ? keepers[0] : colors[0].shirt,
+            drawPlayer(batch, homeClub, true, slot, homePlayers[slot], slot == 0 ? keepers[0] : colors[0].shirt,
                 slot == 0 ? StyleFactory.SURFACE_DEEP : colors[0].trim, x, y, w, h, radius, parentAlpha);
         }
         for (int slot = 0; slot < 11; slot++) {
-            drawPlayer(batch, awayClub, slot, awayPlayers[slot], slot == 0 ? keepers[1] : colors[1].shirt,
+            drawPlayer(batch, awayClub, false, slot, awayPlayers[slot], slot == 0 ? keepers[1] : colors[1].shirt,
                 slot == 0 ? StyleFactory.SURFACE_DEEP : colors[1].trim, x, y, w, h, radius, parentAlpha);
         }
         if (duelOpponentSlot >= 0) {
@@ -1511,33 +1444,66 @@ public class MiniTacticalField extends Actor {
         ring(batch, COLOR_HIGHLIGHT, carrierX, carrierY, radius * 1.55f + MathUtils.sin(organicTimer * 5f) * 1.5f, 1f, parentAlpha);
     }
 
-    private void drawPlayer(Batch batch, Club club, int slot, Vector2 position, Color shirt, Color trim,
+    private void drawPlayer(Batch batch, Club club, boolean home, int slot, Vector2 position, Color shirt, Color trim,
                             float x, float y, float w, float h, float radius, float parentAlpha) {
+        boolean sentOff = slot == sentOffSlot && home == sentOffHome;
         // Vaga vazia é expulsão ou lesão sem reposição: o time joga com um a menos à vista.
-        if (club != null && club.getTacticsMap() != null && !club.getTacticsMap().isEmpty()
-            && club.getTacticsMap().get(slot) == null) return;
-        float centerX = x + position.x * w, centerY = y + position.y * h;
+        if (!sentOff && !isAvailable(home, slot)) return;
+        float alpha = sentOff ? parentAlpha * sentOffAlpha : parentAlpha;
+        float lift = lifts[home ? 0 : 1][slot];
+        float centerX = x + position.x * w, centerY = y + position.y * h + lift * radius * .62f;
+        float size = radius * (1f + lift * .13f);
         // Aro externo claro separa camisas escuras do gramado; o interno traz o detalhe do uniforme.
-        disc(batch, plainDisc, ClubColors.luminance(shirt) > 0.62f ? StyleFactory.SURFACE_DEEP : Color.WHITE,
-            centerX, centerY, radius * 1.16f, parentAlpha);
-        disc(batch, plainDisc, trim, centerX, centerY, radius * 1.04f, parentAlpha);
-        disc(batch, shadedDisc, shirt, centerX, centerY, radius * 0.86f, parentAlpha);
-        text(batch, Integer.toString(squadNumberForSlot(club, slot)), centerX, centerY, radius * 0.92f, ClubColors.textOn(shirt), parentAlpha);
+        Color rim = ClubColors.luminance(shirt) > 0.62f ? StyleFactory.SURFACE_DEEP : Color.WHITE;
+        if (slot == fallenSlot && home == fallenHome) {
+            // Caído no gramado: o corpo deita e o número some.
+            body(batch, plainDisc, rim, centerX, centerY, size * 1.62f, size * .86f, alpha);
+            body(batch, plainDisc, trim, centerX, centerY, size * 1.48f, size * .74f, alpha);
+            body(batch, shadedDisc, shirt, centerX, centerY, size * 1.26f, size * .58f, alpha);
+            return;
+        }
+        disc(batch, plainDisc, rim, centerX, centerY, size * 1.16f, alpha);
+        disc(batch, plainDisc, trim, centerX, centerY, size * 1.04f, alpha);
+        disc(batch, shadedDisc, shirt, centerX, centerY, size * 0.86f, alpha);
+        int number = sentOff && sentOffNumber > 0 ? sentOffNumber : squadNumberForSlot(club, slot);
+        text(batch, Integer.toString(number), centerX, centerY, size * 0.92f, ClubColors.textOn(shirt), alpha);
+    }
+
+    private static void body(Batch batch, Texture texture, Color color, float x, float y, float halfWidth, float halfHeight, float alpha) {
+        tint(batch, color, 1f, alpha);
+        batch.draw(texture, x - halfWidth, y - halfHeight, halfWidth * 2f, halfHeight * 2f);
+    }
+
+    /** Árbitro no local da falta e o cartão erguido sobre quem a cometeu. */
+    private void drawIncident(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
+        if (refereeVisible) {
+            float centerX = x + refereePos.x * w, centerY = y + refereePos.y * h;
+            shadow(batch, centerX, centerY, radius * .8f, parentAlpha);
+            disc(batch, plainDisc, StyleFactory.SOFT_YELLOW, centerX, centerY, radius * .88f, parentAlpha);
+            disc(batch, plainDisc, StyleFactory.SURFACE_DEEP, centerX, centerY, radius * .70f, parentAlpha);
+        }
+        if (cardSlot < 0) return;
+        Vector2 player = team(cardHome)[validSlot(cardSlot)];
+        float pop = Interpolation.swingOut.apply(MathUtils.clamp(incidentAge / .25f, 0f, 1f));
+        float width = radius * 1.15f * pop, height = radius * 1.65f * pop;
+        float left = x + player.x * w - width * .5f, bottom = y + player.y * h + radius * 1.5f;
+        tint(batch, StyleFactory.SURFACE_DEEP, .9f, parentAlpha);
+        solid.draw(batch, left - 2f, bottom - 2f, width + 4f, height + 4f);
+        tint(batch, cardRed ? StyleFactory.DANGER : StyleFactory.SOFT_YELLOW, 1f, parentAlpha);
+        solid.draw(batch, left, bottom, width, height);
     }
 
     private void drawBall(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
-        float ballX = x + ballPos.x * w, ballY = y + ballPos.y * h, lift = 0f;
-        if (ballState != BallState.CARRIED) {
-            lift = MathUtils.sin(Math.min(1f, passProgress) * MathUtils.PI) * radius * (ballState == BallState.IN_SHOT ? 1.3f : 0.6f);
-        }
+        float ballX = x + ballPos.x * w, ballY = y + ballPos.y * h, lift = ballHeight * radius * .85f;
         for (int age = TRAIL - 1; age > 0; age--) {
             int index = Math.floorMod(trailHead - age, TRAIL);
             float fade = 1f - age / (float) TRAIL;
-            glow(batch, ballState == BallState.IN_SHOT ? COLOR_HIGHLIGHT : Color.WHITE,
+            glow(batch, flyingShot ? COLOR_HIGHLIGHT : Color.WHITE,
                 x + trailX[index] * w, y + trailY[index] * h, radius * (0.35f + 0.5f * fade), 0.55f * fade, parentAlpha);
         }
-        shadow(batch, ballX + lift * 0.4f, ballY - lift * 0.3f, radius * 0.5f, parentAlpha);
-        float size = radius * (isGoalFrozen ? 0.68f : 0.52f);
+        // A sombra fica no gramado; a distância até ela mostra a altura.
+        shadow(batch, ballX + lift * 0.25f, ballY, radius * (0.5f + ballHeight * .05f), parentAlpha);
+        float size = radius * (isGoalFrozen ? 0.68f : 0.52f) * (1f + ballHeight * .14f);
         disc(batch, plainDisc, StyleFactory.SURFACE_DEEP, ballX, ballY + lift, size * 1.22f, parentAlpha);
         disc(batch, shadedDisc, Color.WHITE, ballX, ballY + lift, size, parentAlpha);
         disc(batch, plainDisc, StyleFactory.SURFACE_DEEP, ballX, ballY + lift, size * 0.34f, parentAlpha);
@@ -1545,7 +1511,7 @@ public class MiniTacticalField extends Actor {
 
     /** Só quem está com a bola e quem o enfrenta ganham nome: o resto do campo fica limpo. */
     private void drawNames(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
-        if (penaltyPhase == PenaltyPhase.NONE && duelOpponentSlot >= 0 && dangerFocusAmount > 0.3f) {
+        if (duelOpponentSlot >= 0 && dangerFocusAmount > 0.3f) {
             int slot = validSlot(duelOpponentSlot);
             Vector2 rival = (duelOpponentIsHome ? homePlayers : awayPlayers)[slot];
             drawName(batch, duelOpponentIsHome ? homeClub : awayClub, slot, duelOpponentIsHome ? 0 : 1,
@@ -1583,13 +1549,14 @@ public class MiniTacticalField extends Actor {
         if (announcement == null || announcementAge > ANNOUNCEMENT_TIME) return;
         float enter = Interpolation.swingOut.apply(MathUtils.clamp(announcementAge / 0.22f, 0f, 1f));
         float alpha = MathUtils.clamp((ANNOUNCEMENT_TIME - announcementAge) / 0.35f, 0f, 1f) * parentAlpha;
-        float bandHeight = height * 0.17f * enter, centerY = bottom + height * 0.5f;
+        // Longe da bola: a faixa comenta o lance sem tapar o desfecho.
+        float bandHeight = height * 0.15f * enter, centerY = bottom + height * (announcementBelow ? 0.13f : 0.81f);
         tint(batch, StyleFactory.SURFACE_DEEP, 0.80f, alpha);
         solid.draw(batch, left, centerY - bandHeight * 0.5f, width, bandHeight);
         tint(batch, announcementColor, 1f, alpha);
         solid.draw(batch, left, centerY + bandHeight * 0.5f - 3f, width, 3f);
         solid.draw(batch, left, centerY - bandHeight * 0.5f, width, 3f);
-        text(batch, announcement, left + width * 0.5f, centerY, height * 0.085f * enter, announcementColor, alpha);
+        text(batch, announcement, left + width * 0.5f, centerY, height * 0.075f * enter, announcementColor, alpha);
     }
 
     private Vector2 carrierPosition() { return (isHomeBallPossession ? homePlayers : awayPlayers)[currentCarrierIndex]; }
@@ -1646,6 +1613,7 @@ public class MiniTacticalField extends Actor {
         announcement = text;
         announcementColor = color;
         announcementAge = 0f;
+        announcementBelow = ballPos.y > .5f;
     }
 
     /** De -1 (visitante) a 1 (mandante); muda a luz do gramado. */

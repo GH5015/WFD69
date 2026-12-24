@@ -15,6 +15,7 @@ import io.github.some_example_name.model.MatchFlow;
 import io.github.some_example_name.model.NarrativeCategory;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.PossessionSequence;
+import io.github.some_example_name.model.SetPiece;
 import io.github.some_example_name.model.StaffRole;
 import io.github.some_example_name.model.StaffImpact;
 import io.github.some_example_name.model.TechnicalAttributes;
@@ -380,7 +381,8 @@ public class MatchEngine {
                     narrateCrossingDuel(crosser, marker, attacker, defender),
                     "ESCANTEIO",
                     homeAttacking
-                ).withNarrativeCategory(NarrativeCategory.DUELO);
+                ).withNarrativeCategory(NarrativeCategory.DUELO)
+                    .withSetPiece(cornerKick(homeAttacking, attacker, crosser, defender, marker));
             }
         }
 
@@ -461,6 +463,11 @@ public class MatchEngine {
                 homeAttacking
             ).withNarrativeCategory(NarrativeCategory.DUELO);
         }
+    }
+
+    private SetPiece cornerKick(boolean homeAttacking, Club attacker, Player taker, Club defender, Player marker) {
+        return new SetPiece(SetPiece.Kind.CORNER, homeAttacking, occupiedSlot(attacker, taker), taker,
+            marker == null ? -1 : occupiedSlot(defender, marker), marker);
     }
 
     private String narrateCrossingDuel(Player crosser, Player marker, Club attacker, Club defender) {
@@ -970,7 +977,8 @@ public class MatchEngine {
                         "ESCANTEIO", "defesa para escanteio", homeAttacking,
                         attacker, defender, attStarters, defStarters, shooter, goalkeeper, attMods,
                         counterAttack, highRegain, xGValue, possession
-                    );
+                    ).withSetPiece(cornerKick(homeAttacking, attacker,
+                        bestSequencePlayer(attStarters, "WIDE", shooter), defender, null));
                 }
                 return createSequencedShotEvent(
                     minute, transitionPrefix + narrateHandledShot(shooter, goalkeeper),
@@ -2285,6 +2293,14 @@ public class MatchEngine {
         return null;
     }
 
+    /** @return -1 quando o atleta não está em campo */
+    private static int occupiedSlot(Club club, Player player) {
+        for (Map.Entry<Integer, Player> entry : club.getTacticsMap().entrySet()) {
+            if (player != null && entry.getValue() == player) return entry.getKey();
+        }
+        return -1;
+    }
+
     private int findTacticalSlot(Club club, Player player, int fallback) {
         if (club != null && player != null) {
             for (Map.Entry<Integer, Player> entry : club.getTacticsMap().entrySet()) {
@@ -2345,6 +2361,9 @@ public class MatchEngine {
 
         Player foulCommitter = pickFoulCommitter(availableDefenders);
         boolean isDefenderHome = !homeAttacking;
+        // O espaço é lido agora: um expulso deixa a escalação antes de o lance ser mostrado.
+        int offenderSlot = occupiedSlot(defender, foulCommitter);
+        Player victim = bestSequencePlayer(attStarters, "PROGRESS");
 
         if (isDefenderHome) match.addHomeFoul(); else match.addAwayFoul();
 
@@ -2360,9 +2379,11 @@ public class MatchEngine {
                     "Falta perigosa para o " + attacker.getName() + ", mas a cobrança não leva perigo.",
                     "TIRO_LIVRE",
                     homeAttacking
-                );
+                ).withSetPiece(new SetPiece(SetPiece.Kind.FREE_KICK, homeAttacking, -1, null, offenderSlot, foulCommitter));
             }
 
+            SetPiece freeKick = new SetPiece(SetPiece.Kind.FREE_KICK, homeAttacking,
+                occupiedSlot(attacker, taker), taker, offenderSlot, foulCommitter);
             double freeKickChance = 0.035 + (taker.getTechnicalAttributes().getAtaque() / 1200.0);
             boolean isGoalFromFreeKick = random.nextDouble() < freeKickChance;
 
@@ -2387,14 +2408,14 @@ public class MatchEngine {
                     "GOLAÇO DE FALTA! " + taker.getName() + " (" + attacker.getName() + ") cobra com perfeição por cima da barreira!",
                     "GOL",
                     homeAttacking
-                ).withGoalDetails(taker, null, taker.getSeasonGoals(), getWflCareerGoals(taker));
+                ).withGoalDetails(taker, null, taker.getSeasonGoals(), getWflCareerGoals(taker)).withSetPiece(freeKick);
             } else {
                 return new MatchEvent(
                     minute,
                     "Falta perigosa! " + taker.getName() + " cobra com efeito e a bola tira tinta do travessão!",
                     "TIRO_LIVRE",
                     homeAttacking
-                );
+                ).withSetPiece(freeKick);
             }
         }
 
@@ -2410,7 +2431,8 @@ public class MatchEngine {
                 "CARTÃO VERMELHO DIRETO! " + foulCommitter.getName() + " (" + defender.getName() + ") entra de forma desproporcional e é EXPULSO!",
                 "CARTAO",
                 isDefenderHome
-            );
+            ).withSetPiece(new SetPiece(SetPiece.Kind.RED_CARD, homeAttacking,
+                occupiedSlot(attacker, victim), victim, offenderSlot, foulCommitter));
         }
 
         if (foulCommitter.getYellowCards() >= 1 && random.nextDouble() < SECOND_YELLOW_CHANCE * cardRisk) {
@@ -2425,7 +2447,8 @@ public class MatchEngine {
                 "SEGUNDO AMARELO! " + foulCommitter.getName() + " (" + defender.getName() + ") chega atrasado, comete a falta e recebe o CARTÃO VERMELHO!",
                 "CARTAO",
                 isDefenderHome
-            );
+            ).withSetPiece(new SetPiece(SetPiece.Kind.RED_CARD, homeAttacking,
+                occupiedSlot(attacker, victim), victim, offenderSlot, foulCommitter));
         }
 
         if (foulCommitter.getYellowCards() == 0 && random.nextDouble() < YELLOW_CHANCE * cardRisk) {
@@ -2437,7 +2460,8 @@ public class MatchEngine {
                 "Cartão Amarelo para " + foulCommitter.getName() + " (" + defender.getName() + ") por parar o ataque com falta.",
                 "CARTAO",
                 isDefenderHome
-            );
+            ).withSetPiece(new SetPiece(SetPiece.Kind.YELLOW_CARD, homeAttacking,
+                occupiedSlot(attacker, victim), victim, offenderSlot, foulCommitter));
         }
 
         return new MatchEvent(
@@ -2445,7 +2469,8 @@ public class MatchEngine {
             "Falta tática cometida por " + foulCommitter.getName() + " (" + defender.getName() + ") no meio de campo.",
             "FALTA",
             isDefenderHome
-        );
+        ).withSetPiece(new SetPiece(SetPiece.Kind.FOUL, homeAttacking,
+                occupiedSlot(attacker, victim), victim, offenderSlot, foulCommitter));
     }
 
     /**

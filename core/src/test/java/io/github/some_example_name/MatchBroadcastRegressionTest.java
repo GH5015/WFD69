@@ -1,10 +1,12 @@
 package io.github.some_example_name;
 
 import io.github.some_example_name.database.GameDatabase;
+import io.github.some_example_name.engine.MatchEngine;
 import io.github.some_example_name.engine.PenaltyShootoutScript;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
+import io.github.some_example_name.model.SetPiece;
 import io.github.some_example_name.utils.GameAudio;
 import io.github.some_example_name.utils.MatchSoundscape;
 
@@ -38,6 +40,7 @@ public final class MatchBroadcastRegressionTest {
         crowdFollowsTheMatch();
         everySoundExists();
         shootoutAlwaysEndsInTheRealScore();
+        setPiecesDescribeTheEvent();
         System.out.println("Match broadcast: sounds, crowd and penalty script OK.");
     }
 
@@ -70,6 +73,44 @@ public final class MatchBroadcastRegressionTest {
         MatchSoundscape finalSound = new MatchSoundscape(out, match("FINALS"));
         finalSound.goal(false);
         out.expect("Na final, em campo neutro, os dois lados comemoram", GameAudio.Cue.GOAL);
+    }
+
+    /** O campo só consegue mostrar a cobrança certa se o motor disser de quem ela é. */
+    private static void setPiecesDescribeTheEvent() {
+        int found = 0;
+        for (int game = 0; game < 12; game++) {
+            List<Club> clubs = new GameDatabase().getClubs();
+            Match match = new Match(clubs.get(0), clubs.get(1));
+            MatchEngine engine = new MatchEngine();
+            for (int minute = 1; minute <= 90; minute++) {
+                MatchEvent event = engine.simulateMinute(match, minute);
+                if (event == null) continue;
+                SetPiece piece = event.getSetPiece();
+                boolean deadBall = java.util.Arrays.asList("ESCANTEIO", "TIRO_LIVRE", "FALTA", "CARTAO").contains(event.type);
+                require(!deadBall || piece != null, event.type + " sem a bola parada: " + event.description);
+                if (piece == null) continue;
+                found++;
+                // Falta e cartão pertencem a quem cometeu; a cobrança é do adversário.
+                boolean foul = "FALTA".equals(event.type) || "CARTAO".equals(event.type);
+                require(piece.isHomeTaking() == (foul != event.isHomeTeam), "Cobrança do lado errado: " + event.description);
+                require(piece.getTakerSlot() >= -1 && piece.getTakerSlot() <= 10 && piece.getRivalSlot() <= 10, "Espaço inválido");
+                if (piece.getKind() == SetPiece.Kind.RED_CARD) {
+                    require(piece.getRivalSlot() >= 0 && piece.getRivalNumber() > 0, "Expulsão sem dizer quem saiu");
+                }
+                MatchEvent copy = reload(event);
+                require(copy.getSetPiece().getKind() == piece.getKind(), "A bola parada se perdeu no save");
+            }
+        }
+        require(found > 40, "Poucas bolas paradas: " + found);
+        require(event("FALTA", true).getSetPiece() == null, "Evento antigo não tem bola parada");
+    }
+
+    private static MatchEvent reload(MatchEvent event) {
+        try {
+            java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+            new java.io.ObjectOutputStream(bytes).writeObject(event);
+            return (MatchEvent) new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())).readObject();
+        } catch (Exception problem) { throw new AssertionError(problem); }
     }
 
     private static void crowdFollowsTheMatch() {
