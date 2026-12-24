@@ -257,6 +257,53 @@ def notice():
     return tune([(0, "C5", .2, .8), (.12, "F5", .3, 1)], 1.0, bell)
 
 
+def television():
+    """Botão da TV, tubo aquecendo e a vinheta do telejornal."""
+    jingle = [(.45, "F4", .12, .6), (.60, "F4", .07, .5), (.70, "F4", .12, .6), (.86, "C5", .30, .8)]
+    jingle += [(1.22, n, .60, .5) for n in ("F3", "A4", "C5", "F5")]
+    out = tune(jingle, 2.4, brass)
+    t = seconds(2.4)
+    out += .9 * noise(len(t), 300, 2500) * np.exp(-t / .012)
+    out += .05 * np.sin(2 * np.pi * (3000 * t + 2600 * t ** 2)) * np.exp(-t / .18)
+    return out
+
+
+def teletext():
+    """Três bipes de tecla e o número da página chegando."""
+    t = seconds(.62)
+    out = np.zeros(len(t))
+    for start, length, f in ((0, .05, 1050), (.11, .05, 1050), (.22, .05, 1050), (.42, .12, 1575)):
+        gate = np.clip((t - start) / .004, 0, 1) * np.clip((start + length - t) / .01, 0, 1)
+        out += gate * np.tanh(2.2 * np.sin(2 * np.pi * f * t))
+    return out
+
+
+def modem():
+    """Conexão discada, encurtada: tons de discagem, portadoras e chiado."""
+    pairs = [(697, 1209), (770, 1336), (852, 1477), (941, 1336), (697, 1477), (770, 1209)]
+    parts = []
+    for low, high in pairs:
+        t = seconds(.07)
+        parts += [np.sin(2 * np.pi * low * t) + np.sin(2 * np.pi * high * t), np.zeros(int(.03 * RATE))]
+    t = seconds(.32)
+    parts.append(1.2 * np.sin(2 * np.pi * 2100 * t))
+    t = seconds(.34)
+    step = np.floor(t * 28).astype(int) % 2
+    parts.append(np.sin(2 * np.pi * np.cumsum(1080 + 670 * step) / RATE) + .5 * np.sin(2 * np.pi * 2250 * t))
+    t = seconds(.75)
+    hiss = noise(len(t), 900, 2800) + .5 * np.sin(2 * np.pi * 1800 * t)
+    parts.append(.8 * hiss * np.clip((.75 - t) / .25, 0, 1))
+    return np.concatenate(parts)
+
+
+def message():
+    """Vibração curta na mesa e o toque de mensagem."""
+    out = tune([(.30, "A5", .10, .7), (.42, "D6", .10, .7), (.54, "A6", .35, .8)], 1.5, bell)
+    t = seconds(1.5)
+    buzz = np.tanh(3 * np.sin(2 * np.pi * 155 * t)) * (t < .22) * np.clip(t / .01, 0, 1)
+    return out + .30 * buzz
+
+
 def save(name, signal, peak, quality=4):
     signal = signal - signal.mean()
     # Achata só os picos, para o volume percebido não depender de um estalo.
@@ -283,4 +330,8 @@ if __name__ == "__main__":
     save("jornal.ogg", paper(), .65)
     save("conquista.ogg", fanfare(), .70)
     save("aviso.ogg", notice(), .45)
+    save("telejornal.ogg", television(), .60)
+    save("teletexto.ogg", teletext(), .40)
+    save("conexao.ogg", modem(), .40)
+    save("mensagem.ogg", message(), .50)
     print("Sons gravados em", OUT)

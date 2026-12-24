@@ -8,6 +8,8 @@ Inventário técnico inicial, 11/09/2026. Este documento registra evidências pr
 | Ícones | assets/Icons8 | A pasta identifica a origem nominal, mas não foi localizado comprovante do plano/licença adquirido nem registro de atribuição aplicável. Confirmar antes de distribuição pública. |
 | Escudos e uniformes | assets/*.png, assets/uniforms | Há arquivos e instruções de uso, mas não um inventário de autoria, origem e permissões. Preencher por recurso. |
 | Fundos e arte das telas | assets/*.png | Mesma pendência de procedência. A existência de um arquivo não comprova permissão comercial. |
+| Fonte VT323 (teletexto) | assets/VT323 | Licença SIL OFL 1.1 (OFL.txt presente), obtida do repositório google/fonts. Preservar o texto na distribuição. |
+| Aparelhos das notícias | assets/noticias | Arte original, desenhada por código em tools/noticias, com as fontes Barlow. |
 | Fundo da tela inicial | assets/menu.jpg | Arte original, desenhada por código em tools/fundo_menu, com as fontes Barlow. |
 | Introdução | assets/0829_intro.webm | Confirmar procedência da imagem, vídeo e trilha. Áudio e decodificação não foram validados nesta rodada de testes ocultos. |
 | Efeitos e música | assets/audio | Sintetizados pelo próprio projeto em tools/gerar_audio.py, sem gravações, samples ou melodias de terceiros. |

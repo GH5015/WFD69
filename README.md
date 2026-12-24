@@ -26,6 +26,7 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 - **Mercado no estilo das ligas americanas:** trocas de jogadores e picks, Free Agency, renovações e salary cap.
 - **Draft e scouting:** o potencial dos prospectos só aparece com observação.
 - **Carreira longa:** desenvolvimento, moral, fadiga, lesões, comissão técnica, finanças e cobranças da diretoria.
+- **Notícias de cada época:** a semana chega pelo jornal em 1969, depois pela TV (1977), pelo teletexto (1986), pelo portal (1995) e pelo celular (2008).
 - **Rivalidades vivas:** clássicos nascem de finais e eliminações e pesam na torcida e no jornal.
 - **Memória da liga:** campeões, recordes, Hall da Fama e uma sala com 58 conquistas.
 
@@ -34,6 +35,8 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 | ![Partida com campo, estatísticas e narração](docs/imagens/partida.jpg) | ![Elenco com lista de jogadores e onze inicial](docs/imagens/elenco.jpg) |
 | **Trocas** | **Draft** |
 | ![Busca de jogadores para troca](docs/imagens/trocas.jpg) | ![Escolha de prospectos no Draft](docs/imagens/draft.jpg) |
+
+![Notícias em jornal, TV, teletexto, portal e celular](docs/imagens/noticias.jpg)
 
 ![Rivalidade com retrospecto, decisões e últimos encontros](docs/imagens/rivalidades.jpg)
 
@@ -81,7 +84,7 @@ Antes de alterar o código, leia as [instruções de manutenção](AGENT.md).
 
 ## Créditos e situação
 
-Fontes [Barlow](assets/Barlow/OFL.txt), sob licença SIL OFL 1.1. Parte dos ícones vem da [Icons8](https://icons8.com). Os sons de partida e de menu são gerados pelo próprio projeto.
+Fontes [Barlow](assets/Barlow/OFL.txt) e [VT323](assets/VT323/OFL.txt), sob licença SIL OFL 1.1. Parte dos ícones vem da [Icons8](https://icons8.com). Os sons de partida e de menu são gerados pelo próprio projeto.
 
 Projeto independente, sem vínculo com clubes, atletas ou federações. O repositório ainda não define uma licença de uso, e a procedência de alguns recursos está em revisão: veja o [inventário](docs/RECURSOS_E_DISTRIBUICAO.md) e a [auditoria de qualidade](docs/AUDITORIA_PUBLICACAO.md).
 

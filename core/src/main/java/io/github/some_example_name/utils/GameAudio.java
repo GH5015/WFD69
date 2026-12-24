@@ -28,6 +28,10 @@ public final class GameAudio implements MatchSoundscape.Output {
         GROAN("lamento.ogg", .70f),
         STAMP("carimbo.ogg", .75f),
         PAPER("jornal.ogg", .60f),
+        TELEVISION("telejornal.ogg", .55f),
+        TELETEXT("teletexto.ogg", .45f),
+        MODEM("conexao.ogg", .40f),
+        MESSAGE("mensagem.ogg", .55f),
         ACHIEVEMENT("conquista.ogg", .60f),
         NOTICE("aviso.ogg", .55f);
 

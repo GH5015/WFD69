@@ -70,6 +70,12 @@ tasks.register('careerBookRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.CareerBookRegressionTest'
 }
 
+tasks.register('newsEraRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.model.NewsEraRegressionTest'
+}
+
 tasks.register('rivalryRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
