@@ -25,13 +25,19 @@ import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.ManagerCareer;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.screens.CareerOverlay;
+import io.github.some_example_name.screens.ClubSelectionScreen;
 import io.github.some_example_name.screens.MenuScreen;
+import io.github.some_example_name.screens.MatchScreen;
 import io.github.some_example_name.screens.NavigationDrawer;
+import io.github.some_example_name.screens.SessionOverlay;
 import io.github.some_example_name.simulation.PlayoffSimulator;
 import io.github.some_example_name.simulation.SeasonSimulator;
 import io.github.some_example_name.utils.IconTextButton;
+import io.github.some_example_name.utils.GameAudio;
 import io.github.some_example_name.utils.GameSettings;
+import io.github.some_example_name.utils.SaveGameService;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.utils.SymbolGlyphs;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -56,6 +62,10 @@ public class Main extends Game {
 
     public Club playerClub;
     private boolean careerStarted;
+    private final SessionOverlay sessionOverlay = new SessionOverlay(this);
+    private final GameAudio audio = new GameAudio();
+    private boolean autosaveRequested;
+    private boolean autosaveFailureReported;
     /** Slot de disco associado à sessão; zero enquanto a carreira ainda não foi salva. */
     private int currentSaveSlot;
     public ManagerCareer managerCareer = new ManagerCareer();
@@ -88,7 +98,59 @@ public class Main extends Game {
 
     public boolean hasActiveCareer() { return careerStarted; }
 
-    public void markCareerLoaded() { careerStarted = true; }
+    public void markCareerLoaded() { careerStarted = true; careerToast.clear(); autosaveRequested = false; }
+
+    private final io.github.some_example_name.screens.CareerToast careerToast = new io.github.some_example_name.screens.CareerToast(this);
+    public io.github.some_example_name.screens.CareerToast getCareerToast() { return careerToast; }
+
+    /** Atualiza conquistas e recordes com o que a carreira já registrou. */
+    public void syncCareerBook() {
+        if (careerStarted) managerCareer.getBook().sync(league, playerClub, managerCareer);
+    }
+
+    public SessionOverlay getSessionOverlay() { return sessionOverlay; }
+    public GameAudio getAudio() { return audio; }
+
+    public boolean isMatchInProgress() {
+        return getScreen() instanceof MatchScreen && ((MatchScreen) getScreen()).isMatchInProgress();
+    }
+
+    /**
+     * Pede um salvamento depois de uma decisão do usuário. A gravação ocorre no
+     * fim do quadro, com a operação já concluída, e uma única vez por quadro.
+     */
+    public void requestAutosave() {
+        syncCareerBook();
+        autosaveRequested = true;
+    }
+
+    /** Grava o pedido pendente. Nunca salva uma partida pela metade. */
+    public void flushAutosave() {
+        if (!autosaveRequested || isMatchInProgress()) return;
+        autosaveRequested = false;
+        if (!careerStarted || playerClub == null) return;
+        try {
+            SaveGameService.autosave(this);
+            autosaveFailureReported = false;
+        } catch (Exception failure) {
+            if (Gdx.app != null) Gdx.app.error("WFL-AUTOSAVE", "Não foi possível salvar automaticamente.", failure);
+            if (autosaveFailureReported || skin == null) return;
+            autosaveFailureReported = true;
+            sessionOverlay.showNotice("SALVAMENTO AUTOMÁTICO",
+                "Não foi possível salvar automaticamente.\n" + failure.getMessage());
+        }
+    }
+
+    /**
+     * Ponto único de saída, usado pelo menu e pelo fechamento da janela.
+     * @return true se pode sair já; false se a confirmação foi aberta
+     */
+    public boolean requestExit() {
+        boolean nothingToLose = !careerStarted || (playerClub == null && !managerCareer.isUnemployed());
+        if (nothingToLose || skin == null) return true;
+        sessionOverlay.showExitConfirmation();
+        return false;
+    }
 
     public int getCurrentSaveSlot() { return currentSaveSlot; }
 
@@ -151,6 +213,7 @@ public class Main extends Game {
 
     public void restorePendingSquadAlerts(List<MatchEvent> alerts) {
         pendingSquadAlerts.clear();
+        pendingSignings.clear();
         if (alerts != null) pendingSquadAlerts.addAll(alerts);
     }
 
@@ -162,12 +225,27 @@ public class Main extends Game {
         // ==============================
 
         GameSettings.applySaved();
-        background = StyleFactory.createCheckerboard();
+        background = StyleFactory.createBackdrop();
         setupSkin();
         transitionRenderer = new ShapeRenderer();
 
         initializeNewCareer();
         setScreen(new MenuScreen(this));
+    }
+
+    /** Contratações aceitas pelo jogador e ainda não anunciadas na tela. */
+    private final List<FreeAgencyService.Offer> pendingSignings = new ArrayList<>();
+
+    /** Consome as respostas da Free Agency e guarda as aceitas para o anúncio. */
+    public void collectFreeAgencyDecisions() {
+        if (freeAgencyService == null) return;
+        for (FreeAgencyService.Offer offer : freeAgencyService.consumeUserDecisions()) {
+            if (offer.getStatus() == FreeAgencyService.OfferStatus.ACCEPTED) pendingSignings.add(offer);
+        }
+    }
+
+    public FreeAgencyService.Offer pollPendingSigning() {
+        return pendingSignings.isEmpty() ? null : pendingSignings.remove(0);
     }
 
     /** Chamado somente ao iniciar o aplicativo ou confirmar uma nova carreira. */
@@ -176,7 +254,9 @@ public class Main extends Game {
         currentSaveSlot = 0;
         playerClub = null;
         managerCareer = new ManagerCareer();
+        careerToast.clear();
         pendingSquadAlerts.clear();
+        pendingSignings.clear();
         draftClass = null;
         draftClassYear = 0;
         io.github.some_example_name.utils.ScrollPositionMemory.clear();
@@ -268,27 +348,37 @@ public class Main extends Game {
 
         BitmapFont fontRegular =
             generateFont(
-                "Roboto/static/Roboto-Regular.ttf",
-                28
+                "Barlow/Barlow-Medium.ttf",
+                30
             );
 
         BitmapFont fontBold =
             generateFont(
-                "Roboto/static/Roboto-Bold.ttf",
-                31
+                "Barlow/Barlow-SemiBold.ttf",
+                33
             );
 
         BitmapFont fontBlack =
             generateFont(
-                "Roboto/static/Roboto-Black.ttf",
-                60
+                "Barlow/BarlowCondensed-ExtraBold.ttf",
+                64
             );
 
         BitmapFont fontControl =
             generateFont(
-                "Roboto/static/Roboto-Regular.ttf",
-                22
+                "Barlow/Barlow-SemiBold.ttf",
+                19
             );
+
+        // Títulos de painel e números de destaque: condensada, como em placares.
+        BitmapFont fontHeading =
+            generateFont(
+                "Barlow/BarlowCondensed-Bold.ttf",
+                37
+            );
+
+        skin.add("font-heading", fontHeading);
+        skin.add("font-heading", new Label.LabelStyle(fontHeading, Color.WHITE));
 
         skin.add(
             "default",
@@ -392,69 +482,19 @@ public class Main extends Game {
         // BOTÕES
         // ==============================
 
-        Drawable btnNormal =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                StyleFactory.METAL_DARK,
-                StyleFactory.GOLD
-            );
-
-        Drawable btnHover =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                Color.valueOf("444444"),
-                StyleFactory.YELLOW_TITLE
-            );
-
-        Drawable btnPressed =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                StyleFactory.DARK_GOLD,
-                Color.WHITE
-            );
-
-        TextButton.TextButtonStyle textButtonStyle =
-            new TextButton.TextButtonStyle();
-
-        textButtonStyle.up = btnNormal;
-        textButtonStyle.over = btnHover;
-        textButtonStyle.down = btnPressed;
-        textButtonStyle.checked = btnPressed;
-        textButtonStyle.disabled = StyleFactory.createModernButton(220, 58,
-            Color.valueOf("17211B"), StyleFactory.BORDER_SOFT);
-        Drawable[] buttonBackgrounds = {
-            textButtonStyle.up, textButtonStyle.over, textButtonStyle.down,
-            textButtonStyle.checked, textButtonStyle.disabled
-        };
-        for (Drawable drawable : buttonBackgrounds) {
-            if (drawable == null) continue;
-            drawable.setMinWidth(150f);
-            drawable.setMinHeight(50f);
-        }
-
-        textButtonStyle.font = fontBold;
-        textButtonStyle.fontColor = Color.WHITE;
-        textButtonStyle.overFontColor =
-            StyleFactory.YELLOW_TITLE;
-
-        skin.add(
-            "default",
-            textButtonStyle
-        );
-
-        skin.add(
-            "toggle",
-            textButtonStyle
-        );
-
-        skin.add(
-            "button",
-            btnNormal,
-            Drawable.class
-        );
+        TextButton.TextButtonStyle textButtonStyle = createButtonStyle(fontBold,
+            StyleFactory.SURFACE_RAISED, StyleFactory.BORDER_STRONG);
+        skin.add("default", textButtonStyle);
+        skin.add("toggle", textButtonStyle);
+        skin.add("primary", createButtonStyle(fontBold, StyleFactory.ACTION, StyleFactory.GOLD));
+        skin.add("button", textButtonStyle.up, Drawable.class);
+        // Cabeçalho de coluna ordenável: sem moldura até receber o mouse.
+        TextButton.TextButtonStyle columnStyle = new TextButton.TextButtonStyle(textButtonStyle);
+        columnStyle.up = null;
+        columnStyle.over = StyleFactory.createBadge(StyleFactory.SURFACE_ACTIVE);
+        columnStyle.down = columnStyle.over;
+        columnStyle.checked = StyleFactory.createBadge(StyleFactory.SELECTED);
+        skin.add("column", columnStyle);
 
         // ==============================
         // WINDOW / DIALOG
@@ -464,18 +504,15 @@ public class Main extends Game {
             new Window.WindowStyle();
 
         windowStyle.background =
-            StyleFactory.createMetallicBoard(
-                800,
-                600,
-                StyleFactory.PRUSSIAN_GREEN
-            );
+            StyleFactory.createDialogBoard();
         // Diálogos simples não devem encolher até o tamanho mínimo do texto.
         windowStyle.background.setMinWidth(520f);
         windowStyle.background.setMinHeight(260f);
 
-        windowStyle.titleFont = fontBold;
-        windowStyle.titleFontColor =
-            StyleFactory.GOLD;
+        windowStyle.titleFont = fontHeading;
+        windowStyle.titleFontColor = StyleFactory.YELLOW_TITLE;
+        // Escurece a tela por trás: o diálogo fica legível sobre qualquer fundo.
+        windowStyle.stageBackground = StyleFactory.createSolid(new Color(0f, 0.02f, 0.012f, 0.62f));
 
         skin.add(
             "default",
@@ -492,14 +529,14 @@ public class Main extends Game {
         // ==============================
 
         ScrollPane.ScrollPaneStyle scrollStyle = new ScrollPane.ScrollPaneStyle();
-        scrollStyle.vScroll = StyleFactory.createSolid(Color.valueOf("17251D"));
+        scrollStyle.vScroll = StyleFactory.createSolid(StyleFactory.SURFACE_RAISED);
         scrollStyle.vScroll.setMinWidth(9f);
-        scrollStyle.vScrollKnob = StyleFactory.createSolid(Color.valueOf("697C69"));
+        scrollStyle.vScrollKnob = StyleFactory.createSolid(StyleFactory.BORDER_STRONG);
         scrollStyle.vScrollKnob.setMinWidth(9f);
         scrollStyle.vScrollKnob.setMinHeight(34f);
-        scrollStyle.hScroll = StyleFactory.createSolid(Color.valueOf("17251D"));
+        scrollStyle.hScroll = StyleFactory.createSolid(StyleFactory.SURFACE_RAISED);
         scrollStyle.hScroll.setMinHeight(9f);
-        scrollStyle.hScrollKnob = StyleFactory.createSolid(Color.valueOf("697C69"));
+        scrollStyle.hScrollKnob = StyleFactory.createSolid(StyleFactory.BORDER_STRONG);
         scrollStyle.hScrollKnob.setMinHeight(9f);
         scrollStyle.hScrollKnob.setMinWidth(34f);
         skin.add("default", scrollStyle);
@@ -528,7 +565,7 @@ public class Main extends Game {
 
         progressStyle.knobAfter =
             StyleFactory.createRoundedPanel(
-                Color.valueOf("3B4A42"),
+                StyleFactory.TRACK,
                 StyleFactory.METAL_DARK
             );
 
@@ -551,28 +588,13 @@ public class Main extends Game {
             Color.WHITE;
 
         selectBoxStyle.background =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                Color.valueOf("17251D"),
-                StyleFactory.DARK_GOLD
-            );
+            StyleFactory.createButton(StyleFactory.SURFACE_RAISED, StyleFactory.DARK_GOLD);
 
         selectBoxStyle.backgroundOver =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                Color.valueOf("2C452F"),
-                StyleFactory.PLAYOFF_GOLD
-            );
+            StyleFactory.createButton(StyleFactory.BORDER_SUBTLE, StyleFactory.PLAYOFF_GOLD);
 
         selectBoxStyle.backgroundOpen =
-            StyleFactory.createModernButton(
-                220,
-                58,
-                Color.valueOf("3A3113"),
-                StyleFactory.SOFT_YELLOW
-            );
+            StyleFactory.createButton(StyleFactory.SELECTED, StyleFactory.SOFT_YELLOW);
 
         selectBoxStyle.scrollStyle =
             new ScrollPane.ScrollPaneStyle();
@@ -591,13 +613,13 @@ public class Main extends Game {
 
         listStyle.selection =
             StyleFactory.createRoundedPanel(
-                Color.valueOf("493A12"),
+                StyleFactory.SELECTED,
                 StyleFactory.PLAYOFF_GOLD
             );
 
         listStyle.background =
             StyleFactory.createRoundedPanel(
-                Color.valueOf("132019"),
+                StyleFactory.SURFACE,
                 StyleFactory.BORDER_SOFT
             );
 
@@ -626,12 +648,7 @@ public class Main extends Game {
             StyleFactory.TEXT_MUTED;
 
         textFieldStyle.background =
-            StyleFactory.createModernButton(
-                220,
-                50,
-                Color.valueOf("17251D"),
-                StyleFactory.DARK_GOLD
-            );
+            StyleFactory.createButton(StyleFactory.SURFACE_RAISED, StyleFactory.DARK_GOLD);
 
         textFieldStyle.cursor =
             StyleFactory.createSolid(
@@ -640,7 +657,7 @@ public class Main extends Game {
 
         textFieldStyle.selection =
             StyleFactory.createSolid(
-                Color.valueOf("5A4A1A")
+                StyleFactory.ACTION
             );
 
         skin.add(
@@ -678,6 +695,36 @@ public class Main extends Game {
         );
     }
 
+    /** Estados iguais para todo botão; só o preenchimento de repouso muda. */
+    private TextButton.TextButtonStyle createButtonStyle(BitmapFont font, Color fill, Color border) {
+        TextButton.TextButtonStyle style = new TextButton.TextButtonStyle();
+        style.up = StyleFactory.createButton(fill, border);
+        style.over = StyleFactory.createButton(
+            fill == StyleFactory.ACTION ? StyleFactory.DARK_GOLD : StyleFactory.SURFACE_ACTIVE,
+            StyleFactory.SOFT_YELLOW);
+        style.down = StyleFactory.createButton(StyleFactory.SELECTED, StyleFactory.GOLD);
+        style.checked = StyleFactory.createButton(StyleFactory.ACTION, StyleFactory.GOLD);
+        style.disabled = StyleFactory.createButton(StyleFactory.SURFACE, StyleFactory.BORDER_SUBTLE);
+        for (Drawable drawable : new Drawable[] {style.up, style.over, style.down, style.checked, style.disabled}) {
+            drawable.setMinWidth(150f);
+            drawable.setMinHeight(48f);
+        }
+        style.font = font;
+        return style;
+    }
+
+    /** Dá a mesma largura a todos os algarismos, para os números não dançarem nas colunas. */
+    private static void alignDigits(BitmapFont font) {
+        int width = 0;
+        for (char digit = '0'; digit <= '9'; digit++) width = Math.max(width, font.getData().getGlyph(digit).xadvance);
+        for (char digit = '0'; digit <= '9'; digit++) {
+            BitmapFont.Glyph glyph = font.getData().getGlyph(digit);
+            glyph.xoffset += (width - glyph.xadvance) / 2;
+            glyph.xadvance = width;
+            glyph.kerning = null;
+        }
+    }
+
     private BitmapFont generateFont(
         String path,
         int size
@@ -696,11 +743,13 @@ public class Main extends Game {
         // glifos em todas as telas, inclusive depois de carregar uma carreira.
         StringBuilder characters = new StringBuilder(FreeTypeFontGenerator.DEFAULT_CHARS);
         for (char ch = '\u0100'; ch <= '\u024F'; ch++) characters.append(ch);
-        characters.append("–—‘’“”…•→←↑↓↔★☆✓×−");
+        characters.append("–—‘’“”…•×−‹›");
         parameter.characters = characters.toString();
 
-        parameter.minFilter =
-            Texture.TextureFilter.Linear;
+        // Textos são exibidos bem menores que o tamanho gerado: sem mipmaps os
+        // traços finos quebravam e as letras pequenas ficavam ilegíveis.
+        parameter.genMipMaps = true;
+        parameter.minFilter = Texture.TextureFilter.MipMapLinearLinear;
 
         parameter.magFilter =
             Texture.TextureFilter.Linear;
@@ -718,6 +767,8 @@ public class Main extends Game {
             generator.generateFont(parameter);
 
         font.setUseIntegerPositions(false);
+        alignDigits(font);
+        SymbolGlyphs.addTo(font);
 
         generator.dispose();
 
@@ -734,6 +785,10 @@ public class Main extends Game {
         Screen previous =
             getScreen();
 
+        // Trocar o tema antes: a tela nova pode pedir seus próprios sons no show().
+        audio.setMenuMusic(screen instanceof MenuScreen || screen instanceof ClubSelectionScreen);
+        io.github.some_example_name.utils.Motion.screenOpened();
+        syncCareerBook();
         super.setScreen(screen);
         screenTransitionAlpha = screen != null ? 0.72f : 0f;
 
@@ -748,7 +803,34 @@ public class Main extends Game {
     @Override
     public void render() {
         super.render();
+        io.github.some_example_name.utils.Motion.tick(Gdx.graphics.getDeltaTime());
+        renderTransition();
+        flushAutosave();
+        careerToast.render(Gdx.graphics.getDeltaTime());
+        sessionOverlay.render();
+        audio.update(Gdx.graphics.getDeltaTime());
+    }
 
+    @Override
+    public void pause() {
+        super.pause();
+        audio.suspend();
+    }
+
+    @Override
+    public void resume() {
+        super.resume();
+        audio.resume();
+    }
+
+    @Override
+    public void resize(int width, int height) {
+        super.resize(width, height);
+        careerToast.resize(width, height);
+        sessionOverlay.resize(width, height);
+    }
+
+    private void renderTransition() {
         if (transitionRenderer == null || screenTransitionAlpha <= 0f) {
             return;
         }
@@ -787,6 +869,9 @@ public class Main extends Game {
             screen = null;
         }
 
+        audio.dispose();
+        careerToast.dispose();
+        sessionOverlay.dispose();
         NavigationDrawer.disposeIcons();
         CareerOverlay.disposeAssets();
         IconTextButton.dispose();

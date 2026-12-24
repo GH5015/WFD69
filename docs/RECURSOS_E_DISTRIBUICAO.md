@@ -4,11 +4,12 @@ Inventário técnico inicial, 11/09/2026. Este documento registra evidências pr
 
 | Grupo | Local | Evidência / pendência |
 | --- | --- | --- |
-| Fonte Roboto | assets/Roboto | Arquivo OFL.txt presente. Preservar o texto na distribuição e conferir a versão da fonte utilizada. |
+| Fontes Barlow e Barlow Condensed | assets/Barlow | Licença SIL OFL 1.1 (OFL.txt presente), obtidas do repositório google/fonts. Preservar o texto na distribuição. |
 | Ícones | assets/Icons8 | A pasta identifica a origem nominal, mas não foi localizado comprovante do plano/licença adquirido nem registro de atribuição aplicável. Confirmar antes de distribuição pública. |
 | Escudos e uniformes | assets/*.png, assets/uniforms | Há arquivos e instruções de uso, mas não um inventário de autoria, origem e permissões. Preencher por recurso. |
 | Fundos e arte das telas | assets/*.png | Mesma pendência de procedência. A existência de um arquivo não comprova permissão comercial. |
 | Introdução | assets/0829_intro.webm | Confirmar procedência da imagem, vídeo e trilha. Áudio e decodificação não foram validados nesta rodada de testes ocultos. |
+| Efeitos e música | assets/audio | Sintetizados pelo próprio projeto em tools/gerar_audio.py, sem gravações, samples ou melodias de terceiros. |
 | Bibliotecas Java/nativas | build.gradle, core/build.gradle, lwjgl3/build.gradle | Inventariar dependências transitivas e reunir avisos/licenças na distribuição. O JAR agregado usa exclusão de entradas duplicadas; isso não substitui um pacote de avisos completo. |
 | Nomes e conteúdo histórico | core/database | Confirmar a política de uso do conteúdo e dos elementos de identidade antes de uma publicação comercial. Não houve revisão de permissões. |
 

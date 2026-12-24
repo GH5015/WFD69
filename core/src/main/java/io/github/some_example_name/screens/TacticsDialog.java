@@ -13,6 +13,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.engine.TacticalPreset;
 import io.github.some_example_name.model.Club;
@@ -27,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
-public class TacticsDialog extends Dialog {
+public class TacticsDialog extends GameDialog {
 
     private static final int MAX_SUBSTITUTIONS = 5;
     private static final int MAX_BENCH_PLAYERS = 7;
@@ -198,13 +199,7 @@ public class TacticsDialog extends Dialog {
             getContentTable();
 
         root.background(
-            StyleFactory.createMetallicBoard(
-                1220,
-                720,
-                Color.valueOf(
-                    "141A16"
-                )
-            )
+            StyleFactory.createDialogBoard()
         );
 
         root.pad(
@@ -275,9 +270,7 @@ public class TacticsDialog extends Dialog {
                 "font-title"
             );
 
-        title.setFontScale(
-            0.70f
-        );
+        title.setFontScale(ScreenUI.TEXT_HEADING);
 
         title.setColor(
             StyleFactory.GOLD
@@ -296,9 +289,7 @@ public class TacticsDialog extends Dialog {
                 "font-bold"
             );
 
-        clubName.setFontScale(
-            0.47f
-        );
+        clubName.setFontScale(ScreenUI.TEXT_CAPTION);
 
         clubName.setColor(
             ScreenUI.MUTED_TEXT
@@ -404,9 +395,7 @@ public class TacticsDialog extends Dialog {
                 "font-bold"
             );
 
-        substitutionCounterLabel.setFontScale(
-            0.58f
-        );
+        substitutionCounterLabel.setFontScale(ScreenUI.TEXT_BODY);
 
         updateSubstitutionCounter();
 
@@ -432,9 +421,7 @@ public class TacticsDialog extends Dialog {
 
         close
             .getLabel()
-            .setFontScale(
-                0.55f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         close.addListener(
             new ClickListener() {
@@ -469,17 +456,16 @@ public class TacticsDialog extends Dialog {
     private void populateQuickPresets(Table bar) {
         bar.clear();
         Label title = ScreenUI.createSectionTitle(game.skin, "PRESETS");
-        title.setFontScale(.42f);
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
         bar.add(title).left().padRight(7f);
 
         for (TacticalPreset preset : TacticalPreset.values()) {
             boolean active = preset.matches(club);
             TextButton button = ScreenUI.createInteractiveButton(preset.getLabel(), game.skin);
-            button.getLabel().setFontScale(.44f);
+            button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
             button.getLabel().setWrap(true);
             button.getLabel().setAlignment(Align.center);
-            button.setColor(active ? StyleFactory.GOLD : StyleFactory.METAL_DARK);
-            button.getLabel().setColor(active ? Color.BLACK : StyleFactory.CREME_AGED);
+            ScreenUI.setSelected(button, active);
             button.addListener(new ClickListener() {
                 @Override
                 public void clicked(InputEvent event, float x, float y) {
@@ -811,13 +797,9 @@ public class TacticsDialog extends Dialog {
 
         Color background =
             unavailable
-                ? Color.valueOf(
-                "281919"
-            )
+                ? StyleFactory.DANGER_SURFACE
                 : selected
-                ? Color.valueOf(
-                "302604"
-            )
+                ? StyleFactory.SELECTED
                 : ScreenUI.PANEL;
 
         card.background(
@@ -844,9 +826,7 @@ public class TacticsDialog extends Dialog {
                     "font-bold"
                 );
 
-            position.setFontScale(
-                0.60f
-            );
+            position.setFontScale(ScreenUI.TEXT_VALUE);
 
             position.setColor(
                 StyleFactory.GOLD
@@ -864,9 +844,7 @@ public class TacticsDialog extends Dialog {
                     game.skin
                 );
 
-            empty.setFontScale(
-                0.47f
-            );
+            empty.setFontScale(ScreenUI.TEXT_CAPTION);
 
             empty.setColor(
                 Color.GRAY
@@ -892,9 +870,7 @@ public class TacticsDialog extends Dialog {
                     "font-bold"
                 );
 
-            nameLabel.setFontScale(
-                0.51f
-            );
+            nameLabel.setFontScale(ScreenUI.TEXT_CAPTION);
 
             nameLabel.setColor(
                 unavailable
@@ -944,9 +920,7 @@ public class TacticsDialog extends Dialog {
                     "font-bold"
                 );
 
-            overall.setFontScale(
-                0.57f
-            );
+            overall.setFontScale(ScreenUI.TEXT_BODY);
 
             overall.setColor(
                 effective < player.getOverall()
@@ -1239,9 +1213,7 @@ public class TacticsDialog extends Dialog {
                     "font-bold"
                 );
 
-            title.setFontScale(
-                0.64f
-            );
+            title.setFontScale(ScreenUI.TEXT_VALUE);
 
             title.setColor(
                 StyleFactory.GOLD
@@ -1260,9 +1232,7 @@ public class TacticsDialog extends Dialog {
                     game.skin
                 );
 
-            action.setFontScale(
-                0.49f
-            );
+            action.setFontScale(ScreenUI.TEXT_CAPTION);
 
             action.setColor(
                 ScreenUI.MUTED_TEXT
@@ -1339,9 +1309,7 @@ public class TacticsDialog extends Dialog {
                 "font-bold"
             );
 
-        name.setFontScale(
-            0.64f
-        );
+        name.setFontScale(ScreenUI.TEXT_VALUE);
 
         name.setColor(
             StyleFactory.GOLD
@@ -1363,9 +1331,7 @@ public class TacticsDialog extends Dialog {
                 game.skin
             );
 
-        selectedInfoLabel.setFontScale(
-            0.49f
-        );
+        selectedInfoLabel.setFontScale(ScreenUI.TEXT_CAPTION);
 
         selectedInfoLabel.setColor(
             ScreenUI.MUTED_TEXT
@@ -1494,12 +1460,8 @@ public class TacticsDialog extends Dialog {
                     remaining +
                         " RESTANTES",
                     remaining > 0
-                        ? Color.valueOf(
-                        "285B45"
-                    )
-                        : Color.valueOf(
-                        "623636"
-                    )
+                        ? StyleFactory.TRACK
+                        : StyleFactory.DANGER_SURFACE
                 )
             )
             .height(26f);
@@ -1593,9 +1555,7 @@ public class TacticsDialog extends Dialog {
 
             row.background(
                 StyleFactory.createRoundedPanel(
-                    Color.valueOf(
-                        "302604"
-                    ),
+                    StyleFactory.SELECTED,
                     StyleFactory.GOLD
                 )
             );
@@ -1891,17 +1851,13 @@ public class TacticsDialog extends Dialog {
             );
 
         pixmap.setColor(
-            Color.valueOf(
-                "173C20"
-            )
+            StyleFactory.SURFACE_ACTIVE
         );
 
         pixmap.fill();
 
         pixmap.setColor(
-            Color.valueOf(
-                "1D4926"
-            )
+            StyleFactory.SURFACE_ACTIVE
         );
 
         int stripe =

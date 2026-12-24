@@ -35,7 +35,7 @@ public final class InfoTooltips {
         label.fontColor = Color.WHITE;
         TextTooltip.TextTooltipStyle created = new TextTooltip.TextTooltipStyle(
             label,
-            StyleFactory.createRoundedPanel(Color.valueOf("102019"), StyleFactory.DARK_GOLD)
+            StyleFactory.createRoundedPanel(StyleFactory.SURFACE, StyleFactory.DARK_GOLD)
         );
         created.wrapWidth = 390f;
         STYLES.put(skin, created);

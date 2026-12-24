@@ -12,6 +12,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.IconTextButton;
@@ -56,11 +57,11 @@ public class MenuScreen implements Screen {
         ImageTextButton startButton = IconTextButton.create(
                 "INICIAR CARREIRA", game.skin, "Icons8/icons8-ligar-50.png");
         startButton.setName("menu-start-button");
-        startButton.getLabel().setFontScale(0.68f);
+        startButton.getLabel().setFontScale(ScreenUI.TEXT_HEADING);
         startButton.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 if (!game.hasActiveCareer()) { startNewCareer(); return; }
-                Dialog confirm = new Dialog("NOVA CARREIRA", game.skin) {
+                Dialog confirm = new GameDialog("NOVA CARREIRA", game.skin) {
                     @Override protected void result(Object choice) {
                         if (Boolean.TRUE.equals(choice)) startNewCareer();
                     }
@@ -83,7 +84,7 @@ public class MenuScreen implements Screen {
                 if (loadButton.isDisabled()) return;
                 SaveSlotDialog.showLoad(game, stage, recovered -> {
                     if (recovered) {
-                        Dialog recoveredDialog = new Dialog("CARREIRA RECUPERADA", game.skin) {
+                        Dialog recoveredDialog = new GameDialog("CARREIRA RECUPERADA", game.skin) {
                             @Override protected void result(Object choice) { continueCareer(); }
                         };
                         recoveredDialog.text("Foi carregada a última cópia de segurança válida.\nO arquivo original foi preservado.");
@@ -109,26 +110,7 @@ public class MenuScreen implements Screen {
         exitButton.setName("menu-exit-button");
         exitButton.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                if (!game.hasActiveCareer()) { Gdx.app.exit(); return; }
-                Dialog confirm = new Dialog("SAIR DO JOGO", game.skin) {
-                    @Override protected void result(Object choice) {
-                        if ("save".equals(choice)) {
-                            try { SaveGameService.save(game); Gdx.app.exit(); }
-                            catch (Exception failure) {
-                                Dialog error = new Dialog("ERRO AO SALVAR", game.skin);
-                                error.text("Não foi possível salvar. A carreira continua aberta.");
-                                error.button("VOLTAR"); error.show(stage);
-                                Gdx.app.error("WFL-SAVE", "Falha ao salvar antes de sair.", failure);
-                            }
-                        } else if ("exit".equals(choice)) Gdx.app.exit();
-                    }
-                };
-                confirm.text("Deseja salvar o progresso antes de sair?");
-                confirm.button("CANCELAR", "cancel");
-                confirm.button("SAIR SEM SALVAR", "exit");
-                confirm.button("SALVAR E SAIR", "save");
-                confirm.key(com.badlogic.gdx.Input.Keys.ESCAPE, "cancel");
-                confirm.show(stage);
+                if (game.requestExit()) Gdx.app.exit();
             }
         });
 

@@ -50,11 +50,11 @@ import java.util.Map;
 
 /** Painel de escolha e apresentação das vinte franquias da WFL. */
 public class ClubSelectionScreen implements Screen {
-    private static final Color PAGE_GREEN = Color.valueOf("06150E");
-    private static final Color CARD = Color.valueOf("0D1913");
-    private static final Color CARD_ALT = Color.valueOf("111F17");
-    private static final Color CARD_SELECTED = Color.valueOf("3A3212");
-    private static final Color DIVIDER = Color.valueOf("5A4A18");
+    private static final Color PAGE_GREEN = StyleFactory.SURFACE_DEEP;
+    private static final Color CARD = StyleFactory.SURFACE_DEEP;
+    private static final Color CARD_ALT = StyleFactory.SURFACE;
+    private static final Color CARD_SELECTED = StyleFactory.SELECTED;
+    private static final Color DIVIDER = StyleFactory.BORDER_SOFT;
 
     private final Main game;
     private final Stage stage;
@@ -92,16 +92,12 @@ public class ClubSelectionScreen implements Screen {
         root.setFillParent(true);
         stage.addActor(root);
         Image background = new Image(game.background);
-        background.setColor(.32f, .42f, .35f, 1f);
         root.add(background);
-        root.add(new Image(StyleFactory.createSolid(new Color(0f, .035f, .018f, .82f))));
 
         Table border = new Table();
-        border.background(StyleFactory.createRoundedPanel(PAGE_GREEN, StyleFactory.GOLD));
-        border.pad(2f);
         Table page = new Table();
         page.top().left().pad(15f, 18f, 15f, 18f);
-        page.add(topHeader()).growX().height(100f).padBottom(12f).row();
+        page.add(topHeader()).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(12f).row();
         Table body = new Table();
         body.add(clubBrowser()).width(675f).growY().padRight(12f);
         body.add(clubDetails()).grow();
@@ -113,67 +109,32 @@ public class ClubSelectionScreen implements Screen {
     }
 
     private Table topHeader() {
-        Table header = new Table();
-        header.background(StyleFactory.createRoundedPanel(Color.valueOf("07170F"), DIVIDER));
-        header.pad(11f, 22f, 11f, 22f);
-        Label brand = ScreenUI.createBoldValue(game.skin, "WFL", StyleFactory.SOFT_YELLOW, Align.center);
-        brand.setFontScale(1.35f);
-        header.add(brand).width(138f).center();
-        header.add(new Image(StyleFactory.createSolid(DIVIDER))).width(1f).height(64f).pad(0f, 20f, 0f, 20f);
-
-        Table title = new Table();
-        title.left();
-        Label main = ScreenUI.createSectionTitle(game.skin, isJobSearch() ? "MERCADO DE TREINADORES" : "SELEÇÃO DE CLUBE");
-        main.setFontScale(.94f);
-        title.add(main).left().row();
-        Label sub = ScreenUI.createSubtitle(game.skin, isJobSearch()
-            ? "Escolha uma franquia disponível para continuar sua carreira"
-            : expansionCatalog ? "Simule a história e assuma na off-season antes da estreia"
-            : "Escolha a franquia para iniciar sua carreira");
-        sub.setColor(StyleFactory.TEXT_SECONDARY);
-        title.add(sub).left().padTop(3f);
-        header.add(title).left().expandX();
-
-        Table league = new Table();
-        Label season = ScreenUI.createBoldValue(game.skin,
-            expansionCatalog && selectedClub != null ? "EXPANSÃO WFL  •  ESTREIA " + selectedClub.getStartYear()
-                : "WFL  •  TEMPORADA " + game.league.getCurrentSeason(), StyleFactory.SOFT_YELLOW, Align.right);
-        season.setFontScale(.76f);
-        league.add(season).right().colspan(3).padBottom(7f).row();
-        league.add(topPill("LIGA MUNDIAL FECHADA")).width(205f).height(29f).padRight(6f);
         int clubCount = expansionCatalog && selectedClub != null
-            ? LeagueExpansionService.projectedClubCount(selectedClub.getStartYear()) : game.league.getClubs().size();
-        league.add(topPill(clubCount + " FRANQUIAS")).width(150f).height(29f).padRight(6f);
-        league.add(topPill("SEM REBAIXAMENTO")).width(170f).height(29f);
-        header.add(league).right();
-        return header;
-    }
-
-    private Table topPill(String text) {
-        Table pill = new Table();
-        pill.background(StyleFactory.createRoundedPanel(Color.valueOf("142017"), DIVIDER));
-        Label label = bold(text, StyleFactory.CREME_AGED, Align.center, .43f);
-        pill.add(label).center();
-        return pill;
+            ? LeagueExpansionService.projectedClubCount(selectedClub.getStartYear())
+            : game.league.getClubs().size();
+        String season = expansionCatalog && selectedClub != null
+            ? "ESTREIA " + selectedClub.getStartYear() : "TEMPORADA " + game.league.getCurrentSeason();
+        return ScreenUI.createHeader(game.skin, isJobSearch() ? "MERCADO DE TREINADORES" : "SELEÇÃO DE CLUBE",
+            season + " • " + clubCount + " FRANQUIAS • LIGA FECHADA, SEM REBAIXAMENTO");
     }
 
     private Table clubBrowser() {
         Table panel = new Table();
-        panel.top().background(StyleFactory.createRoundedPanel(Color.valueOf("08150F"), DIVIDER)).pad(10f);
+        panel.top().background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, DIVIDER)).pad(10f);
         Table catalog = new Table();
-        catalog.background(StyleFactory.createRoundedPanel(Color.valueOf("322A0D"), StyleFactory.GOLD));
+        catalog.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.GOLD));
         catalog.pad(8f, 14f, 8f, 14f);
         Label catalogTitle = bold(
             isJobSearch() ? "FRANQUIAS COM VAGA" : expansionCatalog ? "FRANQUIAS DE EXPANSÃO" : "CLUBES DA WFL",
             StyleFactory.SOFT_YELLOW,
             Align.left,
-            .55f
+            ScreenUI.TEXT_BODY
         );
         Label catalogHint = ScreenUI.createSubtitle(
             game.skin,
             isJobSearch() ? "ESCOLHA SEU PRÓXIMO PROJETO" : expansionCatalog ? "ESTREIAS DE 1974 A 1990" : "FRANQUIAS FUNDADORAS"
         );
-        catalogHint.setFontScale(.45f);
+        catalogHint.setFontScale(ScreenUI.TEXT_CAPTION);
         catalog.add(catalogTitle).left().expandX();
         catalog.add(catalogHint).right();
         panel.add(catalog).growX().height(52f).padBottom(10f).row();
@@ -184,7 +145,7 @@ public class ClubSelectionScreen implements Screen {
                 String caption = expansion ? "EXPANSÕES • 10 CLUBES" : "FUNDADORES • 1969";
                 TextButton tab = expansion == expansionCatalog ? ScreenUI.createPrimaryButton(game.skin, caption)
                     : ScreenUI.createSecondaryButton(game.skin, caption);
-                tab.getLabel().setFontScale(.48f);
+                tab.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
                 tab.addListener(new ClickListener() {
                     @Override public void clicked(InputEvent e, float x, float y) {
                         expansionCatalog = expansion;
@@ -220,10 +181,10 @@ public class ClubSelectionScreen implements Screen {
         panel.add(filters).growX().padBottom(10f).row();
 
         Table columns = new Table();
-        columns.background(StyleFactory.createSolid(Color.valueOf("111B15"))).pad(6f, 10f, 6f, 10f);
-        columns.add(smallHeader("CLUBE", Align.left)).width(338f).left();
+        columns.background(StyleFactory.createSolid(StyleFactory.SURFACE)).pad(6f, 10f, 6f, 10f);
+        columns.add(smallHeader("CLUBE", Align.left)).width(330f).left();
         columns.add(smallHeader("REGIÃO", Align.center)).width(116f).center();
-        columns.add(smallHeader(expansionCatalog ? "ESTREIA NA WFL" : "EXPECTATIVA DA DIRETORIA", Align.right)).growX().right();
+        columns.add(smallHeader(expansionCatalog ? "ESTREIA NA WFL" : "META DA DIRETORIA", Align.right)).growX().right();
         panel.add(columns).growX().height(34f).row();
 
         List<Club> visible = filteredClubs();
@@ -235,7 +196,7 @@ public class ClubSelectionScreen implements Screen {
             if (expansionCatalog && club.getStartYear() != previousYear) {
                 previousYear = club.getStartYear();
                 list.add(bold("EXPANSÃO " + previousYear + " • ASSUMA EM NOV/" + (previousYear - 1),
-                    StyleFactory.SOFT_YELLOW, Align.left, .45f)).growX().height(32f).padTop(5f).row();
+                    StyleFactory.SOFT_YELLOW, Align.left, ScreenUI.TEXT_CAPTION)).growX().height(32f).padTop(5f).row();
             }
             list.add(clubRow(club, i)).growX().height(64f).row();
         }
@@ -255,16 +216,16 @@ public class ClubSelectionScreen implements Screen {
 
     private Table labeledFilter(String title, SelectBox<String> select) {
         Table box = new Table();
-        box.background(StyleFactory.createRoundedPanel(Color.valueOf("101A14"), DIVIDER)).pad(6f, 10f, 6f, 10f);
+        box.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, DIVIDER)).pad(6f, 10f, 6f, 10f);
         Label label = ScreenUI.createSubtitle(game.skin, title);
-        label.setFontScale(.43f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         box.add(label).width(72f).left().padRight(6f);
         box.add(select).grow().height(40f);
         return box;
     }
 
     private Label smallHeader(String text, int align) {
-        return bold(text, StyleFactory.TEXT_MUTED, align, .38f);
+        return bold(text, StyleFactory.TEXT_MUTED, align, ScreenUI.TEXT_CAPTION);
     }
 
     private List<Club> filteredClubs() {
@@ -287,14 +248,14 @@ public class ClubSelectionScreen implements Screen {
         setRowBackground(row, selected, false, index);
         row.pad(6f, 10f, 6f, 10f).setTouchable(Touchable.enabled);
         row.add(bold(selected ? "●" : "○", selected ? StyleFactory.GOLD : StyleFactory.TEXT_MUTED,
-            Align.center, .55f)).width(30f);
+            Align.center, ScreenUI.TEXT_BODY)).width(30f);
         row.add(logo(club)).width(46f).height(46f).padRight(12f);
         Label name = bold(club.getName(), selected ? StyleFactory.SOFT_YELLOW : StyleFactory.CREME_AGED,
-            Align.left, .54f);
+            Align.left, ScreenUI.TEXT_BODY);
         name.setEllipsis(true);
         row.add(name).width(250f).left().padRight(8f);
         Label region = bold(countryCode(club.getCountry()) + "  " + club.getConference(),
-            StyleFactory.TEXT_SECONDARY, Align.center, .40f);
+            StyleFactory.TEXT_SECONDARY, Align.center, ScreenUI.TEXT_CAPTION);
         region.setEllipsis(true);
         row.add(region).width(116f).padRight(8f);
         ManagerCareer.JobOffer offer = isJobSearch()
@@ -304,7 +265,7 @@ public class ClubSelectionScreen implements Screen {
             ? expansionCatalog ? String.valueOf(club.getStartYear()) : primaryBoardObjective(club)
             : offer.getContractYears() + " ANOS • " + primaryBoardObjective(club);
         Label objective = bold(expectation,
-            selected ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_SECONDARY, Align.right, .39f);
+            selected ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_SECONDARY, Align.right, ScreenUI.TEXT_CAPTION);
         objective.setEllipsis(false);
         objective.setWrap(true);
         row.add(objective).growX().right().padLeft(6f);
@@ -324,7 +285,7 @@ public class ClubSelectionScreen implements Screen {
 
     private void setRowBackground(Table row, boolean selected, boolean hover, int index) {
         Color fill = selected ? CARD_SELECTED : hover ? StyleFactory.PANEL_HOVER : index % 2 == 0 ? CARD : CARD_ALT;
-        Color edge = selected ? StyleFactory.GOLD : hover ? StyleFactory.DARK_GOLD : Color.valueOf("243229");
+        Color edge = selected ? StyleFactory.GOLD : hover ? StyleFactory.DARK_GOLD : StyleFactory.SURFACE_ACTIVE;
         row.background(StyleFactory.createRoundedPanel(fill, edge));
     }
 
@@ -336,7 +297,7 @@ public class ClubSelectionScreen implements Screen {
         details.add(hero(profile)).growX().height(250f).padBottom(10f).row();
         Table middle = new Table();
         middle.add(identityPanel(profile)).grow().padRight(7f);
-        middle.add(infrastructurePanel()).width(245f).growY().padRight(7f);
+        middle.add(infrastructurePanel()).width(330f).growY().padRight(7f);
         middle.add(financePanel()).width(250f).growY().padRight(7f);
         middle.add(stylePanel()).width(225f).growY();
         details.add(middle).growX().height(206f).padBottom(10f).row();
@@ -359,7 +320,7 @@ public class ClubSelectionScreen implements Screen {
         Label name = ScreenUI.createSectionTitle(game.skin, selectedClub.getName().toUpperCase());
         name.setFontScale(1.02f);
         main.add(name).growX().left().row();
-        main.add(bold(profile.tagline, StyleFactory.GOLD, Align.left, .52f)).growX().left().padTop(5f).padBottom(10f).row();
+        main.add(bold(profile.tagline, StyleFactory.GOLD, Align.left, ScreenUI.TEXT_CAPTION)).growX().left().padTop(5f).padBottom(10f).row();
         main.add(line()).growX().height(1f).padBottom(11f).row();
         Table facts = new Table();
         facts.add(heroFact("PAÍS / REGIÃO", countryCode(selectedClub.getCountry()) + "  " + selectedClub.getCountry()
@@ -382,7 +343,7 @@ public class ClubSelectionScreen implements Screen {
     private Table heroFact(String title, String data) {
         Table fact = new Table();
         fact.left().add(smallHeader(title, Align.left)).growX().left().row();
-        Label value = bold(data, StyleFactory.CREME_AGED, Align.left, .43f);
+        Label value = bold(data, StyleFactory.CREME_AGED, Align.left, ScreenUI.TEXT_CAPTION);
         value.setEllipsis(true);
         fact.add(value).growX().left().padTop(5f);
         return fact;
@@ -402,8 +363,8 @@ public class ClubSelectionScreen implements Screen {
         shirt.setScaling(Scaling.fit);
         panel.add(shirt).width(170f).height(174f).expand().center().row();
         Table badge = new Table();
-        badge.background(StyleFactory.createRoundedPanel(Color.valueOf("302A10"), DIVIDER));
-        badge.add(bold("UNIFORME", StyleFactory.CREME_AGED, Align.center, .38f));
+        badge.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, DIVIDER));
+        badge.add(bold("UNIFORME", StyleFactory.CREME_AGED, Align.center, ScreenUI.TEXT_CAPTION));
         panel.add(badge).growX().height(29f).padTop(4f);
         return panel;
     }
@@ -435,14 +396,14 @@ public class ClubSelectionScreen implements Screen {
 
     private void staffRow(Table panel, StaffRole role, StaffMember member) {
         Table row = new Table();
-        Label roleLabel = bold(shortRole(role), StyleFactory.TEXT_MUTED, Align.left, .34f);
-        row.add(roleLabel).width(58f).left();
+        Label roleLabel = bold(shortRole(role), StyleFactory.TEXT_MUTED, Align.left, ScreenUI.TEXT_CAPTION);
+        row.add(roleLabel).width(76f).left();
 
         String memberName = member == null ? "Cargo vago" : member.getName();
-        Label name = bold(memberName, StyleFactory.CREME_AGED, Align.left, .36f);
+        Label name = bold(memberName, StyleFactory.CREME_AGED, Align.left, ScreenUI.TEXT_CAPTION);
         name.setEllipsis(true);
-        row.add(name).growX().left().padRight(3f);
-        row.add(stars(member == null ? 0f : member.getDisplayRating(), 10f)).width(60f).right();
+        row.add(name).growX().minWidth(0f).left().padRight(3f);
+        row.add(stars(member == null ? 0f : member.getDisplayRating(), 12f)).right();
         panel.add(row).colspan(2).growX().height(30f).row();
     }
 
@@ -514,15 +475,15 @@ public class ClubSelectionScreen implements Screen {
                 ScreenUI.formatActiveStars(objective.getPriority().getStars()),
                 priorityColor(objective.getPriority()),
                 Align.center,
-                .40f
+                ScreenUI.TEXT_CAPTION
             );
-            row.add(priority).width(40f).left().padRight(5f);
+            row.add(priority).width(54f).left().padRight(5f);
 
             Label title = bold(
                 objective.getTitle(),
                 StyleFactory.CREME_AGED,
                 Align.left,
-                .39f
+                ScreenUI.TEXT_CAPTION
             );
             title.setEllipsis(false);
             title.setWrap(true);
@@ -587,7 +548,7 @@ public class ClubSelectionScreen implements Screen {
             int rivalryLevel = rival == null ? Math.max(1, 5 - i) : ClubProfile.rivalryLevel(selectedClub, rival);
             Label type = ScreenUI.createSubtitle(game.skin,
                 rival == null ? "Rivalidade da WFL" : ClubProfile.rivalryLabel(selectedClub, rival));
-            type.setFontScale(.42f);
+            type.setFontScale(ScreenUI.TEXT_CAPTION);
             text.add(type).left();
             row.add(text).growX().left();
             row.add(intensityBlocks(rivalryLevel)).width(105f).right();
@@ -603,14 +564,14 @@ public class ClubSelectionScreen implements Screen {
     private Table intensityBlocks(int active) {
         Table table = new Table();
         for (int i = 0; i < 6; i++)
-            table.add(new Image(StyleFactory.createSolid(i < active ? Color.valueOf("E64832") : Color.valueOf("4A3028"))))
+            table.add(new Image(StyleFactory.createSolid(i < active ? StyleFactory.DANGER : StyleFactory.TRACK)))
                 .width(13f).height(8f).padRight(2f);
         return table;
     }
 
     private Table trophyBox(int amount, String text) {
         Table box = new Table();
-        box.add(bold(String.valueOf(amount), StyleFactory.SOFT_YELLOW, Align.center, .67f)).row();
+        box.add(bold(String.valueOf(amount), StyleFactory.SOFT_YELLOW, Align.center, ScreenUI.TEXT_HEADING)).row();
         box.add(smallHeader(text, Align.center)).padTop(2f);
         return box;
     }
@@ -618,14 +579,16 @@ public class ClubSelectionScreen implements Screen {
     private Table sectionPanel(String title) {
         Table panel = contentPanel();
         panel.top().left().pad(11f, 12f, 11f, 12f);
-        panel.add(bold(title, StyleFactory.GOLD, Align.left, .49f)).colspan(2).growX().left().padBottom(7f).row();
+        Label heading = ScreenUI.createSectionTitle(game.skin, title);
+        heading.setFontScale(ScreenUI.TEXT_BODY);
+        panel.add(heading).colspan(2).growX().left().padBottom(7f).row();
         panel.add(line()).colspan(2).growX().height(1f).padBottom(7f).row();
         return panel;
     }
 
     private Table contentPanel() {
         Table panel = new Table();
-        panel.background(StyleFactory.createRoundedPanel(Color.valueOf("0B1912"), DIVIDER));
+        panel.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, DIVIDER));
         return panel;
     }
 
@@ -636,7 +599,7 @@ public class ClubSelectionScreen implements Screen {
         panel.add(value(data, color, Align.right)).right().height(34f).row();
     }
 
-    private Label value(String text, Color color, int align) { return bold(text, color, align, .42f); }
+    private Label value(String text, Color color, int align) { return bold(text, color, align, ScreenUI.TEXT_CAPTION); }
 
     private Label bold(String text, Color color, int align, float scale) {
         Label label = ScreenUI.createBoldValue(game.skin, text, color, align);
@@ -647,7 +610,7 @@ public class ClubSelectionScreen implements Screen {
 
     private Table footer() {
         Table footer = new Table();
-        footer.background(StyleFactory.createRoundedPanel(Color.valueOf("07150E"), DIVIDER)).pad(7f, 12f, 7f, 12f);
+        footer.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, DIVIDER)).pad(7f, 12f, 7f, 12f);
         TextButton back = ScreenUI.createInteractiveButton("<  VOLTAR", game.skin);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent e, float x, float y) {
@@ -688,7 +651,7 @@ public class ClubSelectionScreen implements Screen {
         });
 
         Table modal = new Table();
-        modal.background(StyleFactory.createRoundedPanel(Color.valueOf("0B2017"), StyleFactory.GOLD));
+        modal.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, StyleFactory.GOLD));
         modal.pad(24f, 30f, 24f, 30f);
 
         Table heading = new Table();
@@ -697,7 +660,7 @@ public class ClubSelectionScreen implements Screen {
             game.skin,
             isJobSearch() ? "CONFIRMAR NOVO CARGO" : "CONFIRMAR FRANQUIA"
         );
-        headingLabel.setFontScale(0.68f);
+        headingLabel.setFontScale(ScreenUI.TEXT_HEADING);
         headingLabel.setAlignment(Align.center);
         heading.add(headingLabel).center();
         heading.add(line()).growX().height(1f).padLeft(14f);
@@ -705,7 +668,7 @@ public class ClubSelectionScreen implements Screen {
 
         Table identity = new Table();
         Table crest = new Table();
-        crest.background(StyleFactory.createRoundedPanel(Color.valueOf("10271C"), DIVIDER));
+        crest.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, DIVIDER));
         crest.add(logo(choice)).size(128f);
         identity.add(crest).size(146f).padRight(24f);
 
@@ -717,12 +680,12 @@ public class ClubSelectionScreen implements Screen {
             StyleFactory.TEXT_PRIMARY,
             Align.left
         );
-        clubName.setFontScale(0.88f);
+        clubName.setFontScale(ScreenUI.TEXT_TITLE);
         clubName.setEllipsis(true);
         copy.add(clubName).growX().left().row();
         Label tagline = ScreenUI.createSubtitle(game.skin, profile.tagline);
         tagline.setColor(StyleFactory.TEXT_SECONDARY);
-        tagline.setFontScale(0.57f);
+        tagline.setFontScale(ScreenUI.TEXT_BODY);
         tagline.setWrap(true);
         copy.add(tagline).width(405f).left().padTop(8f);
         identity.add(copy).growX().left();
@@ -747,7 +710,7 @@ public class ClubSelectionScreen implements Screen {
             StyleFactory.TEXT_PRIMARY,
             Align.center
         );
-        question.setFontScale(0.62f);
+        question.setFontScale(ScreenUI.TEXT_VALUE);
         modal.add(question).center().padBottom(18f).row();
 
         Table actions = new Table();
@@ -785,12 +748,12 @@ public class ClubSelectionScreen implements Screen {
 
     private Table confirmationFact(String title, String data) {
         Table fact = new Table();
-        fact.background(StyleFactory.createRoundedPanel(Color.valueOf("10251B"), DIVIDER));
+        fact.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, DIVIDER));
         fact.pad(9f, 12f, 9f, 12f);
         Label titleLabel = smallHeader(title, Align.left);
         titleLabel.setColor(StyleFactory.GOLD);
         fact.add(titleLabel).growX().left().row();
-        Label valueLabel = bold(data, StyleFactory.TEXT_PRIMARY, Align.left, 0.48f);
+        Label valueLabel = bold(data, StyleFactory.TEXT_PRIMARY, Align.left, ScreenUI.TEXT_CAPTION);
         valueLabel.setEllipsis(false);
         valueLabel.setWrap(true);
         fact.add(valueLabel).growX().left().padTop(5f);
@@ -855,7 +818,7 @@ public class ClubSelectionScreen implements Screen {
 
     private Image logo(Club club) {
         return club == null || club.getLogoPath() == null || !Gdx.files.internal(club.getLogoPath()).exists()
-            ? new Image(StyleFactory.createSolid(Color.valueOf("253329"))) : textureImage(club.getLogoPath(), true);
+            ? new Image(StyleFactory.createSolid(StyleFactory.SURFACE_ACTIVE)) : textureImage(club.getLogoPath(), true);
     }
 
     private Image textureImage(String path) {
@@ -866,8 +829,8 @@ public class ClubSelectionScreen implements Screen {
         String cacheKey = clubLogo ? "logo:" + path : path;
         Texture texture = textures.get(cacheKey);
         if (texture == null) {
-            texture = clubLogo ? ClubLogoAssets.load(path) : new Texture(Gdx.files.internal(path));
-            texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            texture = clubLogo ? ClubLogoAssets.load(path) : new Texture(Gdx.files.internal(path), true);
+            texture.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
             textures.put(cacheKey, texture);
         }
         Image image = new Image(new TextureRegionDrawable(new TextureRegion(texture)));

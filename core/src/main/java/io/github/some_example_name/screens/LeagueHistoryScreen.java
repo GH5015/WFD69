@@ -17,6 +17,7 @@ import com.badlogic.gdx.utils.Align;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.LeagueHistory;
+import io.github.some_example_name.model.RecordBook;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -89,7 +90,7 @@ public class LeagueHistoryScreen implements Screen {
         TextButton button = activeTab == tab
             ? ScreenUI.createPrimaryButton(game.skin, text)
             : ScreenUI.createSecondaryButton(game.skin, text);
-        button.getLabel().setFontScale(.52f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 activeTab = tab;
@@ -161,7 +162,7 @@ public class LeagueHistoryScreen implements Screen {
             Table row = ScreenUI.createRow(index++);
             Color color = playerId.equals(selectedPlayerId) ? StyleFactory.SOFT_YELLOW : Color.WHITE;
             if (playerId.equals(selectedPlayerId)) row.background(StyleFactory.createRoundedPanel(
-                Color.valueOf("263524"), StyleFactory.GOLD));
+                StyleFactory.SURFACE_ACTIVE, StyleFactory.GOLD));
             Label name = ScreenUI.createBoldValue(game.skin, career.getPlayerName(), color, Align.left);
             name.setEllipsis(true);
             row.add(name).minWidth(0f).growX().left();
@@ -259,47 +260,98 @@ public class LeagueHistoryScreen implements Screen {
         return panel;
     }
 
+    /** Abre direto no livro de recordes. */
+    static LeagueHistoryScreen records(Main game, Club playerClub) {
+        LeagueHistoryScreen screen = new LeagueHistoryScreen(game, playerClub);
+        screen.activeTab = Tab.RECORDS;
+        return screen;
+    }
+
     private Table createRecords(LeagueHistory history) {
         Table panel = ScreenUI.createTablePanel();
+        Table content = new Table();
+        content.top();
+        Table clubs = new Table();
+        for (RecordBook.ClubMark mark : RecordBook.clubRecords(game.league)) {
+            Table card = ScreenUI.createPanel();
+            card.pad(10f, 14f, 10f, 14f);
+            boolean mine = playerClub != null && playerClub.getName().equals(mark.getClubName());
+            if (mine) card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_ACTIVE, StyleFactory.GOLD));
+            Label title = ScreenUI.createSubtitle(game.skin, mark.getTitle());
+            title.setWrap(true);
+            card.add(title).minWidth(0f).growX().left().row();
+            Label value = new Label(mark.getValue(), game.skin, "font-heading");
+            value.setFontScale(ScreenUI.TEXT_TITLE);
+            value.setColor(StyleFactory.SOFT_YELLOW);
+            card.add(value).left().padTop(4f).row();
+            Label club = ScreenUI.createValueLabel(game.skin, mark.getClubName(), Color.WHITE, Align.left);
+            club.setWrap(true);
+            card.add(club).minWidth(0f).growX().left().padTop(4f);
+            clubs.add(io.github.some_example_name.utils.Motion.cascade(card)).minWidth(0f).growX().uniformX().height(144f).pad(5f);
+        }
+        content.add(clubs).growX().padBottom(8f).row();
         Table grid = new Table();
-        grid.top();
-        LeagueHistory.PlayerCareer goals = history.leaderByGoals();
-        LeagueHistory.PlayerCareer assists = history.leaderByAssists();
-        LeagueHistory.PlayerCareer titles = history.leaderByTitles();
-        LeagueHistory.PlayerCareer games = history.leaderByAppearances();
-        Club unbeaten = null;
-        for (Club club : game.league.getClubs()) if (unbeaten == null || club.getMaxUnbeatenStreak() > unbeaten.getMaxUnbeatenStreak()) unbeaten = club;
-        addRecord(grid, "MAIS GOLS NA CARREIRA", goals, goals != null ? goals.getGoals() : 0, "gols", 0);
-        addRecord(grid, "MAIS ASSISTÊNCIAS", assists, assists != null ? assists.getAssists() : 0, "assistências", 1);
-        addRecord(grid, "MAIS TÍTULOS", titles, titles != null ? titles.getTitles() : 0, "títulos WFL", 2);
-        addRecord(grid, "MAIS JOGOS", games, games != null ? games.getAppearances() : 0, "partidas", 3);
-        Table streak = ScreenUI.createPanel();
-        streak.add(ScreenUI.createSectionTitle(game.skin, "MAIOR SEQUÊNCIA INVICTA")).left().pad(12f).row();
-        Label clubName = ScreenUI.createBoldValue(game.skin, unbeaten != null ? unbeaten.getName() : "—", Color.WHITE, Align.left);
-        clubName.setWrap(true);
-        streak.add(clubName).growX().left().padLeft(12f).padTop(6f).row();
-        streak.add(ScreenUI.createBoldValue(game.skin, unbeaten != null ? unbeaten.getMaxUnbeatenStreak() + " jogos" : "Sem registro", StyleFactory.SOFT_YELLOW, Align.left)).left().padLeft(12f).padTop(5f);
-        grid.add(streak).growX().minHeight(150f).pad(6f).colspan(2).row();
-        panel.add(verticalScroll(grid, "records")).grow().pad(12f);
+        int index = 0;
+        for (RecordBook.Category category : RecordBook.Category.values()) {
+            grid.add(createRecordCard(category)).minWidth(0f).growX().uniformX().growY().pad(5f);
+            if (++index % 2 == 0) grid.row();
+        }
+        content.add(grid).growX();
+        panel.add(verticalScroll(content, "records")).minWidth(0f).grow().pad(9f);
         return panel;
     }
 
-    private void addRecord(Table grid, String title, LeagueHistory.PlayerCareer career, int amount, String unit, int index) {
-        Table card = ScreenUI.createRow(index);
-        Label recordTitle = ScreenUI.createSectionTitle(game.skin, title);
-        recordTitle.setWrap(true);
-        card.add(recordTitle).growX().left().pad(12f).row();
-        Label recordName = ScreenUI.createBoldValue(game.skin, career != null ? career.getPlayerName() : "—", Color.WHITE, Align.left);
-        recordName.setWrap(true);
-        card.add(recordName).growX().left().padLeft(12f).padTop(7f).row();
-        card.add(ScreenUI.createBoldValue(game.skin, career != null ? amount + " " + unit : "Nenhuma temporada concluída", StyleFactory.SOFT_YELLOW, Align.left)).left().padLeft(12f).padTop(5f);
-        if (career != null) card.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                selectedPlayerId = career.getPlayerId(); activeTab = Tab.CAREERS; refreshUI();
-            }
-        });
-        grid.add(card).minWidth(0f).growX().uniformX().minHeight(150f).pad(6f);
-        if (index % 2 == 1) grid.row();
+    private Table createRecordCard(RecordBook.Category category) {
+        List<RecordBook.Mark> ranking = RecordBook.ranking(game.league, category);
+        Table card = ScreenUI.createPanel();
+        card.pad(12f, 16f, 12f, 16f);
+        card.top();
+        Table heading = new Table();
+        Label title = ScreenUI.createSectionTitle(game.skin, category.getTitle());
+        title.setFontScale(ScreenUI.TEXT_VALUE);
+        heading.add(title).left().expandX();
+        heading.add(ScreenUI.createSubtitle(game.skin, category.getUnit().toUpperCase(Locale.ROOT))).right();
+        card.add(heading).growX().padBottom(6f).row();
+        for (int i = 0; i < 5; i++) {
+            RecordBook.Mark mark = i < ranking.size() ? ranking.get(i) : null;
+            Table row = ScreenUI.createRow(i);
+            boolean mine = mark != null && isMine(mark.getPlayerId());
+            Color color = mine ? StyleFactory.SOFT_YELLOW : mark == null ? StyleFactory.TEXT_MUTED : Color.WHITE;
+            row.add(ScreenUI.createBoldValue(game.skin, String.valueOf(i + 1), StyleFactory.PLAYOFF_GOLD, Align.center)).width(34f);
+            Label name = ScreenUI.createBoldValue(game.skin, mark == null ? "—" : mark.getName(), color, Align.left);
+            name.setEllipsis(true);
+            row.add(name).minWidth(0f).prefWidth(260f).growX().left();
+            Label detail = ScreenUI.createSubtitle(game.skin, mark == null ? "" : mark.getDetail());
+            detail.setEllipsis(true);
+            row.add(detail).minWidth(0f).prefWidth(260f).growX().left().padLeft(8f);
+            row.add(ScreenUI.createBoldValue(game.skin, mark == null ? "" : String.valueOf(mark.getValue()), color, Align.right)).width(56f).right();
+            if (mark != null && game.league.getHistory().getPlayerCareer(mark.getPlayerId()) != null) row.addListener(new ClickListener() {
+                @Override public void clicked(InputEvent event, float x, float y) {
+                    selectedPlayerId = mark.getPlayerId(); activeTab = Tab.CAREERS; refreshUI();
+                }
+            });
+            card.add(row).minWidth(0f).growX().height(38f).padBottom(3f).row();
+        }
+        Label chase = ScreenUI.createValueLabel(game.skin, chaseText(ranking), StyleFactory.CREME_AGED, Align.left);
+        chase.setEllipsis(true);
+        card.add(chase).minWidth(0f).growX().left().padTop(6f);
+        return card;
+    }
+
+    /** Quanto falta para o melhor jogador do seu clube alcançar o topo. */
+    private String chaseText(List<RecordBook.Mark> ranking) {
+        RecordBook.Mark best = RecordBook.bestOf(ranking, game.league, playerClub);
+        if (best == null) return "Seu elenco ainda não pontuou nesta marca.";
+        int gap = ranking.get(0).getValue() - best.getValue();
+        return gap == 0 ? "O recorde é do seu elenco: " + best.getName() + "."
+            : "Seu melhor: " + best.getName() + ", " + best.getValue() + " (" + (gap == 1 ? "falta 1" : "faltam " + gap) + " para igualar)";
+    }
+
+    private boolean isMine(String playerId) {
+        if (playerClub != null) for (io.github.some_example_name.model.Player player : playerClub.getSquad()) {
+            if (playerId.equals(player.getId())) return true;
+        }
+        return false;
     }
 
     private Table metric(String label, String value, Color color) {

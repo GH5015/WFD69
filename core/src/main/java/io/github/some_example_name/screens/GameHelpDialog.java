@@ -9,6 +9,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.ScreenUI;
 
@@ -17,7 +18,7 @@ public final class GameHelpDialog {
     private GameHelpDialog() { }
 
     public static void show(Main game, Stage stage) {
-        Dialog dialog = new Dialog("COMO JOGAR • WFL", game.skin);
+        Dialog dialog = new GameDialog("COMO JOGAR • WFL", game.skin);
         dialog.setName("game-help-dialog");
         dialog.setModal(true);
         dialog.setMovable(false);
@@ -29,6 +30,7 @@ public final class GameHelpDialog {
         section(game, content, "4. COMANDE DURANTE O JOGO", "Pause para ajustar táticas e substituições. O modo AUTO acelera os momentos tranquilos e destaca lances importantes. Simular restante conclui a partida rapidamente.");
         section(game, content, "5. CONSTRUA O FUTURO", "Observe prospectos no scouting, escolha focos de desenvolvimento e dê minutos aos jovens. Negocie trocas, agentes livres e renovações dentro do orçamento; jogadores podem recusar renovar.");
         section(game, content, "6. COMPLETE A TEMPORADA", "Dispute a classificação para os playoffs e siga as etapas da offseason: mercado, staff, loteria e draft. Resolva as pendências para começar o próximo ano.");
+        section(game, content, "ATALHOS DE TECLADO", "Espaço avança o dia e, na partida, pausa ou continua. Durante o jogo, 1, 2 e 3 escolhem o ritmo (1x, 2.5x e AUTO) e T abre as táticas. Enter confirma o botão principal do pré-jogo, do intervalo e dos resumos. Esc fecha as janelas de menu.");
         section(game, content, "SALVAMENTO E CONTINUIDADE", "Use Salvar jogo no menu lateral e escolha um dos seis slots. Ao concluir sua partida, o jogo salva automaticamente no slot associado àquela carreira. Carregar partida permite escolher outra carreira; Continuar carreira retoma a sessão atual. Cada slot mantém sua própria cópia de segurança.");
         ScrollPane scroll = new ScrollPane(content, game.skin);
         scroll.setScrollingDisabled(true, false);
@@ -51,7 +53,7 @@ public final class GameHelpDialog {
         content.add(ScreenUI.createSectionTitle(game.skin, title)).growX().left().padBottom(7).row();
         Label body = ScreenUI.createSubtitle(game.skin, text);
         body.setWrap(true);
-        body.setFontScale(.67f);
+        body.setFontScale(ScreenUI.TEXT_HEADING);
         content.add(body).growX().padBottom(22).row();
     }
 }

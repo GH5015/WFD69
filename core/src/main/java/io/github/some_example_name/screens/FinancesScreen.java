@@ -27,7 +27,6 @@ public class FinancesScreen implements Screen {
 
     private final Stage stage;
 
-    private final Texture backgroundTexture;
 
     private Texture starTexture;
 
@@ -51,12 +50,6 @@ public class FinancesScreen implements Screen {
                 new ResponsiveViewport()
             );
 
-        this.backgroundTexture =
-            new Texture(
-                Gdx.files.internal(
-                    "prancheta.png"
-                )
-            );
 
         try {
 
@@ -115,9 +108,7 @@ public class FinancesScreen implements Screen {
 
         Image bg =
             new Image(
-                new TextureRegionDrawable(
-                    backgroundTexture
-                )
+                game.background
             );
 
         bg.setFillParent(
@@ -243,7 +234,7 @@ public class FinancesScreen implements Screen {
         page
             .add(bottom)
             .growX()
-            .height(180f)
+            .height(330f)
             .row();
 
         root.add(
@@ -370,9 +361,7 @@ public class FinancesScreen implements Screen {
                 "font-bold"
             );
 
-        titleLabel.setFontScale(
-            0.50f
-        );
+        titleLabel.setFontScale(ScreenUI.TEXT_CAPTION);
 
         titleLabel.setColor(
             ScreenUI.MUTED_TEXT
@@ -394,9 +383,7 @@ public class FinancesScreen implements Screen {
                 "font-title"
             );
 
-        valueLabel.setFontScale(
-            0.64f
-        );
+        valueLabel.setFontScale(ScreenUI.TEXT_VALUE);
 
         valueLabel.setColor(
             valueColor
@@ -457,7 +444,7 @@ public class FinancesScreen implements Screen {
 
         panel
             .add(header)
-            .growX()
+            .growX().colspan(2)
             .padBottom(12f)
             .row();
 
@@ -552,7 +539,7 @@ public class FinancesScreen implements Screen {
 
         panel
             .add(header)
-            .growX()
+            .growX().colspan(2)
             .padBottom(12f)
             .row();
 
@@ -749,9 +736,7 @@ public class FinancesScreen implements Screen {
                 "font-bold"
             );
 
-        used.setFontScale(
-            0.60f
-        );
+        used.setFontScale(ScreenUI.TEXT_VALUE);
 
         Color usageColor = payroll > finance.getHardCap()
             ? ScreenUI.DANGER
@@ -800,7 +785,7 @@ public class FinancesScreen implements Screen {
         panel
             .add(space)
             .growX()
-            .height(42f);
+            .height(56f);
 
         return panel;
     }
@@ -934,7 +919,7 @@ public class FinancesScreen implements Screen {
         panel
             .add(stateBox)
             .growX()
-            .height(44f)
+            .height(56f)
             .padBottom(9f)
             .row();
 
@@ -962,7 +947,7 @@ public class FinancesScreen implements Screen {
                 )
             )
             .growX()
-            .height(44f)
+            .height(56f)
             .padBottom(9f)
             .row();
 
@@ -981,7 +966,7 @@ public class FinancesScreen implements Screen {
                 )
             )
             .growX()
-            .height(44f);
+            .height(56f);
 
         return panel;
     }
@@ -1038,8 +1023,8 @@ public class FinancesScreen implements Screen {
 
         labelActor.setFontScale(
             bold
-                ? 0.64f
-                : 0.60f
+                ? ScreenUI.TEXT_VALUE
+                : ScreenUI.TEXT_BODY
         );
 
         labelActor.setColor(
@@ -1065,8 +1050,8 @@ public class FinancesScreen implements Screen {
 
         amountActor.setFontScale(
             bold
-                ? 0.67f
-                : 0.61f
+                ? ScreenUI.TEXT_VALUE
+                : ScreenUI.TEXT_BODY
         );
 
         amountActor.setColor(
@@ -1218,8 +1203,6 @@ public class FinancesScreen implements Screen {
     public void dispose() {
 
         stage.dispose();
-
-        backgroundTexture.dispose();
 
         if (
             starTexture != null

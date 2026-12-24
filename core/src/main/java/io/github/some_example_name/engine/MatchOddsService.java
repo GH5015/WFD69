@@ -50,6 +50,11 @@ public final class MatchOddsService {
     private MatchOddsService() { }
 
     public static Probabilities calculate(Club home, Club away) {
+        return calculate(home, away, false);
+    }
+
+    /** @param neutralVenue true na final, disputada em sede sorteada */
+    public static Probabilities calculate(Club home, Club away, boolean neutralVenue) {
         TeamSnapshot homeTeam = snapshot(home);
         TeamSnapshot awayTeam = snapshot(away);
 
@@ -59,16 +64,16 @@ public final class MatchOddsService {
                 + (homeTeam.midfield - awayTeam.midfield) / 110d
                 + (homeTeam.overall - awayTeam.overall) / 150d
                 + formDifference / 35d
-                + .08d;
+                + (neutralVenue ? 0d : .08d);
         double awayLogStrength =
             (awayTeam.attack - homeTeam.defense) / 48d
                 + (awayTeam.midfield - homeTeam.midfield) / 110d
                 + (awayTeam.overall - homeTeam.overall) / 150d
                 - formDifference / 35d
-                - .04d;
+                - (neutralVenue ? 0d : .04d);
 
-        double homeExpectedGoals = clamp(1.35d * Math.exp(homeLogStrength), .25d, 3.60d);
-        double awayExpectedGoals = clamp(1.20d * Math.exp(awayLogStrength), .25d, 3.60d);
+        double homeExpectedGoals = clamp((neutralVenue ? 1.275d : 1.35d) * Math.exp(homeLogStrength), .25d, 3.60d);
+        double awayExpectedGoals = clamp((neutralVenue ? 1.275d : 1.20d) * Math.exp(awayLogStrength), .25d, 3.60d);
         double[] raw = poissonOutcomes(homeExpectedGoals, awayExpectedGoals);
         int[] percentages = roundedPercentages(raw);
         return new Probabilities(percentages[0], percentages[1], percentages[2],

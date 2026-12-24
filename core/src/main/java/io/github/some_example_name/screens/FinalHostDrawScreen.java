@@ -9,6 +9,7 @@ import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.ui.Container;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Stack;
@@ -73,15 +74,10 @@ public class FinalHostDrawScreen implements Screen {
         root.setFillParent(true);
         stage.addActor(root);
         root.add(new Image(game.background));
-        Image shade = new Image(StyleFactory.createSolid(new Color(.005f, .025f, .018f, .78f)));
-        shade.setFillParent(true);
-        root.add(shade);
 
         Table page = ScreenUI.createPage(true);
         page.setFillParent(true);
-        page.padTop(18f);
-        page.padBottom(18f);
-        page.add(createHeader()).growX().height(92f).padBottom(10f).row();
+        page.add(createHeader()).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
         page.add(createPhaseRail()).growX().height(62f).padBottom(10f).row();
         Table main = new Table();
         main.add(createHero()).width(840f).growY().padRight(12f);
@@ -94,32 +90,13 @@ public class FinalHostDrawScreen implements Screen {
     }
 
     private Table createHeader() {
-        Table header = new Table();
-        header.background(StyleFactory.createRoundedPanel(Color.valueOf("061711F5"), StyleFactory.GOLD));
-        header.pad(8f, 28f, 8f, 28f);
-        Table copy = new Table();
-        copy.left();
-        Label title = new Label("SORTEIO DA CIDADE DA FINAL", game.skin, "font-title");
-        title.setFontScale(1.15f);
-        title.setColor(StyleFactory.SOFT_YELLOW);
-        copy.add(title).left().row();
-        Label subtitle = ScreenUI.createSubtitle(game.skin,
-            "WORLD FOOTBALL LEAGUE  •  TEMPORADA " + (game.league.getCurrentSeason() + 1));
-        subtitle.setColor(StyleFactory.CREME_AGED);
-        subtitle.setFontScale(.57f);
-        copy.add(subtitle).left().padTop(2f);
-        header.add(copy).growX().left();
-        Label brand = new Label("◎\nWFL", game.skin, "font-bold");
-        brand.setFontScale(.72f);
-        brand.setColor(StyleFactory.SOFT_YELLOW);
-        brand.setAlignment(Align.center);
-        header.add(brand).width(130f).right();
-        return header;
+        return ScreenUI.createHeader(game.skin, "SORTEIO DA CIDADE DA FINAL",
+            "WFL  •  TEMPORADA " + (game.league.getCurrentSeason() + 1));
     }
 
     private Table createPhaseRail() {
         Table rail = new Table();
-        rail.background(StyleFactory.createRoundedPanel(Color.valueOf("0B1B15F2"), Color.valueOf("30483B")));
+        rail.background(StyleFactory.createRoundedPanel(Color.valueOf("0B1B15F2"), StyleFactory.TRACK));
         boolean complete = game.league.getFinalHostCity() != null;
         addPhase(rail, "1", "CIDADES CANDIDATAS", !drawing && !complete, true);
         addRailLine(rail, drawing || complete);
@@ -132,20 +109,20 @@ public class FinalHostDrawScreen implements Screen {
     private void addPhase(Table rail, String number, String text, boolean active, boolean reached) {
         Label badge = new Label(number, game.skin, "font-bold");
         badge.setAlignment(Align.center);
-        badge.setFontScale(.55f);
-        badge.setColor(active ? Color.valueOf("07120D") : StyleFactory.CREME_AGED);
+        badge.setFontScale(ScreenUI.TEXT_BODY);
+        badge.setColor(active ? StyleFactory.SURFACE_DEEP : StyleFactory.CREME_AGED);
         Table circle = new Table();
-        circle.background(StyleFactory.createBadge(active ? StyleFactory.SOFT_YELLOW : Color.valueOf("4A5750")));
-        circle.add(badge).size(33f);
+        circle.background(StyleFactory.createBadge(active ? StyleFactory.SOFT_YELLOW : StyleFactory.BORDER_SOFT));
+        circle.add(badge).size(30f);
         Label label = ScreenUI.createBoldValue(game.skin, text,
             active ? StyleFactory.SOFT_YELLOW : reached ? StyleFactory.CREME_AGED : StyleFactory.TEXT_MUTED, Align.left);
-        label.setFontScale(.49f);
+        label.setFontScale(ScreenUI.TEXT_CAPTION);
         rail.add(circle).size(38f).padRight(9f);
         rail.add(label).width(215f).left();
     }
 
     private void addRailLine(Table rail, boolean reached) {
-        Image line = new Image(StyleFactory.createSolid(reached ? StyleFactory.DARK_GOLD : Color.valueOf("34443C")));
+        Image line = new Image(StyleFactory.createSolid(reached ? StyleFactory.DARK_GOLD : StyleFactory.TRACK));
         rail.add(line).growX().height(2f).padLeft(8f).padRight(8f);
     }
 
@@ -153,8 +130,10 @@ public class FinalHostDrawScreen implements Screen {
         Stack hero = new Stack();
         hero.setName("final-host-hero");
         Image artwork = new Image(new TextureRegionDrawable(bowlTexture));
-        artwork.setScaling(Scaling.fit);
-        hero.add(artwork);
+        artwork.setScaling(Scaling.fill);
+        Container<Image> framed = new Container<>(artwork).fill();
+        framed.setClip(true);
+        hero.add(framed);
         Table overlay = new Table();
         overlay.top().left();
         overlay.pad(28f);
@@ -162,12 +141,12 @@ public class FinalHostDrawScreen implements Screen {
         Label slogan = new Label(complete ? "A GRANDE FINAL\nJÁ TEM O SEU PALCO."
             : "UM SÓ JOGO.\nUM MUNDO ASSISTINDO.", game.skin, "font-bold");
         slogan.setColor(StyleFactory.SOFT_YELLOW);
-        slogan.setFontScale(.62f);
+        slogan.setFontScale(ScreenUI.TEXT_VALUE);
         slogan.setAlignment(Align.left);
         overlay.add(slogan).left().row();
         drawStatus = new Label(heroStatusText(), game.skin, "font-title");
         drawStatus.setColor(complete ? Color.WHITE : StyleFactory.CREME_AGED);
-        drawStatus.setFontScale(complete ? .78f : .58f);
+        drawStatus.setFontScale(complete ? ScreenUI.TEXT_SUBTITLE : ScreenUI.TEXT_VALUE);
         drawStatus.setAlignment(Align.center);
         drawStatus.setWrap(true);
         overlay.add().expandY().row();
@@ -191,7 +170,7 @@ public class FinalHostDrawScreen implements Screen {
         panel.top();
         panel.pad(15f);
         Label title = ScreenUI.createSectionTitle(game.skin, "CIDADES CANDIDATAS");
-        title.setFontScale(.67f);
+        title.setFontScale(ScreenUI.TEXT_HEADING);
         panel.add(title).colspan(3).growX().left().height(42f).padBottom(7f).row();
         for (int index = 0; index < candidates.size(); index++) {
             panel.add(createCityCard(candidates.get(index), index)).grow().minWidth(0f).uniformX().uniformY()
@@ -214,20 +193,20 @@ public class FinalHostDrawScreen implements Screen {
         card.add(city).growX().height(132f).row();
         Label name = new Label(candidate.displayName, game.skin, "font-bold");
         name.setColor(winner || active ? StyleFactory.SOFT_YELLOW : Color.WHITE);
-        name.setFontScale(candidate.displayName.length() > 12 ? .43f : .51f);
+        name.setFontScale(ScreenUI.TEXT_CAPTION);
         name.setAlignment(Align.center);
         card.add(name).growX().height(27f).padTop(3f).row();
         Label country = ScreenUI.createSubtitle(game.skin,
             candidate.country.toUpperCase(Locale.ROOT) + "  •  " + ScreenUI.shorten(candidate.clubName, 18).toUpperCase(Locale.ROOT));
-        country.setFontScale(.34f);
+        country.setFontScale(ScreenUI.TEXT_CAPTION);
         country.setAlignment(Align.center);
         card.add(country).growX().height(20f).row();
         Label code = new Label(candidate.countryCode, game.skin, "font-bold");
-        code.setFontScale(.36f);
+        code.setFontScale(ScreenUI.TEXT_CAPTION);
         code.setColor(StyleFactory.CREME_AGED);
         code.setAlignment(Align.center);
         Table badge = new Table();
-        badge.background(StyleFactory.createBadge(Color.valueOf("263C31")));
+        badge.background(StyleFactory.createBadge(StyleFactory.SURFACE_ACTIVE));
         badge.add(code).pad(2f, 8f, 2f, 8f);
         card.add(badge).height(22f).padTop(2f).padBottom(2f);
         cityCards.add(card);
@@ -236,8 +215,8 @@ public class FinalHostDrawScreen implements Screen {
 
     private com.badlogic.gdx.scenes.scene2d.utils.Drawable cityCardBackground(boolean winner, boolean active) {
         return StyleFactory.createRoundedPanel(
-            winner ? Color.valueOf("26351B") : active ? Color.valueOf("302A15") : Color.valueOf("0D1B16"),
-            winner || active ? StyleFactory.GOLD : Color.valueOf("3A5144"));
+            winner ? StyleFactory.SURFACE_ACTIVE : active ? StyleFactory.SELECTED : StyleFactory.SURFACE,
+            winner || active ? StyleFactory.GOLD : StyleFactory.BORDER_SOFT);
     }
 
     private Table createInformationRow() {
@@ -263,16 +242,16 @@ public class FinalHostDrawScreen implements Screen {
         panel.pad(12f, 18f, 12f, 18f);
         Label iconLabel = new Label(icon, game.skin, "font-bold");
         iconLabel.setColor(StyleFactory.SOFT_YELLOW);
-        iconLabel.setFontScale(.64f);
+        iconLabel.setFontScale(ScreenUI.TEXT_VALUE);
         panel.add(iconLabel).width(42f).top().padRight(8f);
         Table copy = new Table();
         copy.left().top();
         Label heading = ScreenUI.createSectionTitle(game.skin, title);
-        heading.setFontScale(.57f);
+        heading.setFontScale(ScreenUI.TEXT_BODY);
         copy.add(heading).growX().left().padBottom(5f).row();
         Label description = ScreenUI.createSubtitle(game.skin, body);
         description.setColor(StyleFactory.CREME_AGED);
-        description.setFontScale(.43f);
+        description.setFontScale(ScreenUI.TEXT_CAPTION);
         description.setWrap(true);
         description.setAlignment(Align.topLeft);
         copy.add(description).grow();
@@ -285,7 +264,7 @@ public class FinalHostDrawScreen implements Screen {
         drawButton = ScreenUI.createPrimaryButton(game.skin,
             game.league.getFinalHostCity() == null ? "REALIZAR SORTEIO" : "CONTINUAR NA OFF SEASON");
         drawButton.setName("final-host-draw-button");
-        drawButton.getLabel().setFontScale(.62f);
+        drawButton.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
         drawButton.setDisabled(drawing);
         drawButton.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -296,7 +275,7 @@ public class FinalHostDrawScreen implements Screen {
         });
         footer.add(drawButton).width(620f).height(60f).center().row();
         Label motto = ScreenUI.createSubtitle(game.skin, "QUE O FUTEBOL ESCOLHA O SEU PALCO");
-        motto.setFontScale(.40f);
+        motto.setFontScale(ScreenUI.TEXT_CAPTION);
         motto.setColor(StyleFactory.SOFT_YELLOW);
         footer.add(motto).center().padTop(2f);
         return footer;
@@ -348,6 +327,7 @@ public class FinalHostDrawScreen implements Screen {
             drawTask = null;
         }
         game.league.drawFinalHostCity();
+        game.requestAutosave();
         drawing = false;
         activeCandidate = -1;
         refresh();

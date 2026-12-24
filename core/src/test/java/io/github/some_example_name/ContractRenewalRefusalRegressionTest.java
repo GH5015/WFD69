@@ -36,12 +36,22 @@ public final class ContractRenewalRefusalRegressionTest {
         Club stable = club("Projeto estável", true);
         stable.setReputation(95);
         Player loyal = player(stable, "Titular satisfeito", 27, 88);
-        loyal.setMorale(100);
-        stable.getStartingXI().add(loyal);
+        guaranteeWillingness(stable, loyal);
         require(ContractRenewalService.assessRenewalInterest(loyal, stable, 1970).willingToRenew,
             "Titular satisfeito em projeto forte recusou sem justificativa");
 
         System.out.println("Contract renewal refusal: player choice is stable and respected by user and AI OK.");
+    }
+
+    /**
+     * A vontade de renovar depende de um hash do id, que é aleatório. Titular,
+     * moral máxima e campanha vencedora passam de 95 pontos mesmo no pior caso,
+     * e a partir daí a regra dispensa o sorteio.
+     */
+    private static void guaranteeWillingness(Club club, Player player) {
+        club.getStartingXI().add(player);
+        player.setMorale(100);
+        for (int game = 0; game < 8; game++) club.recordMatchResult(1, 0);
     }
 
     private static Club club(String name, boolean userControlled) {

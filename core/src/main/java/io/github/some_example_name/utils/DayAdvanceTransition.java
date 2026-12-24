@@ -84,7 +84,7 @@ public final class DayAdvanceTransition {
             StyleFactory.GOLD,
             Align.center
         );
-        eyebrow.setFontScale(0.52f);
+        eyebrow.setFontScale(ScreenUI.TEXT_CAPTION);
         card.add(eyebrow).growX().center().padBottom(5f).row();
 
         Label title = new Label(
@@ -132,7 +132,7 @@ public final class DayAdvanceTransition {
             untilEvent ? "O calendário pausa quando algo exigir sua atenção."
                 : "ATUALIZANDO SCOUTING  •  FINANÇAS  •  MERCADO  •  ELENCOS"
         );
-        detail.setFontScale(0.48f);
+        detail.setFontScale(ScreenUI.TEXT_CAPTION);
         detail.setAlignment(Align.center);
         card.add(detail).growX().center();
 
@@ -180,7 +180,7 @@ public final class DayAdvanceTransition {
     ) {
         Table block = new Table();
         Label top = ScreenUI.createSubtitle(game.skin, caption);
-        top.setFontScale(0.43f);
+        top.setFontScale(ScreenUI.TEXT_CAPTION);
         top.setAlignment(Align.center);
         Label value = ScreenUI.createBoldValue(
             game.skin,
@@ -188,7 +188,7 @@ public final class DayAdvanceTransition {
             color,
             Align.center
         );
-        value.setFontScale(0.66f);
+        value.setFontScale(ScreenUI.TEXT_HEADING);
         block.add(top).growX().center().row();
         block.add(value).growX().center().padTop(4f);
         return block;
@@ -200,15 +200,15 @@ public final class DayAdvanceTransition {
             StyleFactory.createSolid(new Color(0.004f, 0.018f, 0.011f, 0.94f));
         cardBackground =
             StyleFactory.createRoundedPanel(
-                Color.valueOf("0B1B12"),
+                StyleFactory.SURFACE_DEEP,
                 StyleFactory.GOLD
             );
         datesBackground =
             StyleFactory.createRoundedPanel(
-                Color.valueOf("111F17"),
-                Color.valueOf("46584D")
+                StyleFactory.SURFACE,
+                StyleFactory.BORDER_SOFT
             );
-        progressTrack = StyleFactory.createSolid(Color.valueOf("2D3A32"));
+        progressTrack = StyleFactory.createSolid(StyleFactory.BORDER_SUBTLE);
         progressFill = StyleFactory.createSolid(StyleFactory.GOLD);
     }
 

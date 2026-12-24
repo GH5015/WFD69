@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -43,7 +44,6 @@ public class ClubManagementScreen implements Screen {
 
     private final Stage stage;
 
-    private final Texture pranchetaTexture;
     private final Texture fieldTexture;
 
     private final Texture boardStarTexture;
@@ -77,13 +77,6 @@ public class ClubManagementScreen implements Screen {
         stage =
             new Stage(
                 new ResponsiveViewport()
-            );
-
-        pranchetaTexture =
-            new Texture(
-                Gdx.files.internal(
-                    "prancheta.png"
-                )
             );
 
         fieldTexture =
@@ -136,7 +129,7 @@ public class ClubManagementScreen implements Screen {
         final boolean injury =
             "LESIONADO".equals(alert.type);
 
-        Dialog dialog = new Dialog(
+        Dialog dialog = new GameDialog(
             "",
             game.skin
         ) {
@@ -169,11 +162,7 @@ public class ClubManagementScreen implements Screen {
         Table content = dialog.getContentTable();
         content.clear();
         content.background(
-            StyleFactory.createMetallicBoard(
-                840,
-                430,
-                Color.valueOf("151A17")
-            )
+            StyleFactory.createDialogBoard()
         );
         content.pad(28f, 36f, 24f, 36f);
 
@@ -184,7 +173,7 @@ public class ClubManagementScreen implements Screen {
             game.skin,
             "font-title"
         );
-        title.setFontScale(0.84f);
+        title.setFontScale(ScreenUI.TEXT_TITLE);
         title.setColor(accent);
         title.setAlignment(Align.center);
 
@@ -193,7 +182,7 @@ public class ClubManagementScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        minute.setFontScale(0.53f);
+        minute.setFontScale(ScreenUI.TEXT_BODY);
         minute.setColor(StyleFactory.SOFT_YELLOW);
         minute.setAlignment(Align.center);
 
@@ -212,7 +201,7 @@ public class ClubManagementScreen implements Screen {
             diagnosis,
             game.skin
         );
-        description.setFontScale(0.64f);
+        description.setFontScale(ScreenUI.TEXT_VALUE);
         description.setColor(Color.WHITE);
         description.setAlignment(Align.center);
         description.setWrap(true);
@@ -223,7 +212,7 @@ public class ClubManagementScreen implements Screen {
                 : "O jogador cumprirá suspensão; revise sua escalação antes da próxima partida.",
             game.skin
         );
-        nextStep.setFontScale(0.56f);
+        nextStep.setFontScale(ScreenUI.TEXT_BODY);
         nextStep.setColor(ScreenUI.MUTED_TEXT);
         nextStep.setAlignment(Align.center);
         nextStep.setWrap(true);
@@ -255,14 +244,14 @@ public class ClubManagementScreen implements Screen {
             game.skin
         );
         continueButton.setName("medical-continue-button");
-        continueButton.getLabel().setFontScale(0.62f);
+        continueButton.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
 
         TextButton lineupButton = ScreenUI.createPrimaryButton(
             game.skin,
             "AJUSTAR ESCALAÇÃO"
         );
         lineupButton.setName("medical-lineup-button");
-        lineupButton.getLabel().setFontScale(0.62f);
+        lineupButton.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
 
         dialog.getButtonTable().defaults().minWidth(245f).height(54f).pad(10f, 8f, 10f, 8f);
         dialog.button(continueButton, false);
@@ -281,9 +270,11 @@ public class ClubManagementScreen implements Screen {
         Table page = ScreenUI.createPage(true);
         page.padBottom(88f);
         page.setFillParent(true);
-        page.background(StyleFactory.createRoundedPanel(Color.valueOf("06140F"), StyleFactory.DARK_GOLD));
+        page.background(game.background);
         stage.addActor(page);
-        page.add(createHeader()).growX().height(110f).padBottom(12f).row();
+        // O cartão da próxima partida ocupa o canto direito do topo.
+        page.add(createHeader()).growX().height(ScreenUI.HEADER_HEIGHT)
+            .padRight(CareerOverlay.MATCH_CARD_RESERVE).padBottom(12f).row();
         page.add(createStatusBar()).growX().height(94f).padBottom(14f).row();
         float usable = stage.getWidth() - ScreenUI.PAGE_LEFT_OPEN - ScreenUI.PAGE_RIGHT;
         Table body = new Table();
@@ -324,89 +315,15 @@ public class ClubManagementScreen implements Screen {
 
     private void summaryLine(Table panel, String key, String detail) {
         Table row = new Table();
-        Label label = ScreenUI.createSubtitle(game.skin, key);
-        label.setFontScale(.44f);
-        row.add(label).left().padRight(8f);
-        Label value = ScreenUI.createSubtitle(game.skin, detail);
-        value.setFontScale(.48f); value.setEllipsis(true);
-        row.add(value).growX().right();
-        panel.add(row).growX().height(27f).row();
+        row.add(ScreenUI.createSubtitle(game.skin, key)).left().padRight(8f);
+        Label value = ScreenUI.createBoldValue(game.skin, detail, StyleFactory.TEXT_PRIMARY, Align.right);
+        value.setFontScale(ScreenUI.TEXT_BODY);
+        value.setEllipsis(true);
+        row.add(value).growX().minWidth(0f);
+        panel.add(row).growX().height(29f).row();
     }
     private Table createHeader() {
-
-        Table header =
-            ScreenUI.createPanel();
-
-        if (
-            clubLogoTexture != null
-        ) {
-
-            Image logo =
-                new Image(
-                    new TextureRegionDrawable(
-                        clubLogoTexture
-                    )
-                );
-
-            logo.setScaling(
-                Scaling.fit
-            );
-
-            header
-                .add(logo)
-                .width(108f)
-                .height(64f)
-                .padRight(14f);
-        }
-
-        Table titleArea =
-            new Table();
-
-        Label title =
-            new Label(
-                "ELENCO",
-                game.skin,
-                "font-title"
-            );
-
-        title.setFontScale(
-            0.84f
-        );
-
-        title.setColor(
-            StyleFactory.GOLD
-        );
-
-        titleArea
-            .add(title)
-            .left()
-            .row();
-
-        Label subtitle =
-            new Label(
-                club.getName().toUpperCase(),
-                game.skin,
-                "font-bold"
-            );
-
-        subtitle.setFontScale(
-            0.64f
-        );
-
-        subtitle.setColor(
-            ScreenUI.MUTED_TEXT
-        );
-
-        titleArea
-            .add(subtitle)
-            .left();
-
-        header
-            .add(titleArea)
-            .left()
-            .expandX();
-
-        return header;
+        return ScreenUI.createHeader(game.skin, "ELENCO", club.getName().toUpperCase(), clubLogoTexture);
     }
 
     /**
@@ -461,7 +378,7 @@ public class ClubManagementScreen implements Screen {
     ) {
 
         Dialog dialog =
-            new Dialog(
+            new GameDialog(
                 "TESTE DE PLAYOFFS",
                 game.skin
             );
@@ -582,8 +499,8 @@ public class ClubManagementScreen implements Screen {
         Table panel = new Table();
         panel.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf("0B1711"),
-                StyleFactory.DARK_GOLD
+                StyleFactory.SURFACE,
+                StyleFactory.BORDER_SOFT
             )
         );
         panel.pad(10f);
@@ -637,16 +554,15 @@ public class ClubManagementScreen implements Screen {
         int confidence = Math.min(100, evaluation.getConfidence() + historyBonus);
         Color statusColor = boardStatusColor(confidence);
         Table summary = new Table();
-        summary.background(StyleFactory.createRoundedPanel(Color.valueOf("111F17"), statusColor));
-        summary.pad(7f, 13f, 7f, 13f);
+        summary.pad(0f, 6f, 0f, 6f);
 
         Label title = new Label("DIRETORIA", game.skin, "font-bold");
-        title.setFontScale(0.48f);
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
         title.setColor(StyleFactory.SOFT_YELLOW);
         summary.add(title).width(105f).left().padRight(10f);
 
         Label status = new Label(boardStatusLabel(confidence), game.skin, "font-bold");
-        status.setFontScale(0.58f);
+        status.setFontScale(ScreenUI.TEXT_BODY);
         status.setColor(statusColor);
         summary.add(status).width(150f).left().padRight(12f);
 
@@ -654,12 +570,12 @@ public class ClubManagementScreen implements Screen {
             .growX().height(10f).padRight(10f);
 
         Label percentage = new Label(confidence + "%", game.skin, "font-bold");
-        percentage.setFontScale(0.45f);
+        percentage.setFontScale(ScreenUI.TEXT_CAPTION);
         percentage.setColor(statusColor);
         summary.add(percentage).width(48f).right().padRight(14f);
 
         Label hint = new Label("OBJETIVOS RECOLHIDOS", game.skin, "font-bold");
-        hint.setFontScale(0.40f);
+        hint.setFontScale(ScreenUI.TEXT_CAPTION);
         hint.setColor(ScreenUI.MUTED_TEXT);
         summary.add(hint).width(175f).right().padRight(10f);
         summary.add(createBoardToggle("EXPANDIR  ▼")).width(132f).height(30f);
@@ -677,7 +593,7 @@ public class ClubManagementScreen implements Screen {
         box.top().left();
         box.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf("111F17"),
+                StyleFactory.SURFACE,
                 statusColor
             )
         );
@@ -688,7 +604,7 @@ public class ClubManagementScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        title.setFontScale(0.54f);
+        title.setFontScale(ScreenUI.TEXT_BODY);
         title.setColor(StyleFactory.SOFT_YELLOW);
 
         Label status = new Label(
@@ -696,14 +612,14 @@ public class ClubManagementScreen implements Screen {
             game.skin,
             "font-title"
         );
-        status.setFontScale(0.72f);
+        status.setFontScale(ScreenUI.TEXT_HEADING);
         status.setColor(statusColor);
 
         Label description = new Label(
             boardStatusDescription(evaluation.getConfidence()),
             game.skin
         );
-        description.setFontScale(0.47f);
+        description.setFontScale(ScreenUI.TEXT_CAPTION);
         description.setColor(ScreenUI.MUTED_TEXT);
         description.setWrap(true);
 
@@ -724,7 +640,7 @@ public class ClubManagementScreen implements Screen {
         confidenceProgress.add(createSegmentedProgress(effectiveConfidence, statusColor, 18))
             .growX().height(9f).padRight(6f);
         Label confidencePercentage = new Label(effectiveConfidence + "%", game.skin, "font-bold");
-        confidencePercentage.setFontScale(0.40f);
+        confidencePercentage.setFontScale(ScreenUI.TEXT_CAPTION);
         confidencePercentage.setColor(statusColor);
         confidenceProgress.add(confidencePercentage).width(36f).right();
         box.add(confidenceProgress).growX().padTop(5f).padBottom(5f).row();
@@ -734,7 +650,7 @@ public class ClubManagementScreen implements Screen {
 
     private TextButton createBoardToggle(String text) {
         TextButton toggle = ScreenUI.createInteractiveButton(text, game.skin);
-        toggle.getLabel().setFontScale(0.40f);
+        toggle.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         toggle.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 boardObjectivesCollapsed = !boardObjectivesCollapsed;
@@ -758,8 +674,8 @@ public class ClubManagementScreen implements Screen {
         card.top().left();
         card.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf("15221A"),
-                Color.valueOf("3B4B40")
+                StyleFactory.SURFACE_RAISED,
+                StyleFactory.TRACK
             )
         );
         card.pad(8f, 9f, 7f, 9f);
@@ -779,7 +695,7 @@ public class ClubManagementScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        priorityName.setFontScale(0.42f);
+        priorityName.setFontScale(ScreenUI.TEXT_CAPTION);
         priorityName.setColor(priorityColor);
         priority.add(priorityName).padLeft(4f).left();
 
@@ -788,7 +704,7 @@ public class ClubManagementScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        category.setFontScale(0.39f);
+        category.setFontScale(ScreenUI.TEXT_CAPTION);
         category.setColor(ScreenUI.MUTED_TEXT);
 
         Table top = new Table();
@@ -801,7 +717,7 @@ public class ClubManagementScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        objectiveTitle.setFontScale(0.46f);
+        objectiveTitle.setFontScale(ScreenUI.TEXT_CAPTION);
         objectiveTitle.setColor(StyleFactory.TEXT_PRIMARY);
         objectiveTitle.setWrap(true);
         objectiveTitle.setAlignment(Align.left);
@@ -810,7 +726,7 @@ public class ClubManagementScreen implements Screen {
             progress.getDetail() + "  •  " + progress.getState(),
             game.skin
         );
-        detail.setFontScale(0.42f);
+        detail.setFontScale(ScreenUI.TEXT_CAPTION);
         detail.setColor(objectiveProgressColor((int) Math.round(progress.getPercentage())));
         detail.setEllipsis(true);
 
@@ -820,7 +736,7 @@ public class ClubManagementScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        percentageLabel.setFontScale(0.42f);
+        percentageLabel.setFontScale(ScreenUI.TEXT_CAPTION);
         percentageLabel.setColor(objectiveProgressColor(percentage));
 
         Table progressLine = new Table();
@@ -847,7 +763,7 @@ public class ClubManagementScreen implements Screen {
     ) {
         Table bar = new Table();
         int active = Math.round(segments * Math.max(0, Math.min(100, percentage)) / 100f);
-        Color inactiveColor = Color.valueOf("2C3932");
+        Color inactiveColor = StyleFactory.BORDER_SUBTLE;
 
         for (int i = 0; i < segments; i++) {
             Image segment = new Image(
@@ -863,8 +779,8 @@ public class ClubManagementScreen implements Screen {
     }
 
     private Color boardStatusColor(int confidence) {
-        if (confidence >= 80) return Color.valueOf("62DB8A");
-        if (confidence >= 65) return Color.valueOf("9ED36A");
+        if (confidence >= 80) return StyleFactory.SUCCESS;
+        if (confidence >= 65) return StyleFactory.SUCCESS;
         if (confidence >= 45) return StyleFactory.SOFT_YELLOW;
         if (confidence >= 25) return ScreenUI.WARNING;
         return ScreenUI.DANGER;
@@ -1142,6 +1058,7 @@ public class ClubManagementScreen implements Screen {
                 .row();
         }
 
+        ScreenUI.alignColumns(table, 2);
         return table;
     }
 
@@ -1311,7 +1228,7 @@ public class ClubManagementScreen implements Screen {
         tooltipLabel.fontColor = Color.WHITE;
         TextTooltip.TextTooltipStyle tooltipStyle = new TextTooltip.TextTooltipStyle(
             tooltipLabel,
-            StyleFactory.createRoundedPanel(Color.valueOf("102019"), StyleFactory.DARK_GOLD)
+            StyleFactory.createRoundedPanel(StyleFactory.SURFACE, StyleFactory.DARK_GOLD)
         );
         tooltipStyle.wrapWidth = 360f;
         moraleLabel.addListener(new TextTooltip(moraleTooltip(player), tooltipStyle));
@@ -1404,11 +1321,11 @@ public class ClubManagementScreen implements Screen {
 
     private void showPlayerProfileDialog(Player player) {
         int currentYear = game.league.getCurrentSeason();
-        Dialog dialog = new Dialog("", game.skin);
+        Dialog dialog = new GameDialog("", game.skin);
         dialog.setModal(true);
         dialog.setMovable(false);
         dialog.getContentTable().background(
-            StyleFactory.createMetallicBoard(1040, 760, Color.valueOf("141A16"))
+            StyleFactory.createDialogBoard()
         );
         dialog.getContentTable().pad(18f, 24f, 14f, 24f);
 
@@ -1448,7 +1365,7 @@ public class ClubManagementScreen implements Screen {
             game.skin,
             "ALTERAR NÚMERO  #" + player.getSquadNumber()
         );
-        squadNumber.getLabel().setFontScale(0.48f);
+        squadNumber.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         squadNumber.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 showSquadNumberEditor(player, dialog);
@@ -1457,7 +1374,7 @@ public class ClubManagementScreen implements Screen {
         dialog.getButtonTable().add(squadNumber).width(220f).height(44f).pad(6f);
 
         TextButton development = ScreenUI.createSecondaryButton(game.skin, "DESENVOLVIMENTO");
-        development.getLabel().setFontScale(0.48f);
+        development.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         development.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 dialog.hide();
@@ -1467,17 +1384,17 @@ public class ClubManagementScreen implements Screen {
         dialog.button(development, false);
 
         TextButton close = ScreenUI.createPrimaryButton(game.skin, "FECHAR");
-        close.getLabel().setFontScale(0.55f);
+        close.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         dialog.button(close, true);
         dialog.show(stage);
     }
 
     private void showSquadNumberEditor(Player player, Dialog profileDialog) {
-        Dialog editor = new Dialog("", game.skin);
+        Dialog editor = new GameDialog("", game.skin);
         editor.setModal(true);
         editor.setMovable(false);
         editor.getContentTable().background(
-            StyleFactory.createMetallicBoard(520, 280, Color.valueOf("141A16"))
+            StyleFactory.createDialogBoard()
         );
         editor.getContentTable().pad(20f, 28f, 16f, 28f);
 
@@ -1501,7 +1418,7 @@ public class ClubManagementScreen implements Screen {
         content.add(feedback).colspan(2).width(430f).center().padTop(12f).row();
 
         TextButton cancel = ScreenUI.createSecondaryButton(game.skin, "CANCELAR");
-        cancel.getLabel().setFontScale(0.50f);
+        cancel.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         cancel.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 editor.hide();
@@ -1509,7 +1426,7 @@ public class ClubManagementScreen implements Screen {
         });
 
         TextButton confirm = ScreenUI.createPrimaryButton(game.skin, "CONFIRMAR");
-        confirm.getLabel().setFontScale(0.52f);
+        confirm.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         confirm.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 int number;
@@ -1844,9 +1761,7 @@ public class ClubManagementScreen implements Screen {
                 "font-bold"
             );
 
-        name.setFontScale(
-            0.50f
-        );
+        name.setFontScale(ScreenUI.TEXT_CAPTION);
 
         name.setAlignment(
             Align.center
@@ -1878,9 +1793,7 @@ public class ClubManagementScreen implements Screen {
                 "font-bold"
             );
 
-        pos.setFontScale(
-            0.48f
-        );
+        pos.setFontScale(ScreenUI.TEXT_CAPTION);
 
         pos.setColor(
             StyleFactory.SOFT_YELLOW
@@ -2001,17 +1914,12 @@ public class ClubManagementScreen implements Screen {
         }
 
         TextButton button =
-            ScreenUI.createInteractiveButton(
-                label + arrow,
-                game.skin,
-                "toggle"
-            );
+            ScreenUI.createColumnButton(game.skin, label + arrow, sortType.equals(type));
+        if ("NOME".equals(type)) button.getLabel().setAlignment(com.badlogic.gdx.utils.Align.left);
 
         button
             .getLabel()
-            .setFontScale(
-                0.52f
-            );
+            .setFontScale(ScreenUI.TEXT_CAPTION);
 
         button.setChecked(
             sortType.equals(
@@ -2393,7 +2301,6 @@ public class ClubManagementScreen implements Screen {
 
         stage.dispose();
 
-        pranchetaTexture.dispose();
         fieldTexture.dispose();
         boardStarTexture.dispose();
 

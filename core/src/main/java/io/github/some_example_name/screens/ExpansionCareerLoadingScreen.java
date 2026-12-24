@@ -45,7 +45,7 @@ public final class ExpansionCareerLoadingScreen extends ScreenAdapter {
             + "Simulando temporadas desde 1969 com partidas, playoffs, evolução, drafts e mercado.\n"
             + "Você assumirá em novembro de " + (f.year - 1) + ", antes do Expansion Draft e da montagem do elenco."
             + "\n\nQuanto mais distante a estreia, maior o tempo de preparação.", game.skin);
-        text.setWrap(true); text.setAlignment(Align.center); text.setFontScale(.8f);
+        text.setWrap(true); text.setAlignment(Align.center); text.setFontScale(ScreenUI.TEXT_SUBTITLE);
         panel.add(text).width(1030f).padBottom(32f).row();
         progressLabel = new Label(progressText, game.skin, "font-bold");
         progressLabel.setWrap(true); progressLabel.setAlignment(Align.center);

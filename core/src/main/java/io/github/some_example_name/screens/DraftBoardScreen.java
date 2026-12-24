@@ -34,14 +34,12 @@ public class DraftBoardScreen implements Screen {
     private final Club club;
     private final DraftScoutManager scoutManager;
     private final Stage stage;
-    private final Texture backgroundTexture;
 
     public DraftBoardScreen(Main game, Club club, DraftScoutManager scoutManager) {
         this.game = game;
         this.club = club;
         this.scoutManager = scoutManager;
         this.stage = new Stage(new ResponsiveViewport());
-        this.backgroundTexture = new Texture(Gdx.files.internal("prancheta.png"));
     }
 
     @Override public void show() { Gdx.input.setInputProcessor(stage); refreshUI(); }
@@ -52,7 +50,7 @@ public class DraftBoardScreen implements Screen {
         Stack root = new Stack();
         root.setFillParent(true);
         stage.addActor(root);
-        Image background = new Image(new TextureRegionDrawable(backgroundTexture));
+        Image background = new Image(game.background);
         background.setFillParent(true);
         root.add(background);
 
@@ -71,7 +69,7 @@ public class DraftBoardScreen implements Screen {
         page.add(createDraftTable(picks)).grow().padBottom(10f).row();
 
         TextButton back = ScreenUI.createPrimaryButton(game.skin, "VOLTAR AO SCOUTING");
-        back.getLabel().setFontScale(0.55f);
+        back.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { game.setScreen(new DraftScoutingScreen(game, club, scoutManager)); }
         });
@@ -152,5 +150,5 @@ public class DraftBoardScreen implements Screen {
     @Override public void pause() { }
     @Override public void resume() { }
     @Override public void hide() { io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName()); }
-    @Override public void dispose() { stage.dispose(); backgroundTexture.dispose(); }
+    @Override public void dispose() { stage.dispose(); }
 }

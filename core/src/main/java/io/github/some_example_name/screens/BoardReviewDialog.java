@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
@@ -11,6 +12,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.BoardObjective;
 import io.github.some_example_name.model.BoardObjectiveService;
@@ -68,7 +70,7 @@ public final class BoardReviewDialog {
         BoardObjectiveService.Evaluation evaluation
     ) {
         final Texture stars = ScreenUI.loadTintableIcon("Icons8/icons8-estrela-48.png");
-        Dialog dialog = new Dialog("", game.skin) {
+        Dialog dialog = new GameDialog("", game.skin) {
             private boolean textureDisposed;
             @Override public void hide() {
                 super.hide();
@@ -84,17 +86,17 @@ public final class BoardReviewDialog {
 
         Table content = dialog.getContentTable();
         content.clear();
-        content.background(StyleFactory.createMetallicBoard(960, 650, Color.valueOf("0B1711")));
+        content.background(StyleFactory.createDialogBoard());
         content.pad(20f, 25f, 15f, 25f);
 
         Label title = new Label(title(checkpoint, game.league.getCurrentSeason()), game.skin, "font-title");
-        title.setFontScale(0.78f);
+        title.setFontScale(ScreenUI.TEXT_SUBTITLE);
         title.setColor(StyleFactory.GOLD);
         title.setAlignment(Align.center);
         content.add(title).width(880f).center().row();
 
         Label clubName = new Label(club.getName().toUpperCase(), game.skin, "font-bold");
-        clubName.setFontScale(0.52f);
+        clubName.setFontScale(ScreenUI.TEXT_CAPTION);
         clubName.setColor(StyleFactory.CREME_AGED);
         clubName.setAlignment(Align.center);
         content.add(clubName).width(880f).center().padTop(3f).padBottom(10f).row();
@@ -104,7 +106,7 @@ public final class BoardReviewDialog {
             Table status = ScreenUI.createSubtlePanel();
             status.add(ScreenUI.createSubtitle(game.skin, "CONFIANÇA DA DIRETORIA")).left().expandX();
             Label value = ScreenUI.createBoldValue(game.skin, evaluation.getStatus(), confidenceColor, Align.right);
-            value.setFontScale(0.60f);
+            value.setFontScale(ScreenUI.TEXT_VALUE);
             status.add(value).right();
             content.add(status).growX().height(48f).padBottom(8f).row();
         } else {
@@ -128,6 +130,7 @@ public final class BoardReviewDialog {
         content.add(message).width(820f).center().padTop(7f);
 
         dialog.button("CONTINUAR", true);
+        dialog.key(Input.Keys.ENTER, true);
         dialog.show(stage);
     }
 
@@ -149,19 +152,19 @@ public final class BoardReviewDialog {
             priority.add(star).size(15f).padRight(2f);
         }
         Label priorityName = new Label(objective.getPriority().getLabel(), game.skin, "font-bold");
-        priorityName.setFontScale(0.42f);
+        priorityName.setFontScale(ScreenUI.TEXT_CAPTION);
         priorityName.setColor(StyleFactory.SOFT_YELLOW);
         priority.add(priorityName).padLeft(5f);
         row.add(priority).width(155f).left().padRight(10f);
 
         Table copy = new Table();
         Label objectiveTitle = new Label(objective.getTitle(), game.skin, "font-bold");
-        objectiveTitle.setFontScale(0.48f);
+        objectiveTitle.setFontScale(ScreenUI.TEXT_CAPTION);
         objectiveTitle.setColor(Color.WHITE);
         objectiveTitle.setWrap(true);
         copy.add(objectiveTitle).growX().left().row();
         Label detail = new Label(introduction ? objective.getCategory().getLabel() : progress.getDetail(), game.skin);
-        detail.setFontScale(0.42f);
+        detail.setFontScale(ScreenUI.TEXT_CAPTION);
         detail.setColor(ScreenUI.MUTED_TEXT);
         copy.add(detail).growX().left().padTop(3f);
         row.add(copy).growX().left().padRight(12f);
@@ -170,11 +173,11 @@ public final class BoardReviewDialog {
             int pct = (int) Math.round(progress.getPercentage());
             Table result = new Table();
             Label state = new Label(progress.getState(), game.skin, "font-bold");
-            state.setFontScale(0.39f);
+            state.setFontScale(ScreenUI.TEXT_CAPTION);
             state.setColor(progressColor(pct));
             result.add(state).right().row();
             Label percentage = new Label(pct + "%", game.skin, "font-bold");
-            percentage.setFontScale(0.55f);
+            percentage.setFontScale(ScreenUI.TEXT_BODY);
             percentage.setColor(progressColor(pct));
             result.add(percentage).right().padTop(3f);
             row.add(result).width(155f).right();
@@ -217,8 +220,8 @@ public final class BoardReviewDialog {
     }
 
     private static Color statusColor(int confidence) {
-        if (confidence >= 80) return Color.valueOf("62DB8A");
-        if (confidence >= 65) return Color.valueOf("9ED36A");
+        if (confidence >= 80) return StyleFactory.SUCCESS;
+        if (confidence >= 65) return StyleFactory.SUCCESS;
         if (confidence >= 45) return StyleFactory.SOFT_YELLOW;
         if (confidence >= 25) return ScreenUI.WARNING;
         return ScreenUI.DANGER;

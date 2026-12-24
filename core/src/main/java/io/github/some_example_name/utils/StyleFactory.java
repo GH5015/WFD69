@@ -51,9 +51,9 @@ public class StyleFactory {
         return cachedDrawable("solid:" + Color.rgba8888(color), () -> generateSolid(color));
     }
 
-    public static Drawable createModernButton(int width, int height, Color base, Color border) {
-        return cachedDrawable("button:" + width + ":" + height + ":" + Color.rgba8888(base) + ":" + Color.rgba8888(border),
-            () -> generateModernButton(width, height, base, border));
+    public static Drawable createButton(Color base, Color border) {
+        return cachedDrawable("button:" + Color.rgba8888(base) + ":" + Color.rgba8888(border),
+            () -> generateButton(base, border));
     }
 
     public static Drawable createRoundedPanel(Color base, Color border) {
@@ -65,17 +65,30 @@ public class StyleFactory {
         return cachedDrawable("badge:" + Color.rgba8888(color), () -> generateBadge(color));
     }
 
-    public static Drawable createCheckerboard() {
-        return cachedDrawable("checkerboard", StyleFactory::generateCheckerboard);
+    /** Fundo único das telas: verde escuro com luz suave no alto. */
+    public static Drawable createBackdrop() {
+        return cachedDrawable("backdrop", StyleFactory::generateBackdrop);
     }
 
-    public static Drawable createParchment() {
-        return cachedDrawable("parchment", StyleFactory::generateParchment);
+    /** Superfície com filete dourado à esquerda: cabeçalhos e item ativo do menu. */
+    public static Drawable createAccent(Color fill) {
+        return cachedDrawable("accent:" + Color.rgba8888(fill), () -> generateAccent(fill));
     }
 
-    public static Drawable createMetallicBoard(int width, int height, Color base) {
-        return cachedDrawable("metal:" + width + ":" + height + ":" + Color.rgba8888(base),
-            () -> generateMetallicBoard(width, height, base));
+    /** Fundo do menu lateral, separado da página só por uma linha. */
+    public static Drawable createSidebar() {
+        return cachedDrawable("sidebar", StyleFactory::generateSidebar);
+    }
+
+    /** Moldura única dos diálogos. */
+    public static Drawable createDialogBoard() {
+        return cachedDrawable("dialog", () -> generateRounded(SURFACE_DEEP, GOLD, 12, 2f, .03f));
+    }
+
+    public static boolean isDialogBoard(Drawable drawable) {
+        Drawable board = DRAWABLE_CACHE.get("dialog");
+        return board != null && drawable instanceof NinePatchDrawable
+            && ((NinePatchDrawable) drawable).getPatch().getTexture() == ((NinePatchDrawable) board).getPatch().getTexture();
     }
 
     private static final List<Texture> GENERATED_TEXTURES =
@@ -94,6 +107,28 @@ public class StyleFactory {
     // =========================================================
     // PALETA PRINCIPAL
     // =========================================================
+
+    // Superfícies, da mais funda para a mais alta. Telas não devem criar
+    // outros tons: escolha o nível que corresponde ao papel do elemento.
+    public static final Color BACKDROP_EDGE = Color.valueOf("060D09");
+    public static final Color BACKDROP_LIGHT = Color.valueOf("14291E");
+    public static final Color SURFACE_DEEP = Color.valueOf("0B1510");
+    public static final Color SURFACE = Color.valueOf("111C16");
+    public static final Color SURFACE_RAISED = Color.valueOf("18251E");
+    public static final Color SURFACE_ACTIVE = Color.valueOf("24382D");
+
+    /** Preenchimento de linhas e cartões selecionados. */
+    public static final Color SELECTED = Color.valueOf("352B10");
+    /** Preenchimento das ações principais e das abas ativas. */
+    public static final Color ACTION = Color.valueOf("6E5816");
+    /** Fundo de alertas graves. */
+    public static final Color DANGER_SURFACE = Color.valueOf("3A1A17");
+
+    public static final Color BORDER_SUBTLE = Color.valueOf("2C3A32");
+    public static final Color TRACK = Color.valueOf("37453D");
+    public static final Color BORDER_STRONG = Color.valueOf("56655B");
+    /** Informação neutra: picks, dados do adversário e avisos sem risco. */
+    public static final Color INFO = Color.valueOf("9DC8F0");
 
     public static final Color PRUSSIAN_GREEN =
         Color.valueOf("0F281B");
@@ -159,7 +194,7 @@ public class StyleFactory {
         Color.valueOf("102018");
 
     public static final Color BORDER_SOFT =
-        Color.valueOf("45534A");
+        Color.valueOf("36453C");
 
     public static final Color PANEL_HOVER =
         Color.valueOf("24362B");
@@ -429,9 +464,7 @@ public class StyleFactory {
             );
 
         style.checkedFontColor =
-            new Color(
-                SOFT_YELLOW
-            );
+            new Color(TEXT_PRIMARY);
 
         style.checkedOverFontColor =
             new Color(
@@ -733,16 +766,8 @@ public class StyleFactory {
         );
     }
 
-    private static Drawable generateModernButton(int width, int height, Color baseColor, Color borderColor) {
-        Pixmap pixmap = new Pixmap(width, height, Pixmap.Format.RGBA8888);
-        int radius = Math.max(4, Math.min(8, Math.min(width, height) / 4));
-        fillRounded(pixmap, 0, 0, width, height, radius, borderColor);
-        fillRounded(pixmap, 1, 1, width - 2, height - 2, Math.max(3, radius - 1), baseColor);
-        Texture texture = new Texture(pixmap);
-        texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        pixmap.dispose();
-        GENERATED_TEXTURES.add(texture);
-        NinePatchDrawable drawable = new NinePatchDrawable(new NinePatch(texture, radius, radius, radius, radius));
+    private static Drawable generateButton(Color baseColor, Color borderColor) {
+        NinePatchDrawable drawable = (NinePatchDrawable) generateRounded(baseColor, borderColor, 8, 1.35f, .075f);
         drawable.setLeftWidth(10f);
         drawable.setRightWidth(10f);
         drawable.setTopHeight(4f);
@@ -750,173 +775,78 @@ public class StyleFactory {
         return drawable;
     }
 
-    private static void fillRounded(
-        Pixmap pixmap,
-        int x,
-        int y,
-        int width,
-        int height,
-        int radius,
-        Color color
-    ) {
-
-        pixmap.setColor(
-            color
-        );
-
-        pixmap.fillRectangle(
-            x + radius,
-            y,
-            width -
-                radius * 2,
-            height
-        );
-
-        pixmap.fillRectangle(
-            x,
-            y + radius,
-            width,
-            height -
-                radius * 2
-        );
-
-        pixmap.fillCircle(
-            x + radius,
-            y + radius,
-            radius
-        );
-
-        pixmap.fillCircle(
-            x + width -
-                radius -
-                1,
-            y + radius,
-            radius
-        );
-
-        pixmap.fillCircle(
-            x + radius,
-            y + height -
-                radius -
-                1,
-            radius
-        );
-
-        pixmap.fillCircle(
-            x + width -
-                radius -
-                1,
-            y + height -
-                radius -
-                1,
-            radius
-        );
+    /** Retângulo arredondado esticável, com cantos suavizados. */
+    private static Drawable generateRounded(Color background, Color border, int radius, float thickness, float depth) {
+        int size = radius * 2 + 8;
+        Pixmap pixmap = new Pixmap(size, size, Pixmap.Format.RGBA8888);
+        pixmap.setBlending(Pixmap.Blending.None);
+        Color pixel = new Color(), fill = new Color();
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                float dx = Math.max(0f, Math.max(radius - x - .5f, x + .5f - (size - radius)));
+                float dy = Math.max(0f, Math.max(radius - y - .5f, y + .5f - (size - radius)));
+                float edge = dx > 0f && dy > 0f
+                    ? radius - (float) Math.sqrt(dx * dx + dy * dy)
+                    : Math.min(Math.min(x, size - 1 - x), Math.min(y, size - 1 - y)) + .5f;
+                // Luz de cima para baixo; o miolo esticado do nine-patch faz o degradê.
+                float light = .5f - y / (float) (size - 1);
+                fill.set(background).add(light * depth, light * depth, light * depth, 0f);
+                float inside = Math.max(0f, Math.min(1f, edge - thickness + .5f));
+                pixel.set(border).lerp(fill, inside);
+                pixel.a *= Math.max(0f, Math.min(1f, edge + .5f));
+                pixmap.drawPixel(x, y, Color.rgba8888(pixel));
+            }
+        }
+        Texture texture = new Texture(pixmap);
+        texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        pixmap.dispose();
+        GENERATED_TEXTURES.add(texture);
+        return new NinePatchDrawable(new NinePatch(texture, radius, radius, radius, radius));
     }
 
-    private static Drawable generateRoundedPanel(
-        Color background,
-        Color border
-    ) {
-
-        int size =
-            64;
-
-        Pixmap pixmap =
-            new Pixmap(
-                size,
-                size,
-                Pixmap.Format.RGBA8888
-            );
-
-        fillRounded(
-            pixmap,
-            0,
-            0,
-            size,
-            size,
-            12,
-            border
-        );
-
-        fillRounded(
-            pixmap,
-            2,
-            2,
-            size - 4,
-            size - 4,
-            10,
-            background
-        );
-
-        Texture texture =
-            new Texture(
-                pixmap
-            );
-
-        pixmap.dispose();
-
-        GENERATED_TEXTURES.add(
-            texture
-        );
-
-        return new NinePatchDrawable(
-            new NinePatch(
-                texture,
-                12,
-                12,
-                12,
-                12
-            )
-        );
+    private static Drawable generateRoundedPanel(Color background, Color border) {
+        return generateRounded(background, border, 10, 1.35f, .032f);
     }
 
-    private static Drawable generateBadge(
-        Color color
-    ) {
+    private static Drawable generateAccent(Color fill) {
+        int width = 24, height = 24, radius = 6;
+        Pixmap pixmap = new Pixmap(width, height, Pixmap.Format.RGBA8888);
+        pixmap.setBlending(Pixmap.Blending.None);
+        Color pixel = new Color();
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                float dx = Math.max(0f, Math.max(radius - x - .5f, x + .5f - (width - radius)));
+                float dy = Math.max(0f, Math.max(radius - y - .5f, y + .5f - (height - radius)));
+                float light = (.5f - y / (float) (height - 1)) * .035f;
+                if (x < 5) pixel.set(GOLD);
+                else pixel.set(fill).add(light, light, light, 0f);
+                pixel.a *= Math.max(0f, Math.min(1f, radius - (float) Math.sqrt(dx * dx + dy * dy) + .5f));
+                pixmap.drawPixel(x, y, Color.rgba8888(pixel));
+            }
+        }
+        return ninePatch(pixmap, 8, 8, 8, 8);
+    }
 
-        int width =
-            48;
+    private static Drawable generateSidebar() {
+        Pixmap pixmap = new Pixmap(8, 8, Pixmap.Format.RGBA8888);
+        pixmap.setBlending(Pixmap.Blending.None);
+        pixmap.setColor(SURFACE_DEEP);
+        pixmap.fill();
+        pixmap.setColor(BORDER_SOFT);
+        pixmap.drawLine(7, 0, 7, 7);
+        return ninePatch(pixmap, 2, 2, 2, 2);
+    }
 
-        int height =
-            24;
-
-        Pixmap pixmap =
-            new Pixmap(
-                width,
-                height,
-                Pixmap.Format.RGBA8888
-            );
-
-        fillRounded(
-            pixmap,
-            0,
-            0,
-            width,
-            height,
-            6,
-            color
-        );
-
-        Texture texture =
-            new Texture(
-                pixmap
-            );
-
+    private static Drawable ninePatch(Pixmap pixmap, int left, int right, int top, int bottom) {
+        Texture texture = new Texture(pixmap);
+        texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         pixmap.dispose();
+        GENERATED_TEXTURES.add(texture);
+        return new NinePatchDrawable(new NinePatch(texture, left, right, top, bottom));
+    }
 
-        GENERATED_TEXTURES.add(
-            texture
-        );
-
-        return new NinePatchDrawable(
-            new NinePatch(
-                texture,
-                6,
-                6,
-                6,
-                6
-            )
-        );
+    private static Drawable generateBadge(Color color) {
+        return generateRounded(color, color, 6, 0f, 0f);
     }
 
     // =========================================================
@@ -985,221 +915,25 @@ public class StyleFactory {
     // LEGACY DRAWABLES
     // =========================================================
 
-    private static Drawable generateCheckerboard() {
-
-        int size =
-            64;
-
-        Pixmap pixmap =
-            new Pixmap(
-                size,
-                size,
-                Pixmap.Format.RGBA8888
-            );
-
-        pixmap.setColor(
-            Color.valueOf(
-                "121519"
-            )
-        );
-
-        pixmap.fill();
-
-        pixmap.setColor(
-            Color.valueOf(
-                "191D24"
-            )
-        );
-
-        pixmap.fillRectangle(
-            0,
-            0,
-            size / 2,
-            size / 2
-        );
-
-        pixmap.fillRectangle(
-            size / 2,
-            size / 2,
-            size / 2,
-            size / 2
-        );
-
-        Texture texture =
-            new Texture(
-                pixmap
-            );
-
-        texture.setWrap(
-            Texture.TextureWrap.Repeat,
-            Texture.TextureWrap.Repeat
-        );
-
-        pixmap.dispose();
-
-        GENERATED_TEXTURES.add(
-            texture
-        );
-
-        return new TextureRegionDrawable(
-            texture
-        );
-    }
-
-    private static Drawable generateParchment() {
-
-        Pixmap pixmap =
-            new Pixmap(
-                64,
-                64,
-                Pixmap.Format.RGBA8888
-            );
-
-        pixmap.setColor(
-            CREME_AGED
-        );
-
-        pixmap.fill();
-
-        pixmap.setColor(
-            new Color(
-                0f,
-                0f,
-                0f,
-                0.2f
-            )
-        );
-
-        pixmap.drawRectangle(
-            0,
-            0,
-            64,
-            64
-        );
-
-        Texture texture =
-            new Texture(
-                pixmap
-            );
-
-        pixmap.dispose();
-
-        GENERATED_TEXTURES.add(
-            texture
-        );
-
-        return new NinePatchDrawable(
-            new NinePatch(
-                texture,
-                8,
-                8,
-                8,
-                8
-            )
-        );
-    }
-
-    private static Drawable generateMetallicBoard(
-        int width,
-        int height,
-        Color bgColor
-    ) {
-
-        Pixmap pixmap =
-            new Pixmap(
-                width,
-                height,
-                Pixmap.Format.RGBA8888
-            );
-
-        pixmap.setColor(
-            bgColor
-        );
-
-        pixmap.fillRectangle(
-            0,
-            0,
-            width,
-            height
-        );
-
-        pixmap.setColor(
-            GOLD
-        );
-
-        for (
-            int i = 0;
-            i < 3;
-            i++
-        ) {
-
-            pixmap.drawRectangle(
-                i,
-                i,
-                width -
-                    i * 2,
-                height -
-                    i * 2
-            );
+    private static Drawable generateBackdrop() {
+        int size = 256;
+        Pixmap pixmap = new Pixmap(size, size, Pixmap.Format.RGBA8888);
+        Color pixel = new Color();
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                float dx = (x - size / 2f) / (size * .75f), dy = y / (float) size;
+                float light = Math.max(0f, 1f - (float) Math.sqrt(dx * dx + dy * dy));
+                pixel.set(BACKDROP_EDGE).lerp(BACKDROP_LIGHT, light);
+                // Um ruído mínimo evita faixas visíveis no degradê escuro.
+                float noise = ((x * 31 + y * 17 + (x ^ y) * 7) % 5 - 2) / 900f;
+                pixmap.drawPixel(x, y, Color.rgba8888(pixel.r + noise, pixel.g + noise, pixel.b + noise, 1f));
+            }
         }
-
-        pixmap.setColor(
-            Color.LIGHT_GRAY
-        );
-
-        pixmap.fillCircle(
-            8,
-            8,
-            3
-        );
-
-        pixmap.fillCircle(
-            width - 8,
-            8,
-            3
-        );
-
-        pixmap.fillCircle(
-            8,
-            height - 8,
-            3
-        );
-
-        pixmap.fillCircle(
-            width - 8,
-            height - 8,
-            3
-        );
-
-        Texture texture =
-            new Texture(
-                pixmap
-            );
-
+        Texture texture = new Texture(pixmap);
+        texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         pixmap.dispose();
-
-        GENERATED_TEXTURES.add(
-            texture
-        );
-
-        return new NinePatchDrawable(
-            new NinePatch(
-                texture,
-                10,
-                10,
-                10,
-                10
-            )
-        );
-    }
-
-    public static Drawable createBrushedMetal() {
-
-        return createMetallicBoard(
-            32,
-            32,
-            METAL_DARK
-        );
+        GENERATED_TEXTURES.add(texture);
+        return new TextureRegionDrawable(texture);
     }
 
     // =========================================================

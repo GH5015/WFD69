@@ -4,7 +4,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton;
 
 /** Variante com ícone para manter texto, ícone e borda dentro do botão. */
 public class AdaptiveImageTextButton extends ImageTextButton {
-    private static final float ICON_SIZE = 28f;
+    private static final float ICON_SIZE = 24f;
     private static final float ICON_GAP = 10f;
     private static final float HORIZONTAL_PADDING = 24f;
     private static final float VERTICAL_PADDING = 10f;
@@ -12,6 +12,7 @@ public class AdaptiveImageTextButton extends ImageTextButton {
     public AdaptiveImageTextButton(String text, ImageTextButtonStyle style) {
         super(text, style);
         getLabel().setWrap(false);
+        AdaptiveTextButton.keepSelectionExplicit(this);
         getImageCell().size(ICON_SIZE).padRight(ICON_GAP);
     }
 

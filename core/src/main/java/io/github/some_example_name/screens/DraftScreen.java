@@ -16,6 +16,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.*;
 import io.github.some_example_name.utils.*;
@@ -44,31 +45,24 @@ public class DraftScreen implements Screen {
             for (Player player : available) player.transferTo(null);
             game.freeAgencyService.addUndraftedFreeAgents(available);
             game.league.finalizeDraft();
+            game.requestAutosave();
             game.setScreen(new DraftSummaryScreen(game, club));
             return;
         }
         stage.clear();
         Table page = new Table(); page.setFillParent(true); page.top(); page.pad(12f);
-        page.background(StyleFactory.createRoundedPanel(com.badlogic.gdx.graphics.Color.valueOf("06140F"), StyleFactory.DARK_GOLD));
+        page.background(game.background);
         stage.addActor(page);
-        Table heading = new Table();
-        Table brand = new Table(); brand.left();
-        Label title = ScreenUI.createSectionTitle(game.skin, "WFL DRAFT"); title.setFontScale(1.45f);
-        brand.add(title).left().row();
-        Label sub = ScreenUI.createSubtitle(game.skin, "OFF SEASON " + (game.league.getCurrentSeason()+1) + "  •  "
-            + current.getRound() + "ª RODADA  •  PICK #" + overall(current));
-        sub.setFontScale(.52f); brand.add(sub).left().padTop(2f);
-        heading.add(brand).width(355f).left();
-        heading.add(phaseRail()).growX().padLeft(20f).padRight(20f);
-        heading.add(ScreenUI.createBoldValue(game.skin, club.getName().toUpperCase(), StyleFactory.SOFT_YELLOW, Align.right)).right();
-        if(clubLogo!=null)heading.add(new Image(clubLogo)).size(52f).padLeft(10f);
-        page.add(heading).growX().height(70f).padBottom(8f).row();
+        page.add(ScreenUI.createHeader(game.skin, "WFL DRAFT",
+            club.getName().toUpperCase() + " • PICK #" + overall(current) + " • " + current.getRound()
+                + "ª RODADA • OFF SEASON " + (game.league.getCurrentSeason() + 1), clubLogo))
+            .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(8f).row();
         Table columns = new Table();
         columns.add(orderPanel()).width(365f).growY().padRight(10f);
         columns.add(centerColumn(available, current)).grow().minWidth(0).padRight(10f);
         columns.add(reportPanel(current)).width(470f).growY();
         page.add(columns).grow().row();
-        page.add(createDraftFooter(current)).growX().height(125f).padTop(10f);
+        page.add(createDraftFooter(current)).growX().height(152f).padTop(10f);
         if (current.getCurrentOwner() == club) IncomingTradeOfferService.processDraftPickOffer(game.league, club, current);
     }
 
@@ -88,14 +82,14 @@ public class DraftScreen implements Screen {
             DraftSelection choice = selection(pick);
             boolean current = pick == currentPick();
             Table row = new Table(); row.pad(7f);
-            row.background(StyleFactory.createRoundedPanel(current ? com.badlogic.gdx.graphics.Color.valueOf("3A3014")
-                : com.badlogic.gdx.graphics.Color.valueOf("0D1B16"), current ? StyleFactory.GOLD : com.badlogic.gdx.graphics.Color.valueOf("31443A")));
+            row.background(StyleFactory.createRoundedPanel(current ? StyleFactory.SELECTED
+                : StyleFactory.SURFACE, current ? StyleFactory.GOLD : StyleFactory.TRACK));
             Label rank = ScreenUI.createBoldValue(game.skin, "#" + number, StyleFactory.SOFT_YELLOW, Align.center);
             row.add(rank).width(48f);
             Table copy = new Table(); copy.left();
             String owner = pick.getCurrentOwner().getName();
             Label ownerLabel = ScreenUI.createBoldValue(game.skin, owner, current ? StyleFactory.SOFT_YELLOW : com.badlogic.gdx.graphics.Color.WHITE, Align.left);
-            ownerLabel.setFontScale(.48f); ownerLabel.setEllipsis(true);
+            ownerLabel.setFontScale(ScreenUI.TEXT_CAPTION); ownerLabel.setEllipsis(true);
             copy.add(ownerLabel).width(255f).left().row();
             String detail = choice != null ? choice.getPlayer().getName() + " (" + choice.getPlayer().getPosition() + ")"
                 : current && pick.getCurrentOwner() == club ? "SUA VEZ"
@@ -115,30 +109,30 @@ public class DraftScreen implements Screen {
         Table filters = new Table();
         for (String option : new String[]{"TODOS", "GK", "DEF", "MEI", "ATA", "ALVOS"}) {
             TextButton button = ScreenUI.createInteractiveButton(option, game.skin, "toggle");
-            button.setChecked(option.equals(filter)); button.getLabel().setFontScale(.45f);
+            button.setChecked(option.equals(filter)); button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
             button.addListener(new ClickListener() { @Override public void clicked(InputEvent e, float x, float y) { filter = option; refresh(); } });
             filters.add(button).width(78f).height(34f).padRight(4f);
         }
         filters.add().expandX();
         filters.add(ScreenUI.createSubtitle(game.skin, "ORDENAR: RANKING")).right();
         panel.add(filters).colspan(8).growX().padBottom(8f).row();
-        Table headers = new Table();
+        Table headers = ScreenUI.createTableHeaderRow();
         String[] labels = {"#", "JOGADOR", "POS", "IDADE", "OVR", "POT", "SCOUT", "PROJEÇÃO"};
-        float[] widths = {38, 205, 52, 48, 52, 52, 62, 105};
-        for (int i = 0; i < labels.length; i++) headers.add(ScreenUI.createTableHeaderLabel(game.skin, labels[i], Align.center)).width(widths[i]);
-        panel.add(headers).colspan(8).growX().height(32f).row();
+        float[] widths = {38, 205, 52, 48, 52, 52, 66, 130};
+        for (int i = 0; i < labels.length; i++) headers.add(ScreenUI.createTableHeaderLabel(game.skin, labels[i], i == 1 ? Align.left : Align.center)).width(widths[i]);
         Table list = new Table(); list.top();
+        list.add(headers).growX().height(36f).padBottom(3f).row();
         int ranking = 0;
         for (Player player : available) {
             ranking++;
             if (!matches(player)) continue;
             ScoutTarget target = target(player); boolean active = player == selected;
             Table row = ScreenUI.createRow(ranking);
-            if (active) row.background(StyleFactory.createRoundedPanel(com.badlogic.gdx.graphics.Color.valueOf("352E15"), StyleFactory.GOLD));
+            if (active) row.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.GOLD));
             row.setTouchable(com.badlogic.gdx.scenes.scene2d.Touchable.enabled);
             row.add(cell(String.valueOf(ranking), active)).width(widths[0]);
             Label name = ScreenUI.createBoldValue(game.skin, player.getName(), active ? StyleFactory.SOFT_YELLOW : com.badlogic.gdx.graphics.Color.WHITE, Align.left);
-            name.setFontScale(.48f); name.setEllipsis(true); row.add(name).width(widths[1]).left();
+            name.setFontScale(ScreenUI.TEXT_CAPTION); name.setEllipsis(true); row.add(name).width(widths[1]).left();
             row.add(cell(player.getPrimaryPosition().name(), active)).width(widths[2]);
             row.add(cell(String.valueOf(player.getAge()), active)).width(widths[3]);
             row.add(cell(displayOvr(player, target), active)).width(widths[4]);
@@ -148,6 +142,7 @@ public class DraftScreen implements Screen {
             row.addListener(new ClickListener() { @Override public void clicked(InputEvent e, float x, float y) { selected = player; refresh(); } });
             list.add(row).growX().height(48f).padBottom(2f).row();
         }
+        ScreenUI.alignColumns(list, 1);
         ScrollPane scroll = new ScrollPane(list, game.skin); scroll.setName("draft-prospects"); scroll.setScrollingDisabled(true, false); scroll.setFadeScrollBars(false);
         panel.add(scroll).colspan(8).grow();
         return panel;
@@ -180,20 +175,20 @@ public class DraftScreen implements Screen {
 
     private void offerRow(Table panel, String label, String partner, String receives, String sends, final Runnable action) {
         Table row = ScreenUI.createSubtlePanel(); row.pad(7f);
-        Label badge = ScreenUI.createBoldValue(game.skin, label, StyleFactory.SOFT_YELLOW, Align.left); badge.setFontScale(.42f);
-        row.add(badge).width(112f).left();
+        Label badge = ScreenUI.createBoldValue(game.skin, label, StyleFactory.SOFT_YELLOW, Align.left); badge.setFontScale(ScreenUI.TEXT_CAPTION);
+        row.add(badge).left().padRight(18f);
         Table party = new Table(); party.left();
-        Label clubName = ScreenUI.createBoldValue(game.skin, partner, Color.WHITE, Align.left); clubName.setFontScale(.48f); clubName.setEllipsis(true);
-        party.add(clubName).width(125f).left().row();
+        Label clubName = ScreenUI.createBoldValue(game.skin, partner, Color.WHITE, Align.left); clubName.setFontScale(ScreenUI.TEXT_CAPTION); clubName.setEllipsis(true);
+        party.add(clubName).growX().minWidth(0f).left().row();
         Label receivedAssets = ScreenUI.createSubtitle(game.skin, receives); receivedAssets.setWrap(true);
-        receivedAssets.setFontScale(.46f);
-        party.add(receivedAssets).width(125f).left();
-        row.add(party).width(130f).left();
-        Label arrow = ScreenUI.createBoldValue(game.skin, "⇄", StyleFactory.SOFT_YELLOW, Align.center); arrow.setFontScale(.68f);
+        receivedAssets.setFontScale(ScreenUI.TEXT_CAPTION);
+        party.add(receivedAssets).growX().minWidth(0f).left();
+        row.add(party).growX().minWidth(0f).left();
+        Label arrow = ScreenUI.createBoldValue(game.skin, "⇄", StyleFactory.SOFT_YELLOW, Align.center); arrow.setFontScale(ScreenUI.TEXT_HEADING);
         row.add(arrow).width(38f);
         Label returnText = ScreenUI.createSubtitle(game.skin, sends); returnText.setWrap(true);
-        row.add(returnText).growX().left();
-        TextButton evaluate = ScreenUI.createInteractiveButton("AVALIAR", game.skin); evaluate.getLabel().setFontScale(.40f);
+        row.add(returnText).width(150f).left();
+        TextButton evaluate = ScreenUI.createInteractiveButton("AVALIAR", game.skin); evaluate.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         evaluate.addListener(new ClickListener() { @Override public void clicked(InputEvent e, float x, float y) { action.run(); } });
         row.add(evaluate).width(86f).height(32f).padLeft(6f);
         panel.add(row).growX().height(66f).expandY();
@@ -207,18 +202,18 @@ public class DraftScreen implements Screen {
 
     private Table centerActions(final DraftPick current) {
         Table actions = new Table();
-        TextButton board = ScreenUI.createInteractiveButton("☷  VER CLASSE COMPLETA", game.skin); board.getLabel().setFontScale(.42f);
+        TextButton board = ScreenUI.createInteractiveButton("VER CLASSE COMPLETA", game.skin); board.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         board.addListener(new ClickListener() { @Override public void clicked(InputEvent e, float x, float y) { game.setScreen(new DraftBoardScreen(game, club, scout)); } });
         actions.add(board).width(210f).height(44f).padRight(7f);
         boolean yours = current != null && current.getCurrentOwner() == club;
-        TextButton simulate = ScreenUI.createInteractiveButton(yours ? "≫  SIMULAR ATÉ MINHA PICK" : "≫  AVANÇAR PICK", game.skin); simulate.getLabel().setFontScale(.40f);
+        TextButton simulate = ScreenUI.createInteractiveButton(yours ? "SIMULAR ATÉ MINHA PICK" : "AVANÇAR PICK", game.skin); simulate.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         simulate.addListener(new ClickListener() { @Override public void clicked(InputEvent e, float x, float y) {
             if (yours) return;
             pauseAfterUserPick = false; refresh();
         } });
         actions.add(simulate).width(220f).height(44f).padRight(7f);
-        TextButton draft = ScreenUI.createPrimaryButton(game.skin, yours ? "✦  DRAFTAR JOGADOR" : "AGUARDAR SUA VEZ");
-        draft.getLabel().setFontScale(.43f); draft.setDisabled(!yours || selected == null);
+        TextButton draft = ScreenUI.createPrimaryButton(game.skin, yours ? "DRAFTAR JOGADOR" : "AGUARDAR SUA VEZ");
+        draft.getLabel().setFontScale(ScreenUI.TEXT_CAPTION); draft.setDisabled(!yours || selected == null);
         draft.addListener(new ClickListener() { @Override public void clicked(InputEvent e, float x, float y) { if (current != null && current.getCurrentOwner() == club) confirmDraft(current); } });
         actions.add(draft).growX().height(44f);
         return actions;
@@ -228,7 +223,7 @@ public class DraftScreen implements Screen {
         if (selected == null) { panel.add(ScreenUI.createSubtitle(game.skin, "Nenhum prospecto disponível.")).center(); return panel; }
         ScoutTarget target = target(selected);
         Label name = ScreenUI.createBoldValue(game.skin, selected.getName().toUpperCase(), StyleFactory.SOFT_YELLOW, Align.center);
-        name.setFontScale(.78f); name.setWrap(true);
+        name.setFontScale(ScreenUI.TEXT_SUBTITLE); name.setWrap(true);
         panel.add(name).growX().center().padTop(6f).row();
         panel.add(ScreenUI.createSubtitle(game.skin, selected.getNationality() + "  •  " + selected.getPrimaryPosition() + "  •  " + selected.getAge() + " anos"))
             .center().padTop(5f).row();
@@ -264,7 +259,7 @@ public class DraftScreen implements Screen {
         rationale.setWrap(true); rationale.setAlignment(Align.center);
         panel.add(rationale).width(420f).center().expandY().padTop(12f).row();
         TextButton favorite = ScreenUI.createInteractiveButton(scout.isFavorite(selected) ? "★ FAVORITO" : "☆ FAVORITAR", game.skin);
-        favorite.getLabel().setFontScale(.48f);
+        favorite.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         favorite.addListener(new ClickListener() { @Override public void clicked(InputEvent e, float x, float y) { scout.toggleFavorite(selected); refresh(); } });
         panel.add(favorite).width(190f).height(38f).center().padTop(8f);
         return panel;
@@ -279,36 +274,24 @@ public class DraftScreen implements Screen {
 
     private Table styledPanel(String title) {
         Table panel = ScreenUI.createPanel(); panel.top();
-        panel.background(StyleFactory.createRoundedPanel(Color.valueOf("091813"), StyleFactory.DARK_GOLD));
-        Label heading = ScreenUI.createSectionTitle(game.skin, title); heading.setFontScale(.68f);
+        panel.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, StyleFactory.BORDER_SOFT));
+        Label heading = ScreenUI.createSectionTitle(game.skin, title); heading.setFontScale(ScreenUI.TEXT_HEADING);
         panel.add(heading).growX().left().padBottom(9f).row();
         return panel;
-    }
-    private Table phaseRail(){
-        Table rail=new Table();
-        String[] phases={"FREE AGENCY","STAFF","LOTERIA DO DRAFT","DRAFT"};
-        for(int i=0;i<phases.length;i++){
-            boolean active=i==phases.length-1;
-            Label label=ScreenUI.createBoldValue(game.skin,phases[i],active?StyleFactory.SOFT_YELLOW:ScreenUI.MUTED_TEXT,Align.center);
-            label.setFontScale(.39f);
-            rail.add(label).growX();
-            if(i<phases.length-1)rail.add(ScreenUI.createSubtitle(game.skin,"—")).width(22f);
-        }
-        return rail;
     }
     private Table bottomPanel(DraftPick current){
         Table panel=ScreenUI.createPanel(); panel.pad(7f);
         TextButton back=ScreenUI.createInteractiveButton("VOLTAR À OFF SEASON",game.skin);
-        back.getLabel().setFontScale(.4f);
+        back.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         back.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){game.setScreen(new OffSeasonScreen(game,club));}});
         panel.add(back).width(250f).height(42f).padRight(14f);
-        Label note=ScreenUI.createSubtitle(game.skin,"Jogadores parcialmente observados exibem grades até o scouting completo.");note.setFontScale(.43f);
+        Label note=ScreenUI.createSubtitle(game.skin,"Jogadores parcialmente observados exibem grades até o scouting completo.");note.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(note).left().expandX();
-        Label date=ScreenUI.createBoldValue(game.skin,"▣  " + game.league.getCurrentSeason(),StyleFactory.CREME_AGED,Align.center);date.setFontScale(.43f);
+        Label date=ScreenUI.createBoldValue(game.skin,"" + game.league.getCurrentSeason(),StyleFactory.CREME_AGED,Align.center);date.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(date).width(110f);
-        Label cash=ScreenUI.createBoldValue(game.skin,String.format(java.util.Locale.US,"WFL$ %.1fM",club.getFinance().getBalance()/1_000_000d),ScreenUI.SUCCESS,Align.center);cash.setFontScale(.43f);
+        Label cash=ScreenUI.createBoldValue(game.skin,String.format(java.util.Locale.US,"WFL$ %.1fM",club.getFinance().getBalance()/1_000_000d),ScreenUI.SUCCESS,Align.center);cash.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(cash).width(125f);
-        Label picks=ScreenUI.createBoldValue(game.skin,"PICKS: "+club.getDraftPicks().size(),StyleFactory.CREME_AGED,Align.center);picks.setFontScale(.43f);
+        Label picks=ScreenUI.createBoldValue(game.skin,"PICKS: "+club.getDraftPicks().size(),StyleFactory.CREME_AGED,Align.center);picks.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(picks).width(120f);
         return panel;
     }
@@ -322,8 +305,8 @@ public class DraftScreen implements Screen {
     private String displayOvr(Player p,ScoutTarget t){return t==null?"?":t.getDisplayOverall();} private String displayPot(Player p,ScoutTarget t){return t==null?"?":t.getDisplayPotential();} private String attribute(Player p,String key,ScoutTarget t){return t==null?"?":t.getAttributeDisplay(p.getTechnicalAttributes().getAttributeByName(key));}
     private boolean matches(Player p){if("TODOS".equals(filter))return true;if("ALVOS".equals(filter))return scout.isFavorite(p);String pos=p.getPrimaryPosition().name();if("GK".equals(filter))return "GK".equals(pos);if("DEF".equals(filter))return pos.endsWith("B");if("MEI".equals(filter))return pos.contains("M");return pos.equals("ST")||pos.equals("CF")||pos.equals("LW")||pos.equals("RW");}
     private Label cell(String text,boolean selectedRow){return ScreenUI.createBoldValue(game.skin,text,selectedRow?StyleFactory.SOFT_YELLOW:StyleFactory.CREME_AGED,Align.center);} private void header(Table p,String... a){for(String s:a)p.add(ScreenUI.createTableHeaderLabel(game.skin,s,Align.center));p.row();}private void stat(Table p,String n,String v){p.add(ScreenUI.createSubtitle(game.skin,n)).left().expandX().padTop(7);p.add(ScreenUI.createBoldValue(game.skin,v,StyleFactory.SOFT_YELLOW,Align.right)).right().padTop(7).row();}
-    private void confirmDraft(final DraftPick pick){if(pick==null||selected==null)return;final Player choice=selected;Dialog dialog=new Dialog("CONFIRMAR ESCOLHA",game.skin);dialog.text("#"+overall(pick)+" PICK\n\n"+club.getName().toUpperCase()+" seleciona\n\n"+choice.getName().toUpperCase()+"\n"+choice.getPrimaryPosition()+" • "+choice.getNationality()+" • "+choice.getAge()+" anos");TextButton confirm=ScreenUI.createPrimaryButton(game.skin,"CONFIRMAR");confirm.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){game.league.recordDraftSelection(pick,choice);pauseAfterUserPick=true;dialog.hide();announcement(choice,pick);}});dialog.button(confirm);dialog.button("VOLTAR");dialog.show(stage);}
-    private void announcement(Player choice,DraftPick pick){Dialog dialog=new Dialog("WFL DRAFT",game.skin);dialog.text("WITH THE "+overall(pick)+"TH PICK IN THE\n"+(game.league.getCurrentSeason()+1)+" WFL DRAFT\n\n"+club.getName().toUpperCase()+"\nSELECTS\n\n"+choice.getName().toUpperCase()+"\n"+choice.getPrimaryPosition()+" • "+choice.getNationality()+" • "+choice.getAge()+"\n\nBig Board: #"+bigBoardRank(choice)+" • "+selectionValue(pick,choice));TextButton continueButton=ScreenUI.createPrimaryButton(game.skin,"CONTINUAR");continueButton.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){dialog.hide();refresh();}});dialog.button(continueButton);dialog.show(stage);}
+    private void confirmDraft(final DraftPick pick){if(pick==null||selected==null)return;final Player choice=selected;Dialog dialog=new GameDialog("CONFIRMAR ESCOLHA",game.skin);dialog.text("#"+overall(pick)+" PICK\n\n"+club.getName().toUpperCase()+" seleciona\n\n"+choice.getName().toUpperCase()+"\n"+choice.getPrimaryPosition()+" • "+choice.getNationality()+" • "+choice.getAge()+" anos");TextButton confirm=ScreenUI.createPrimaryButton(game.skin,"CONFIRMAR");confirm.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){game.league.recordDraftSelection(pick,choice);game.requestAutosave();pauseAfterUserPick=true;dialog.hide();announcement(choice,pick);}});dialog.button(confirm);dialog.button("VOLTAR");dialog.show(stage);}
+    private void announcement(Player choice,DraftPick pick){Moments.draft(stage,game,club,choice,overall(pick),bigBoardRank(choice),selectionValue(pick,choice),this::refresh);}
     private int draftScore(Club drafting,Player p){return p.getOverall()*3+p.getPotential()+positionNeed(drafting,p.getPrimaryPosition())*5+(int)(Math.random()*8);}
     private int bigBoardRank(Player player){List<Player> board=new ArrayList<>(game.draftClass);board.sort(Comparator.comparingInt((Player p)->p.getOverall()+p.getPotential()/3).reversed());return board.indexOf(player)+1;}
     private String selectionValue(DraftPick pick,Player player){int delta=bigBoardRank(player)-overall(pick);return delta<=-4?"STEAL":delta>=5?"REACH":"VALOR JUSTO";}
@@ -344,7 +327,7 @@ public class DraftScreen implements Screen {
             Player prospect = ranked.get(i); ScoutTarget target = target(prospect);
             Table card = new Table();
             Label boardName = ScreenUI.createBoldValue(game.skin, (i + 1) + "  " + ScreenUI.shorten(prospect.getName(), 15), Color.WHITE, Align.left);
-            boardName.setFontScale(.43f);
+            boardName.setFontScale(ScreenUI.TEXT_CAPTION);
             card.add(boardName).left().row();
             card.add(ScreenUI.createSubtitle(game.skin, prospect.getPosition() + "  •  " + displayOvr(prospect, target)
                 + " / " + displayPot(prospect, target))).left();
@@ -363,7 +346,7 @@ public class DraftScreen implements Screen {
         if (selections.isEmpty()) recent.add(ScreenUI.createSubtitle(game.skin, "O Draft ainda não começou.")).left();
         Table upper = new Table();
         upper.add(board).grow().padRight(8f); upper.add(recent).width(450f).growY();
-        footer.add(upper).growX().height(69f).row();
+        footer.add(upper).growX().height(94f).row();
         footer.add(bottomPanel(current)).growX().height(51f).padTop(5f);
         return footer;
     }

@@ -1,6 +1,5 @@
 package io.github.some_example_name.screens;
 
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
@@ -11,6 +10,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Array;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.GameSettings;
 import io.github.some_example_name.utils.ScreenUI;
@@ -23,23 +23,26 @@ final class SettingsDialog {
     private static final String ENABLED = "ATIVADO";
     private static final String DISABLED = "DESATIVADO";
 
+    private static final String FULL_MOTION = "COMPLETAS";
+    private static final String REDUCED_MOTION = "REDUZIDAS";
+
     private SettingsDialog() { }
 
     static void show(Main game, Stage stage) {
-        Dialog dialog = new Dialog("", game.skin);
+        Dialog dialog = new GameDialog("", game.skin);
         dialog.setName("settings-dialog");
         dialog.setModal(true);
         dialog.setMovable(false);
 
         Table content = dialog.getContentTable();
         content.pad(28f, 34f, 22f, 34f);
-        content.setBackground(StyleFactory.createMetallicBoard(760, 610, Color.valueOf("081611")));
+        content.setBackground(StyleFactory.createDialogBoard());
 
         Label title = ScreenUI.createSectionTitle(game.skin, "CONFIGURAÇÕES");
         title.setAlignment(Align.center);
         title.setFontScale(1.18f);
         content.add(title).colspan(2).growX().padBottom(5f).row();
-        Label subtitle = ScreenUI.createSubtitle(game.skin, "Ajuste a exibição e o desempenho do jogo.");
+        Label subtitle = ScreenUI.createSubtitle(game.skin, "Ajuste a exibição, o desempenho e o som do jogo.");
         subtitle.setAlignment(Align.center);
         content.add(subtitle).colspan(2).growX().padBottom(22f).row();
 
@@ -67,18 +70,20 @@ final class SettingsDialog {
         fps.setItems(fpsOptions);
         selectFps(fps, GameSettings.getFpsLimit());
 
-        SelectBox<VolumeOption> volume = new SelectBox<>(game.skin);
-        volume.setName("settings-volume");
-        Array<VolumeOption> volumeOptions = new Array<>();
-        for (int value : GameSettings.VOLUME_LEVELS) volumeOptions.add(new VolumeOption(value));
-        volume.setItems(volumeOptions);
-        selectVolume(volume, GameSettings.getVolumePercent());
+        SelectBox<VolumeOption> volume = volumeSelect(game, "settings-volume", GameSettings.getVolumePercent());
+        SelectBox<VolumeOption> music = volumeSelect(game, "settings-music", GameSettings.getMusicVolumePercent());
+
+        SelectBox<String> animations = select(game, FULL_MOTION, REDUCED_MOTION);
+        animations.setName("settings-animations");
+        animations.setSelected(GameSettings.areAnimationsEnabled() ? FULL_MOTION : REDUCED_MOTION);
 
         addRow(game, content, "MODO DE EXIBIÇÃO", displayMode);
         addRow(game, content, "RESOLUÇÃO DA JANELA", resolution);
         addRow(game, content, "SINCRONIZAÇÃO VERTICAL", vsync);
         addRow(game, content, "LIMITE DE QUADROS", fps);
-        addRow(game, content, "VOLUME DA INTRODUÇÃO", volume);
+        addRow(game, content, "ANIMAÇÕES", animations);
+        addRow(game, content, "VOLUME GERAL", volume);
+        addRow(game, content, "MÚSICA DO MENU", music);
 
         Label note = ScreenUI.createSubtitle(
             game.skin,
@@ -95,7 +100,9 @@ final class SettingsDialog {
             selectResolution(resolution, 1280, 720);
             vsync.setSelected(ENABLED);
             selectFps(fps, 120);
+            animations.setSelected(FULL_MOTION);
             selectVolume(volume, 100);
+            selectVolume(music, 50);
         }));
 
         TextButton cancel = ScreenUI.createInteractiveButton("CANCELAR", game.skin);
@@ -112,11 +119,15 @@ final class SettingsDialog {
                 selectedResolution.width,
                 selectedResolution.height,
                 fps.getSelected().value,
-                volume.getSelected().value
+                volume.getSelected().value,
+                music.getSelected().value
             );
-            if (applied) dialog.hide();
+            if (applied) {
+                GameSettings.setAnimationsEnabled(FULL_MOTION.equals(animations.getSelected()));
+                dialog.hide();
+            }
             else {
-                Dialog error = new Dialog("CONFIGURAÇÃO NÃO APLICADA", game.skin);
+                Dialog error = new GameDialog("CONFIGURAÇÃO NÃO APLICADA", game.skin);
                 error.text("O modo de vídeo solicitado não está disponível.\nEscolha outra resolução ou use o modo janela.");
                 error.button("VOLTAR");
                 error.show(stage);
@@ -128,13 +139,23 @@ final class SettingsDialog {
         dialog.getButtonTable().add(apply).width(185f).height(48f).pad(10f, 8f, 12f, 8f);
         dialog.key(com.badlogic.gdx.Input.Keys.ESCAPE, false);
         dialog.show(stage);
-        dialog.setSize(760f, 610f);
+        dialog.setSize(760f, 718f);
         dialog.setPosition((stage.getWidth() - dialog.getWidth()) / 2f, (stage.getHeight() - dialog.getHeight()) / 2f);
     }
 
     private static SelectBox<String> select(Main game, String... options) {
         SelectBox<String> select = new SelectBox<>(game.skin);
         select.setItems(options);
+        return select;
+    }
+
+    private static SelectBox<VolumeOption> volumeSelect(Main game, String name, int percent) {
+        SelectBox<VolumeOption> select = new SelectBox<>(game.skin);
+        select.setName(name);
+        Array<VolumeOption> options = new Array<>();
+        for (int value : GameSettings.VOLUME_LEVELS) options.add(new VolumeOption(value));
+        select.setItems(options);
+        selectVolume(select, percent);
         return select;
     }
 

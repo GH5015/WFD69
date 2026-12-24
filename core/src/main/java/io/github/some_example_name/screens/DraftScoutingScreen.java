@@ -51,7 +51,6 @@ public class DraftScoutingScreen implements Screen {
     private final Main game;
     private final Club club;
     private final Stage stage;
-    private final Texture backgroundTexture;
     private final DraftScoutManager scoutManager;
     private final List<Player> draftClass;
 
@@ -72,7 +71,6 @@ public class DraftScoutingScreen implements Screen {
         this.scoutManager = scoutManager;
         this.draftClass = game.draftClass != null ? game.draftClass : Collections.<Player>emptyList();
         this.stage = new Stage(new ResponsiveViewport());
-        this.backgroundTexture = new Texture(Gdx.files.internal("prancheta.png"));
     }
 
     public DraftScoutingScreen(Main game, Club club, DraftScoutManager scoutManager, Player selectedPlayer) {
@@ -95,7 +93,7 @@ public class DraftScoutingScreen implements Screen {
         Stack root = new Stack();
         root.setFillParent(true);
         stage.addActor(root);
-        Image background = new Image(new TextureRegionDrawable(backgroundTexture));
+        Image background = new Image(game.background);
         background.setFillParent(true);
         root.add(background);
 
@@ -119,9 +117,9 @@ public class DraftScoutingScreen implements Screen {
         int classKnowledge = scoutManager == null ? 0
             : scoutManager.getOverallClassKnowledge(draftClass.size());
         return ScreenUI.createHeader(game.skin,
-            "DRAFT SCOUTING  •  CLASSE DE " + game.draftClassYear,
-            (SeasonCalendar.isDraftOpen(game.league) ? "DRAFT ABERTO" : "SCOUTING ABERTO  •  DRAFT EM DEZEMBRO")
-                + "  •  CONHECIMENTO GERAL " + classKnowledge + "%");
+            "DRAFT SCOUTING",
+            "CLASSE DE " + game.draftClassYear + "  •  " + (SeasonCalendar.isDraftOpen(game.league) ? "DRAFT ABERTO" : "SCOUTING ABERTO  •  DRAFT EM DEZEMBRO")
+                + "  •  CONHECIMENTO " + classKnowledge + "%");
     }
 
     private Table createSearchAndFilters() {
@@ -134,7 +132,7 @@ public class DraftScoutingScreen implements Screen {
         for (String tab : tabNames) tabs.add(createTab(tab)).height(32f).padRight(5f);
         tabs.add().expandX();
         TextButton draftBoard = ScreenUI.createSecondaryButton(game.skin, "PROJEÇÃO DO DRAFT");
-        draftBoard.getLabel().setFontScale(0.55f);
+        draftBoard.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         draftBoard.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.setScreen(new DraftBoardScreen(game, club, scoutManager));
@@ -156,7 +154,7 @@ public class DraftScoutingScreen implements Screen {
         });
         searchControls.add(search).growX().height(42f).padRight(4f);
         TextButton searchButton = ScreenUI.createPrimaryButton(game.skin, "BUSCAR");
-        searchButton.getLabel().setFontScale(0.55f);
+        searchButton.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         searchButton.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 searchQuery = search.getText().trim();
@@ -164,9 +162,9 @@ public class DraftScoutingScreen implements Screen {
                 refreshUI();
             }
         });
-        searchControls.add(searchButton).width(68f).height(42f).padRight(4f);
+        searchControls.add(searchButton).width(98f).height(42f).padRight(4f);
         TextButton clearButton = ScreenUI.createSecondaryButton(game.skin, "LIMPAR");
-        clearButton.getLabel().setFontScale(0.55f);
+        clearButton.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         clearButton.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 searchQuery = "";
@@ -174,7 +172,7 @@ public class DraftScoutingScreen implements Screen {
                 refreshUI();
             }
         });
-        searchControls.add(clearButton).width(62f).height(42f);
+        searchControls.add(clearButton).width(98f).height(42f);
         panel.add(searchControls).growX().minWidth(0).height(42f).padBottom(6f).row();
         controls.add(filterSelect("POSIÇÃO", positionFilter,
             new String[]{"TODAS", "GK", "DEF", "MID", "ATA"}, value -> positionFilter = value))
@@ -190,7 +188,7 @@ public class DraftScoutingScreen implements Screen {
 
         CheckBox unobserved = new CheckBox(" APENAS NÃO OBSERVADOS", game.skin);
         unobserved.setChecked(onlyUnobserved);
-        unobserved.getLabel().setFontScale(0.55f);
+        unobserved.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         unobserved.addListener(new ChangeListener() {
             @Override public void changed(ChangeEvent event, Actor actor) {
                 onlyUnobserved = unobserved.isChecked();
@@ -202,7 +200,7 @@ public class DraftScoutingScreen implements Screen {
         controls.add(createScoutTeam()).growX().height(54f).padRight(6f);
 
         TextButton assign = ScreenUI.createPrimaryButton(game.skin, "ATRIBUIR SCOUT");
-        assign.getLabel().setFontScale(0.55f);
+        assign.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         assign.setDisabled(scoutManager == null || scoutManager.isFull());
         assign.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
@@ -218,10 +216,9 @@ public class DraftScoutingScreen implements Screen {
 
     private TextButton createTab(String tab) {
         TextButton button = ScreenUI.createInteractiveButton(tab, game.skin, "toggle");
-        button.getLabel().setFontScale(0.55f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         boolean selected = tab.equals(activeTab);
         button.setChecked(selected);
-        button.getLabel().setColor(selected ? StyleFactory.SOFT_YELLOW : Color.WHITE);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 activeTab = tab;
@@ -235,7 +232,7 @@ public class DraftScoutingScreen implements Screen {
     private Table filterSelect(String title, String selected, String[] options, SelectionHandler handler) {
         Table box = new Table();
         Label label = ScreenUI.createSubtitle(game.skin, title);
-        label.setFontScale(0.55f);
+        label.setFontScale(ScreenUI.TEXT_BODY);
         box.add(label).left().row();
         SelectBox<String> select = ScreenUI.createSelectBox(game.skin);
         select.setItems(options);
@@ -279,6 +276,7 @@ public class DraftScoutingScreen implements Screen {
             table.add(empty).growX().height(70f).padTop(8f).row();
         }
 
+        ScreenUI.alignColumns(table, 1);
         ScrollPane scroll = new ScrollPane(table, game.skin);
         scroll.setName("draft-scouting-results-scroll");
         scroll.setScrollingDisabled(true, false);
@@ -300,7 +298,7 @@ public class DraftScoutingScreen implements Screen {
         addHeader(row, "OVR EST.", 78f, Align.center);
         addHeader(row, "POT. EST.", 78f, Align.center);
         addHeader(row, "RELATÓRIO", 95f, Align.center);
-        addHeader(row, "STATUS", 115f, Align.center);
+        addHeader(row, "STATUS", 150f, Align.center);
         return row;
     }
 
@@ -308,24 +306,24 @@ public class DraftScoutingScreen implements Screen {
         Table row = ScreenUI.createRow(ranking);
         row.defaults().padLeft(4f).padRight(4f);
         if (player == selectedPlayer) {
-            row.background(StyleFactory.createRoundedPanel(Color.valueOf("173126"), StyleFactory.GOLD));
+            row.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, StyleFactory.GOLD));
         }
         ScoutTarget target = targetFor(player);
         row.add(value(String.valueOf(ranking + 1), StyleFactory.CREME_AGED)).width(36f);
         Label name = ScreenUI.createBoldValue(game.skin, ScreenUI.shorten(player.getName(), 22), Color.WHITE, Align.left);
-        name.setFontScale(0.55f);
+        name.setFontScale(ScreenUI.TEXT_BODY);
         row.add(name).left().width(205f).padLeft(6f);
         row.add(value(String.valueOf(player.getAge()), Color.WHITE)).width(55f);
         row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition())))
             .width(60f).height(24f);
-        row.add(ScreenUI.createBadge(game.skin, countryCode(player.getNationality()), Color.valueOf("2A4D3D")))
+        row.add(ScreenUI.createBadge(game.skin, countryCode(player.getNationality()), StyleFactory.TRACK))
             .width(68f).height(24f);
         String overall = target == null ? "?" : target.getDisplayOverall();
         String potential = target == null ? "?" : target.getDisplayPotential();
         row.add(value(overall, gradeColor(overall))).width(78f);
         row.add(value(potential, gradeColor(potential))).width(78f);
         row.add(value(reportLevel(target), target == null ? ScreenUI.MUTED_TEXT : StyleFactory.CREME_AGED)).width(95f);
-        row.add(value(targetStatus(target), statusColor(target))).width(115f);
+        row.add(value(targetStatus(target), statusColor(target))).width(150f);
         row.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 selectedPlayer = player;
@@ -339,11 +337,11 @@ public class DraftScoutingScreen implements Screen {
         Table footer = ScreenUI.createSubtlePanel();
         footer.pad(3f, 8f, 3f, 8f);
         Label count = ScreenUI.createSubtitle(game.skin, total + " JOGADORES ENCONTRADOS");
-        count.setFontScale(0.55f);
+        count.setFontScale(ScreenUI.TEXT_BODY);
         footer.add(count).left().expandX();
 
         Label sortLabel = ScreenUI.createSubtitle(game.skin, "ORDENAR POR:");
-        sortLabel.setFontScale(0.55f);
+        sortLabel.setFontScale(ScreenUI.TEXT_BODY);
         footer.add(sortLabel).padRight(5f);
         SelectBox<String> sort = ScreenUI.createSelectBox(game.skin);
         sort.setItems("POTENCIAL", "OVR", "IDADE", "NOME", "CONHECIMENTO");
@@ -391,12 +389,12 @@ public class DraftScoutingScreen implements Screen {
         }
 
         ScoutTarget target = targetFor(selectedPlayer);
-        panel.add(createIdentity(target)).growX().minWidth(0).height(155f).padBottom(6f).row();
+        panel.add(createIdentity(target)).growX().minWidth(0).height(140f).padBottom(6f).row();
         Table analysis = new Table();
         analysis.add(createAttributes(target)).grow().uniformX().padRight(6f);
         analysis.add(createPositionAndStyle(target)).grow().uniformX();
-        panel.add(analysis).growX().minWidth(0).height(280f).padBottom(6f).row();
-        panel.add(createScoutReport(target)).grow().minHeight(200f).padBottom(6f).row();
+        panel.add(analysis).growX().minWidth(0).height(268f).padBottom(6f).row();
+        panel.add(createScoutReport(target)).grow().minHeight(0f).padBottom(6f).row();
         panel.add(createDetailActions(target)).growX().height(47f);
         return panel;
     }
@@ -405,16 +403,16 @@ public class DraftScoutingScreen implements Screen {
         Table identity = ScreenUI.createSubtlePanel();
         identity.pad(9f);
         Table main = new Table();
-        main.add(ScreenUI.createBadge(game.skin, countryCode(selectedPlayer.getNationality()), Color.valueOf("2A4D3D")))
+        main.add(ScreenUI.createBadge(game.skin, countryCode(selectedPlayer.getNationality()), StyleFactory.TRACK))
             .width(52f).height(28f).padRight(7f);
         Table nameBlock = new Table();
         Label name = new Label(ScreenUI.shorten(selectedPlayer.getName(), 25), game.skin, "font-bold");
-        name.setFontScale(0.70f);
+        name.setFontScale(ScreenUI.TEXT_HEADING);
         name.setEllipsis(true);
         name.setColor(StyleFactory.GOLD);
         nameBlock.add(name).growX().minWidth(0).left().row();
         Label role = ScreenUI.createSubtitle(game.skin, positionName(selectedPlayer.getPosition()));
-        role.setFontScale(0.55f);
+        role.setFontScale(ScreenUI.TEXT_BODY);
         nameBlock.add(role).left();
         main.add(nameBlock).left().growX().minWidth(0);
         main.add(ScreenUI.createBadge(game.skin, prospectTier(selectedPlayer, target),
@@ -426,7 +424,7 @@ public class DraftScoutingScreen implements Screen {
         Label bio = ScreenUI.createSubtitle(game.skin,
             selectedPlayer.getAge() + " anos  •  " + safeCountry(selectedPlayer) + "  •  "
                 + String.format(Locale.US, "%.2f m", selectedPlayer.getHeight()));
-        bio.setFontScale(0.55f);
+        bio.setFontScale(ScreenUI.TEXT_BODY);
         bio.setWrap(true);
         details.add(bio).left().growX().minWidth(0);
         String overall = target == null ? "?" : target.getDisplayOverall();
@@ -454,10 +452,10 @@ public class DraftScoutingScreen implements Screen {
 
     private void addAttribute(Table table, String label, ScoutTarget target, int realValue) {
         Label name = ScreenUI.createSubtitle(game.skin, label);
-        name.setFontScale(0.55f);
+        name.setFontScale(ScreenUI.TEXT_BODY);
         String estimate = target == null ? "?" : target.getAttributeDisplay(realValue);
         Label value = ScreenUI.createBoldValue(game.skin, estimate, gradeColor(estimate), Align.right);
-        value.setFontScale(0.55f);
+        value.setFontScale(ScreenUI.TEXT_BODY);
         table.add(name).left().expandX().padBottom(6f);
         table.add(value).right().padBottom(6f).row();
     }
@@ -477,10 +475,10 @@ public class DraftScoutingScreen implements Screen {
 
     private void addStyleLine(Table table, String title, String value) {
         Label heading = ScreenUI.createSubtitle(game.skin, title);
-        heading.setFontScale(0.55f);
+        heading.setFontScale(ScreenUI.TEXT_BODY);
         heading.setColor(ScreenUI.MUTED_TEXT);
         Label detail = ScreenUI.createBoldValue(game.skin, value, Color.WHITE, Align.left);
-        detail.setFontScale(0.55f);
+        detail.setFontScale(ScreenUI.TEXT_BODY);
         table.add(heading).left().padTop(7f).row();
         detail.setEllipsis(true);
         table.add(detail).growX().minWidth(0).left().padTop(1f).row();
@@ -502,7 +500,7 @@ public class DraftScoutingScreen implements Screen {
 
         int stars = scoutManager == null ? 0 : scoutManager.getScoutStars();
         Label quality = ScreenUI.createBoldValue(game.skin, ScreenUI.formatStars(stars), StyleFactory.GOLD, Align.left);
-        quality.setFontScale(0.55f);
+        quality.setFontScale(ScreenUI.TEXT_BODY);
         report.add(quality).growX().left().padBottom(6f).row();
         if (target != null) {
             report.add(ScreenUI.createBlockProgress(game.skin, target.getKnowledgePercentage(), 18,
@@ -511,7 +509,7 @@ public class DraftScoutingScreen implements Screen {
         Label text = new Label(reportText(target), game.skin);
         text.setWrap(true);
         text.setAlignment(Align.topLeft);
-        text.setFontScale(0.55f);
+        text.setFontScale(ScreenUI.TEXT_BODY);
         text.setColor(StyleFactory.CREME_AGED);
         report.add(text).grow().top().left();
         return report;
@@ -524,9 +522,9 @@ public class DraftScoutingScreen implements Screen {
         TextButton assign = ScreenUI.createPrimaryButton(game.skin,
             target == null ? "ATRIBUIR SCOUT" : target.isFullyScouted() ? "RELATÓRIO PRONTO" : "EM OBSERVAÇÃO");
         TextButton report = ScreenUI.createSecondaryButton(game.skin, "VER RELATÓRIO");
-        favorite.getLabel().setFontScale(0.55f);
-        assign.getLabel().setFontScale(0.55f);
-        report.getLabel().setFontScale(0.55f);
+        favorite.getLabel().setFontScale(ScreenUI.TEXT_BODY);
+        assign.getLabel().setFontScale(ScreenUI.TEXT_BODY);
+        report.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         favorite.setDisabled(scoutManager == null);
         assign.setDisabled(scoutManager == null || (target == null && scoutManager.isFull()));
         report.setDisabled(target == null);
@@ -719,12 +717,12 @@ public class DraftScoutingScreen implements Screen {
     }
     private Label sectionTitle(String text) {
         Label title = ScreenUI.createSectionTitle(game.skin, text);
-        title.setFontScale(0.55f);
+        title.setFontScale(ScreenUI.TEXT_BODY);
         return title;
     }
     private Label value(String text, Color color) {
         Label label = ScreenUI.createBoldValue(game.skin, text, color, Align.center);
-        label.setFontScale(0.55f);
+        label.setFontScale(ScreenUI.TEXT_BODY);
         return label;
     }
     private Color gradeColor(String grade) {
@@ -745,7 +743,7 @@ public class DraftScoutingScreen implements Screen {
         overlay.setFillParent(true);
         overlay.bottom().left().pad(18f);
         TextButton back = ScreenUI.createInteractiveButton("← VOLTAR À OFF SEASON", game.skin);
-        back.getLabel().setFontScale(0.55f);
+        back.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { game.setScreen(new OffSeasonScreen(game, club)); }
         });
@@ -765,5 +763,5 @@ public class DraftScoutingScreen implements Screen {
     @Override public void pause() { }
     @Override public void resume() { }
     @Override public void hide() { io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName()); }
-    @Override public void dispose() { stage.dispose(); backgroundTexture.dispose(); }
+    @Override public void dispose() { stage.dispose(); }
 }

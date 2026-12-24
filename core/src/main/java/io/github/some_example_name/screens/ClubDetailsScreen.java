@@ -293,9 +293,7 @@ public class ClubDetailsScreen implements Screen {
                 "font-bold"
             );
 
-        countryLabel.setFontScale(
-            0.55f
-        );
+        countryLabel.setFontScale(ScreenUI.TEXT_BODY);
 
         countryLabel.setColor(
             ScreenUI.MUTED_TEXT
@@ -322,9 +320,7 @@ public class ClubDetailsScreen implements Screen {
                 game.skin
             );
 
-        stadiumLabel.setFontScale(
-            0.52f
-        );
+        stadiumLabel.setFontScale(ScreenUI.TEXT_CAPTION);
 
         stadiumLabel.setColor(
             StyleFactory.CREME_AGED
@@ -671,6 +667,7 @@ public class ClubDetailsScreen implements Screen {
                 .row();
         }
 
+        ScreenUI.alignColumns(table, 1);
         return table;
     }
 
@@ -879,9 +876,7 @@ public class ClubDetailsScreen implements Screen {
 
         standings
             .getLabel()
-            .setFontScale(
-                0.55f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         standings.addListener(
             new ClickListener() {
@@ -924,9 +919,7 @@ public class ClubDetailsScreen implements Screen {
 
             trade
                 .getLabel()
-                .setFontScale(
-                    0.56f
-                );
+                .setFontScale(ScreenUI.TEXT_BODY);
 
             trade.addListener(
                 new ClickListener() {
@@ -990,18 +983,11 @@ public class ClubDetailsScreen implements Screen {
         }
 
         TextButton button =
-            ScreenUI.createInteractiveButton(
-                label +
-                    arrow,
-                game.skin,
-                "toggle"
-            );
+            ScreenUI.createColumnButton(game.skin, label + arrow, sortType.equals(type));
 
         button
             .getLabel()
-            .setFontScale(
-                0.50f
-            );
+            .setFontScale(ScreenUI.TEXT_CAPTION);
 
         button.setChecked(
             sortType.equals(

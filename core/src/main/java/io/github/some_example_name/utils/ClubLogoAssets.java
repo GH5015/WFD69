@@ -18,8 +18,8 @@ public final class ClubLogoAssets {
         Pixmap framed = null;
         try {
             framed = frame(source);
-            Texture texture = new Texture(framed);
-            texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            Texture texture = new Texture(framed, true);
+            texture.setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear);
             return texture;
         } finally {
             source.dispose();

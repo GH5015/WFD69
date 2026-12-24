@@ -4,18 +4,19 @@ import java.io.Serializable;
 
 /** Categorias editoriais que explicam o contexto de cada lance. */
 public enum NarrativeCategory implements Serializable {
-    CONSTRUCAO("CONSTRUÇÃO", "⚙"),
-    PRESSAO("PRESSÃO", "⬆"),
+    CONSTRUCAO("CONSTRUÇÃO", "→"),
+    PRESSAO("PRESSÃO", "↑"),
     TRANSICAO("TRANSIÇÃO", "↗"),
-    DUELO("DUELO", "⚔"),
-    CHANCE("CHANCE", "◎"),
-    DEFESA("DEFESA", "✋"),
+    DUELO("DUELO", "↔"),
+    CHANCE("CHANCE", "○"),
+    DEFESA("DEFESA", "■"),
     ERRO("ERRO", "!"),
-    FALTA("FALTA", "■"),
+    FALTA("FALTA", "▲"),
     LESAO("LESÃO", "+"),
     SUBSTITUICAO("SUBSTITUIÇÃO", "↔"),
+    TATICA("TÁTICA", "◆"),
     PENALTI("PÊNALTI", "●"),
-    GOL("GOL", "⚽");
+    GOL("GOL", "★");
 
     private final String label;
     private final String icon;
@@ -49,6 +50,7 @@ public enum NarrativeCategory implements Serializable {
             case "CARTAO": return FALTA;
             case "LESIONADO": return LESAO;
             case "SUBSTITUICAO": return SUBSTITUICAO;
+            case "TATICA": return TATICA;
             case "PENALTI": return PENALTI;
             default: return CONSTRUCAO;
         }

@@ -22,6 +22,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
 
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.DevelopmentFocus;
@@ -80,7 +81,7 @@ public class SquadDevelopmentScreen implements Screen {
         root.add(new Image(game.background));
 
         Table page = ScreenUI.createPage(true);
-        page.add(createHeader()).growX().height(78f).padBottom(10f).row();
+        page.add(createHeader()).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
         page.add(createViewTabs()).growX().height(44f).padBottom(10f).row();
         if (showingInjuredPlayers) {
             page.add(createInjurySummary()).growX().height(70f).padBottom(10f).row();
@@ -123,20 +124,9 @@ public class SquadDevelopmentScreen implements Screen {
     }
 
     private Table createHeader() {
-        Table header = ScreenUI.createPanel();
-        Table identity = new Table();
-        Label title = new Label(showingInjuredPlayers ? "JOGADORES LESIONADOS" : "DESENVOLVIMENTO DO ELENCO", game.skin, "font-title");
-        title.setFontScale(0.72f);
-        title.setColor(StyleFactory.GOLD);
-        identity.add(title).left().row();
-        Label subtitle = ScreenUI.createSubtitle(game.skin, showingInjuredPlayers ? "CENTRO MÉDICO • " + club.getName().toUpperCase() : club.getName().toUpperCase());
-        subtitle.setFontScale(0.55f);
-        subtitle.setColor(ScreenUI.MUTED_TEXT);
-        identity.add(subtitle).left();
-        header.add(identity).left().expandX();
-        header.add(ScreenUI.createStatusBox(game.skin, "TEMPORADA", String.valueOf(game.league.getCurrentSeason()), StyleFactory.SOFT_YELLOW))
-            .width(175f).height(48f);
-        return header;
+        return ScreenUI.createHeader(game.skin,
+            showingInjuredPlayers ? "CENTRO MÉDICO" : "DESENVOLVIMENTO DO ELENCO",
+            club.getName().toUpperCase() + "  •  TEMPORADA " + game.league.getCurrentSeason());
     }
 
     private Table createViewTabs() {
@@ -145,16 +135,16 @@ public class SquadDevelopmentScreen implements Screen {
         TextButton injured = createViewTab("LESIONADOS (" + getInjuredPlayers().size() + ")", true);
         tabs.add(development).width(230f).height(34f).padRight(8f);
         tabs.add(injured).width(210f).height(34f);
+        tabs.add().expandX();
         return tabs;
     }
 
     private TextButton createViewTab(String text, boolean injuredTab) {
         TextButton button = ScreenUI.createInteractiveButton(text, game.skin, "toggle");
-        button.getLabel().setFontScale(0.55f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         boolean selected = showingInjuredPlayers == injuredTab;
         button.setChecked(selected);
         button.setColor(Color.WHITE);
-        button.getLabel().setColor(selected ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_PRIMARY);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 showingInjuredPlayers = injuredTab;
@@ -196,7 +186,7 @@ public class SquadDevelopmentScreen implements Screen {
         if (injured.isEmpty()) {
             Table empty = new Table();
             Label title = ScreenUI.createBoldValue(game.skin, "NENHUM JOGADOR LESIONADO", ScreenUI.SUCCESS, Align.center);
-            title.setFontScale(0.68f);
+            title.setFontScale(ScreenUI.TEXT_HEADING);
             Label text = ScreenUI.createSubtitle(game.skin, "Elenco completo e disponível para a próxima partida.");
             text.setColor(ScreenUI.MUTED_TEXT);
             empty.add(title).padBottom(9f).row();
@@ -222,6 +212,7 @@ public class SquadDevelopmentScreen implements Screen {
             table.add(createInjuredPlayerRow(player, index++)).growX().height(54f).row();
         }
 
+        ScreenUI.alignColumns(table, 0);
         ScrollPane scroll = new ScrollPane(table, game.skin);
         scroll.setFadeScrollBars(false);
         panel.add(scroll).grow();
@@ -292,7 +283,7 @@ public class SquadDevelopmentScreen implements Screen {
         }
 
         Table summary = new Table();
-        summary.add(status("ELENCO", total + " JOGADORES", StyleFactory.CREME_AGED)).growX().uniformX().padRight(8f);
+        summary.add(status("ELENCO", String.valueOf(total), StyleFactory.CREME_AGED)).growX().uniformX().padRight(8f);
         summary.add(status("MÉDIA OVR", total == 0 ? "—" : String.valueOf(Math.round((float) totalOverall / total)), StyleFactory.SOFT_YELLOW)).growX().uniformX().padRight(8f);
         summary.add(status("MÉDIA POT", total == 0 ? "—" : String.valueOf(Math.round((float) totalPotential / total)), ScreenUI.SUCCESS)).growX().uniformX().padRight(8f);
         summary.add(status("JOVENS ATÉ 21", String.valueOf(young), ScreenUI.SUCCESS)).growX().uniformX().padRight(8f);
@@ -347,11 +338,10 @@ public class SquadDevelopmentScreen implements Screen {
 
     private TextButton createFilterButton(String option) {
         TextButton button = ScreenUI.createInteractiveButton(option, game.skin, "toggle");
-        button.getLabel().setFontScale(0.55f);
+        button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         boolean selected = option.equals(filter);
         button.setChecked(selected);
         button.setColor(Color.WHITE);
-        button.getLabel().setColor(selected ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_PRIMARY);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 filter = option;
@@ -376,9 +366,9 @@ public class SquadDevelopmentScreen implements Screen {
         addSortHeader(header, "POS", "POSIÇÃO", 62f);
         addSortHeader(header, "OVR", "OVR", 55f);
         addSortHeader(header, "POT", "POTENCIAL", 55f);
-        addSortHeader(header, "PROGRESSÃO", "PROGRESSÃO", 88f);
+        addSortHeader(header, "PROGR.", "PROGRESSÃO", 88f);
         header.add(ScreenUI.createTableHeaderLabel(game.skin, "FOCO", Align.center)).width(108f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "TENDÊNCIA", Align.center)).width(76f);
+        header.add(ScreenUI.createTableHeaderLabel(game.skin, "TEND.", Align.center)).width(76f);
         header.add(ScreenUI.createTableHeaderLabel(game.skin, "STATUS", Align.center)).width(104f);
         table.add(header).growX().height(42f).row();
 
@@ -394,6 +384,7 @@ public class SquadDevelopmentScreen implements Screen {
         }
 
         ScrollPane scroll = new ScrollPane(table, game.skin);
+        ScreenUI.alignColumns(table, 1);
         scroll.setName("development-roster-scroll");
         scroll.setScrollingDisabled(true, false);
         scroll.setFadeScrollBars(false);
@@ -407,7 +398,7 @@ public class SquadDevelopmentScreen implements Screen {
         Table footer = ScreenUI.createSubtlePanel();
         footer.pad(3f, 8f, 3f, 8f);
         Label count = ScreenUI.createSubtitle(game.skin, "MOSTRANDO " + totalPlayers + " JOGADORES");
-        count.setFontScale(0.55f);
+        count.setFontScale(ScreenUI.TEXT_BODY);
         footer.add(count).left().expandX();
 
         TextButton previous = ScreenUI.createSecondaryButton(game.skin, "<");
@@ -439,8 +430,8 @@ public class SquadDevelopmentScreen implements Screen {
 
     private void addSortHeader(Table header, String label, String field, float width) {
         String suffix = field.equals(sortField) ? (sortAscending ? " ↑" : " ↓") : "";
-        TextButton button = ScreenUI.createInteractiveButton(label + suffix, game.skin, "toggle");
-        button.getLabel().setFontScale(0.55f);
+        TextButton button = ScreenUI.createColumnButton(game.skin, label + suffix, field.equals(sortField));
+        button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 if (field.equals(sortField)) sortAscending = !sortAscending;
@@ -452,13 +443,14 @@ public class SquadDevelopmentScreen implements Screen {
                 refreshUI();
             }
         });
+        if ("NOME".equals(field)) button.getLabel().setAlignment(Align.left);
         header.add(button).width(width).height(38f);
     }
 
     private Table createPlayerRow(final Player player, int index) {
         Table row = ScreenUI.createRow(index);
         if (player == selectedPlayer) {
-            row.background(StyleFactory.createRoundedPanel(Color.valueOf("173126"), StyleFactory.GOLD));
+            row.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, StyleFactory.GOLD));
         }
         int change = recentChange(player);
         row.add(value(String.valueOf(player.getSquadNumber()), StyleFactory.CREME_AGED)).width(38f);
@@ -487,7 +479,7 @@ public class SquadDevelopmentScreen implements Screen {
         panel.pad(10f);
         panel.defaults().minWidth(0);
 
-        Label title = ScreenUI.createSectionTitle(game.skin, "★  PERFIL DO JOGADOR");
+        Label title = ScreenUI.createSectionTitle(game.skin, "PERFIL DO JOGADOR");
         title.setColor(StyleFactory.SOFT_YELLOW);
         panel.add(title).growX().left().height(27f).padBottom(6f).row();
 
@@ -525,14 +517,14 @@ public class SquadDevelopmentScreen implements Screen {
         Table data = new Table();
         data.top().left();
         Label name = new Label(ScreenUI.shorten(selectedPlayer.getName(), 24), game.skin, "font-bold");
-        name.setFontScale(0.72f);
+        name.setFontScale(ScreenUI.TEXT_HEADING);
         name.setEllipsis(true);
         name.setColor(StyleFactory.GOLD);
         data.add(name).growX().left().row();
 
         Label position = ScreenUI.createSubtitle(game.skin,
             positionName(selectedPlayer.getPosition()) + " (" + selectedPlayer.getPosition() + ")");
-        position.setFontScale(0.55f);
+        position.setFontScale(ScreenUI.TEXT_BODY);
         position.setEllipsis(true);
         position.setColor(Color.WHITE);
         data.add(position).growX().left().padTop(2f).row();
@@ -540,7 +532,7 @@ public class SquadDevelopmentScreen implements Screen {
         String playerCountry = selectedPlayer.getNationality() == null || selectedPlayer.getNationality().trim().isEmpty()
             ? "NACIONALIDADE NÃO INFORMADA" : selectedPlayer.getNationality().toUpperCase();
         Label nationality = ScreenUI.createSubtitle(game.skin, playerCountry);
-        nationality.setFontScale(0.55f);
+        nationality.setFontScale(ScreenUI.TEXT_BODY);
         nationality.setEllipsis(true);
         data.add(nationality).growX().left().padTop(3f).padBottom(8f).row();
 
@@ -556,7 +548,7 @@ public class SquadDevelopmentScreen implements Screen {
 
     private Table createJerseyCard() {
         Table card = new Table();
-        card.background(StyleFactory.createRoundedPanel(Color.valueOf("08281D"), Color.valueOf("1D704D")));
+        card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, StyleFactory.BORDER_STRONG));
         Stack jersey = new Stack();
         if (uniformDrawable != null) {
             Image image = new Image(uniformDrawable);
@@ -564,7 +556,7 @@ public class SquadDevelopmentScreen implements Screen {
             jersey.add(image);
         }
         Label number = new Label(String.valueOf(selectedPlayer.getSquadNumber()), game.skin, "font-title");
-        number.setFontScale(0.72f);
+        number.setFontScale(ScreenUI.TEXT_HEADING);
         number.setColor(Color.WHITE);
         number.setAlignment(Align.center);
         jersey.add(number);
@@ -580,25 +572,25 @@ public class SquadDevelopmentScreen implements Screen {
 
     private Table createConditionStrip() {
         Table strip = new Table();
-        strip.add(conditionBox("☺", "MORAL", moraleText(selectedPlayer.getMorale()), moraleColor(selectedPlayer.getMorale())))
+        strip.add(conditionBox("MORAL", moraleText(selectedPlayer.getMorale()), moraleColor(selectedPlayer.getMorale())))
             .grow().uniformX().padRight(4f);
-        strip.add(conditionBox("⚡", "FADIGA", fatigueText(selectedPlayer.getFatigue()), fatigueColor(selectedPlayer.getFatigue())))
+        strip.add(conditionBox("FADIGA", fatigueText(selectedPlayer.getFatigue()), fatigueColor(selectedPlayer.getFatigue())))
             .grow().uniformX().padRight(4f);
-        strip.add(conditionBox("◆", "JOGOS", String.valueOf(selectedPlayer.getSeasonAppearances()), Color.WHITE))
+        strip.add(conditionBox("JOGOS", String.valueOf(selectedPlayer.getSeasonAppearances()), Color.WHITE))
             .grow().uniformX().padRight(4f);
-        strip.add(conditionBox("◷", "MINUTOS", formatMinutes(selectedPlayer.getSeasonMinutes()), Color.WHITE))
+        strip.add(conditionBox("MINUTOS", formatMinutes(selectedPlayer.getSeasonMinutes()), Color.WHITE))
             .grow().uniformX();
         return strip;
     }
 
-    private Table conditionBox(String icon, String label, String value, Color color) {
+    private Table conditionBox(String label, String value, Color color) {
         Table box = ScreenUI.createSubtlePanel();
         box.pad(4f);
         Table copy = new Table();
         Label heading = ScreenUI.createSubtitle(game.skin, label);
-        heading.setFontScale(0.55f);
+        heading.setFontScale(ScreenUI.TEXT_BODY);
         Label current = ScreenUI.createBoldValue(game.skin, value, color, Align.left);
-        current.setFontScale(0.55f);
+        current.setFontScale(ScreenUI.TEXT_BODY);
         copy.add(heading).left().row();
         copy.add(current).left();
         box.add(copy).grow();
@@ -612,7 +604,7 @@ public class SquadDevelopmentScreen implements Screen {
         plan.add(ScreenUI.createSectionTitle(game.skin, "PLANO DE DESENVOLVIMENTO")).colspan(2).left().growX().row();
         Label focus = ScreenUI.createSubtitle(game.skin,
             "Foco atual:  " + selectedPlayer.getDevelopmentFocus().getLabel().toUpperCase());
-        focus.setFontScale(0.55f);
+        focus.setFontScale(ScreenUI.TEXT_BODY);
         focus.setColor(StyleFactory.CREME_AGED);
         plan.add(focus).colspan(2).left().growX().row();
 
@@ -627,15 +619,15 @@ public class SquadDevelopmentScreen implements Screen {
     private void addAttributeProgress(Table plan, String name, int score, DevelopmentFocus focus) {
         boolean active = selectedPlayer.getDevelopmentFocus() == focus;
         Table row = new Table();
-        if (active) row.background(StyleFactory.createRoundedPanel(Color.valueOf("153224"), StyleFactory.GOLD));
+        if (active) row.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, StyleFactory.GOLD));
         Label label = ScreenUI.createBoldValue(game.skin, name, active ? StyleFactory.SOFT_YELLOW : Color.WHITE, Align.left);
-        label.setFontScale(0.55f);
+        label.setFontScale(ScreenUI.TEXT_BODY);
         row.add(label).width(42f).left().padLeft(5f);
         row.add(ScreenUI.createBlockProgress(game.skin, score, 16,
             active ? StyleFactory.SOFT_YELLOW : ScreenUI.SUCCESS)).growX().height(12f).padRight(6f);
         Label value = ScreenUI.createBoldValue(game.skin, String.valueOf(score),
             active ? StyleFactory.SOFT_YELLOW : ScreenUI.SUCCESS, Align.right);
-        value.setFontScale(0.55f);
+        value.setFontScale(ScreenUI.TEXT_BODY);
         row.add(value).width(30f).padRight(5f);
         plan.add(row).colspan(2).growX().height(30f).padTop(3f).row();
     }
@@ -643,8 +635,8 @@ public class SquadDevelopmentScreen implements Screen {
     private Table createForecastCard() {
         Table card = ScreenUI.createSubtlePanel();
         card.top().left();
-        Label title = ScreenUI.createSectionTitle(game.skin, "↗  PREVISÃO");
-        title.setFontScale(0.55f);
+        Label title = ScreenUI.createSectionTitle(game.skin, "PREVISÃO");
+        title.setFontScale(ScreenUI.TEXT_BODY);
         card.add(title).growX().left().row();
         int forecast = forecastGrowth(selectedPlayer);
         Label text = ScreenUI.createBoldValue(game.skin,
@@ -652,7 +644,7 @@ public class SquadDevelopmentScreen implements Screen {
                 : forecast < 0 ? "Pode perder " + (-forecast) + " OVR\nnesta temporada."
                 : "Tendência de OVR\nestável na temporada.",
             forecast > 0 ? ScreenUI.SUCCESS : forecast < 0 ? ScreenUI.DANGER : Color.WHITE, Align.center);
-        text.setFontScale(0.55f);
+        text.setFontScale(ScreenUI.TEXT_BODY);
         text.setWrap(true);
         card.add(text).grow().center().padTop(7f);
         return card;
@@ -661,8 +653,8 @@ public class SquadDevelopmentScreen implements Screen {
     private Table createDevelopmentFactors() {
         Table card = ScreenUI.createSubtlePanel();
         card.top();
-        Label title = ScreenUI.createSectionTitle(game.skin, "♟  FATORES DE DESENVOLVIMENTO");
-        title.setFontScale(0.55f);
+        Label title = ScreenUI.createSectionTitle(game.skin, "FATORES DE DESENVOLVIMENTO");
+        title.setFontScale(ScreenUI.TEXT_BODY);
         title.setWrap(true);
         card.add(title).colspan(2).growX().left().padBottom(4f).row();
         addFactor(card, "Influência do treinador", staffFactor(StaffRole.COACH));
@@ -674,20 +666,20 @@ public class SquadDevelopmentScreen implements Screen {
 
     private void addFactor(Table card, String label, int value) {
         Label name = ScreenUI.createSubtitle(game.skin, label);
-        name.setFontScale(0.55f);
+        name.setFontScale(ScreenUI.TEXT_BODY);
         name.setEllipsis(true);
         card.add(name).left().growX().minWidth(0);
         Label amount = ScreenUI.createBoldValue(game.skin, (value > 0 ? "+" : "") + value,
             value > 0 ? ScreenUI.SUCCESS : value < 0 ? ScreenUI.DANGER : ScreenUI.MUTED_TEXT, Align.right);
-        amount.setFontScale(0.55f);
+        amount.setFontScale(ScreenUI.TEXT_BODY);
         card.add(amount).right().row();
     }
 
     private Table createEvolutionChart() {
         Table chart = ScreenUI.createSubtlePanel();
         chart.top();
-        Label title = ScreenUI.createSectionTitle(game.skin, "▥  EVOLUÇÃO DO OVR");
-        title.setFontScale(0.55f);
+        Label title = ScreenUI.createSectionTitle(game.skin, "EVOLUÇÃO DO OVR");
+        title.setFontScale(ScreenUI.TEXT_BODY);
         chart.add(title).growX().left().padBottom(6f).row();
 
         Table points = new Table();
@@ -711,12 +703,12 @@ public class SquadDevelopmentScreen implements Screen {
         Table point = new Table();
         Label value = ScreenUI.createBoldValue(game.skin, String.valueOf(overall),
             current ? StyleFactory.SOFT_YELLOW : ScreenUI.SUCCESS, Align.center);
-        value.setFontScale(0.55f);
+        value.setFontScale(ScreenUI.TEXT_BODY);
         point.add(value).center().row();
         point.add(ScreenUI.createBlockProgress(game.skin, overall, 6,
             current ? StyleFactory.SOFT_YELLOW : ScreenUI.SUCCESS)).growX().height(8f).pad(4f, 2f, 4f, 2f).row();
         Label year = ScreenUI.createSubtitle(game.skin, season);
-        year.setFontScale(0.55f);
+        year.setFontScale(ScreenUI.TEXT_BODY);
         point.add(year).center();
         return point;
     }
@@ -726,9 +718,9 @@ public class SquadDevelopmentScreen implements Screen {
         TextButton profile = ScreenUI.createSecondaryButton(game.skin, "VER PERFIL");
         TextButton focus = ScreenUI.createPrimaryButton(game.skin, "ALTERAR FOCO");
         TextButton plan = ScreenUI.createSecondaryButton(game.skin, "PLANO INDIVIDUAL");
-        profile.getLabel().setFontScale(0.55f);
-        focus.getLabel().setFontScale(0.55f);
-        plan.getLabel().setFontScale(0.55f);
+        profile.getLabel().setFontScale(ScreenUI.TEXT_BODY);
+        focus.getLabel().setFontScale(ScreenUI.TEXT_BODY);
+        plan.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         profile.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 if (selectedPlayer != null)
@@ -752,12 +744,12 @@ public class SquadDevelopmentScreen implements Screen {
     }
 
     private void showFocusChooser() {
-        final Dialog dialog = new Dialog("ALTERAR FOCO", game.skin);
+        final Dialog dialog = new GameDialog("ALTERAR FOCO", game.skin);
         Table choices = new Table();
         for (DevelopmentFocus focus : DevelopmentFocus.values()) {
             TextButton option = ScreenUI.createInteractiveButton(
                 (selectedPlayer.getDevelopmentFocus() == focus ? "● " : "○ ") + focus.getLabel().toUpperCase(), game.skin, "toggle");
-            option.getLabel().setFontScale(0.55f);
+            option.getLabel().setFontScale(ScreenUI.TEXT_BODY);
             option.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) {
                     selectedPlayer.setDevelopmentFocus(focus);
@@ -840,7 +832,7 @@ public class SquadDevelopmentScreen implements Screen {
 
     private Label value(String text, Color color) {
         Label label = ScreenUI.createBoldValue(game.skin, text, color, Align.center);
-        label.setFontScale(0.55f);
+        label.setFontScale(ScreenUI.TEXT_BODY);
         return label;
     }
 

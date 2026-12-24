@@ -6,7 +6,26 @@ import java.util.ArrayList;
 public final class TradeExecutionService {
     private TradeExecutionService() { }
 
+    /** Proposta recebida: os dois clubes escolhem de novo a melhor formação. */
     public static boolean execute(League league, TradeOffer offer) {
+        if (!transfer(league, offer)) return false;
+        offer.getUserClub().autoSelectBestFormationAndXI();
+        offer.getTargetClub().autoSelectBestFormationAndXI();
+        return true;
+    }
+
+    /** Troca montada pelo usuário: cada clube mantém sua formação e só repõe os titulares. */
+    public static boolean executeKeepingFormation(League league, TradeOffer offer) {
+        if (!transfer(league, offer)) return false;
+        for (Club club : new Club[] {offer.getUserClub(), offer.getTargetClub()}) {
+            if (club.getFormation() == null) club.setFormation(Formation.F_433);
+            club.autoSelectXI();
+            ClubNeedEvaluator.refreshTeamPhase(league, club, true);
+        }
+        return true;
+    }
+
+    private static boolean transfer(League league, TradeOffer offer) {
         TradeRulesValidator.ValidationResult validation =
             TradeRulesValidator.validateRules(offer, league);
         if (!validation.isValid) return false;
@@ -27,9 +46,6 @@ public final class TradeExecutionService {
         for (DraftPick pick : new ArrayList<>(offer.getTargetPicks())) {
             transferPick(pick, targetClub, userClub);
         }
-
-        userClub.autoSelectBestFormationAndXI();
-        targetClub.autoSelectBestFormationAndXI();
         return true;
     }
 

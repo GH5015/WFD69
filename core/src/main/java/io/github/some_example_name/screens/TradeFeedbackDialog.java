@@ -6,13 +6,15 @@ import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.GameDialog;
+import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.model.TradeDecision;
 import io.github.some_example_name.model.TradeOffer;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
-public class TradeFeedbackDialog extends Dialog {
+public class TradeFeedbackDialog extends GameDialog {
 
     // =========================================================
     // LISTENER
@@ -32,6 +34,9 @@ public class TradeFeedbackDialog extends Dialog {
     // =========================================================
     // FIELDS
     // =========================================================
+
+    /** A direção rival compara os valores antes de responder. */
+    private static final float VERDICT_AT = 1.05f;
 
     private final Skin skin;
 
@@ -96,13 +101,7 @@ public class TradeFeedbackDialog extends Dialog {
             getContentTable();
 
         root.background(
-            StyleFactory.createMetallicBoard(
-                900,
-                620,
-                Color.valueOf(
-                    "151A17"
-                )
-            )
+            StyleFactory.createDialogBoard()
         );
 
         root.pad(
@@ -173,9 +172,7 @@ public class TradeFeedbackDialog extends Dialog {
                 "font-title"
             );
 
-        title.setFontScale(
-            0.72f
-        );
+        title.setFontScale(ScreenUI.TEXT_HEADING);
 
         title.setColor(
             StyleFactory.GOLD
@@ -215,8 +212,14 @@ public class TradeFeedbackDialog extends Dialog {
                 statusColor
             );
 
+        Container<Table> verdict = new Container<>(status);
+        verdict.setTransform(true);
+        verdict.setOrigin(Align.center);
+        verdict.fill();
+        Motion.stamp(verdict, VERDICT_AT, null);
+
         panel
-            .add(status)
+            .add(verdict)
             .height(30f)
             .right();
 
@@ -266,9 +269,8 @@ public class TradeFeedbackDialog extends Dialog {
             StyleFactory.CREME_AGED
         );
 
-        quote.setFontScale(
-            0.62f
-        );
+        quote.setFontScale(ScreenUI.TEXT_VALUE);
+        Motion.reveal(quote, VERDICT_AT + 0.10f);
 
         panel
             .add(quote)
@@ -364,7 +366,7 @@ public class TradeFeedbackDialog extends Dialog {
                 )
             )
             .growX()
-            .height(42f);
+            .height(60f);
 
         return panel;
     }
@@ -411,9 +413,7 @@ public class TradeFeedbackDialog extends Dialog {
                 "font-bold"
             );
 
-        valueLabel.setFontScale(
-            0.65f
-        );
+        valueLabel.setFontScale(ScreenUI.TEXT_VALUE);
 
         valueLabel.setColor(
             color
@@ -424,6 +424,7 @@ public class TradeFeedbackDialog extends Dialog {
             .width(95f)
             .right();
 
+        Motion.reveal(row, title.startsWith("SUA") ? 0.30f : 0.65f);
         return row;
     }
 
@@ -442,6 +443,7 @@ public class TradeFeedbackDialog extends Dialog {
             10f,
             8f
         );
+        Motion.reveal(buttons, VERDICT_AT + 0.25f);
 
         // =====================================================
         // ACCEPTED
@@ -461,9 +463,7 @@ public class TradeFeedbackDialog extends Dialog {
 
             confirm
                 .getLabel()
-                .setFontScale(
-                    0.58f
-                );
+                .setFontScale(ScreenUI.TEXT_BODY);
 
             confirm.addListener(
                 new ClickListener() {
@@ -524,9 +524,7 @@ public class TradeFeedbackDialog extends Dialog {
 
             counter
                 .getLabel()
-                .setFontScale(
-                    0.53f
-                );
+                .setFontScale(ScreenUI.TEXT_BODY);
 
             counter.addListener(
                 new ClickListener() {
@@ -574,9 +572,7 @@ public class TradeFeedbackDialog extends Dialog {
 
         modify
             .getLabel()
-            .setFontScale(
-                0.56f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         modify.addListener(
             new ClickListener() {
@@ -626,9 +622,7 @@ public class TradeFeedbackDialog extends Dialog {
 
         cancel
             .getLabel()
-            .setFontScale(
-                0.54f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         cancel.addListener(
             new ClickListener() {

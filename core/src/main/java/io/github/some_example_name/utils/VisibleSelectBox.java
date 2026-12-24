@@ -14,11 +14,8 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
  * uma seta, o que fazia filtros parecerem rótulos estáticos em painéis escuros.
  */
 public class VisibleSelectBox<T> extends SelectBox<T> {
-    private final BitmapFont indicatorFont;
-
-    public VisibleSelectBox(SelectBoxStyle style, BitmapFont indicatorFont) {
+    public VisibleSelectBox(SelectBoxStyle style) {
         super(style);
-        this.indicatorFont = indicatorFont;
 
         /* O listener padrão deixou de abrir a lista dentro de algumas
          * hierarquias com Stack/ScrollPane. Um toggle explícito evita que o
@@ -68,9 +65,7 @@ public class VisibleSelectBox<T> extends SelectBox<T> {
     public void draw(Batch batch, float parentAlpha) {
         super.draw(batch, parentAlpha);
 
-        if (indicatorFont == null) {
-            return;
-        }
+        BitmapFont indicatorFont = getStyle().font;
 
         Color previousColor = new Color(indicatorFont.getColor());
         indicatorFont.setColor(
@@ -78,9 +73,9 @@ public class VisibleSelectBox<T> extends SelectBox<T> {
         );
         indicatorFont.draw(
             batch,
-            "v",
-            getX() + getWidth() - 20f,
-            getY() + getHeight() * 0.63f
+            "▼",
+            getX() + getWidth() - 26f,
+            getY() + getHeight() / 2f + indicatorFont.getCapHeight() / 2f
         );
         indicatorFont.setColor(previousColor);
     }

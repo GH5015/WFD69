@@ -15,7 +15,7 @@ import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
-public class PlayerReportDialog extends Dialog {
+public class PlayerReportDialog extends GameDialog {
 
     private final Skin skin;
 
@@ -83,13 +83,7 @@ public class PlayerReportDialog extends Dialog {
             getContentTable();
 
         root.background(
-            StyleFactory.createMetallicBoard(
-                720,
-                650,
-                Color.valueOf(
-                    "151A17"
-                )
-            )
+            StyleFactory.createDialogBoard()
         );
 
         root.pad(
@@ -185,9 +179,7 @@ public class PlayerReportDialog extends Dialog {
                 "font-title"
             );
 
-        name.setFontScale(
-            0.76f
-        );
+        name.setFontScale(ScreenUI.TEXT_SUBTITLE);
 
         name.setColor(
             StyleFactory.GOLD
@@ -225,9 +217,7 @@ public class PlayerReportDialog extends Dialog {
                 "font-bold"
             );
 
-        info.setFontScale(
-            0.50f
-        );
+        info.setFontScale(ScreenUI.TEXT_CAPTION);
 
         info.setColor(
             ScreenUI.MUTED_TEXT
@@ -303,9 +293,7 @@ public class PlayerReportDialog extends Dialog {
                 "font-bold"
             );
 
-        percentage.setFontScale(
-            0.64f
-        );
+        percentage.setFontScale(ScreenUI.TEXT_VALUE);
 
         percentage.setColor(
             knowledgeColor
@@ -547,9 +535,7 @@ public class PlayerReportDialog extends Dialog {
             Align.center
         );
 
-        projection.setFontScale(
-            0.61f
-        );
+        projection.setFontScale(ScreenUI.TEXT_VALUE);
 
         projection.setColor(
             StyleFactory.CREME_AGED
@@ -683,9 +669,7 @@ public class PlayerReportDialog extends Dialog {
 
         remove
             .getLabel()
-            .setFontScale(
-                0.52f
-            );
+            .setFontScale(ScreenUI.TEXT_CAPTION);
 
         remove
             .getLabel()
@@ -747,9 +731,7 @@ public class PlayerReportDialog extends Dialog {
 
         close
             .getLabel()
-            .setFontScale(
-                0.54f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         close.addListener(
             new ClickListener() {

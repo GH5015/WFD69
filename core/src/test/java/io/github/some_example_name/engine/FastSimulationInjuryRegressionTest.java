@@ -1,6 +1,5 @@
 package io.github.some_example_name.engine;
 
-import io.github.some_example_name.model.AutomaticInjurySubstitutionService;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Formation;
 import io.github.some_example_name.model.Match;
@@ -34,19 +33,14 @@ public final class FastSimulationInjuryRegressionTest {
         match.recordStartingLineups(new ArrayList<>(home.getStartingXI()), new ArrayList<>());
 
         Map<Integer, Player> beforeMinute = new HashMap<>(home.getTacticsMap());
+        AiMatchManager manager = new AiMatchManager(match, true);
         Player injured = beforeMinute.get(2);
         injured.injureForDays(12, "Distensão muscular");
         match.registerPlayerExit(injured, 31);
         home.removeUnavailablePlayersFromStartingXI();
 
-        AutomaticInjurySubstitutionService.Result result =
-            MatchEngine.replaceInjuredPlayerDuringFastSimulation(
-                match, home, beforeMinute, new ArrayList<>(), 31
-            );
-
-        require(result != null, "A simulacao rapida nao substituiu o lesionado");
-        require(result.injured == injured && result.replacement == replacement,
-            "A simulacao rapida escolheu o jogador errado");
+        require(manager.beforeMinute(32).size() == 1 && manager.getSubstitutions() == 1,
+            "A simulacao rapida nao substituiu o lesionado");
         require(home.getTacticsMap().get(2) == replacement,
             "O reserva nao ocupou o slot do lesionado");
         require(match.getParticipantsForClub(home).contains(replacement),

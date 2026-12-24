@@ -1,14 +1,23 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.math.Interpolation;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.scenes.scene2d.Action;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameAudio;
+import io.github.some_example_name.utils.GameDialog;
+import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.NewsEvent;
@@ -29,6 +38,9 @@ public final class WflNewsDialog {
     private static final Color GREEN = Color.valueOf("075535");
     private static final Color BODY = Color.valueOf("25382F");
     private static final Locale PT_BR = new Locale("pt", "BR");
+    /** O jornal pousa ao fim do giro, junto com a batida do som, e depois se aproxima. */
+    private static final float FLIGHT = 0.72f, LANDING = 1.10f;
+    private static final float PAPER_MARGIN = 19f;
     private static final float PAPER_WIDTH = 1122f, PAPER_HEIGHT = 1402f;
 
     private WflNewsDialog() { }
@@ -57,12 +69,21 @@ public final class WflNewsDialog {
     private static void show(Stage stage, Main game, List<NewsEvent> edition) {
         final Texture paperTexture = new Texture("jornal.png");
         paperTexture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-        Dialog dialog = new Dialog("", game.skin) {
+        final Image flyingPaper = new Image(paperRegion(paperTexture));
+        Dialog dialog = new GameDialog("", game.skin) {
             private boolean disposed;
+            @Override protected Action openingAction() {
+                return Motion.isEnabled() ? Actions.sequence(Actions.alpha(0f), Actions.delay(LANDING),
+                    Actions.fadeIn(0.18f, Interpolation.fade)) : super.openingAction();
+            }
             @Override public boolean remove() {
                 boolean removed = super.remove();
                 // A textura ainda é usada pelo fade de fechamento.
-                if (removed && !disposed) { disposed = true; paperTexture.dispose(); }
+                if (removed && !disposed) {
+                    disposed = true;
+                    flyingPaper.remove();
+                    paperTexture.dispose();
+                }
                 return removed;
             }
         };
@@ -98,10 +119,52 @@ public final class WflNewsDialog {
         close.addListener(new ClickListener() {
             @Override public void clicked(com.badlogic.gdx.scenes.scene2d.InputEvent event, float x, float y) { dialog.hide(); }
         });
+        dialog.key(Input.Keys.ENTER, true);
+        dialog.key(Input.Keys.ESCAPE, true);
         dialog.show(stage);
         dialog.setPosition((stage.getWidth() - dialog.getWidth()) / 2f, (stage.getHeight() - dialog.getHeight()) / 2f);
         stage.setScrollFocus(scroll);
         scroll.setScrollY(0f);
+        Motion.play(game, GameAudio.Cue.PAPER);
+        if (Motion.isEnabled()) {
+            spinIn(stage, dialog, newspaper, flyingPaper);
+            newspaper.revealStories();
+        }
+    }
+
+    /**
+     * A folha chega girando, pousa e se aproxima até coincidir com a edição
+     * aberta. Ela fica atrás do diálogo, que surge por cima já alinhado.
+     */
+    private static void spinIn(Stage stage, Dialog dialog, NewspaperPage page, final Image paper) {
+        dialog.validate();
+        Vector2 corner = page.localToStageCoordinates(new Vector2(0f, 0f));
+        float landed = stage.getHeight() * 0.86f / page.getHeight();
+        float centerX = corner.x + page.getWidth() / 2f, centerY = corner.y + page.getHeight() / 2f;
+        float margin = PAPER_MARGIN * page.getWidth() / PAPER_WIDTH;
+        paper.setSize(page.getWidth() - margin * 2f, page.getHeight() - margin * 2f);
+        paper.setOrigin(Align.center);
+        paper.setPosition(stage.getWidth() / 2f, stage.getHeight() / 2f, Align.center);
+        paper.setTouchable(com.badlogic.gdx.scenes.scene2d.Touchable.disabled);
+        paper.setScale(0.03f);
+        paper.setRotation(-1080f);
+        paper.addAction(Actions.sequence(
+            Actions.parallel(Actions.scaleTo(landed, landed, FLIGHT, Interpolation.pow2In),
+                Actions.rotateTo(0f, FLIGHT, Interpolation.pow2Out)),
+            Actions.delay(0.14f),
+            Actions.parallel(Actions.scaleTo(1f, 1f, LANDING - FLIGHT - 0.14f, Interpolation.smooth),
+                Actions.moveToAligned(centerX, centerY, Align.center, LANDING - FLIGHT - 0.14f, Interpolation.smooth)),
+            Actions.delay(0.20f),
+            Actions.removeActor()));
+        stage.addActor(paper);
+        dialog.toFront();
+    }
+
+    /** A arte tem uma sobra branca em volta da folha. */
+    private static TextureRegionDrawable paperRegion(Texture paper) {
+        int margin = Math.round(PAPER_MARGIN * paper.getWidth() / PAPER_WIDTH);
+        return new TextureRegionDrawable(new TextureRegion(paper, margin, margin,
+            paper.getWidth() - margin * 2, paper.getHeight() - margin * 2));
     }
 
     private static NewspaperPage createNewspaperContent(Main game, List<NewsEvent> edition, Texture paper) {
@@ -229,10 +292,20 @@ public final class WflNewsDialog {
         private float readingWidth = 1100f;
         NewspaperPage(Texture paper) {
             setName("newspaper-page");
-            Image image = new Image(new TextureRegionDrawable(paper));
-            image.setSize(PAPER_WIDTH, PAPER_HEIGHT);
+            Image image = new Image(paperRegion(paper));
+            image.setBounds(PAPER_MARGIN, PAPER_MARGIN, PAPER_WIDTH - PAPER_MARGIN * 2f, PAPER_HEIGHT - PAPER_MARGIN * 2f);
             sheet.addActor(image);
             addActor(sheet);
+        }
+        /** Manchete primeiro, depois as matérias e os resultados. */
+        void revealStories() {
+            for (Actor story : sheet.getChildren()) {
+                String name = story.getName();
+                if (name == null || name.endsWith("-title") || name.endsWith("-category")) continue;
+                float order = name.startsWith("lead-headline") ? 0f : name.startsWith("lead") || name.startsWith("edition") ? 0.18f
+                    : name.startsWith("weekly") || name.startsWith("featured") ? 0.34f : 0.50f;
+                Motion.reveal(story, LANDING + 0.10f + order);
+            }
         }
         void setReadingWidth(float width) { readingWidth = width; invalidateHierarchy(); }
         @Override public float getPrefWidth() { return readingWidth; }

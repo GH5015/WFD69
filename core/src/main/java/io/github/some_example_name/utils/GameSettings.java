@@ -24,6 +24,8 @@ public final class GameSettings {
     private static final String WINDOW_HEIGHT = "window-height";
     private static final String FPS_LIMIT = "fps-limit";
     private static final String MASTER_VOLUME = "master-volume";
+    private static final String MUSIC_VOLUME = "music-volume";
+    private static final String ANIMATIONS = "animations";
 
     private GameSettings() { }
 
@@ -46,7 +48,8 @@ public final class GameSettings {
         int windowWidth,
         int windowHeight,
         int fpsLimit,
-        int volumePercent
+        int volumePercent,
+        int musicVolumePercent
     ) {
         if (!apply(fullscreen, vsync, windowWidth, windowHeight, fpsLimit)) return false;
         Preferences preferences = preferences();
@@ -57,6 +60,7 @@ public final class GameSettings {
         preferences.putInteger(WINDOW_HEIGHT, Math.max(540, windowHeight));
         preferences.putInteger(FPS_LIMIT, closest(FPS_LIMITS, fpsLimit));
         preferences.putInteger(MASTER_VOLUME, clamp(volumePercent, 0, 100));
+        preferences.putInteger(MUSIC_VOLUME, clamp(musicVolumePercent, 0, 100));
         preferences.flush();
         return true;
     }
@@ -86,6 +90,18 @@ public final class GameSettings {
         }
     }
 
+    /** Desligado, o jogo mostra tudo já no estado final, sem movimento. */
+    public static boolean areAnimationsEnabled() {
+        return preferences().getBoolean(ANIMATIONS, true);
+    }
+
+    public static void setAnimationsEnabled(boolean enabled) {
+        Preferences preferences = preferences();
+        preferences.putBoolean(ANIMATIONS, enabled);
+        preferences.flush();
+        Motion.setEnabled(enabled);
+    }
+
     public static boolean isFullscreen() {
         return preferences().getBoolean(FULLSCREEN, Gdx.graphics.isFullscreen());
     }
@@ -112,6 +128,15 @@ public final class GameSettings {
 
     public static float getMasterVolume() {
         return getVolumePercent() / 100f;
+    }
+
+    /** Relativo ao volume geral. */
+    public static int getMusicVolumePercent() {
+        return preferences().getInteger(MUSIC_VOLUME, 50);
+    }
+
+    public static float getMusicVolume() {
+        return getMusicVolumePercent() / 100f;
     }
 
     private static int[] closestResolution() {

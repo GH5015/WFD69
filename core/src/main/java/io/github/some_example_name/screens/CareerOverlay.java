@@ -1,5 +1,7 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
+import io.github.some_example_name.utils.KeyboardShortcuts;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -101,6 +103,9 @@ public final class CareerOverlay
     private static final float BUTTON_HEIGHT =
         64f;
 
+    /** Largura que a tela deve deixar livre à direita do cabeçalho. */
+    public static final float MATCH_CARD_RESERVE = 400f;
+
     private static final float SCREEN_MARGIN =
         18f;
 
@@ -179,9 +184,7 @@ public final class CareerOverlay
 
         advanceButton
             .getLabel()
-            .setFontScale(
-                0.78f
-            );
+            .setFontScale(ScreenUI.TEXT_SUBTITLE);
 
         advanceButton.addListener(
             new ClickListener() {
@@ -218,6 +221,14 @@ public final class CareerOverlay
         updatePositions();
 
         refresh();
+    }
+
+    /** Espaço avança o dia em toda tela que mostra este painel. */
+    @Override
+    protected void setStage(Stage stage) {
+        boolean entering = stage != null && stage != getStage();
+        super.setStage(stage);
+        if (entering && advanceButton != null) KeyboardShortcuts.bind(stage, Input.Keys.SPACE, advanceButton);
     }
 
     private void advanceFromButton() {
@@ -452,9 +463,7 @@ public final class CareerOverlay
                 "font-bold"
             );
 
-        seasonLabel.setFontScale(
-            0.66f
-        );
+        seasonLabel.setFontScale(ScreenUI.TEXT_HEADING);
 
         seasonLabel.setColor(
             StyleFactory.GOLD
@@ -492,9 +501,7 @@ public final class CareerOverlay
                 game.skin
             );
 
-        dateLabel.setFontScale(
-            0.65f
-        );
+        dateLabel.setFontScale(ScreenUI.TEXT_VALUE);
 
         dateLabel.setColor(
             Color.WHITE
@@ -543,7 +550,7 @@ public final class CareerOverlay
                         ? "⚠ RESUMO DA RODADA"
                         : "⚠ CAIXA DE ENTRADA: " + game.league.getUnreadInboxCount(),
                 StyleFactory.SOFT_YELLOW, Align.center);
-            attention.setFontScale(.68f);
+            attention.setFontScale(ScreenUI.TEXT_HEADING);
             matchCard.add(attention).growX().center().row();
             matchCard.add(ScreenUI.createSubtitle(game.skin, "CONTINUAR para revisar antes de avançar"))
                 .center().padTop(6f);
@@ -597,9 +604,7 @@ public final class CareerOverlay
                     "font-bold"
                 );
 
-            status.setFontScale(
-                0.72f
-            );
+            status.setFontScale(ScreenUI.TEXT_HEADING);
 
             status.setColor(
                 StyleFactory.SOFT_YELLOW
@@ -663,9 +668,7 @@ public final class CareerOverlay
                 "font-bold"
             );
 
-        vs.setFontScale(
-            0.78f
-        );
+        vs.setFontScale(ScreenUI.TEXT_SUBTITLE);
 
         vs.setColor(
             StyleFactory.GOLD
@@ -695,9 +698,7 @@ public final class CareerOverlay
                 game.skin
             );
 
-        date.setFontScale(
-            0.48f
-        );
+        date.setFontScale(ScreenUI.TEXT_CAPTION);
 
         date.setColor(
             ScreenUI.MUTED_TEXT
@@ -773,9 +774,7 @@ public final class CareerOverlay
                 "font-bold"
             );
 
-        name.setFontScale(
-            0.58f
-        );
+        name.setFontScale(ScreenUI.TEXT_BODY);
 
         name.setAlignment(
             Align.center
@@ -793,7 +792,7 @@ public final class CareerOverlay
             .row();
 
         Label venueLabel = new Label(venue, game.skin, "font-bold");
-        venueLabel.setFontScale(.38f);
+        venueLabel.setFontScale(ScreenUI.TEXT_CAPTION);
         venueLabel.setColor(ScreenUI.MUTED_TEXT);
         venueLabel.setAlignment(Align.center);
         cell.add(venueLabel).width(145f).center().padTop(1f);
@@ -949,6 +948,7 @@ public final class CareerOverlay
                 if (game.freeAgencyService != null) {
                     game.freeAgencyService.releaseExpiredContractsAtOffseasonStart();
                 }
+                game.requestAutosave();
                 game.setScreen(new SeasonSummaryScreen(game, club));
             }
 
@@ -1016,7 +1016,7 @@ public final class CareerOverlay
             return true;
         }
 
-        if (game.freeAgencyService != null) game.freeAgencyService.consumeUserDecisions();
+        if (game.freeAgencyService != null) game.collectFreeAgencyDecisions();
 
         /*
          * Se a última partida da rodada foi simulada agora, a League acabou
@@ -1045,6 +1045,8 @@ public final class CareerOverlay
             if (game.freeAgencyService != null) {
                 game.freeAgencyService.enforceRosterLimitsForNewSeason();
             }
+            // A virada apaga jogos, trocas e Draft: conta antes o que faltar.
+            game.syncCareerBook();
             game.league.startNewSeason();
             // A nova temporada abre o ciclo de scouting do Draft seguinte.
             game.loadDraftClassForYear(game.league.getCurrentSeason() + 1);
@@ -1052,6 +1054,9 @@ public final class CareerOverlay
             if (!game.league.getSchedule().isEmpty()) {
                 game.league.setLastProcessedDate(game.league.getSchedule().get(0).getDate());
             }
+            game.requestAutosave();
+        } else if (changedWeek(previousDate, newDate)) {
+            game.requestAutosave();
         }
     }
 

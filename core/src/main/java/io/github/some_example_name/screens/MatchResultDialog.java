@@ -1,5 +1,7 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -29,13 +31,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-public class MatchResultDialog extends Dialog {
+public class MatchResultDialog extends GameDialog {
 
     private final Main game;
     private final Match match;
 
     private Table contentContainer;
 
+    private final TextButton[] tabButtons = new TextButton[4];
     private int currentTab =
         0;
 
@@ -86,13 +89,7 @@ public class MatchResultDialog extends Dialog {
             getContentTable();
 
         root.background(
-            StyleFactory.createMetallicBoard(
-                1220,
-                760,
-                Color.valueOf(
-                    "151A17"
-                )
-            )
+            StyleFactory.createDialogBoard()
         );
 
         root.pad(
@@ -104,7 +101,7 @@ public class MatchResultDialog extends Dialog {
                 createHeader()
             )
             .growX()
-            .height(205f)
+            .height(268f)
             .padBottom(8f)
             .row();
 
@@ -127,7 +124,7 @@ public class MatchResultDialog extends Dialog {
                 contentContainer
             )
             .grow()
-            .height(390f)
+            .height(508f)
             .padBottom(8f)
             .row();
 
@@ -144,14 +141,13 @@ public class MatchResultDialog extends Dialog {
 
         continueButton
             .getLabel()
-            .setFontScale(
-                0.65f
-            );
+            .setFontScale(ScreenUI.TEXT_VALUE);
 
         button(
             continueButton,
             true
         );
+        key(Input.Keys.ENTER, true);
     }
 
     // =========================================================
@@ -177,9 +173,7 @@ public class MatchResultDialog extends Dialog {
                 "font-bold"
             );
 
-        competition.setFontScale(
-            0.56f
-        );
+        competition.setFontScale(ScreenUI.TEXT_BODY);
 
         competition.setColor(
             StyleFactory.GOLD
@@ -237,7 +231,7 @@ public class MatchResultDialog extends Dialog {
                 game.skin,
                 "font-bold"
             );
-            penalties.setFontScale(0.48f);
+            penalties.setFontScale(ScreenUI.TEXT_CAPTION);
             penalties.setColor(StyleFactory.GOLD);
             center.add(penalties).center().padTop(2f).row();
         }
@@ -249,9 +243,7 @@ public class MatchResultDialog extends Dialog {
                 "font-bold"
             );
 
-        result.setFontScale(
-            0.50f
-        );
+        result.setFontScale(ScreenUI.TEXT_CAPTION);
 
         result.setColor(
             StyleFactory.SOFT_YELLOW
@@ -335,9 +327,7 @@ public class MatchResultDialog extends Dialog {
                 game.skin
             );
 
-        venue.setFontScale(
-            0.46f
-        );
+        venue.setFontScale(ScreenUI.TEXT_CAPTION);
 
         venue.setColor(
             ScreenUI.MUTED_TEXT
@@ -391,9 +381,7 @@ public class MatchResultDialog extends Dialog {
                 "font-bold"
             );
 
-        name.setFontScale(
-            0.62f
-        );
+        name.setFontScale(ScreenUI.TEXT_VALUE);
 
         name.setAlignment(
             Align.center
@@ -449,9 +437,7 @@ public class MatchResultDialog extends Dialog {
                     game.skin
                 );
 
-            label.setFontScale(
-                0.47f
-            );
+            label.setFontScale(ScreenUI.TEXT_CAPTION);
 
             label.setColor(
                 StyleFactory.CREME_AGED
@@ -502,12 +488,12 @@ public class MatchResultDialog extends Dialog {
                     tabs[i],
                     game.skin
                 );
+            tabButtons[i] = button;
+            ScreenUI.setSelected(button, i == currentTab);
 
             button
                 .getLabel()
-                .setFontScale(
-                    0.56f
-                );
+                .setFontScale(ScreenUI.TEXT_BODY);
 
             button.addListener(
                 new ClickListener() {
@@ -548,6 +534,9 @@ public class MatchResultDialog extends Dialog {
 
         currentTab =
             tab;
+        for (int index = 0; index < tabButtons.length; index++) {
+            if (tabButtons[index] != null) ScreenUI.setSelected(tabButtons[index], index == tab);
+        }
 
         contentContainer.clear();
 
@@ -615,7 +604,6 @@ public class MatchResultDialog extends Dialog {
                     "ESTATÍSTICAS DA PARTIDA"
                 )
             )
-            .growX()
             .center()
             .padBottom(16f)
             .row();
@@ -752,6 +740,8 @@ public class MatchResultDialog extends Dialog {
 
         Table row =
             new Table();
+        Label caption = ScreenUI.createSubtitle(game.skin, label);
+        caption.setAlignment(Align.center);
 
         row
             .add(
@@ -768,10 +758,7 @@ public class MatchResultDialog extends Dialog {
 
         row
             .add(
-                ScreenUI.createSubtitle(
-                    game.skin,
-                    label
-                )
+                caption
             )
             .width(210f)
             .center();
@@ -816,7 +803,7 @@ public class MatchResultDialog extends Dialog {
                     "MELHOR EM CAMPO"
                 )
             )
-            .left()
+            .center()
             .padBottom(7f)
             .row();
 
@@ -832,7 +819,7 @@ public class MatchResultDialog extends Dialog {
                         "Sem dados"
                     )
                 )
-                .left();
+                .center();
 
             return panel;
         }
@@ -844,9 +831,7 @@ public class MatchResultDialog extends Dialog {
                 "font-title"
             );
 
-        name.setFontScale(
-            0.61f
-        );
+        name.setFontScale(ScreenUI.TEXT_VALUE);
 
         name.setColor(
             Color.WHITE
@@ -854,7 +839,7 @@ public class MatchResultDialog extends Dialog {
 
         panel
             .add(name)
-            .left()
+            .center()
             .row();
 
         float gradeValue =
@@ -909,7 +894,7 @@ public class MatchResultDialog extends Dialog {
 
         panel
             .add(stats)
-            .left()
+            .center()
             .padTop(4f);
 
         return panel;
@@ -1142,7 +1127,7 @@ public class MatchResultDialog extends Dialog {
             .growX().center().padBottom(10f).row();
 
         Label stars = new Label(report.getStarsText(), game.skin, "font-title");
-        stars.setFontScale(.80f);
+        stars.setFontScale(ScreenUI.TEXT_SUBTITLE);
         stars.setColor(StyleFactory.GOLD);
         grade.add(stars).center().row();
 
@@ -1156,12 +1141,12 @@ public class MatchResultDialog extends Dialog {
         grade.add(rating).center().padBottom(10f).row();
 
         Label styleCaption = ScreenUI.createSubtitle(game.skin, "ESTILO");
-        styleCaption.setFontScale(.46f);
+        styleCaption.setFontScale(ScreenUI.TEXT_CAPTION);
         grade.add(styleCaption).center().row();
         Label style = ScreenUI.createBoldValue(
             game.skin, report.getStyle().toUpperCase(), StyleFactory.SOFT_YELLOW, Align.center
         );
-        style.setFontScale(.54f);
+        style.setFontScale(ScreenUI.TEXT_BODY);
         style.setWrap(true);
         grade.add(style).width(280f).center().padTop(3f).padBottom(12f).row();
 
@@ -1208,11 +1193,11 @@ public class MatchResultDialog extends Dialog {
             Label marker = ScreenUI.createBoldValue(
                 game.skin, positive ? "✓" : "⚠", accent, Align.center
             );
-            marker.setFontScale(.52f);
+            marker.setFontScale(ScreenUI.TEXT_CAPTION);
             row.add(marker).width(28f).top().padRight(5f);
             Label copy = ScreenUI.createSubtitle(game.skin, lesson);
             copy.setWrap(true);
-            copy.setFontScale(.52f);
+            copy.setFontScale(ScreenUI.TEXT_CAPTION);
             copy.setColor(StyleFactory.CREME_AGED);
             row.add(copy).growX().width(320f).left();
             panel.add(row).growX().height(55f).padBottom(6f).row();
@@ -1323,9 +1308,7 @@ public class MatchResultDialog extends Dialog {
                 "font-title"
             );
 
-        name.setFontScale(
-            0.75f
-        );
+        name.setFontScale(ScreenUI.TEXT_SUBTITLE);
 
         name.setColor(
             Color.WHITE

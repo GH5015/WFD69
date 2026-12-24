@@ -11,6 +11,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.utils.SaveGameService;
 import io.github.some_example_name.utils.ScreenUI;
@@ -48,12 +49,12 @@ public final class SaveSlotDialog {
     }
 
     private static Dialog createDialog(Main game, String title, String description) {
-        Dialog dialog = new Dialog(title, game.skin);
+        Dialog dialog = new GameDialog(title, game.skin);
         dialog.setName("save-slot-dialog");
         dialog.setModal(true);
         dialog.setMovable(false);
         Label help = new Label(description, game.skin);
-        help.setFontScale(.62f);
+        help.setFontScale(ScreenUI.TEXT_VALUE);
         help.setColor(StyleFactory.CREME_AGED);
         help.setWrap(true);
         dialog.getContentTable().add(help).width(610f).left().pad(10f, 12f, 12f, 12f).row();
@@ -67,7 +68,7 @@ public final class SaveSlotDialog {
             Table slotRow = new Table();
             TextButton button = ScreenUI.createInteractiveButton(slotText(game, info), game.skin);
             button.setName((saving ? "save-slot-" : "load-slot-") + info.getSlot());
-            button.getLabel().setFontScale(.58f);
+            button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
             button.getLabel().setAlignment(Align.left);
             button.getLabel().setWrap(false);
             button.getLabel().setEllipsis(true);
@@ -90,7 +91,7 @@ public final class SaveSlotDialog {
             if (info.isOccupied()) {
                 TextButton delete = ScreenUI.createSecondaryButton(game.skin, "EXCLUIR");
                 delete.setName("delete-save-slot-" + info.getSlot());
-                delete.getLabel().setFontScale(.52f);
+                delete.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
                 delete.addListener(new ClickListener() {
                     @Override public void clicked(InputEvent event, float x, float y) {
                         confirmDelete(game, stage, dialog, info, saving, loadHandler, saveHandler);
@@ -114,7 +115,7 @@ public final class SaveSlotDialog {
 
     private static void confirmOverwrite(Main game, Stage stage, Dialog chooser,
                                          SaveGameService.SaveSlotInfo info, SaveHandler handler) {
-        Dialog confirm = new Dialog("SUBSTITUIR SLOT " + info.getSlot(), game.skin);
+        Dialog confirm = new GameDialog("SUBSTITUIR SLOT " + info.getSlot(), game.skin);
         confirm.setName("overwrite-save-dialog");
         confirm.setModal(true);
         confirm.setMovable(false);
@@ -145,7 +146,7 @@ public final class SaveSlotDialog {
     private static void confirmDelete(Main game, Stage stage, Dialog chooser,
                                       SaveGameService.SaveSlotInfo info, boolean saving,
                                       LoadHandler loadHandler, SaveHandler saveHandler) {
-        Dialog confirm = new Dialog("EXCLUIR SLOT " + info.getSlot(), game.skin);
+        Dialog confirm = new GameDialog("EXCLUIR SLOT " + info.getSlot(), game.skin);
         confirm.setName("delete-save-dialog");
         confirm.setModal(true);
         confirm.setMovable(false);
@@ -195,7 +196,7 @@ public final class SaveSlotDialog {
         try {
             SaveGameService.save(game, slot);
             chooser.hide();
-            Dialog success = new Dialog("CARREIRA SALVA", game.skin);
+            Dialog success = new GameDialog("CARREIRA SALVA", game.skin);
             success.setName("save-success-dialog");
             success.text("Progresso salvo no Slot " + slot + ".");
             success.button("CONTINUAR");
@@ -219,7 +220,7 @@ public final class SaveSlotDialog {
     }
 
     private static void showError(Main game, Stage stage, String title, Exception failure) {
-        Dialog error = new Dialog(title, game.skin);
+        Dialog error = new GameDialog(title, game.skin);
         error.text(failure.getMessage() == null ? "Não foi possível acessar este compartimento." : failure.getMessage());
         error.button("FECHAR");
         error.show(stage);

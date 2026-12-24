@@ -3,10 +3,10 @@ package io.github.some_example_name.model;
 import com.badlogic.gdx.graphics.Color;
 
 public enum FinancialHealthState {
-    HEALTHY("Saudável", "🟢", Color.GREEN, "Caixa positivo e folha sob controle."),
-    WARNING("Atenção", "🟡", Color.YELLOW, "Caixa baixo ou folha próxima do limite."),
-    CRITICAL("Crítico", "🟠", Color.ORANGE, "Caixa muito baixo ou déficit recorrente."),
-    CRISIS("Crise", "🔴", Color.RED, "Caixa negativo. Intervenção da diretoria da WFL!");
+    HEALTHY("Saudável", "🟢", Color.valueOf("65D38A"), "Caixa positivo e folha sob controle."),
+    WARNING("Atenção", "🟡", Color.valueOf("F0B44D"), "Caixa baixo ou folha próxima do limite."),
+    CRITICAL("Crítico", "🟠", Color.valueOf("FB923C"), "Caixa muito baixo ou déficit recorrente."),
+    CRISIS("Crise", "🔴", Color.valueOf("FF6B6B"), "Caixa negativo. Intervenção da diretoria da WFL!");
 
     private final String label;
     private final String icon;

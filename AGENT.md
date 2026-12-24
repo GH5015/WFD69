@@ -16,7 +16,8 @@ A prioridade é preservar uma carreira consistente: mudanças na interface devem
   - `screens/`: telas e diálogos LibGDX/Scene2D.
   - `utils/`: componentes reutilizáveis, estilos e responsividade.
 - `lwjgl3/`: launcher desktop LWJGL3.
-- `assets/`: fontes, ícones, logos e demais recursos carregados em runtime.
+- `assets/`: fontes, ícones, logos, sons (`audio/`) e demais recursos carregados em runtime.
+- `tools/`: scripts auxiliares de geração de recursos.
 
 O ponto de entrada da aplicação é `io.github.some_example_name.lwjgl3.Lwjgl3Launcher`; `Main` cria e mantém os objetos compartilhados da carreira.
 
@@ -54,8 +55,24 @@ Ao adicionar estado de longa duração, inicialize-o uma vez em `Main.create()` 
 - As telas vivem em `screens/` e normalmente recebem `Main game` e o `Club` selecionado.
 - Use `ResponsiveViewport`, `ScreenUI`, `StyleFactory` e componentes de `utils/` para manter proporções e identidade visual.
 - Preserve o padrão visual verde escuro, dourado e creme e reutilize estilos/ícones existentes antes de criar novos.
+- Cores vêm dos tokens de `StyleFactory` e tamanhos de letra da escala `ScreenUI.TEXT_*` (de `TEXT_CAPTION` a `TEXT_TITLE`); não escreva hexadecimais nem escalas soltas nas telas.
+- Toda tela usa `game.background`, `ScreenUI.createPage` e `ScreenUI.createHeader` na altura `HEADER_HEIGHT`. Há uma ação principal dourada (`createPrimaryButton`); as demais usam `createSecondaryButton`.
+- Abas e filtros marcam a seleção com `ScreenUI.setSelected`/`setChecked`, sem recolorir o rótulo. O clique não alterna mais `checked`, e o evento de mudança dos botões não pode ser cancelado, pois `Dialog` depende dele para responder.
+- Diálogos estendem `GameDialog`. Tabelas em lista chamam `ScreenUI.alignColumns` depois de montadas para alinhar cabeçalho e linhas.
+- Fontes: Barlow no corpo e nos valores, `font-heading` (Barlow Condensed) em títulos de painel e números de destaque, `font-title` em títulos de tela e placares. Os algarismos têm largura igual (`Main.alignDigits`).
+- Molduras só separam blocos: linhas de tabela usam `createRow` (sem borda), colunas ordenáveis usam `ScreenUI.createColumnButton`, e contorno dourado indica seleção ou destaque.
+- Símbolos fora da Barlow são desenhados por `SymbolGlyphs`; adicione o caractere lá e nos caracteres de fonte do `Main` antes de usá-lo.
+- `LayoutAudit` (usado por `ReleaseUiSmoke`) lista textos fora do painel, sobrepostos ou pequenos demais; confira o relatório após mudar uma tela.
 - Use `Stage`, `Table` e listeners Scene2D de forma consistente; descarte recursos de tela (`Stage`, texturas próprias etc.) quando aplicável.
 - Ao criar uma nova tela de carreira, inclua integração coerente com `NavigationDrawer` e `CareerOverlay` quando fizer sentido.
+- `MatchScreen` conduz relógio, pausas e momentos da partida; cada parte visível é uma classe `Match*` (placar, estatísticas, narração, barra de controles, auxiliar, banner de gol, diálogos). `TradeScreen` guarda a proposta e o fluxo; as partes são `Trade*` e a troca é executada por `TradeExecutionService`. Acrescente novas partes como classes, não dentro das telas.
+- Movimento passa por `utils/Motion`: `reveal`, `stamp`, `countUp`, `pulse` e `cascade` (linhas e indicadores entram em sequência só quando a tela abre). Animação nunca muda layout, bloqueia clique ou decide resultado, e precisa respeitar `Motion.isEnabled()` (Configurações > Animações).
+- Acontecimentos da carreira (contratação, troca, renovação, draft) são anunciados por `screens/Moments`, que monta um `MomentDialog` depois que a operação foi concluída. Contratações aceitas chegam por `game.collectFreeAgencyDecisions()`.
+- A manchete da rodada e o que está em jogo na próxima vêm de `model/RoundStory`, que só lê resultados e não é salvo.
+- Conquistas ficam em `model/CareerBook` (dentro de `ManagerCareer`, salvo com a carreira). Ele só lê fatos já registrados pela liga e pode ser sincronizado à vontade por `game.syncCareerBook()`, desde que também antes de `startNewSeason()`. Nomes de `Goal` e `Metric` vão para o save: acrescente, não renomeie. Avisos aparecem por `CareerToast`, sem capturar entrada e nunca durante a partida.
+- Recordes são calculados em `model/RecordBook` a partir do arquivo de `LeagueHistory` mais a temporada em andamento; telas não refazem essa soma.
+- Som passa por `game.getAudio()` (`GameAudio`), que fica mudo sem dispositivo ou arquivo. `MatchSoundscape` decide o que se ouve na partida; a música toca só no menu e na escolha de clube, controlada em `Main.setScreen`. Os arquivos vêm de `tools/gerar_audio.py`. Ao mexer nisso ou no roteiro de pênaltis, execute `matchBroadcastRegression`.
+- Atalhos usam `KeyboardShortcuts.bind(stage, tecla, botão)`, que só aciona um botão alcançável pelo mouse; em diálogos, use `Dialog.key`. Registre a tecla em `GameHelpDialog` e execute `keyboardShortcutRegression`.
 - Não carregue/crie `Texture` repetidamente a cada frame. Cacheie recursos estáticos e descarte-os no ciclo de vida adequado.
 
 ## Simulação e calendário
@@ -63,6 +80,12 @@ Ao adicionar estado de longa duração, inicialize-o uma vez em `Main.create()` 
 - `League` é a fonte de verdade para temporada, rodada, agenda, estágio e chave de playoffs.
 - `SeasonSimulator` cria/processa calendário; `PlayoffSimulator` e `League` coordenam a fase eliminatória.
 - `MatchEngine` prepara escalações e simula a partida. Mudanças nele precisam respeitar jogadores lesionados/suspensos, fadiga, moral, táticas, estatísticas e finanças.
+- Mando, treinador e exposição tática entram nos duelos por `MatchEngine.contextDuelEdge`; a posse é proporcional à força dos meios-campos em `PossessionEngine`. Todo ajuste tático precisa ter custo e benefício: após mexer nessas fórmulas, execute `matchBalanceRegression`.
+- Prêmios entram no caixa no dia do jogo (`ClubFinance.addPrizeMoney`) e nunca de novo no fechamento mensal. `SolidarityFundService` recolhe, no fim da temporada, 25% do caixa acima de WFL$ 60M. `DevelopmentEngine` freia o crescimento acima de 77 de overall conforme a resistência individual (derivada do id) e inicia o declínio aos 30 (goleiros aos 33). `AiStaffService` renova ou contrata a comissão técnica da IA no início da temporada, conforme o caixa. Ao mexer nisso, execute `leagueEconomyRegression` e simule várias temporadas.
+- Durante a partida, cada banco é um `AiMatchManager`, consultado no início do minuto (`beforeMinute`) tanto em `MatchEngine.simulate` quanto em `MatchScreen`. Ele repõe lesionados e, só em clubes da IA, faz trocas e muda o plano; `Match` restaura o plano anterior no fim. Nunca aplique decisões táticas dele ao clube do usuário.
+- `AiTacticalIdentityService` evolui a identidade da IA na virada do ano (treinador, elenco relativo à média da liga e resultados). Alvos absolutos fazem todos os clubes convergirem: ao mexer, confira a dispersão após dez temporadas.
+- Cinco amarelos na temporada regular suspendem por um jogo, aplicados em `finalizeMatch`, nunca durante a partida. Ao mexer em cartões, faltas ou banco, execute `matchManagementRegression` e `matchBalanceRegression`.
+- Toda decisão do usuário que altera elenco, contratos, picks, staff ou estádio fora da partida chama `game.requestAutosave()`; a gravação ocorre no fim do quadro e nunca com partida em andamento. Saídas do jogo passam por `Main.requestExit()`. Execute `autosaveRegression` e, com interface gráfica, `exitConfirmationRegression`.
 - Não marque uma partida como concluída, avance o índice/calendário ou atualize estatísticas duas vezes.
 - Quando a última partida de uma rodada regular terminar, a `League` registra o resumo como pendente. `CareerOverlay` o apresenta apenas no próximo clique em **Avançar dia**, por meio de `RoundSummaryDialog`; não mostre o painel novamente ao trocar de tela.
 - Lesões são medidas em dias restantes: CareerOverlay reduz um dia por avanço de data e médicos podem conceder recuperação adicional. O fim de uma partida não reduz a lesão. MatchEngine sorteia diagnósticos ponderados, de contusões de 1–4 dias a fraturas de 60–120 dias; fadiga torna os casos graves um pouco mais prováveis.

@@ -1,5 +1,8 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Input;
+import io.github.some_example_name.utils.GameDialog;
+import io.github.some_example_name.utils.KeyboardShortcuts;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -513,9 +516,7 @@ public class PreMatchScreen implements Screen {
                 "font-title"
             );
 
-        name.setFontScale(
-            0.52f
-        );
+        name.setFontScale(ScreenUI.TEXT_CAPTION);
         name.setWrap(true);
 
         name.setAlignment(
@@ -561,9 +562,7 @@ public class PreMatchScreen implements Screen {
                 "font-bold"
             );
 
-        info.setFontScale(
-            0.49f
-        );
+        info.setFontScale(ScreenUI.TEXT_CAPTION);
 
         info.setColor(
             ScreenUI.MUTED_TEXT
@@ -620,9 +619,7 @@ public class PreMatchScreen implements Screen {
                 "font-title"
             );
 
-        vs.setFontScale(
-            0.85f
-        );
+        vs.setFontScale(ScreenUI.TEXT_TITLE);
 
         vs.setColor(
             Color.WHITE
@@ -718,7 +715,7 @@ public class PreMatchScreen implements Screen {
             soldOut ? ScreenUI.SUCCESS : StyleFactory.SOFT_YELLOW,
             Align.center
         );
-        value.setFontScale(.48f);
+        value.setFontScale(ScreenUI.TEXT_CAPTION);
         box.add(value).growX().center().row();
 
         return box;
@@ -732,8 +729,8 @@ public class PreMatchScreen implements Screen {
         Table banner = new Table();
         banner.background(
             StyleFactory.createRoundedPanel(
-                Color.valueOf("351B17"),
-                level >= 5 ? Color.valueOf("EF5B43") : StyleFactory.GOLD
+                StyleFactory.DANGER_SURFACE,
+                level >= 5 ? StyleFactory.DANGER : StyleFactory.GOLD
             )
         );
         banner.pad(5f, 10f, 5f, 10f);
@@ -743,8 +740,8 @@ public class PreMatchScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        title.setFontScale(.48f);
-        title.setColor(level >= 5 ? Color.valueOf("FF806A") : StyleFactory.SOFT_YELLOW);
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
+        title.setColor(level >= 5 ? StyleFactory.DANGER : StyleFactory.SOFT_YELLOW);
         title.setAlignment(Align.center);
         banner.add(title).colspan(2).growX().center().row();
 
@@ -754,7 +751,7 @@ public class PreMatchScreen implements Screen {
             game.skin,
             "font-bold"
         );
-        pairing.setFontScale(.34f);
+        pairing.setFontScale(ScreenUI.TEXT_CAPTION);
         pairing.setColor(StyleFactory.CREME_AGED);
         pairing.setAlignment(Align.left);
         banner.add(pairing).growX().left().padTop(3f);
@@ -766,8 +763,8 @@ public class PreMatchScreen implements Screen {
         Table meter = new Table();
         for (int index = 0; index < 5; index++) {
             Color color = index < level
-                ? (level >= 5 ? Color.valueOf("EF5B43") : StyleFactory.GOLD)
-                : Color.valueOf("503A32");
+                ? (level >= 5 ? StyleFactory.DANGER : StyleFactory.GOLD)
+                : StyleFactory.TRACK;
             meter.add(new Image(StyleFactory.createSolid(color)))
                 .width(13f).height(7f).padLeft(2f);
         }
@@ -804,9 +801,7 @@ public class PreMatchScreen implements Screen {
                 "font-title"
             );
 
-        value.setFontScale(
-            0.62f
-        );
+        value.setFontScale(ScreenUI.TEXT_VALUE);
 
         value.setColor(
             color
@@ -824,9 +819,7 @@ public class PreMatchScreen implements Screen {
                 "font-bold"
             );
 
-        name.setFontScale(
-            0.43f
-        );
+        name.setFontScale(ScreenUI.TEXT_CAPTION);
 
         name.setColor(
             ScreenUI.MUTED_TEXT
@@ -928,7 +921,7 @@ public class PreMatchScreen implements Screen {
                     Align.left
                 )
             )
-            .expandX();
+            .expandX().left();
 
         header
             .add(
@@ -1208,9 +1201,7 @@ public class PreMatchScreen implements Screen {
                 "font-bold"
             );
 
-        title.setFontScale(
-            0.48f
-        );
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
 
         title.setColor(
             StyleFactory.SOFT_YELLOW
@@ -1541,9 +1532,7 @@ public class PreMatchScreen implements Screen {
 
         back
             .getLabel()
-            .setFontScale(
-                0.60f
-            );
+            .setFontScale(ScreenUI.TEXT_VALUE);
 
         back.addListener(
             new ClickListener() {
@@ -1591,9 +1580,7 @@ public class PreMatchScreen implements Screen {
 
         tactics
             .getLabel()
-            .setFontScale(
-                0.60f
-            );
+            .setFontScale(ScreenUI.TEXT_VALUE);
 
         tactics.addListener(
             new ClickListener() {
@@ -1634,9 +1621,7 @@ public class PreMatchScreen implements Screen {
 
         play
             .getLabel()
-            .setFontScale(
-                0.64f
-            );
+            .setFontScale(ScreenUI.TEXT_VALUE);
 
         play.addListener(
             new ClickListener() {
@@ -1662,6 +1647,10 @@ public class PreMatchScreen implements Screen {
                         return;
                     }
 
+                    // Fechar o jogo durante a partida volta exatamente a este ponto.
+                    game.requestAutosave();
+                    game.flushAutosave();
+                    if (game.getSessionOverlay().isOpen()) return;
                     game.setScreen(
                         new MatchScreen(
                             game,
@@ -1673,6 +1662,7 @@ public class PreMatchScreen implements Screen {
             }
         );
 
+        KeyboardShortcuts.bind(stage, Input.Keys.ENTER, play);
         bar
             .add(play)
             .width(235f)
@@ -1772,7 +1762,7 @@ public class PreMatchScreen implements Screen {
     ) {
 
         Dialog dialog =
-            new Dialog(
+            new GameDialog(
                 "",
                 game.skin
             );
@@ -1798,9 +1788,7 @@ public class PreMatchScreen implements Screen {
                 "font-title"
             );
 
-        title.setFontScale(
-            0.66f
-        );
+        title.setFontScale(ScreenUI.TEXT_HEADING);
 
         title.setColor(
             ScreenUI.WARNING
@@ -1853,7 +1841,7 @@ public class PreMatchScreen implements Screen {
     ) {
 
         Dialog dialog =
-            new Dialog(
+            new GameDialog(
                 "",
                 game.skin
             );
@@ -1884,9 +1872,7 @@ public class PreMatchScreen implements Screen {
                 "font-title"
             );
 
-        name.setFontScale(
-            0.68f
-        );
+        name.setFontScale(ScreenUI.TEXT_HEADING);
 
         name.setColor(
             StyleFactory.GOLD
@@ -2049,7 +2035,9 @@ public class PreMatchScreen implements Screen {
         Club home,
         Club away
     ) {
-        return MatchOddsService.calculate(home, away).asPercentages();
+        return MatchOddsService.calculate(
+            home, away, match != null && match.isFinalMatch()
+        ).asPercentages();
     }
 
     // =========================================================
@@ -2625,11 +2613,6 @@ public class PreMatchScreen implements Screen {
 
                 Texture texture =
                     ClubLogoAssets.load(club.getLogoPath());
-
-                texture.setFilter(
-                    Texture.TextureFilter.Linear,
-                    Texture.TextureFilter.Linear
-                );
 
                 return texture;
             }

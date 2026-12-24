@@ -1,8 +1,11 @@
 package io.github.some_example_name.utils;
 
+import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.ui.Button;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 
 /**
  * Botão que reduz somente a fonte necessária para manter o texto dentro da
@@ -12,7 +15,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 public class AdaptiveTextButton extends TextButton {
     private static final float HORIZONTAL_PADDING = 20f;
     private static final float VERTICAL_PADDING = 10f;
-    private static final float MIN_FONT_SCALE = 0.34f;
+    private static final float MIN_FONT_SCALE = 0.42f;
     private static final float MAX_FONT_SCALE = 0.72f;
 
     public AdaptiveTextButton(String text, TextButtonStyle style) {
@@ -32,6 +35,23 @@ public class AdaptiveTextButton extends TextButton {
 
     private void configureLabel() {
         getLabel().setWrap(false);
+        keepSelectionExplicit(this);
+    }
+
+    /**
+     * O Button do LibGDX alterna "checked" a cada clique, o que deixava ações
+     * comuns pintadas como abas ativas. Aqui só o código marca a seleção.
+     * O evento não pode ser cancelado: os diálogos dependem dele para
+     * responder ao clique.
+     */
+    static void keepSelectionExplicit(Button button) {
+        button.setProgrammaticChangeEvents(false);
+        button.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                if (button.getButtonGroup() == null) button.setChecked(!button.isChecked());
+            }
+        });
     }
 
     @Override

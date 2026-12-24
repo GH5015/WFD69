@@ -41,7 +41,6 @@ public class StandingsScreen implements Screen {
 
     private final Stage stage;
 
-    private Texture backgroundTexture;
     private Texture playoffBackgroundTexture;
 
     private String viewMode =
@@ -75,32 +74,6 @@ public class StandingsScreen implements Screen {
             new Stage(
                 new ResponsiveViewport()
             );
-
-        try {
-
-            if (
-                Gdx.files
-                    .internal(
-                        "tabela.png"
-                    )
-                    .exists()
-            ) {
-
-                backgroundTexture =
-                    new Texture(
-                        Gdx.files.internal(
-                            "tabela.png"
-                        )
-                    );
-            }
-
-        } catch (
-            Exception ignored
-        ) {
-
-            backgroundTexture =
-                null;
-        }
 
         try {
             if (Gdx.files.internal("playoffs/bracket-stadium.png").exists()) {
@@ -159,55 +132,7 @@ public class StandingsScreen implements Screen {
         // BACKGROUND
         // =====================================================
 
-        if (
-            backgroundTexture != null
-        ) {
-
-            Image bg =
-                new Image(
-                    backgroundTexture
-                );
-
-            bg.setFillParent(
-                true
-            );
-
-            bg.setScaling(
-                Scaling.fill
-            );
-
-            root.add(
-                bg
-            );
-
-            Image dark =
-                new Image(
-                    StyleFactory.createSolid(
-                        new Color(
-                            0f,
-                            0f,
-                            0f,
-                            0.28f
-                        )
-                    )
-                );
-
-            dark.setFillParent(
-                true
-            );
-
-            root.add(
-                dark
-            );
-
-        } else {
-
-            root.add(
-                new Image(
-                    game.background
-                )
-            );
-        }
+        root.add(new Image(game.background));
 
         Table page =
             ScreenUI.createPage(
@@ -316,9 +241,7 @@ public class StandingsScreen implements Screen {
 
         tableButton
             .getLabel()
-            .setFontScale(
-                0.58f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         tableButton.setChecked(
             viewMode.equals(
@@ -363,9 +286,7 @@ public class StandingsScreen implements Screen {
 
         playoffsButton
             .getLabel()
-            .setFontScale(
-                0.58f
-            );
+            .setFontScale(ScreenUI.TEXT_BODY);
 
         playoffsButton.setChecked(
             viewMode.equals(
@@ -405,7 +326,7 @@ public class StandingsScreen implements Screen {
 
         historyButton
             .getLabel()
-            .setFontScale(0.50f);
+            .setFontScale(ScreenUI.TEXT_CAPTION);
 
         historyButton.addListener(
             new ClickListener() {
@@ -444,9 +365,7 @@ public class StandingsScreen implements Screen {
 
             conferenceButton
                 .getLabel()
-                .setFontScale(
-                    0.55f
-                );
+                .setFontScale(ScreenUI.TEXT_BODY);
 
             conferenceButton.setChecked(
                 tableScope.equals(
@@ -487,9 +406,7 @@ public class StandingsScreen implements Screen {
 
             generalButton
                 .getLabel()
-                .setFontScale(
-                    0.55f
-                );
+                .setFontScale(ScreenUI.TEXT_BODY);
 
             generalButton.setChecked(
                 tableScope.equals(
@@ -936,14 +853,12 @@ public class StandingsScreen implements Screen {
                         28
                     ),
                     game.skin,
-                    "toggle"
+                    "column"
                 );
 
             clubButton
                 .getLabel()
-                .setFontScale(
-                    0.54f
-                );
+                .setFontScale(ScreenUI.TEXT_BODY);
 
             clubButton
                 .getLabel()
@@ -951,20 +866,7 @@ public class StandingsScreen implements Screen {
                     Align.left
                 );
 
-            if (
-                userClub
-            ) {
-
-                clubButton.setColor(
-                    StyleFactory.DARK_GOLD
-                );
-
-                clubButton
-                    .getLabel()
-                    .setColor(
-                        StyleFactory.SOFT_YELLOW
-                    );
-            }
+            if (userClub) clubButton.getLabel().setColor(StyleFactory.SOFT_YELLOW);
 
             final Club selectedClub =
                 standings.club;
@@ -1116,9 +1018,7 @@ public class StandingsScreen implements Screen {
                         "font-bold"
                     );
 
-                cutoffLabel.setFontScale(
-                    0.43f
-                );
+                cutoffLabel.setFontScale(ScreenUI.TEXT_CAPTION);
 
                 cutoffLabel.setColor(
                     StyleFactory.SOFT_YELLOW
@@ -1138,6 +1038,7 @@ public class StandingsScreen implements Screen {
             position++;
         }
 
+        ScreenUI.alignColumns(table, 2);
         panel
             .add(table)
             .growX()
@@ -1210,28 +1111,15 @@ public class StandingsScreen implements Screen {
 
             button
                 .getLabel()
-                .setFontScale(
-                    0.48f
-                );
+                .setFontScale(ScreenUI.TEXT_CAPTION);
 
             boolean selected =
                 type.equals(
                     statsType
                 );
 
-            button.setColor(
-                selected
-                    ? StyleFactory.GOLD
-                    : StyleFactory.METAL_DARK
-            );
+            ScreenUI.setSelected(button, selected);
 
-            button
-                .getLabel()
-                .setColor(
-                    selected
-                        ? Color.BLACK
-                        : Color.WHITE
-                );
 
             button.addListener(
                 new ClickListener() {
@@ -1356,9 +1244,7 @@ public class StandingsScreen implements Screen {
                     : rank == 2
                     ? Color.LIGHT_GRAY
                     : rank == 3
-                    ? Color.valueOf(
-                    "CD7F32"
-                )
+                    ? Color.valueOf("CD7F32")
                     : Color.WHITE;
 
             row
@@ -1453,6 +1339,7 @@ public class StandingsScreen implements Screen {
             rank++;
         }
 
+        ScreenUI.alignColumns(statsTable, 1, 2);
         ScrollPane scroll =
             new ScrollPane(
                 statsTable,
@@ -1486,13 +1373,15 @@ public class StandingsScreen implements Screen {
         if (playoffBackgroundTexture != null) {
             Image stadium = new Image(playoffBackgroundTexture);
             stadium.setScaling(Scaling.fill);
-            arena.add(stadium);
+            Container<Image> framed = new Container<>(stadium).fill();
+            framed.setClip(true);
+            arena.add(framed);
         }
         Image shade = new Image(StyleFactory.createSolid(new Color(.005f, .045f, .032f, .76f)));
         arena.add(shade);
 
         Table bracket = new Table();
-        bracket.top().pad(14f, 18f, 12f, 18f);
+        bracket.center().pad(14f, 18f, 12f, 18f);
 
         if (game.league.getPlayoffQualifierCount() > 8) {
             String[] playInIds = game.league.getPlayoffQualifierCount() == 10
@@ -1530,11 +1419,11 @@ public class StandingsScreen implements Screen {
         column.top();
 
         Label heading = ScreenUI.createSectionTitle(game.skin, title);
-        heading.setFontScale(.62f);
+        heading.setFontScale(ScreenUI.TEXT_VALUE);
         column.add(heading).center().padBottom(1f).row();
         Label subtitle = ScreenUI.createSubtitle(game.skin, format);
-        subtitle.setFontScale(.43f);
-        subtitle.setColor(Color.valueOf("CAD4CE"));
+        subtitle.setFontScale(ScreenUI.TEXT_CAPTION);
+        subtitle.setColor(StyleFactory.TEXT_MUTED);
         column.add(subtitle).center().height(24f).padBottom(8f).row();
 
         float topGap = ids.length == 2 ? 42f : ids.length == 1 ? 131f : 0f;
@@ -1552,7 +1441,7 @@ public class StandingsScreen implements Screen {
         Table card = new Table();
         card.pad(finalCard ? 11f : 5f, 8f, finalCard ? 9f : 4f, 8f);
         boolean complete = series != null && series.isComplete();
-        Color border = complete ? Color.valueOf("4EE298")
+        Color border = complete ? StyleFactory.SUCCESS
             : finalCard ? StyleFactory.PLAYOFF_GOLD : StyleFactory.DARK_GOLD;
         card.background(StyleFactory.createRoundedPanel(
             complete ? new Color(.025f, .16f, .105f, .96f) : new Color(.025f, .095f, .07f, .96f), border));
@@ -1562,14 +1451,14 @@ public class StandingsScreen implements Screen {
             card.row();
             if (finalCard) {
                 Label versus = ScreenUI.createBoldValue(game.skin, "×", StyleFactory.SOFT_YELLOW, Align.center);
-                versus.setFontScale(.68f);
+                versus.setFontScale(ScreenUI.TEXT_HEADING);
                 card.add(versus).colspan(4).center().height(24f).row();
             }
             addModernBracketTeam(card, null, 0, null);
             if (finalCard) {
                 card.row();
                 Label venue = ScreenUI.createSubtitle(game.skin, finalVenueLabel());
-                venue.setFontScale(.37f);
+                venue.setFontScale(ScreenUI.TEXT_CAPTION);
                 venue.setColor(StyleFactory.SOFT_YELLOW);
                 card.add(venue).colspan(4).center().padTop(5f);
             }
@@ -1580,7 +1469,7 @@ public class StandingsScreen implements Screen {
         card.row();
         if (finalCard) {
             Label versus = ScreenUI.createBoldValue(game.skin, "×", StyleFactory.SOFT_YELLOW, Align.center);
-            versus.setFontScale(.62f);
+            versus.setFontScale(ScreenUI.TEXT_VALUE);
             card.add(versus).colspan(4).center().height(22f).row();
         }
         addModernBracketTeam(card, series.getSecondSeed(), series.getSecondSeedWins(), series.getWinner());
@@ -1591,7 +1480,7 @@ public class StandingsScreen implements Screen {
             : "JOGO " + Math.min(series.getBestOf(), series.getGamesPlayed() + 1) + " DE " + series.getBestOf();
         if (finalCard) statusText = complete ? "FINAL ENCERRADA" : finalVenueLabel();
         Label status = ScreenUI.createSubtitle(game.skin, statusText);
-        status.setFontScale(.37f);
+        status.setFontScale(ScreenUI.TEXT_CAPTION);
         status.setColor(complete ? ScreenUI.SUCCESS : StyleFactory.SOFT_YELLOW);
         card.add(status).colspan(4).right().padTop(2f);
         return card;
@@ -1601,7 +1490,7 @@ public class StandingsScreen implements Screen {
         int seed = game.league.getPlayoffSeed(club);
         Label seedLabel = ScreenUI.createBoldValue(game.skin, seed > 0 ? String.valueOf(seed) : "?",
             seed > 0 ? StyleFactory.SOFT_YELLOW : ScreenUI.MUTED_TEXT, Align.center);
-        seedLabel.setFontScale(.42f);
+        seedLabel.setFontScale(ScreenUI.TEXT_CAPTION);
         card.add(seedLabel).width(24f).height(23f).padRight(4f);
 
         Texture logoTexture = loadClubLogo(club);
@@ -1612,19 +1501,19 @@ public class StandingsScreen implements Screen {
         } else {
             Label placeholder = ScreenUI.createBoldValue(game.skin, club == null ? "?" : "W",
                 ScreenUI.MUTED_TEXT, Align.center);
-            placeholder.setFontScale(.42f);
+            placeholder.setFontScale(ScreenUI.TEXT_CAPTION);
             card.add(placeholder).size(27f).padRight(5f);
         }
 
         Label name = ScreenUI.createBoldValue(game.skin,
             club == null ? "A DEFINIR" : ScreenUI.shorten(club.getName(), 20),
             club != null && club == winner ? StyleFactory.CREME_AGED : Color.WHITE, Align.left);
-        name.setFontScale(.43f);
+        name.setFontScale(ScreenUI.TEXT_CAPTION);
         card.add(name).left().expandX();
 
         Label score = ScreenUI.createBoldValue(game.skin, club == null ? "–" : String.valueOf(wins),
             club != null && club == winner ? StyleFactory.SOFT_YELLOW : Color.WHITE, Align.right);
-        score.setFontScale(.50f);
+        score.setFontScale(ScreenUI.TEXT_CAPTION);
         card.add(score).width(22f).right();
     }
 
@@ -1648,7 +1537,7 @@ public class StandingsScreen implements Screen {
         Table column = new Table();
         column.top();
         Label heading = ScreenUI.createSectionTitle(game.skin, "CAMPEÃO");
-        heading.setFontScale(.62f);
+        heading.setFontScale(ScreenUI.TEXT_VALUE);
         column.add(heading).center().height(48f).row();
         column.add().height(52f).row();
 
@@ -1674,12 +1563,12 @@ public class StandingsScreen implements Screen {
         }
         Label championLabel = ScreenUI.createBoldValue(game.skin, "CAMPEÃO DA WFL",
             StyleFactory.SOFT_YELLOW, Align.center);
-        championLabel.setFontScale(.48f);
+        championLabel.setFontScale(ScreenUI.TEXT_CAPTION);
         card.add(championLabel).center().padBottom(7f).row();
         Label clubName = ScreenUI.createBoldValue(game.skin,
             champion == null ? "A DEFINIR" : ScreenUI.shorten(champion.getName(), 22),
             champion == null ? ScreenUI.MUTED_TEXT : StyleFactory.CREME_AGED, Align.center);
-        clubName.setFontScale(.48f);
+        clubName.setFontScale(ScreenUI.TEXT_CAPTION);
         card.add(clubName).center();
         column.add(card).growX().height(260f);
         return column;
@@ -1690,10 +1579,10 @@ public class StandingsScreen implements Screen {
         strip.setName("playoff-status-strip");
         strip.pad(10f, 18f, 10f, 18f);
         strip.background(StyleFactory.createRoundedPanel(new Color(.015f, .09f, .065f, .98f),
-            Color.valueOf("5B9277")));
+            StyleFactory.BORDER_STRONG));
 
         addPlayoffInfoBlock(strip, "STATUS DA FASE", playoffPhaseStatus(series), playoffPhaseDetail(series));
-        Image dividerOne = new Image(StyleFactory.createSolid(Color.valueOf("315745")));
+        Image dividerOne = new Image(StyleFactory.createSolid(StyleFactory.TRACK));
         strip.add(dividerOne).width(1f).growY().pad(2f, 20f, 2f, 20f);
 
         Match next = nextPlayoffMatch();
@@ -1704,7 +1593,7 @@ public class StandingsScreen implements Screen {
             : playoffRoundName(next.getPlayoffSeriesId()) + " • " + formatMatchDate(next);
         addPlayoffInfoBlock(strip, nextTitle, nextMain, nextDetail);
 
-        Image dividerTwo = new Image(StyleFactory.createSolid(Color.valueOf("315745")));
+        Image dividerTwo = new Image(StyleFactory.createSolid(StyleFactory.TRACK));
         strip.add(dividerTwo).width(1f).growY().pad(2f, 20f, 2f, 20f);
         addPlayoffInfoBlock(strip, "FORMATO", "Quartas e semifinais: melhor de 3", "Final: jogo único em sede neutra");
         return strip;
@@ -1714,14 +1603,14 @@ public class StandingsScreen implements Screen {
         Table block = new Table();
         block.left();
         Label titleLabel = ScreenUI.createBoldValue(game.skin, title, StyleFactory.SOFT_YELLOW, Align.left);
-        titleLabel.setFontScale(.43f);
+        titleLabel.setFontScale(ScreenUI.TEXT_CAPTION);
         block.add(titleLabel).left().row();
         Label mainLabel = ScreenUI.createBoldValue(game.skin, main, StyleFactory.CREME_AGED, Align.left);
-        mainLabel.setFontScale(.48f);
+        mainLabel.setFontScale(ScreenUI.TEXT_CAPTION);
         block.add(mainLabel).left().padTop(4f).row();
         Label detailLabel = ScreenUI.createSubtitle(game.skin, detail);
-        detailLabel.setFontScale(.38f);
-        detailLabel.setColor(Color.valueOf("C7D0CB"));
+        detailLabel.setFontScale(ScreenUI.TEXT_CAPTION);
+        detailLabel.setColor(StyleFactory.TEXT_MUTED);
         block.add(detailLabel).left().padTop(2f);
         parent.add(block).growX().left();
     }
@@ -1910,13 +1799,13 @@ public class StandingsScreen implements Screen {
                 title
             );
 
-        roundTitle.setFontScale(0.58f);
+        roundTitle.setFontScale(ScreenUI.TEXT_BODY);
         column.add(roundTitle).center().padBottom(2f).row();
 
         Label formatLabel =
             ScreenUI.createSubtitle(game.skin, format);
 
-        formatLabel.setFontScale(0.44f);
+        formatLabel.setFontScale(ScreenUI.TEXT_CAPTION);
         formatLabel.setColor(ScreenUI.MUTED_TEXT);
         column.add(formatLabel).center().padBottom(12f).row();
 
@@ -1971,7 +1860,7 @@ public class StandingsScreen implements Screen {
         boolean complete = series.isComplete();
         card.background(
             StyleFactory.createRoundedPanel(
-                complete ? Color.valueOf("1A3522") : ScreenUI.PANEL_ALT,
+                complete ? StyleFactory.SURFACE_ACTIVE : ScreenUI.PANEL_ALT,
                 complete ? ScreenUI.SUCCESS : StyleFactory.DARK_GOLD
             )
         );
@@ -1987,7 +1876,7 @@ public class StandingsScreen implements Screen {
                 ? "CLASSIFICADO"
                 : "JOGO " + (series.getGamesPlayed() + 1) + " DE " + series.getBestOf()
         );
-        status.setFontScale(0.40f);
+        status.setFontScale(ScreenUI.TEXT_CAPTION);
         status.setColor(complete ? ScreenUI.SUCCESS : ScreenUI.MUTED_TEXT);
         card.add(status).right().padTop(2f);
 
@@ -2007,7 +1896,7 @@ public class StandingsScreen implements Screen {
             club == winner ? StyleFactory.SOFT_YELLOW : Color.WHITE,
             Align.left
         );
-        name.setFontScale(0.48f);
+        name.setFontScale(ScreenUI.TEXT_CAPTION);
         card.add(name).left().expandX();
 
         Label score = ScreenUI.createBoldValue(
@@ -2016,7 +1905,7 @@ public class StandingsScreen implements Screen {
             club == winner ? StyleFactory.SOFT_YELLOW : ScreenUI.MUTED_TEXT,
             Align.right
         );
-        score.setFontScale(0.54f);
+        score.setFontScale(ScreenUI.TEXT_BODY);
         card.add(score).right().width(25f);
     }
 
@@ -2208,13 +2097,6 @@ public class StandingsScreen implements Screen {
     public void dispose() {
 
         stage.dispose();
-
-        if (
-            backgroundTexture != null
-        ) {
-
-            backgroundTexture.dispose();
-        }
 
         if (playoffBackgroundTexture != null) playoffBackgroundTexture.dispose();
 

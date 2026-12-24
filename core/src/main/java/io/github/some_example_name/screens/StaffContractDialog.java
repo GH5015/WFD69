@@ -8,6 +8,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Array;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.*;
 import io.github.some_example_name.utils.ScreenUI;
@@ -19,13 +20,13 @@ final class StaffContractDialog {
 
     static void show(Main game, Club club, StaffMember candidate, Texture star, Stage stage, Runnable onSigned) {
         final int year = game.league.getCurrentSeason();
-        final Dialog dialog = new Dialog("", game.skin);
+        final Dialog dialog = new GameDialog("", game.skin);
         dialog.setName("staff-contract-dialog");
         dialog.setModal(true);
         dialog.setMovable(false);
         Table content = dialog.getContentTable();
         content.pad(20);
-        content.setBackground(StyleFactory.createMetallicBoard(1000, 650, Color.valueOf("091813")));
+        content.setBackground(StyleFactory.createDialogBoard());
         content.add(ScreenUI.createSectionTitle(game.skin, "PROPOSTA DE CONTRATO")).growX().left().padBottom(8).row();
         Table identity = ScreenUI.createSubtlePanel();
         Table copy = new Table();
@@ -120,9 +121,10 @@ final class StaffContractDialog {
             StaffNegotiationService.Result result = StaffNegotiationService.submit(game.league, club, candidate,
                 salary.getSelected().value, years.getSelected());
             if (result.accepted) {
+                game.requestAutosave();
                 dialog.hide();
                 onSigned.run();
-                Dialog confirmation = new Dialog("CONTRATO ASSINADO", game.skin);
+                Dialog confirmation = new GameDialog("CONTRATO ASSINADO", game.skin);
                 confirmation.text(candidate.getName() + "\n" + money(salary.getSelected().value) + " / ano • " + years.getSelected() + " anos\n" + result.message);
                 confirmation.button("CONTINUAR");
                 confirmation.show(stage);
