@@ -37,6 +37,7 @@ public class Club implements java.io.Serializable {
     private long stadiumRenovationCost;
     private int stadiumRenovationTemporaryCapacity;
     private int lastAiStadiumRenovationSeason;
+    private int stadiumProjectSeason;
     private String philosophy = "Desenvolver Jovens";
     private String tacticalCoachName;
     private String logoPath;
@@ -1602,6 +1603,7 @@ public class Club implements java.io.Serializable {
         stadiumRenovationDaysRemaining = plan.getDurationDays();
         stadiumRenovationCost = plan.getCost();
         stadiumRenovationTemporaryCapacity = previewTemporaryStadiumCapacity(plan);
+        stadiumProjectSeason = boardObjectiveSeason;
         return true;
     }
 
@@ -1618,6 +1620,10 @@ public class Club implements java.io.Serializable {
         return false;
     }
 
+    /** Há obra em andamento ou alguma começou na temporada avaliada pela diretoria. */
+    public boolean hasStadiumProject(int season) {
+        return isStadiumRenovationInProgress() || season > 0 && stadiumProjectSeason == season;
+    }
     public boolean isStadiumRenovationInProgress() { return stadiumRenovationDaysRemaining > 0; }
     public String getStadiumRenovationName() { return stadiumRenovationName; }
     public int getStadiumRenovationTargetCapacity() { return stadiumRenovationTargetCapacity; }

@@ -27,6 +27,18 @@ public final class BoardConfidenceRegressionTest {
             BoardObjectiveService.ObjectiveProgress next = evaluation.getNextStep();
             require(next == null || evaluation.getWorth(next) - evaluation.getEarned(next) == bestGap, "Próximo passo errado");
         }
+        for (Club owner : league.getClubs()) {
+            for (BoardObjectiveService.ObjectiveProgress progress : BoardObjectiveService.evaluate(league, owner).getObjectives()) {
+                if (progress.getObjective().getType() != BoardObjective.Type.STADIUM_PROJECT) continue;
+                require(!progress.isMet(), "Obra cumprida sem nenhuma reforma");
+                owner.beginBoardSeason(1969);
+                owner.getFinance().setBalance(500_000_000L);
+                require(owner.startStadiumRenovation(StadiumRenovationPlan.STANDS), "Reforma recusada");
+                require(stadium(league, owner).isMet(), "Reforma iniciada não cumpriu o objetivo");
+                while (owner.isStadiumRenovationInProgress()) owner.advanceStadiumRenovationDay();
+                require(stadium(league, owner).isMet(), "Reforma concluída deixou de valer");
+            }
+        }
         Club club = league.getClubs().get(0);
         require(club.getBoardCheckpoint(1969, "MEIO") == -1, "Avaliação inventada");
         club.recordBoardCheckpoint(1969, "MEIO", 140);
@@ -34,6 +46,13 @@ public final class BoardConfidenceRegressionTest {
         club.recordFinalBoardEvaluation(1969, 52, false);
         require(club.getBoardCheckpoint(1969, "FINAL") == 52, "Avaliação final não registrada");
         System.out.println("Board confidence: objective points, next step and checkpoints OK.");
+    }
+
+    private static BoardObjectiveService.ObjectiveProgress stadium(League league, Club club) {
+        for (BoardObjectiveService.ObjectiveProgress progress : BoardObjectiveService.evaluate(league, club).getObjectives()) {
+            if (progress.getObjective().getType() == BoardObjective.Type.STADIUM_PROJECT) return progress;
+        }
+        throw new AssertionError("Sem objetivo de estádio");
     }
 
     private static void require(boolean condition, String message) {

@@ -364,9 +364,12 @@ public final class BoardObjectiveService {
                 return result(objective, club.getOverall() * 100d / target,
                     "Overall " + Math.round(club.getOverall()) + " / " + (int) target);
             case STADIUM_PROJECT: {
-                double pct = club.getStadiumCapacity() > 30_000 ? 100 : club.isStadiumRenovationInProgress() ? 70 : 0;
-                return result(objective, pct, club.isStadiumRenovationInProgress()
-                    ? club.getStadiumRenovationDaysRemaining() + " dias restantes" : "Nenhuma obra iniciada");
+                boolean full = club.getStadiumCapacity() >= StadiumRenovationPlan.MAX_CAPACITY;
+                boolean started = club.hasStadiumProject(league.getCurrentSeason());
+                return result(objective, full || started ? 100 : 0,
+                    club.isStadiumRenovationInProgress() ? "Obra em andamento, " + club.getStadiumRenovationDaysRemaining() + " dias restantes"
+                        : started ? "Obra concluída nesta temporada"
+                        : full ? "Estádio já está na capacidade máxima" : "Nenhuma obra iniciada");
             }
             case REACH_FINAL:
                 return result(objective, playoffRoundProgress(league, club, false, position, matches),
