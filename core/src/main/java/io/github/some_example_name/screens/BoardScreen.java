@@ -89,12 +89,12 @@ public class BoardScreen implements Screen {
         body.add(createObjectives()).grow();
 
         Table page = ScreenUI.createPage(true);
-        page.add(ScreenUI.createHeader(game.skin, "DIRETORIA", "TEMPORADA " + season + "  •  "
+        page.add(ScreenUI.createHeader(game.skin, "DIRETORIA E METAS", "TEMPORADA " + season + "  •  "
             + evaluation.getCompleted() + " DE " + evaluation.getObjectives().size() + " OBJETIVOS CUMPRIDOS"))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
         page.add(body).grow();
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "DIRETORIA", true);
+        NavigationDrawer.attach(stage, game, club, "DIRETORIA");
     }
 
     // =========================================================
@@ -314,7 +314,7 @@ public class BoardScreen implements Screen {
             case AVERAGE_AGE:
             case TEAM_OVERALL:
             case FIRST_ROUND_PICKS: return "VER TROCAS";
-            case HIGH_POTENTIAL_PROSPECT: return "VER SCOUTING";
+            case HIGH_POTENTIAL_PROSPECT: return "VER PROSPECTOS";
             case ROSTER_SIZE: return "VER FREE AGENCY";
             case STADIUM_PROJECT: return "VER ESTÁDIO";
             default: return "AJUSTAR TÁTICA";

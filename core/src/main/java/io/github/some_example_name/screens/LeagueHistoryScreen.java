@@ -86,7 +86,7 @@ public class LeagueHistoryScreen implements Screen {
         page.add(back).width(260f).height(46f).center();
         root.add(page);
         ScreenUI.animateTabContent(content);
-        NavigationDrawer.attach(stage, game, playerClub, "TABELA", true);
+        NavigationDrawer.attach(stage, game, playerClub, "TABELA");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 

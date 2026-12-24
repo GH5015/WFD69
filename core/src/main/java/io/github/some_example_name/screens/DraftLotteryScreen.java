@@ -102,7 +102,7 @@ public class DraftLotteryScreen implements Screen {
     }
     private Table steps() {
         Table table = panel(); table.pad(4);
-        String[] steps = {"STAFF", "FREE AGENCY", "LOTERIA DO DRAFT", "SCOUTING", "DRAFT"};
+        String[] steps = {"STAFF", "FREE AGENCY", "LOTERIA DO DRAFT", "PROSPECÇÃO", "DRAFT"};
         for (int i = 0; i < steps.length; i++) {
             Table step = new Table(); if (i == 2) step.background(mineBackground);
             step.add(label(String.format("%02d", i + 1), .46f, GOLD)).padRight(12);
@@ -251,7 +251,7 @@ public class DraftLotteryScreen implements Screen {
     private Table footer() {
         Table table = new Table();
         table.add(button("VOLTAR À OFF SEASON", () -> game.setScreen(new OffSeasonScreen(game, club)), false)).width(315).height(48).padRight(15);
-        table.add(wrapped("Próxima etapa: SCOUTING E WORKOUTS • 2 - 19 DEZ", .39f, Color.LIGHT_GRAY)).growX();
+        table.add(wrapped("Próxima etapa: PROSPECÇÃO E WORKOUTS • 2 - 19 DEZ", .39f, Color.LIGHT_GRAY)).growX();
         TextButton skip = button("PULAR ANIMAÇÕES", this::skip, false); skip.setName("lottery-skip"); skip.setDisabled(phase == Phase.COMPLETE);
         table.add(skip).width(250).height(45).padRight(10);
         table.add(button("REGRAS", () -> LeagueRulesDialog.show(stage, game), false)).width(145).height(45); return table;

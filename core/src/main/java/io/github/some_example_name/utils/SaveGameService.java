@@ -420,7 +420,7 @@ public final class SaveGameService {
             if (ClubFacilities.initializeMissing(league)) {
                 league.postInboxMessage(new InboxMessage("facilities:intro", league.getCurrentDate(), "CLUBE",
                     "O clube agora administra as próprias estruturas",
-                    "Centro de treinamento, departamento médico e central de scouting têm nível, custo e obras próprios. "
+                    "Centro de treinamento, departamento médico e central de prospecção têm nível, custo e obras próprios. "
                         + "O nível inicial seguiu a história e o caixa do clube.", "STAFF", null));
             }
             LockerRoomService.restoreTenure(league);

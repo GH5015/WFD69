@@ -47,6 +47,12 @@ public final class InboxScreen implements Screen {
         Moments.showPendingSignings(stage, game, club);
     }
 
+    /** Abre a próxima mensagem não lida, da lista de cima para baixo. */
+    void showNextUnread() {
+        selectedId = null;
+        refresh();
+    }
+
     private void refresh() {
         io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName());
         stage.clear();
@@ -87,7 +93,7 @@ public final class InboxScreen implements Screen {
         });
         page.add(back).width(260f).height(44f).left().padTop(10f);
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "CAIXA DE ENTRADA", true);
+        NavigationDrawer.attach(stage, game, club, "CAIXA DE ENTRADA");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
@@ -110,8 +116,10 @@ public final class InboxScreen implements Screen {
         Table rows = new Table();
         rows.top();
         if (messages.isEmpty()) {
-            rows.add(ScreenUI.createSubtitle(game.skin,
-                "Nenhuma mensagem ainda. Continue a carreira para receber novidades."))
+            Label empty = ScreenUI.createSubtitle(game.skin,
+                "Nenhuma mensagem ainda. Continue a carreira para receber novidades.");
+            empty.setWrap(true);
+            rows.add(empty)
                 .width(340f).pad(18f);
         }
         String lastDate = null;
@@ -193,7 +201,7 @@ public final class InboxScreen implements Screen {
 
     private String actionLabel(String action) {
         if ("SCOUTING".equals(action)) return "VER RELATÓRIO";
-        if ("FREE_AGENCY".equals(action)) return "ABRIR FREE AGENCY";
+        if ("FREE_AGENCY".equals(action)) return "VER JOGADORES LIVRES";
         if ("BOARD".equals(action) || "CLUB_PROFILE".equals(action)) return "VER OBJETIVOS";
         if ("TACTICS".equals(action)) return "REVISAR TÁTICAS";
         if ("FINANCES".equals(action)) return "ABRIR FINANÇAS";

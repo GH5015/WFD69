@@ -1,22 +1,17 @@
 package io.github.some_example_name.screens;
 
-import com.badlogic.gdx.Input;
-import io.github.some_example_name.utils.KeyboardShortcuts;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
-import com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.WidgetGroup;
-import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
@@ -36,7 +31,6 @@ import io.github.some_example_name.model.InboxMessage;
 import io.github.some_example_name.model.ScoutTarget;
 import io.github.some_example_name.model.StaffRole;
 import io.github.some_example_name.utils.DayAdvanceTransition;
-import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -51,13 +45,8 @@ import java.util.Map;
 /**
  * HUD persistente da carreira.
  *
- * Exibe:
- *
- * - Temporada
- * - Data
- * - Próxima partida
- * - Adversário
- * - Botão de avançar/jogar
+ * Exibe o cartão da próxima partida e guarda as regras do botão de
+ * continuar, que fica no menu lateral de todas as telas.
  *
  * Também processa:
  *
@@ -77,9 +66,7 @@ public final class CareerOverlay
     private final Club club;
 
     private final Table matchCard;
-    private final Table dateCard;
 
-    private final ImageTextButton advanceButton;
     private int lastUnreadCount = -1;
 
     // =========================================================
@@ -92,19 +79,7 @@ public final class CareerOverlay
     private static final float MATCH_HEIGHT =
         114f;
 
-    private static final float DATE_WIDTH =
-        205f;
-
-    private static final float DATE_HEIGHT =
-        58f;
-
-    private static final float BUTTON_WIDTH =
-        330f;
-
     private static final int MAX_CONTINUE_DAYS = 31;
-
-    private static final float BUTTON_HEIGHT =
-        64f;
 
     /** Largura que a tela deve deixar livre à direita do cabeçalho. */
     public static final float MATCH_CARD_RESERVE = 400f;
@@ -152,115 +127,87 @@ public final class CareerOverlay
             matchCard
         );
 
-        // =====================================================
-        // CARD DE DATA
-        // =====================================================
-
-        dateCard =
-            new Table();
-
-        dateCard.setSize(
-            DATE_WIDTH,
-            DATE_HEIGHT
-        );
-
-        addActor(
-            dateCard
-        );
-
-        // =====================================================
-        // BOTÃO PRINCIPAL
-        // =====================================================
-
-        advanceButton =
-            IconTextButton.create(
-                "CONTINUAR ▶",
-                game.skin,
-                "Icons8/icons8-login-arredondado-à-direita-50.png"
-            );
-        advanceButton.setName("career-continue-button");
-
-        advanceButton.setSize(
-            BUTTON_WIDTH,
-            BUTTON_HEIGHT
-        );
-
-        advanceButton
-            .getLabel()
-            .setFontScale(ScreenUI.TEXT_SUBTITLE);
-
-        advanceButton.addListener(
-            new ClickListener() {
-
-                @Override
-                public void clicked(
-                    InputEvent event,
-                    float x,
-                    float y
-                ) {
-                    if (hasImmediateAttention() || isMatchDay(game, club)) {
-                        advanceFromButton();
-                        return;
-                    }
-                    DayAdvanceTransition.playUntilEvent(
-                        getStage(),
-                        game,
-                        daysToNextMatch(),
-                        new Runnable() {
-                            @Override
-                            public void run() {
-                                advanceFromButton();
-                            }
-                        }
-                    );
-                }
-            }
-        );
-
-        addActor(
-            advanceButton
-        );
-
         updatePositions();
 
         refresh();
     }
 
-    /** Espaço avança o dia em toda tela que mostra este painel. */
-    @Override
-    protected void setStage(Stage stage) {
-        boolean entering = stage != null && stage != getStage();
-        super.setStage(stage);
-        if (entering && advanceButton != null) KeyboardShortcuts.bind(stage, Input.Keys.SPACE, advanceButton);
+    /**
+     * Continua a carreira a partir de qualquer tela: revisa o que está
+     * pendente, abre o pré-jogo ou avança até o próximo acontecimento.
+     */
+    public static void continueCareer(final Main game, final Club club, final Stage stage) {
+        if (isReadingInbox(game)) {
+            ((InboxScreen) game.getScreen()).showNextUnread();
+            return;
+        }
+        if ("OFFSEASON".equals(game.league.getCurrentStage())) {
+            if (game.league.getPendingIncomingTradeOffer() != null && !(game.getScreen() instanceof OffSeasonScreen)) {
+                // Ao abrir, a tela da off season já apresenta a oferta.
+                game.setScreen(new OffSeasonScreen(game, club));
+                return;
+            }
+            ScoutReminderDialog.guard(game, club, stage, () -> {
+                if (!(game.getScreen() instanceof OffSeasonScreen)) game.setScreen(new OffSeasonScreen(game, club));
+                ((OffSeasonScreen) game.getScreen()).continueOffseason();
+            });
+            return;
+        }
+        if (hasImmediateAttention(game) || isMatchDay(game, club)) {
+            advanceFrom(game, club, stage);
+            return;
+        }
+        ScoutReminderDialog.guard(game, club, stage, () -> DayAdvanceTransition.playUntilEvent(
+            stage, game, daysToNextMatch(game, club), () -> advanceFrom(game, club, stage)));
     }
 
-    private void advanceFromButton() {
+    /** Texto do botão de continuar para a situação atual. */
+    public static String continueLabel(Main game, Club club) {
+        if (isReadingInbox(game)) return "PRÓXIMA MENSAGEM";
+        if ("OFFSEASON".equals(game.league.getCurrentStage())) {
+            return game.league.getPendingIncomingTradeOffer() == null ? "PRÓXIMA ETAPA ▶" : "REVISAR ⚠";
+        }
+        if (hasImmediateAttention(game)) return "REVISAR ⚠";
+        return isMatchDay(game, club) ? "IR PARA O JOGO ▶" : "CONTINUAR ▶";
+    }
+
+    /** Uma linha sobre o que o botão de continuar vai encontrar. */
+    public static String continueDetail(Main game, Club club) {
+        if (game.league.getPendingIncomingTradeOffer() != null) return "Oferta de troca pendente";
+        if ("OFFSEASON".equals(game.league.getCurrentStage())) return "Off season";
+        if (game.league.hasPendingRoundSummary()) return "Resumo da rodada";
+        int unread = game.league.getUnreadInboxCount();
+        if (unread > 0) return unread == 1 ? "1 mensagem não lida" : unread + " mensagens não lidas";
+        Match next = game.league.getNextMatchForClub(club);
+        if (next == null || next.getDate() == null) return "Sem jogos marcados";
+        boolean home = next.getHomeTeam() == club;
+        return (isMatchDay(game, club) ? "Hoje" : new SimpleDateFormat("dd/MM", new Locale("pt", "BR")).format(next.getDate()))
+            + (home ? "  •  vs " : "  •  em ") + (home ? next.getAwayTeam() : next.getHomeTeam()).getName();
+    }
+
+    /** Lendo a caixa, continuar passa à próxima mensagem em vez de reabrir a tela. */
+    private static boolean isReadingInbox(Main game) {
+        return game.getScreen() instanceof InboxScreen && game.league.getUnreadInboxCount() > 0
+            && game.league.getPendingIncomingTradeOffer() == null && !game.league.hasPendingRoundSummary();
+    }
+
+    private static void advanceFrom(Main game, Club club, Stage stage) {
         /*
          * Guardamos a tela anterior. Se o avanço abrir a PreMatchScreen,
          * não reconstruímos a nova tela por cima dela.
          */
-        Screen screenBefore = game.getScreen();
-
-        boolean summaryShown = continueUntilAttention(game, club, getStage());
-
-        Screen screenAfter = game.getScreen();
-
-        if (!summaryShown && screenBefore == screenAfter) {
-            if (screenAfter != null) {
-                screenAfter.show();
-            } else {
-                refresh();
-            }
-        }
+        Screen before = game.getScreen();
+        boolean summaryShown = continueUntilAttention(game, club, stage);
+        if (!summaryShown && game.getScreen() == before && before != null) before.show();
     }
 
-    private boolean hasImmediateAttention() {
+    private static boolean hasImmediateAttention(Main game) {
         return game.league.getPendingIncomingTradeOffer() != null
             || game.league.hasPendingRoundSummary()
             || game.league.getUnreadInboxCount() > 0;
     }
 
-    private int daysToNextMatch() {
+    private static int daysToNextMatch(Main game, Club club) {
         Match next = game.league.getNextMatchForClub(club);
         Date now = game.league.getCurrentDate();
         if (next == null || next.getDate() == null || now == null) return MAX_CONTINUE_DAYS;
@@ -395,28 +342,6 @@ public final class CareerOverlay
             )
         );
 
-        // =====================================================
-        // TEMPORADA / DATA NO CANTO INFERIOR ESQUERDO
-        // =====================================================
-
-        dateCard.setPosition(
-            ScreenUI.PAGE_LEFT_OPEN + 8f,
-            SCREEN_MARGIN
-        );
-
-        // =====================================================
-        // AVANÇAR NO CANTO INFERIOR DIREITO
-        // =====================================================
-
-        advanceButton.setPosition(
-            Math.max(
-                12f,
-                width -
-                    BUTTON_WIDTH -
-                    SCREEN_MARGIN
-            ),
-            SCREEN_MARGIN
-        );
     }
 
     // =========================================================
@@ -425,95 +350,7 @@ public final class CareerOverlay
 
     private void refresh() {
 
-        refreshDateCard();
-
         refreshMatchCard();
-    }
-
-    // =========================================================
-    // CARD TEMPORADA / DATA
-    // =========================================================
-
-    private void refreshDateCard() {
-
-        dateCard.clear();
-
-        dateCard.background(
-            StyleFactory.createRoundedPanel(
-                new Color(
-                    0.025f,
-                    0.070f,
-                    0.050f,
-                    0.98f
-                ),
-                StyleFactory.GOLD
-            )
-        );
-
-        dateCard.pad(
-            7f,
-            14f,
-            7f,
-            14f
-        );
-
-        Label seasonLabel =
-            new Label(
-                "TEMPORADA " +
-                    game.league
-                        .getCurrentSeason(),
-                game.skin,
-                "font-bold"
-            );
-
-        seasonLabel.setFontScale(ScreenUI.TEXT_HEADING);
-
-        seasonLabel.setColor(
-            StyleFactory.GOLD
-        );
-
-        seasonLabel.setAlignment(
-            Align.left
-        );
-
-        dateCard
-            .add(seasonLabel)
-            .left()
-            .row();
-
-        Date currentDate =
-            game.league
-                .getCurrentDate();
-
-        String dateString =
-            currentDate != null
-                ? new SimpleDateFormat(
-                "dd/MM/yyyy",
-                new Locale(
-                    "pt",
-                    "BR"
-                )
-            ).format(
-                currentDate
-            )
-                : "DATA N/A";
-
-        Label dateLabel =
-            new Label(
-                dateString,
-                game.skin
-            );
-
-        dateLabel.setFontScale(ScreenUI.TEXT_VALUE);
-
-        dateLabel.setColor(
-            Color.WHITE
-        );
-
-        dateCard
-            .add(dateLabel)
-            .left()
-            .padTop(2f);
     }
 
     // =========================================================
@@ -545,7 +382,7 @@ public final class CareerOverlay
             12f
         );
 
-        if (hasImmediateAttention()) {
+        if (hasImmediateAttention(game)) {
             Label attention = ScreenUI.createBoldValue(game.skin,
                 game.league.getPendingIncomingTradeOffer() != null
                     ? "⚠ OFERTA DE TROCA PENDENTE"
@@ -555,10 +392,8 @@ public final class CareerOverlay
                 StyleFactory.SOFT_YELLOW, Align.center);
             attention.setFontScale(ScreenUI.TEXT_HEADING);
             matchCard.add(attention).growX().center().row();
-            matchCard.add(ScreenUI.createSubtitle(game.skin, "CONTINUAR para revisar antes de avançar"))
+            matchCard.add(ScreenUI.createSubtitle(game.skin, "Use REVISAR no menu para responder"))
                 .center().padTop(6f);
-            advanceButton.setText("REVISAR ⚠");
-            advanceButton.setDisabled(false);
             return;
         }
 
@@ -594,7 +429,7 @@ public final class CareerOverlay
 
             Label status =
                 new Label(
-                    hasImmediateAttention()
+                    hasImmediateAttention(game)
                         ? "⚠ DECISÃO PENDENTE"
                     : offseason
                         ? "OFFSEASON • MERCADO E DRAFT"
@@ -622,11 +457,6 @@ public final class CareerOverlay
                 .expand()
                 .center();
 
-            advanceButton.setText(hasImmediateAttention() ? "REVISAR ⚠" : "CONTINUAR ▶");
-
-            advanceButton.setDisabled(
-                false
-            );
 
             return;
         }
@@ -636,8 +466,8 @@ public final class CareerOverlay
         // =====================================================
 
         Label nextEvent = ScreenUI.createSubtitle(game.skin,
-            hasImmediateAttention() ? "⚠ DECISÃO PENDENTE" : "PRÓXIMO EVENTO");
-        nextEvent.setColor(hasImmediateAttention() ? ScreenUI.WARNING : StyleFactory.SOFT_YELLOW);
+            hasImmediateAttention(game) ? "⚠ DECISÃO PENDENTE" : "PRÓXIMO EVENTO");
+        nextEvent.setColor(hasImmediateAttention(game) ? ScreenUI.WARNING : StyleFactory.SOFT_YELLOW);
         matchCard.add(nextEvent).colspan(3).center().padBottom(2f).row();
 
         Table homeCell =
@@ -726,11 +556,6 @@ public final class CareerOverlay
         // BOTÃO
         // =====================================================
 
-        advanceButton.setText(hasImmediateAttention() ? "REVISAR ⚠" : "CONTINUAR ▶");
-
-        advanceButton.setDisabled(
-            false
-        );
     }
 
     // =========================================================
@@ -807,15 +632,6 @@ public final class CareerOverlay
     // MATCH DAY
     // =========================================================
 
-    private boolean isMatchDay(
-        Match ignored
-    ) {
-
-        return isMatchDay(
-            game,
-            club
-        );
-    }
 
     public static boolean isMatchDay(
         Main game,
@@ -1081,15 +897,19 @@ public final class CareerOverlay
                 completedBefore.add(target.getPlayer().getId());
             }
             game.draftScoutManager.advanceDay();
+            int free = game.draftScoutManager.getFreeSlots();
+            String next = game.draftScoutManager.isIdle(game.league, game.draftClass)
+                ? " Agora ninguém está sendo observado: escolha o próximo prospecto."
+                : free == 0 ? "" : free == 1 ? " Há 1 observação livre." : " Há " + free + " observações livres.";
             for (ScoutTarget target : game.draftScoutManager.getCompletedTargets()) {
                 Player prospect = target.getPlayer();
                 if (completedBefore.contains(prospect.getId())) continue;
                 game.league.postInboxMessage(new InboxMessage(
                     "scout:" + game.draftClassYear + ":" + prospect.getId(), newDate,
-                    "SCOUTING", "Relatório concluído: " + prospect.getName(),
+                    "PROSPECÇÃO", "Relatório concluído: " + prospect.getName(),
                     "A equipe concluiu a observação de " + prospect.getName()
                         + ". OVR estimado: " + target.getDisplayOverall()
-                        + ". POT estimado: " + target.getDisplayPotential() + ".",
+                        + ". POT estimado: " + target.getDisplayPotential() + "." + next,
                     "SCOUTING", prospect.getId()));
             }
         }

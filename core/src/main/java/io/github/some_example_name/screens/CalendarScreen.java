@@ -39,9 +39,9 @@ public class CalendarScreen implements Screen {
     private static final String[] WEEKDAYS = {"DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SÁB"};
     /** Competição, trocas, renovações, free agency e draft em cada mês. */
     private static final String[][] WINDOWS = {
-        {"Temporada regular", "Abertas", "Abertas", "Fechada", "Scouting"},
-        {"Playoffs", "Encerradas", "Encerradas", "Fechada", "Scouting"},
-        {"Offseason", "Abertas", "Só jogadores próprios", "Abre dia 6", "Scouting"},
+        {"Temporada regular", "Abertas", "Abertas", "Fechada", "Prospecção"},
+        {"Playoffs", "Encerradas", "Encerradas", "Fechada", "Prospecção"},
+        {"Offseason", "Abertas", "Só jogadores próprios", "Abre dia 6", "Prospecção"},
         {"Draft e offseason", "Abertas", "Abertas", "Aberta", "Draft"}
     };
 
@@ -93,7 +93,7 @@ public class CalendarScreen implements Screen {
         root.add(new Image(game.background));
 
         Table page = ScreenUI.createPage(true);
-        page.add(ScreenUI.createHeader(game.skin, "CALENDÁRIO", "TEMPORADA " + currentYear + "  •  RODADA " + game.league.getCurrentRound()))
+        page.add(ScreenUI.createHeader(game.skin, "CALENDÁRIO DE JOGOS", "TEMPORADA " + currentYear + "  •  RODADA " + game.league.getCurrentRound()))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
         page.add(createControls()).growX().height(66f).padBottom(10f).row();
         if (yearView) {
@@ -105,7 +105,7 @@ public class CalendarScreen implements Screen {
             page.add(body).grow().minHeight(0f);
         }
         root.add(page);
-        NavigationDrawer.attach(stage, game, playerClub, "CALENDÁRIO", true);
+        NavigationDrawer.attach(stage, game, playerClub, "CALENDÁRIO");
     }
 
     private Table createControls() {
@@ -361,7 +361,7 @@ public class CalendarScreen implements Screen {
     private static Color windowColor(String status) {
         if (status.startsWith("Encerr") || status.startsWith("Fechad")) return ScreenUI.DANGER;
         if (status.startsWith("Abert")) return ScreenUI.SUCCESS;
-        return "Scouting".equals(status) ? ScreenUI.MUTED_TEXT : StyleFactory.SOFT_YELLOW;
+        return "Prospecção".equals(status) ? ScreenUI.MUTED_TEXT : StyleFactory.SOFT_YELLOW;
     }
 
     // ---------------------------------------------------------------- apoio

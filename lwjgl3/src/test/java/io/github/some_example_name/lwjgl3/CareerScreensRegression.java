@@ -37,12 +37,19 @@ public final class CareerScreensRegression extends Main {
     private boolean finished;
     private int frame;
 
-    private CareerScreensRegression(Path captures) { this.captures = captures; }
+    /** Menu aberto ou recolhido: as páginas têm larguras diferentes e precisam caber nas duas. */
+    private final boolean menuOpen;
+
+    private CareerScreensRegression(Path captures, boolean menuOpen) {
+        this.captures = captures;
+        this.menuOpen = menuOpen;
+    }
 
     public static void main(String[] args) throws Exception {
         Path temporary = java.nio.file.Files.createTempDirectory("wfl-career-");
         System.setProperty("wfl.saveDirectory", temporary.toString());
-        CareerScreensRegression game = new CareerScreensRegression(args.length > 0 ? java.nio.file.Paths.get(args[0]).toAbsolutePath() : null);
+        CareerScreensRegression game = new CareerScreensRegression(args.length > 0 ? java.nio.file.Paths.get(args[0]).toAbsolutePath() : null,
+            args.length < 2 || !"recolhido".equals(args[1]));
         try {
             Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
             config.setPreferencesConfig(temporary.toString().replace('\\', '/') + "/", Files.FileType.Absolute);
@@ -445,6 +452,7 @@ public final class CareerScreensRegression extends Main {
     private int index = -1, wait;
     private void step(int current) throws Exception {
         if (current == 2) {
+            io.github.some_example_name.utils.GameSettings.setNavigationOpen(menuOpen);
             initializeNewCareer();
             selectPlayerClub(league.getClubs().get(5));
             script();
@@ -457,11 +465,12 @@ public final class CareerScreensRegression extends Main {
         if (wait == 2) settle(3f);
         if (wait < 4) return;
         audit(names.get(index));
-        sortEveryColumn(names.get(index));
+        // A ordenação não depende da largura: basta conferi-la com o menu aberto.
+        if (menuOpen) sortEveryColumn(names.get(index));
         wait = 0;
         if (++index == acts.size()) {
             finished = true;
-            require(sorted >= 90, "Só " + sorted + " colunas clicáveis foram encontradas");
+            require(!menuOpen || sorted >= 90, "Só " + sorted + " colunas clicáveis foram encontradas");
             Gdx.app.exit();
         } else {
             getCareerToast().clear();
@@ -481,6 +490,7 @@ public final class CareerScreensRegression extends Main {
 
     private void audit(String name) {
         for (String issue : LayoutAudit.inspect(stage())) issues.add(name + ": " + issue);
+        overflow(name, stage().getRoot());
         boolean dialog = false;
         for (Actor child : stage().getActors()) {
             if (!(child instanceof Window)) continue;
@@ -493,6 +503,29 @@ public final class CareerScreensRegression extends Main {
             headerTexts(name, stage().getRoot(), toast);
         }
         capture(name);
+    }
+
+    /** Nada passa da borda direita, e lista sem rolagem lateral mostra todas as colunas. */
+    private void overflow(String name, Group parent) {
+        for (Actor child : parent.getChildren()) {
+            if (!child.isVisible()) continue;
+            if (child instanceof com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) {
+                com.badlogic.gdx.scenes.scene2d.ui.ScrollPane scroll = (com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) child;
+                Actor content = scroll.getActor();
+                float needed = content instanceof com.badlogic.gdx.scenes.scene2d.ui.Table
+                    ? ((com.badlogic.gdx.scenes.scene2d.ui.Table) content).getMinWidth() : 0f;
+                if (scroll.isScrollingDisabledX() && needed > scroll.getScrollWidth() + 1f) {
+                    issues.add(name + ": lista \"" + scroll.getName() + "\" pede " + needed + " e tem " + scroll.getScrollWidth());
+                }
+                continue;
+            }
+            float right = child.localToStageCoordinates(new Vector2(child.getWidth(), 0f)).x;
+            if (child instanceof com.badlogic.gdx.scenes.scene2d.ui.Table && child.getParent() != stage().getRoot() && right > stage().getWidth() + 1f) {
+                issues.add(name + ": passa " + (right - stage().getWidth()) + " da borda direita");
+                return;
+            }
+            if (child instanceof Group) overflow(name, (Group) child);
+        }
     }
 
     /** O aviso fica na margem do topo, sem cobrir nenhum texto da tela. */

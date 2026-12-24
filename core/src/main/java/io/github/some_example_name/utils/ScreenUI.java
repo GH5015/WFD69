@@ -110,22 +110,33 @@ public final class ScreenUI {
     // LAYOUT
     // =========================================================
 
-    /*
-     * Largura total do NavigationDrawer e parte que permanece
-     * visível quando ele está recolhido.
-     */
+    /** Largura do menu lateral aberto e recolhido em uma faixa de ícones. */
     public static final float NAV_WIDTH =
-        258f;
+        290f;
 
-    public static final float NAV_VISIBLE_CLOSED =
-        80f;
+    public static final float NAV_WIDTH_CLOSED =
+        76f;
 
+    private static final float PAGE_GAP =
+        18f;
 
-    public static final float PAGE_LEFT_OPEN =
-        NAV_WIDTH + 20f;
+    /** Largura ocupada pelo menu agora, inclusive no meio da animação. */
+    private static float navigationWidth =
+        -1f;
 
-    public static final float PAGE_LEFT_CLOSED =
-        NAV_VISIBLE_CLOSED;
+    public static void setNavigationWidth(float width) {
+        navigationWidth = width;
+    }
+
+    /** Onde começa o conteúdo ao lado do menu lateral. */
+    public static float getPageLeft() {
+        if (navigationWidth < 0f) {
+            navigationWidth = GameSettings.isNavigationOpen()
+                ? NAV_WIDTH
+                : NAV_WIDTH_CLOSED;
+        }
+        return navigationWidth + PAGE_GAP;
+    }
 
     public static final float PAGE_RIGHT =
         28f;
@@ -197,21 +208,36 @@ public final class ScreenUI {
     // PAGE
     // =========================================================
 
+    /**
+     * Área de conteúdo de uma tela.
+     *
+     * @param besideNavigation true acompanha o menu lateral, ganhando a largura
+     *     que ele libera ao ser recolhido; false usa a tela inteira
+     */
     public static Table createPage(
-        boolean drawerOpen
+        final boolean besideNavigation
     ) {
 
         Table page =
-            new Table();
+            new Table() {
+                @Override
+                public void act(float delta) {
+                    super.act(delta);
+                    if (besideNavigation && getPadLeft() != getPageLeft()) {
+                        padLeft(getPageLeft());
+                        invalidate();
+                    }
+                }
+            };
 
         page.top();
         page.left();
 
         page.pad(
             PAGE_TOP,
-            drawerOpen
-                ? PAGE_LEFT_OPEN
-                : PAGE_LEFT_CLOSED,
+            besideNavigation
+                ? getPageLeft()
+                : PAGE_RIGHT,
             PAGE_BOTTOM,
             PAGE_RIGHT
         );

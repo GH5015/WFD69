@@ -130,7 +130,7 @@ public final class DayAdvanceTransition {
         Label detail = ScreenUI.createSubtitle(
             game.skin,
             untilEvent ? "O calendário pausa quando algo exigir sua atenção."
-                : "ATUALIZANDO SCOUTING  •  FINANÇAS  •  MERCADO  •  ELENCOS"
+                : "ATUALIZANDO PROSPECÇÃO  •  FINANÇAS  •  MERCADO  •  ELENCOS"
         );
         detail.setFontScale(ScreenUI.TEXT_CAPTION);
         detail.setAlignment(Align.center);

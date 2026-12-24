@@ -17,7 +17,10 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 public final class KeyboardShortcuts {
     private KeyboardShortcuts() { }
 
-    /** O atalho acaba quando o botão sai da tela, inclusive em {@code stage.clear()}. */
+    /**
+     * O atalho acaba quando o botão sai da tela, inclusive em {@code stage.clear()}.
+     * Com dois botões na mesma tecla, vale o primeiro que puder ser acionado.
+     */
     public static void bind(Stage stage, int key, Button button) {
         stage.addListener(new InputListener() {
             @Override public boolean keyDown(InputEvent event, int keycode) {
@@ -25,7 +28,7 @@ public final class KeyboardShortcuts {
                     stage.removeListener(this);
                     return false;
                 }
-                return keycode == key && press(stage, button);
+                return keycode == key && !event.isHandled() && press(stage, button);
             }
         });
     }

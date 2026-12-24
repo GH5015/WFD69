@@ -173,7 +173,7 @@ public class StandingsScreen implements Screen {
                     viewMode.equals(
                         "CLASSIFICACAO"
                     )
-                        ? "CLASSIFICAÇÃO DA WFL"
+                        ? "TABELA DA WFL"
                         : "PLAYOFFS DA WFL",
                     "TEMPORADA " +
                         game.league
@@ -235,8 +235,7 @@ public class StandingsScreen implements Screen {
             stage,
             game,
             playerClub,
-            "TABELA",
-            true
+            "TABELA"
         );
 
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());

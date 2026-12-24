@@ -129,9 +129,7 @@ public class TradePlayerSearchScreen implements Screen {
         background.setFillParent(true);
         root.add(background);
 
-        Table page = new Table();
-        page.top();
-        page.pad(14f, 24f, 12f, 24f);
+        Table page = ScreenUI.createPage(true);
 
         page.add(ScreenUI.createHeader(
             game.skin,
@@ -144,7 +142,7 @@ public class TradePlayerSearchScreen implements Screen {
         Table body = new Table();
         body.add("JOGADORES".equals(assetType) ? createResultsPanel(players) : createPickResultsPanel(picks))
             .grow().minHeight(0f).padRight(8f);
-        body.add(createSelectedPanel()).width(500f).growY().minHeight(0f);
+        body.add(createSelectedPanel()).width(444f).growY().minHeight(0f);
         page.add(body).grow().minHeight(0f).padBottom(7f).row();
 
         Table footer = new Table();
@@ -159,7 +157,7 @@ public class TradePlayerSearchScreen implements Screen {
                 game.setScreen(new TradeHubScreen(game, userClub));
             }
         });
-        TextButton central = ScreenUI.createInteractiveButton("ABRIR CENTRAL SEM FILTRO", game.skin);
+        TextButton central = ScreenUI.createInteractiveButton("MONTAR PROPOSTA", game.skin);
         central.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 game.setScreen(new TradeScreen(game, userClub));
@@ -173,6 +171,7 @@ public class TradePlayerSearchScreen implements Screen {
         page.add(footer).growX().height(52f);
 
         root.add(page);
+        NavigationDrawer.attach(stage, game, userClub, "TROCAS");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
@@ -285,16 +284,16 @@ public class TradePlayerSearchScreen implements Screen {
         Table list = new Table();
         list.top();
         Table header = ScreenUI.createTableHeaderRow();
-        addHeader(playerSort, header, "POS", 75f, Align.center);
-        addHeader(playerSort, header, "JOGADOR", 210f, Align.left);
-        addHeader(playerSort, header, "CLUBE", 200f, Align.left);
-        addHeader(playerSort, header, "ID", 50f, Align.center);
+        addHeader(playerSort, header, "POS", 60f, Align.center);
+        addHeader(playerSort, header, "JOGADOR", 196f, Align.left);
+        addHeader(playerSort, header, "CLUBE", 155f, Align.left);
+        addHeader(playerSort, header, "ID", 44f, Align.center);
         addHeader(playerSort, header, "OVR", 55f, Align.center);
         addHeader(playerSort, header, "POT", 55f, Align.center);
-        addHeader(playerSort, header, "SALÁRIO", 160f, Align.center);
-        addHeader(playerSort, header, "CONTR.", 90f, Align.center);
+        addHeader(playerSort, header, "SALÁRIO", 130f, Align.center);
+        addHeader(playerSort, header, "CONTR.", 74f, Align.center);
         addHeader(playerSort, header, "ENC", 60f, Align.center, fitTooltip(null));
-        addHeader(playerSort, header, "MERCADO", 155f, Align.center, availabilityTooltip(null));
+        addHeader(playerSort, header, "MERCADO", 120f, Align.center, availabilityTooltip(null));
         addHeader(playerSort, header, "VAL", 70f, Align.center, valueTooltip(null));
         addHeader(playerSort, header, "", 48f, Align.center);
         list.add(header).growX().height(38f).row();
@@ -335,20 +334,20 @@ public class TradePlayerSearchScreen implements Screen {
             game.skin,
             player.getPosition(),
             StyleFactory.getPositionColor(player.getPosition())
-        )).width(75f).height(26f);
-        row.add(createPlayerIdentity(player)).width(210f).padLeft(7f);
-        row.add(value(ScreenUI.shorten(player.getCurrentClub().getName(), 22), ScreenUI.MUTED_TEXT, Align.left)).width(200f).padLeft(5f);
-        row.add(value(String.valueOf(player.getAge()), ScreenUI.MUTED_TEXT, Align.center)).width(50f);
+        )).width(60f).height(26f);
+        row.add(createPlayerIdentity(player)).width(196f).padLeft(7f);
+        row.add(value(ScreenUI.shorten(player.getCurrentClub().getName(), 22), ScreenUI.MUTED_TEXT, Align.left)).width(155f).padLeft(5f);
+        row.add(value(String.valueOf(player.getAge()), ScreenUI.MUTED_TEXT, Align.center)).width(44f);
         row.add(value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.center)).width(55f);
         row.add(value(io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(player, userClub), ScreenUI.SUCCESS, Align.center)).width(55f);
-        row.add(value(formatMoney(player.getAnnualSalary()), Color.WHITE, Align.center)).width(160f);
-        row.add(value(contractText(player), contractColor(player), Align.center)).width(90f);
+        row.add(value(formatMoney(player.getAnnualSalary()), Color.WHITE, Align.center)).width(130f);
+        row.add(value(contractText(player), contractColor(player), Align.center)).width(74f);
         int fit = fitScore(player);
         row.add(InfoTooltips.attach(value(String.valueOf(fit), scoreColor(fit), Align.center),
             game.skin, "ENCAIXE ESPORTIVO", fit + " / 100", fitFactors())).width(60f);
         String market = marketLabel(player);
         row.add(InfoTooltips.attach(value(market, marketColor(player), Align.center),
-            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(155f);
+            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(120f);
         row.add(InfoTooltips.attach(value(String.valueOf(perceivedValue(player)), StyleFactory.SOFT_YELLOW, Align.center),
             game.skin, "VALOR PARA SEU CLUBE", String.valueOf(perceivedValue(player)), valueFactors())).width(70f);
 
@@ -526,7 +525,7 @@ public class TradePlayerSearchScreen implements Screen {
         String status = availabilityText(selected, untouchable);
         Color statusColor = canNegotiate(selected) ? (untouchable ? StyleFactory.GOLD : ScreenUI.SUCCESS) : ScreenUI.DANGER;
         Table market = ScreenUI.createSubtlePanel();
-        market.add(ScreenUI.createSubtitle(game.skin, "STATUS DE MERCADO")).left().expandX();
+        market.add(ScreenUI.createSubtitle(game.skin, "MERCADO")).left().expandX();
         market.add(ScreenUI.createBoldValue(game.skin, status, statusColor, Align.right)).right();
         market.pad(8f, 10f, 8f, 10f);
         panel.add(market).growX().padBottom(7f).row();
@@ -623,7 +622,7 @@ public class TradePlayerSearchScreen implements Screen {
         addInfo(
             information,
             "SITUAÇÃO",
-            owner == userClub ? "SUA ESCOLHA" : "PERTENCE A OUTRO CLUBE",
+            owner == userClub ? "SUA ESCOLHA" : "DE OUTRO CLUBE",
             owner == userClub ? ScreenUI.SUCCESS : StyleFactory.SOFT_YELLOW
         );
         panel.add(information).growX().padBottom(10f).row();

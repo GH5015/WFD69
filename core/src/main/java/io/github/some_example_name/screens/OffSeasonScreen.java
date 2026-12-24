@@ -44,7 +44,7 @@ public class OffSeasonScreen implements Screen {
     private enum OffseasonPhase {
         EXPANSION("1 NOV", "WFL EXPANSION", "Proteja seu elenco antes da entrada das novas franquias."),
         STAFF("1 - 5 NOV", "STAFF", "Contrate, renove ou substitua membros da comissão técnica."),
-        SCOUTING("6 - 30 NOV", "SCOUTING", "Acompanhe a classe e construa seu Big Board."),
+        SCOUTING("6 - 30 NOV", "PROSPECÇÃO", "Acompanhe a classe e construa seu Big Board."),
         LOTTERY("1 DEZ", "LOTERIA DO DRAFT", "Acompanhe a revelação da ordem oficial das escolhas."),
         WORKOUTS("2 - 19 DEZ", "WORKOUTS", "Finalize relatórios e organize seu Big Board."),
         DRAFT("20 DEZ", "WFL DRAFT", "Selecione os futuros jogadores da franquia."),
@@ -86,7 +86,7 @@ public class OffSeasonScreen implements Screen {
         TextButton advance = ScreenUI.createPrimaryButton(game.skin,
             phase == OffseasonPhase.NEW_SEASON ? "INICIAR TEMPORADA" : "AVANÇAR À PRÓXIMA ETAPA");
         advance.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        advance.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) { advanceToNextPhase(phase); } });
+        advance.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) { CareerOverlay.continueCareer(game, club, stage); } });
         advance.setWidth(315f);
         page.add(ScreenUI.createHeader(game.skin, "OFF SEASON",
             "PRÓXIMA ETAPA: " + nextPhase(phase).title + " • " + nextPhase(phase).date, null, advance))
@@ -109,7 +109,7 @@ public class OffSeasonScreen implements Screen {
         body.add(right).width(490).growY();
         page.add(body).grow().padBottom(10).row();
         page.add(createSeasonRecap()).growX().height(65);
-        NavigationDrawer.attach(stage, game, club, "OFF SEASON", true);
+        NavigationDrawer.attach(stage, game, club, "OFF SEASON");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
@@ -309,7 +309,7 @@ public class OffSeasonScreen implements Screen {
         panel.add(ScreenUI.createSectionTitle(game.skin, "PRÓXIMOS EVENTOS")).colspan(3).left().padBottom(7f).row();
         panel.add(createEventCard("NOVEMBRO", "FREE AGENCY • STAFF • TROCAS", isAtOrAfter(Calendar.NOVEMBER)))
             .growX().uniformX().padRight(8f);
-        panel.add(createEventCard("DEZEMBRO", "LOTERIA • SCOUTING • DRAFT", isAtOrAfter(Calendar.DECEMBER)))
+        panel.add(createEventCard("DEZEMBRO", "LOTERIA • PROSPECÇÃO • DRAFT", isAtOrAfter(Calendar.DECEMBER)))
             .growX().uniformX().padRight(8f);
         panel.add(createEventCard("JANEIRO", "NOVA TEMPORADA", isAtOrAfter(Calendar.JANUARY)))
             .growX().uniformX();
@@ -372,7 +372,7 @@ public class OffSeasonScreen implements Screen {
 
         boolean lotteryDone = game.league.isDraftLotteryCompleted();
         boolean draftReady = draftPhase && lotteryDone && !game.league.isDraftFinalized();
-        panel.add(createOperationCard(game.league.isDraftFinalized() ? "DRAFT FINALIZADO" : draftReady ? "WFL DRAFT" : "DRAFT E SCOUTING", game.league.isDraftFinalized() ? "Rookies integrados e prospectos não escolhidos enviados à Free Agency." : draftReady ? "Escolha seus prospectos pela ordem oficial da lottery." : "Observe atletas e organize sua estratégia de draft.", game.league.isDraftFinalized() ? "CONCLUÍDO" : draftReady ? "ENTRAR NO DRAFT" : "ENTRAR", draftPhase && !game.league.isDraftFinalized(), () ->
+        panel.add(createOperationCard(game.league.isDraftFinalized() ? "DRAFT FINALIZADO" : draftReady ? "WFL DRAFT" : "DRAFT E PROSPECÇÃO", game.league.isDraftFinalized() ? "Rookies integrados e prospectos não escolhidos enviados à Free Agency." : draftReady ? "Escolha seus prospectos pela ordem oficial da lottery." : "Observe atletas e organize sua estratégia de draft.", game.league.isDraftFinalized() ? "CONCLUÍDO" : draftReady ? "ENTRAR NO DRAFT" : "ENTRAR", draftPhase && !game.league.isDraftFinalized(), () ->
             game.setScreen(draftReady ? new DraftScreen(game, club, game.draftScoutManager) : new DraftScoutingScreen(game, club, game.draftScoutManager))
         )).grow().uniformX().padRight(8f);
         panel.add(createOperationCard(lotteryDone ? "LOTERIA CONCLUÍDA" : "LOTERIA DO DRAFT", lotteryDone ? "A ordem oficial está definida; o Draft foi desbloqueado." : "Acompanhe a revelação da ordem oficial das escolhas.", lotteryDone ? "CONCLUÍDA" : "INICIAR", lotteryPhase && !lotteryDone, () ->
@@ -470,7 +470,7 @@ public class OffSeasonScreen implements Screen {
             picks = "R1: " + firstRound + " / R2: " + secondRound;
         }
         addSituationRow(panel, "PICKS", picks, StyleFactory.INFO);
-        addSituationRow(panel, "SCOUTING", game.draftScoutManager.getActiveTargets().size() + " / " + game.draftScoutManager.getMaxScoutedPlayers(), StyleFactory.SOFT_YELLOW);
+        addSituationRow(panel, "PROSPECÇÃO", game.draftScoutManager.getActiveTargets().size() + " / " + game.draftScoutManager.getMaxScoutedPlayers(), StyleFactory.SOFT_YELLOW);
         addSituationRow(panel, "REPUTAÇÃO", club.describeReputation(), reputationColor());
 
         panel.add(ScreenUI.createSectionTitle(game.skin, "PENDÊNCIAS")).left().padTop(7f).padBottom(3f).row();
@@ -579,7 +579,7 @@ public class OffSeasonScreen implements Screen {
             case TRADES: return "IR PARA TROCAS";
             case FREE_AGENCY: return "IR PARA FREE AGENCY";
             case LOTTERY: return "INICIAR LOTERIA";
-            case SCOUTING: return "IR PARA SCOUTING";
+            case SCOUTING: return "IR PARA PROSPECÇÃO";
             case WORKOUTS: return "IR PARA WORKOUTS";
             case DRAFT: return "IR PARA O DRAFT";
             case FINAL_HOST: return game.league.getFinalHostCity() == null ? "REALIZAR SORTEIO" : "VER RESULTADO";
@@ -610,6 +610,11 @@ public class OffSeasonScreen implements Screen {
         if (phase == OffseasonPhase.DRAFT) return game.league.isDraftLotteryCompleted() && !game.league.isDraftFinalized();
         if (phase == OffseasonPhase.FINAL_HOST) return game.league.isDraftFinalized();
         return true;
+    }
+
+    /** Usado pelo botão de continuar do menu lateral, a partir de qualquer tela. */
+    void continueOffseason() {
+        if (!IncomingTradeOfferDialog.showPending(stage, game, club)) advanceToNextPhase(currentPhase());
     }
 
     private void openPhase(OffseasonPhase phase) {

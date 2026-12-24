@@ -25,12 +25,24 @@ public final class GameSettings {
     private static final String MASTER_VOLUME = "master-volume";
     private static final String MUSIC_VOLUME = "music-volume";
     private static final String ANIMATIONS = "animations";
+    private static final String NAVIGATION_OPEN = "navigation-open";
 
     private static final int NO_PREVIEW = -1;
     private static int previewVolume = NO_PREVIEW;
     private static int previewMusic = NO_PREVIEW;
 
     private GameSettings() { }
+
+    /** O menu lateral abre como foi deixado na última vez. */
+    public static boolean isNavigationOpen() {
+        return preferences().getBoolean(NAVIGATION_OPEN, true);
+    }
+
+    public static void setNavigationOpen(boolean open) {
+        Preferences preferences = preferences();
+        preferences.putBoolean(NAVIGATION_OPEN, open);
+        preferences.flush();
+    }
 
     /** Faz o jogo soar com volumes ainda não gravados, até {@link #clearVolumePreview()}. */
     public static void previewVolume(int volumePercent, int musicVolumePercent) {

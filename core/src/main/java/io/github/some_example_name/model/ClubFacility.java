@@ -4,7 +4,7 @@ package io.github.some_example_name.model;
 public enum ClubFacility {
     TRAINING("Centro de treinamento", new long[]{1_600_000L, 2_800_000L, 4_000_000L, 5_600_000L, 7_600_000L}),
     MEDICAL("Departamento médico", new long[]{2_000_000L, 3_500_000L, 5_000_000L, 7_000_000L, 9_500_000L}),
-    SCOUTING("Central de scouting", new long[]{1_200_000L, 2_100_000L, 3_000_000L, 4_200_000L, 5_700_000L});
+    SCOUTING("Central de prospecção", new long[]{1_200_000L, 2_100_000L, 3_000_000L, 4_200_000L, 5_700_000L});
 
     public static final int MIN_LEVEL = 1;
     public static final int MAX_LEVEL = 5;

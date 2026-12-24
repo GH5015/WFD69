@@ -64,7 +64,7 @@ public class DraftBoardScreen implements Screen {
         List<DraftPick> picks = DraftOrderService.getCurrentDraftOrder(game.league, draftYear);
         Table page = ScreenUI.createPage(true);
         int totalPicks = DraftOrderService.picksPerRound(game.league, draftYear) * 2;
-        page.add(ScreenUI.createHeader(game.skin, "PROJEÇÃO DO DRAFT", "DRAFT " + draftYear + "  •  " + totalPicks + " ESCOLHAS"))
+        page.add(ScreenUI.createHeader(game.skin, "ORDEM DO DRAFT", "DRAFT " + draftYear + "  •  " + totalPicks + " ESCOLHAS"))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
 
         Table summary = ScreenUI.createPanel();
@@ -81,14 +81,14 @@ public class DraftBoardScreen implements Screen {
         page.add(summary).growX().height(64f).padBottom(10f).row();
         page.add(createDraftTable(picks)).grow().padBottom(10f).row();
 
-        TextButton back = ScreenUI.createPrimaryButton(game.skin, "VOLTAR AO SCOUTING");
+        TextButton back = ScreenUI.createPrimaryButton(game.skin, "VOLTAR À PROSPECÇÃO");
         back.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         back.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { game.setScreen(new DraftScoutingScreen(game, club, scoutManager)); }
         });
         page.add(back).width(300f).height(50f).center().row();
         root.add(page);
-        NavigationDrawer.attach(stage, game, club, "SCOUTING", true);
+        NavigationDrawer.attach(stage, game, club, "SCOUTING");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 

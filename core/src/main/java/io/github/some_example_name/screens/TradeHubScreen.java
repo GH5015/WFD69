@@ -80,7 +80,7 @@ public class TradeHubScreen implements Screen {
         Table page = ScreenUI.createPage(true);
         page.add(ScreenUI.createHeader(
                 game.skin,
-                "MERCADO DE TROCAS",
+                "TROCAS ENTRE CLUBES",
                 "TEMPORADA " + game.league.getCurrentSeason() + " • "
                     + SeasonCalendar.getTradeStatus(game.league, userClub)
             ))
@@ -121,7 +121,7 @@ public class TradeHubScreen implements Screen {
         page.add(actions).center();
 
         root.add(page);
-        if (!"OFFSEASON".equals(game.league.getCurrentStage())) NavigationDrawer.attach(stage, game, userClub, "TROCAS", true);
+        NavigationDrawer.attach(stage, game, userClub, "TROCAS");
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
