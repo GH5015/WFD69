@@ -1,65 +1,88 @@
 # WFL — WorldFD69
 
-Jogo desktop de gerenciamento de futebol em uma liga mundial alternativa que começa em 1969. Assuma uma franquia, monte o elenco, dispute temporadas e playoffs e planeje o futuro com mercado, desenvolvimento e draft.
+**E se, em 1969, os maiores clubes do planeta jogassem uma única liga mundial?**
 
-## Jogar
+Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, monte o elenco com salary cap, trocas e Draft, comande as partidas ao vivo e construa uma história que atravessa décadas.
 
-Em uma distribuição Windows, extraia a pasta inteira e abra WorldFD69.exe; mantenha os arquivos e o runtime junto dele. No código-fonte, use o Gradle Wrapper:
+**[⬇ Baixar para Windows](https://github.com/GH5015/WFD69/releases/latest)** · [Guia rápido](GUIA_RAPIDO_USO.md) · [Design do jogo](GameDesign.md)
+
+![Menu inicial da WFL](docs/imagens/menu.jpg)
+
+## Como jogar
+
+1. Baixe o arquivo `.zip` da [versão mais recente](https://github.com/GH5015/WFD69/releases/latest).
+2. Extraia tudo em uma pasta. Não abra o jogo de dentro do `.zip`.
+3. Abra `WorldFD69.exe`, mantendo os outros arquivos ao lado dele.
+
+É preciso Windows de 64 bits. Não precisa instalar Java: ele já vem no pacote.
+
+> O executável não tem assinatura digital, então o Windows pode exibir um aviso do SmartScreen na primeira vez. Baixe apenas pelos Releases deste repositório.
+
+## O que há no jogo
+
+- **Liga mundial fechada:** 20 clubes fundadores em 1969 e expansões até 30 em 1990, com duas conferências, playoffs e final.
+- **Partidas ao vivo:** narração, xG, domínio do jogo, substituições, pênaltis e técnicos adversários que mudam de plano em campo.
+- **29 formações** e instruções de ritmo, pressão, passe, amplitude e mentalidade.
+- **Mercado no estilo das ligas americanas:** trocas de jogadores e picks, Free Agency, renovações e salary cap.
+- **Draft e scouting:** o potencial dos prospectos só aparece com observação.
+- **Carreira longa:** desenvolvimento, moral, fadiga, lesões, comissão técnica, finanças e cobranças da diretoria.
+- **Rivalidades vivas:** clássicos nascem de finais e eliminações e pesam na torcida e no jornal.
+- **Memória da liga:** campeões, recordes, Hall da Fama e uma sala com 58 conquistas.
+
+| Partida ao vivo | Elenco |
+| --- | --- |
+| ![Partida com campo, estatísticas e narração](docs/imagens/partida.jpg) | ![Elenco com lista de jogadores e onze inicial](docs/imagens/elenco.jpg) |
+| **Trocas** | **Draft** |
+| ![Busca de jogadores para troca](docs/imagens/trocas.jpg) | ![Escolha de prospectos no Draft](docs/imagens/draft.jpg) |
+
+![Rivalidade com retrospecto, decisões e últimos encontros](docs/imagens/rivalidades.jpg)
+
+## Atalhos
+
+| Tecla | Ação |
+| --- | --- |
+| `Espaço` | Avança o dia; na partida, pausa ou continua |
+| `1` `2` `3` | Ritmo da partida: 1x, 2.5x e AUTO |
+| `T` | Abre as táticas durante a partida |
+| `Enter` | Confirma o botão principal do pré-jogo, do intervalo e dos resumos |
+| `Esc` | Fecha as janelas de menu |
+
+## Salvamentos
+
+São seis carreiras independentes, guardadas em `%USERPROFILE%\WorldFD69\saves`, fora da pasta do jogo. Para atualizar, extraia a versão nova em outra pasta: suas carreiras continuam lá.
+
+- O jogo salva sozinho depois das suas partidas, no slot da carreira atual, e você pode salvar pelo menu lateral.
+- Cada slot guarda o salvamento anterior em um arquivo `.bak`, usado automaticamente se o principal estiver corrompido.
+- Não é possível salvar no meio de uma partida.
+- Faça uma cópia da pasta antes de atualizar e não abra saves de fontes desconhecidas: o formato usa serialização Java.
+
+## Para desenvolver
+
+Feito em Java com [libGDX](https://libgdx.com/). Use um JDK 21 ou mais recente; o código mantém compatibilidade de linguagem com Java 8.
 
 ```powershell
 .\gradlew.bat :lwjgl3:run
 ```
 
-O menu oferece nova carreira, carregar partida, configurações e ajuda. Durante uma sessão iniciada, **Continuar carreira** retoma o estado em memória. Consulte [Guia rápido](GUIA_RAPIDO_USO.md).
+| Comando | O que faz |
+| --- | --- |
+| `.\gradlew.bat check` | Compila e roda os testes de regras |
+| `.\gradlew.bat :lwjgl3:desktopCheck` | Testa as telas (precisa de OpenGL e sessão gráfica) |
+| `.\gradlew.bat :lwjgl3:packagedUiSmoke` | Testa as telas a partir do JAR empacotado |
+| `.\gradlew.bat :lwjgl3:packageWinX64` | Gera o pacote do Windows em `lwjgl3/build/construo/dist` |
 
-A plataforma exercitada nesta revisão é Windows x64 com JDK 21. A compilação preserva o alvo de linguagem Java 8; isso não significa que todas as dependências desktop executem no Java 8. Os testes gráficos precisam de OpenGL e uma sessão gráfica, mesmo com janela oculta.
+A versão fica em `projectVersion`, no `gradle.properties`.
 
-## Salvamentos
+- `core`: regras em `model`, `engine` e `simulation`; interface em `screens` e `utils`.
+- `lwjgl3`: inicialização no desktop, empacotamento e testes gráficos.
+- `assets`: imagens, uniformes, fontes e sons.
 
-Há seis slots de carreira em `%USERPROFILE%\WorldFD69\saves`, fora da instalação. O Slot 1 continua usando `career.wfl`, mantendo compatibilidade com o save anterior; os demais usam `career-2.wfl` até `career-6.wfl`. Cada cópia anterior válida recebe o sufixo `.bak`.
+Antes de alterar o código, leia as [instruções de manutenção](AGENT.md).
 
-- Salve pelo menu lateral e escolha um dos seis compartimentos. Partidas concluídas pelo usuário também disparam salvamento automático no slot associado à carreira carregada ou salva.
-- Uma gravação usa arquivo temporário e substituição atômica quando suportada pelo sistema.
-- Se o slot estiver corrompido, carregar tenta a cópia de segurança e avisa quando ela é utilizada.
-- O backup é o salvamento anterior, não necessariamente o último resultado. Faça cópias externas antes de atualizar.
-- Nova carreira só descarta a sessão atual depois de confirmação; não apaga o slot gravado.
-- Não importe saves de fontes desconhecidas: o formato atual utiliza serialização Java.
-- Não há salvamento/retomada do minuto intermediário de uma partida.
+## Créditos e situação
 
-## Verificações
+Fontes [Barlow](assets/Barlow/OFL.txt), sob licença SIL OFL 1.1. Parte dos ícones vem da [Icons8](https://icons8.com). Os sons de partida e de menu são gerados pelo próprio projeto.
 
-```powershell
-.\gradlew.bat test
-.\gradlew.bat :lwjgl3:desktopCheck
-.\gradlew.bat :lwjgl3:releaseUiSmoke -PuiWidth=1024 -PuiHeight=768
-```
+Projeto independente, sem vínculo com clubes, atletas ou federações. O repositório ainda não define uma licença de uso, e a procedência de alguns recursos está em revisão: veja o [inventário](docs/RECURSOS_E_DISTRIBUICAO.md) e a [auditoria de qualidade](docs/AUDITORIA_PUBLICACAO.md).
 
-`test` executa as regressões Java do domínio, mesmo sem JUnit. Falhas bloqueiam a tarefa. `desktopCheck` verifica renderização de telas reais, navegação, ajuda/configurações, táticas de partida e banco. Capturas e diagnóstico de layout ficam em `build/reports/`. As verificações de save usam diretórios temporários próprios.
-
-## Compilar e distribuir
-
-```powershell
-.\gradlew.bat :core:classes :lwjgl3:classes
-.\gradlew.bat :lwjgl3:jar
-```
-
-O JAR executável sai em `lwjgl3/build/libs/WorldFD69-1.1.0.jar`. Para abri-lo com um Java desktop compatível:
-
-```powershell
-java -jar lwjgl3/build/libs/WorldFD69-1.1.0.jar
-```
-
-As tarefas Construo existentes geram distribuições com runtime. Isso não equivale a assinatura digital, instalador validado ou aprovação para uma loja.
-
-## Estrutura
-
-- `core/model`, `engine`, `simulation`: carreira, regras e motor de partidas.
-- `core/screens`, `utils`: telas, controles, persistência e componentes visuais.
-- `lwjgl3`: inicialização desktop, empacotamento e testes gráficos.
-- `assets`: identidade visual, uniformes, ícones, fontes e mídia.
-
-O estado compartilhado pertence a Main e à liga; trocar de tela não deve reconstruir a carreira. Veja [instruções de manutenção](AGENT.md).
-
-## Situação de publicação
-
-Veja [auditoria de qualidade](docs/AUDITORIA_PUBLICACAO.md) e [inventário de recursos](docs/RECURSOS_E_DISTRIBUICAO.md). A revisão técnica não comprova licenças dos recursos nem substitui teste de instalação em outra máquina. Não foi feita publicação em loja ou servidor.
+Encontrou um problema? [Abra uma issue](https://github.com/GH5015/WFD69/issues) com a versão, a tela, a temporada e os passos para reproduzir.
