@@ -26,6 +26,10 @@ public final class DraftPotentialBalanceRegressionTest {
         authored.retainAll(databaseNames());
         authored.retainAll(databaseNames());
         for (String name : authored) used.put(name, "GameDatabase");
+        // Mesma pessoa com o nome escrito de outro jeito.
+        require(!authored.contains("hans-georg schwarzenbeck"), "Schwarzenbeck is twice in the initial squads");
+        require(DraftClassRepository.getClassForYear(1976).stream().noneMatch(p -> p.getName().equals("Hans-Peter Müller")),
+            "Hansi Müller is already in the 1975 class");
 
         Set<Integer> starsPerClass = new HashSet<>();
         int checked = 0;

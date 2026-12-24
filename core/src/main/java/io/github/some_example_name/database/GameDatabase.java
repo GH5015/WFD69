@@ -186,7 +186,7 @@ public class GameDatabase implements java.io.Serializable {
         b.addPlayerToSquad(createPlayer("Franz Beckenbauer", "Alemanha", "CB", 23, 78, 95, 94, 90, 94, 100, 60000));
         b.addPlayerToSquad(createPlayer("Georg Schwarzenbeck", "Alemanha", "CB", 21, 35, 72, 88, 94, 54, 94, 25000));
         b.addPlayerToSquad(createPlayer("Paul Breitner", "Alemanha", "LB", 18, 68, 78, 72, 90, 87, 98, 20000));
-        b.addPlayerToSquad(createPlayer("Hans-Georg Schwarzenbeck", "Alemanha", "CB", 21, 30, 70, 86, 94, 52, 90, 20000));
+        b.addPlayerToSquad(createPlayer("Wolfgang Weber", "Alemanha", "CB", 25, 30, 70, 86, 94, 52, 90, 20000));
         b.addPlayerToSquad(createPlayer("Franz Roth", "Alemanha", "CDM", 22, 55, 75, 82, 92, 67, 90, 22000));
         b.addPlayerToSquad(createPlayer("Günter Netzer", "Alemanha", "CAM", 24, 84, 97, 40, 76, 94, 98, 55000));
         b.addPlayerToSquad(createPlayer("Herbert Wimmer", "Alemanha", "CM", 24, 55, 82, 84, 91, 76, 88, 26000));

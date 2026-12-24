@@ -43,7 +43,7 @@ public final class DraftClass1976 {
         players.add(createPlayer("Chris Hughton", "Irlanda", Position.LB, Position.RB, 18, 42, 57, 65, 77, 58, 79));
         players.add(createPlayer("Norbert Eder", "Alemanha Ocidental", Position.CDM, Position.CB, 21, 46, 63, 71, 85, 59, 79));
         players.add(createPlayer("Mal Donaghy", "Irlanda do Norte", Position.CB, Position.RB, 19, 38, 56, 67, 80, 54, 78));
-        players.add(createPlayer("Hans-Peter Müller", "Alemanha Ocidental", Position.CM, null, 21, 52, 64, 56, 76, 62, 73));
+        players.add(createPlayer("Norbert Meier", "Alemanha Ocidental", Position.CM, Position.CAM, 18, 59, 72, 52, 72, 71, 79));
         players.add(createPlayer("Rabah Madjer", "Argélia", Position.CF, Position.ST, 18, 70, 73, 28, 73, 85, 86));
         players.add(createPlayer("Lakhdar Belloumi", "Argélia", Position.CAM, Position.CF, 18, 65, 73, 35, 68, 86, 84));
         players.add(createPlayer("Søren Lerby", "Dinamarca", Position.CM, Position.CDM, 18, 62, 75, 64, 91, 74, 85));
