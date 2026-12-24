@@ -13,6 +13,8 @@ public class Player implements java.io.Serializable {
     /** Moral padrão aplicada quando uma nova temporada começa. */
     public static final int DEFAULT_MORALE = 60;
     private static final int MORALE_EQUILIBRIUM = 55;
+    /** Ficar no banco incomoda, mas sozinho não leva ninguém abaixo daqui. */
+    static final int PLAYING_TIME_FLOOR = 30;
     private Map<String, PlayerNegotiation.Session> negotiationSessions = new java.util.HashMap<>();
     public PlayerNegotiation.Session negotiationSession(Club club, int year, String type) {
         if (negotiationSessions == null) negotiationSessions = new java.util.HashMap<>();
@@ -25,6 +27,18 @@ public class Player implements java.io.Serializable {
     private List<MoraleEvent> moraleEvents = new ArrayList<>();
     private int moraleTrend;
     private int moraleMaintenanceWeeks;
+    private PlayerRelationship relationship;
+    /** Temporadas completas no clube atual. */
+    private int seasonsWithClub;
+
+    public PlayerRelationship getRelationship() {
+        if (relationship == null) relationship = new PlayerRelationship();
+        return relationship;
+    }
+
+    public int getSeasonsWithClub() { return seasonsWithClub; }
+    /** Carreiras anteriores ao capitão recuperam o tempo de casa pelo histórico. */
+    public void restoreSeasonsWithClub(int seasons) { seasonsWithClub = Math.max(seasonsWithClub, seasons); }
     private String id;
     private String name;
     private String nationality;
@@ -197,7 +211,12 @@ public class Player implements java.io.Serializable {
         double ratio = expected <= 0 ? 1d : received / (double) expected;
         int delta = ratio >= 1.05 ? 1 : ratio < .22 ? -3 : ratio < .45 ? -2 : ratio < .68 ? -1 : 0;
         if (getSquadRole() == SquadRole.PROSPECT && ratio >= .55) delta = Math.max(0, delta);
-        if (getSquadRole() == SquadRole.DEPTH) delta = Math.max(-1, delta);
+        SquadRole role = getSquadRole();
+        if (role == SquadRole.DEPTH || role == SquadRole.RESERVE || role == SquadRole.PROSPECT) delta = Math.max(-1, delta);
+        if (delta < 0) {
+            if (getRelationship().consumePatience()) return;
+            delta = Math.min(0, Math.max(delta, PLAYING_TIME_FLOOR - getPersonalMorale()));
+        }
         if (delta != 0) recordMoraleEvent(delta,
             delta > 0 ? "Minutos acima da expectativa" : "Poucos minutos no período recente");
     }
@@ -207,6 +226,13 @@ public class Player implements java.io.Serializable {
         List<Player> ranked = new ArrayList<>(currentClub.getSquad());
         ranked.sort((left, right) -> Integer.compare(right.getOverall(), left.getOverall()));
         int index = ranked.indexOf(this);
+        // Só há uma vaga no gol: um segundo goleiro forte não espera jogar como titular.
+        if (primaryPosition != null && primaryPosition.isGoalkeeper()) {
+            for (int above = 0; above < index; above++) {
+                Position other = ranked.get(above).primaryPosition;
+                if (other != null && other.isGoalkeeper()) return age <= 21 ? SquadRole.PROSPECT : index < 20 ? SquadRole.RESERVE : SquadRole.DEPTH;
+            }
+        }
         if (age <= 21 && potential >= overall + 6 && index >= 6) return SquadRole.PROSPECT;
         if (index >= 0 && index < 3) return SquadRole.STAR;
         if (index >= 0 && index < 8) return SquadRole.IMPORTANT;
@@ -467,6 +493,10 @@ public class Player implements java.io.Serializable {
     public void transferTo(Club newClub) {
         if (this.currentClub != null) {
             this.currentClub.getSquad().remove(this);
+        }
+        if (newClub != this.currentClub) {
+            relationship = null;
+            seasonsWithClub = 0;
         }
         this.currentClub = newClub;
         this.squadRole = null;
@@ -991,6 +1021,14 @@ public class Player implements java.io.Serializable {
         int expected = getSquadRole().getExpectedMinutesPerMatch() * recentEligibleMinutes.size();
         return expected <= 0 ? 1d : received / (double) expected;
     }
+    /** Minutos por jogo nas últimas partidas em que esteve disponível, ou NaN com menos de três. */
+    double getRecentAverageMinutes() {
+        ensureMoraleCollections();
+        if (recentEligibleMinutes.size() < 3) return Double.NaN;
+        double received = 0d;
+        for (Integer minutes : recentEligibleMinutes) received += minutes == null ? 0 : minutes;
+        return received / recentEligibleMinutes.size();
+    }
     public double getSeasonAverageRating() {
         return seasonRatingMatches == 0 ? 0.0 : seasonRatingTotal / seasonRatingMatches;
     }
@@ -1024,6 +1062,8 @@ public class Player implements java.io.Serializable {
         this.moraleTrend = 0;
         this.moraleMaintenanceWeeks = 0;
         this.squadRole = null;
+        this.seasonsWithClub++;
+        getRelationship().startSeason();
         ensureMoraleCollections();
         this.recentEligibleMinutes.clear();
         this.moraleEvents.clear();

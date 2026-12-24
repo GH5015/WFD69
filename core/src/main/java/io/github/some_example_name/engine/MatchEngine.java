@@ -8,6 +8,7 @@ import io.github.some_example_name.model.InboxMessage;
 import io.github.some_example_name.model.League;
 import io.github.some_example_name.model.LeagueHistory;
 import io.github.some_example_name.model.LeagueEconomy;
+import io.github.some_example_name.model.LockerRoomService;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.MatchFlow;
@@ -2571,6 +2572,7 @@ public class MatchEngine {
         // ==============================
 
         match.applyPostMatchMorale();
+        LockerRoomService.afterMatch(league, match);
         Club winner = match.getWinningClub();
 
         // ==============================

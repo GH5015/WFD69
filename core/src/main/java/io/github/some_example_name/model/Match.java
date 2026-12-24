@@ -51,6 +51,9 @@ public class Match implements java.io.Serializable {
     private final Map<Player, Club> playerMatchClubs = new HashMap<>();
     private boolean minuteTrackingInitialized;
     private boolean moraleProcessed;
+    private java.util.Set<Player> starters;
+    /** Lesionados e suspensos no apito inicial; a suspensão é baixada antes do cálculo da moral. */
+    private java.util.Set<Player> unavailablePlayers;
     private Date date;
     private String stage = "REGULAR";
     private String venueName;
@@ -285,13 +288,22 @@ public class Match implements java.io.Serializable {
     }
 
     private void recordStartingLineup(List<Player> players, Club club) {
+        if (starters == null) starters = new java.util.HashSet<>();
+        if (unavailablePlayers == null) unavailablePlayers = new java.util.HashSet<>();
+        if (club != null) for (Player player : club.getSquad()) if (!player.canPlay()) unavailablePlayers.add(player);
         if (players == null) return;
         for (Player player : players) {
             if (player == null) continue;
+            starters.add(player);
             playerMinutes.putIfAbsent(player, 0);
             activeMinuteStarts.put(player, 0);
             playerMatchClubs.put(player, club);
         }
+    }
+
+    public boolean isStarter(Player player) { return starters != null && starters.contains(player); }
+    public boolean wasUnavailable(Player player) {
+        return unavailablePlayers == null ? !player.canPlay() : unavailablePlayers.contains(player);
     }
 
     /** Fecha os minutos do substituído e abre a contagem do atleta que entrou. */

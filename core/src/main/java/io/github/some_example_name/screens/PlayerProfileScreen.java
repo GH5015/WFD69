@@ -32,6 +32,7 @@ import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.LeagueHistory;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.PlayerPotentialDisplay;
+import io.github.some_example_name.model.PlayingTimePromise;
 import io.github.some_example_name.model.SquadRole;
 import io.github.some_example_name.model.TechnicalAttributes;
 import io.github.some_example_name.utils.PlayerDevelopmentDialog;
@@ -162,10 +163,21 @@ public final class PlayerProfileScreen implements Screen {
         if (!Double.isNaN(minutes)) statusLine(card, minutes >= .68 ? "Satisfeito com os minutos" : "Quer jogar mais", minutes >= .68);
         int teamMood = player.getCurrentClub() == null ? 0 : player.getCurrentClub().getSquadMoraleModifier();
         statusLine(card, teamMood >= 0 ? "Bom ambiente na equipe" : "Incomodado com os resultados", teamMood >= 0);
+        if (player.getCurrentClub() != null && player.getCurrentClub().getCaptain() == player) statusLine(card, "Capitão da equipe", true);
+        PlayingTimePromise promise = player.getRelationship().getPromise();
+        if (promise != null) statusLine(card, "Promessa: " + promise.getStartsDone() + " de " + promise.getGoal().getStarts() + " jogos como titular",
+            promise.getStartsLeft() < promise.getMatchesLeft());
         int years = remainingYears();
         statusLine(card, years > 1 ? "Contrato estável até " + player.getContractEndYear() : "Contrato perto do fim", years > 1);
         card.add().expandY().row();
         if (player.getCurrentClub() == club) {
+            TextButton talk = ScreenUI.createPrimaryButton(game.skin, "CONVERSAR");
+            talk.addListener(new ClickListener() {
+                @Override public void clicked(InputEvent event, float x, float y) {
+                    game.setScreen(new LockerRoomScreen(game, club, player));
+                }
+            });
+            card.add(talk).growX().height(45f).padBottom(8f).row();
             TextButton change = ScreenUI.createSecondaryButton(game.skin, "TROCAR NÚMERO DA CAMISA");
             change.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) { showNumberEditor(); }

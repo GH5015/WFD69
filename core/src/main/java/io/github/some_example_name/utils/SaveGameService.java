@@ -13,6 +13,7 @@ import io.github.some_example_name.model.LeagueEconomy;
 import io.github.some_example_name.model.DraftScoutManager;
 import io.github.some_example_name.model.FreeAgencyService;
 import io.github.some_example_name.model.League;
+import io.github.some_example_name.model.LockerRoomService;
 import io.github.some_example_name.model.ManagerCareer;
 import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.Player;
@@ -422,6 +423,7 @@ public final class SaveGameService {
                     "Centro de treinamento, departamento médico e central de scouting têm nível, custo e obras próprios. "
                         + "O nível inicial seguiu a história e o caixa do clube.", "STAFF", null));
             }
+            LockerRoomService.restoreTenure(league);
             game.playerClub = playerClub;
             game.managerCareer = managerCareer;
             game.freeAgencyService = freeAgencyService != null

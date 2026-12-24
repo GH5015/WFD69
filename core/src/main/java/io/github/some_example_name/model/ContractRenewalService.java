@@ -309,6 +309,11 @@ public final class ContractRenewalService {
         else if (player.getMorale() < 45) score -= 28;
         else if (player.getMorale() < 55) score -= 14;
 
+        PlayerRelationship relationship = player.getRelationship();
+        boolean betrayed = relationship.remembersBrokenPromise(currentYear);
+        if (betrayed) score -= 25;
+        else if (relationship.remembersKeptPromise(currentYear)) score += 8;
+
         boolean starter = club.getTacticsMap().containsValue(player)
             || club.getStartingXI().contains(player);
         if (starter) score += 12;
@@ -338,7 +343,9 @@ public final class ContractRenewalService {
             && (score >= 95 || (score > 20 && decisionRoll < score));
 
         String reason;
-        if (player.getMorale() < 45) {
+        if (betrayed) {
+            reason = "Ele não esqueceu a promessa de minutos que o clube quebrou.";
+        } else if (player.getMorale() < 45) {
             reason = "Ele está insatisfeito com o ambiente atual e prefere sair ao fim do vínculo.";
         } else if (!starter && player.getAge() < 32
             && (player.getSeasonAppearances() <= 3 || player.getSeasonMinutes() < 180)) {

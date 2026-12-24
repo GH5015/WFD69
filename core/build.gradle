@@ -436,6 +436,12 @@ tasks.register('matchBalanceRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.engine.MatchBalanceRegressionTest'
 }
 
+tasks.register('lockerRoomRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.model.LockerRoomRegressionTest'
+}
+
 tasks.register('leagueIndexAndFacilitiesRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

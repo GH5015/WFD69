@@ -758,6 +758,7 @@ public class League implements java.io.Serializable {
 
     public void beginOffseason() {
         history.captureSeason(this);
+        LockerRoomService.closeSeason(this);
         this.currentStage = "OFFSEASON";
         this.finalHostCity = null;
         this.finalHostClubName = null;

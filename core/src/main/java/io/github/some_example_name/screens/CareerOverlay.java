@@ -29,6 +29,7 @@ import io.github.some_example_name.model.AiFacilityService;
 import io.github.some_example_name.model.AiTradeService;
 import io.github.some_example_name.model.AiStadiumRenovationService;
 import io.github.some_example_name.model.IncomingTradeOfferService;
+import io.github.some_example_name.model.LockerRoomService;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.InboxMessage;
@@ -1118,6 +1119,7 @@ public final class CareerOverlay
                     player.applyWeeklyMoraleMaintenance(game.league.getCurrentSeason(), staffQuality);
                 }
             }
+            LockerRoomService.processWeekly(game.league, club);
             AiTradeService.processWeeklyTrade(game.league, club);
             IncomingTradeOfferService.processWeeklyOffer(game.league, club);
             game.league.generateWeeklyNewsIfNeeded();
