@@ -15,12 +15,12 @@ public final class DraftClass1992RegressionTest {
             require(player.getAge() == 18, player.getName() + " should enter at age 18");
             require(byName.put(player.getName(), player) == null, "Duplicate " + player.getName());
         }
-        expect(byName, "Alessandro Del Piero", Position.CF, 75, 78, 29, 76, 88, 98);
-        expect(byName, "Paul Scholes", Position.CM, 62, 80, 54, 78, 79, 97);
-        expect(byName, "Sol Campbell", Position.CB, 37, 60, 80, 91, 54, 96);
-        expect(byName, "Ariel Ortega", Position.CAM, 70, 77, 32, 78, 89, 96);
-        expect(byName, "Hans-Jörg Butt", Position.GK, 20, 48, 76, 87, 19, 93);
-        expect(byName, "Nuno Espírito Santo", Position.GK, 11, 38, 72, 85, 17, 88);
+        expect(byName, "Alessandro Del Piero", Position.CF, 76, 79, 29, 77, 89, 92);
+        expect(byName, "Paul Scholes", Position.CM, 63, 81, 55, 79, 80, 90);
+        expect(byName, "Sol Campbell", Position.CB, 37, 61, 81, 92, 55, 88);
+        expect(byName, "Ariel Ortega", Position.CAM, 69, 76, 32, 77, 88, 86);
+        expect(byName, "Hans-Jörg Butt", Position.GK, 19, 47, 74, 85, 18, 83);
+        expect(byName, "Nuno Espírito Santo", Position.GK, 10, 35, 66, 78, 16, 76);
         require(byName.get("Alessandro Del Piero").getSecondaryPosition() == Position.CAM,
             "Del Piero secondary position");
         require(byName.get("Sol Campbell").getSecondaryPosition() == null,

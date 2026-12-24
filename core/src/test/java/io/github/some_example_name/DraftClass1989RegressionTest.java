@@ -12,11 +12,11 @@ public final class DraftClass1989RegressionTest {
         require(DraftClassRepository.getClassForYear(1989).size() >= 56, "1989: repository must supplement all draft picks");
         Map<String, Player> byName = new HashMap<>();
         for (Player player : players) require(byName.put(player.getName(), player) == null, "Duplicate " + player.getName());
-        expect(byName, "Roy Keane", Position.CM, 57, 70, 72, 91, 66, 97);
-        expect(byName, "Pep Guardiola", Position.CDM, 48, 78, 68, 73, 68, 96);
-        expect(byName, "Fabien Barthez", Position.GK, 12, 43, 78, 87, 20, 95);
-        expect(byName, "Yoo Sang-chul", Position.CM, 60, 68, 68, 89, 67, 93);
-        expect(byName, "Elivélton", Position.LW, 65, 67, 34, 80, 78, 88);
+        expect(byName, "Roy Keane", Position.CM, 58, 71, 73, 92, 67, 90);
+        expect(byName, "Pep Guardiola", Position.CDM, 48, 78, 68, 73, 68, 87);
+        expect(byName, "Fabien Barthez", Position.GK, 12, 44, 79, 88, 20, 88);
+        expect(byName, "Yoo Sang-chul", Position.CM, 56, 63, 63, 83, 62, 80);
+        expect(byName, "Elivélton", Position.LW, 61, 63, 32, 75, 74, 77);
         require(byName.get("Roy Keane").getSecondaryPosition() == Position.CDM, "Keane secondary position");
         require(byName.get("Carlos Gamarra").getSecondaryPosition() == null, "Gamarra secondary position");
         require(!byName.containsKey("Thomas Helmer"), "Thomas Helmer already belongs to the 1986 class");

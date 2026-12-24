@@ -12,12 +12,12 @@ public final class DraftClass1991RegressionTest {
         require(players.size() == 60, "1991 should provide the 60 historical prospects exactly");
         Map<String, Player> byName = new HashMap<>();
         for (Player player : players) require(byName.put(player.getName(), player) == null, "Duplicate " + player.getName());
-        expect(byName, "Ryan Giggs", Position.LW, 70, 75, 38, 86, 88, 97);
-        expect(byName, "Roberto Carlos", Position.LB, 60, 70, 73, 91, 79, 97);
-        expect(byName, "Fabio Cannavaro", Position.CB, 35, 59, 79, 88, 52, 97);
-        expect(byName, "Jay-Jay Okocha", Position.CAM, 67, 75, 32, 77, 89, 96);
-        expect(byName, "Rogério Ceni", Position.GK, 22, 54, 75, 84, 24, 92);
-        expect(byName, "Marcos", Position.GK, 11, 38, 74, 87, 17, 91);
+        expect(byName, "Ryan Giggs", Position.LW, 71, 76, 38, 87, 89, 90);
+        expect(byName, "Roberto Carlos", Position.LB, 61, 71, 74, 92, 80, 91);
+        expect(byName, "Fabio Cannavaro", Position.CB, 35, 60, 80, 89, 53, 92);
+        expect(byName, "Jay-Jay Okocha", Position.CAM, 67, 75, 32, 77, 89, 87);
+        expect(byName, "Rogério Ceni", Position.GK, 22, 55, 76, 85, 24, 87);
+        expect(byName, "Marcos", Position.GK, 11, 39, 75, 88, 17, 87);
         require(byName.get("Ryan Giggs").getSecondaryPosition() == Position.LM, "Giggs secondary position");
         require(byName.get("Filippo Inzaghi").getSecondaryPosition() == null, "Inzaghi secondary position");
         System.out.println("Draft class 1991: 60 historical prospects, attributes, positions and registration OK.");

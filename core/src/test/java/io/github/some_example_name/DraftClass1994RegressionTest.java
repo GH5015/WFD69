@@ -24,11 +24,11 @@ public final class DraftClass1994RegressionTest {
             require(byName.put(player.getName(), player) == null, "Duplicate " + player.getName());
         }
 
-        expect(byName, "Ronaldo", 18, Position.ST, 83, 65, 28, 90, 92, 99);
-        expect(byName, "Francesco Totti", 18, Position.CF, 74, 82, 35, 78, 86, 98);
-        expect(byName, "Alessandro Nesta", 18, Position.CB, 38, 62, 81, 88, 58, 97);
-        expect(byName, "Javier Zanetti", 21, Position.RB, 62, 74, 77, 91, 76, 96);
-        expect(byName, "Seigo Narazaki", 18, Position.GK, 11, 38, 74, 86, 17, 90);
+        expect(byName, "Ronaldo", 18, Position.ST, 84, 66, 28, 91, 93, 97);
+        expect(byName, "Francesco Totti", 18, Position.CF, 75, 83, 35, 79, 87, 92);
+        expect(byName, "Alessandro Nesta", 18, Position.CB, 38, 63, 82, 89, 59, 92);
+        expect(byName, "Javier Zanetti", 21, Position.RB, 63, 75, 78, 92, 77, 90);
+        expect(byName, "Seigo Narazaki", 18, Position.GK, 10, 34, 67, 78, 15, 77);
         require(byName.get("Ronaldo").getSecondaryPosition() == Position.CF, "Ronaldo secondary position");
         require(byName.get("Javier Zanetti").getSecondaryPosition() == Position.RM, "Zanetti secondary position");
         System.out.println("Draft class 1994: 60 unique eligible prospects, attributes and positions OK.");

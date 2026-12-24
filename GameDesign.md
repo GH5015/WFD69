@@ -147,6 +147,13 @@ Potencial vai até 99. A cada temporada o jogo calcula evolução e declínio co
 
 O crescimento desacelera acima de 77 de overall, para que craques continuem raros.
 
+Nas classes históricas do Draft, o potencial é o auge real do jogador, em escala parecida com a do
+FIFA: 90+ só para quem foi elite mundial, 80 a 84 para titulares de grandes ligas e abaixo de 75
+para carreiras modestas. Não há cota por posição na lista, então algumas gerações são mais fortes do
+que outras. O overall de entrada representa o nível com a idade do Draft; quem estourou tarde chega
+mais cru. De 1970 a 2026 todas as vagas são de jogadores reais; prospectos fictícios só aparecem nas
+classes futuras ou se a liga crescer além do previsto.
+
 ## Identidade dos clubes
 
 Cada franquia possui cores, uniformes, estádio, torcida, história, filosofia e academia.

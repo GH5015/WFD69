@@ -10,7 +10,7 @@ public final class DraftClass1993RegressionTest {
     public static void main(String[] args) {
         require(DraftClassRepository.hasHistoricalClass(1993), "1993 not registered as historical");
         List<Player> historical = DraftClass1993.getPlayers();
-        require(historical.size() == 59, "1993 should contain 59 unique supplied historical prospects");
+        require(historical.size() == 60, "1993 should contain 60 unique supplied historical prospects");
 
         Set<String> earlierNames = new HashSet<>();
         for (int year = 1970; year <= 1992; year++) {
@@ -28,11 +28,11 @@ public final class DraftClass1993RegressionTest {
 
         List<Player> complete = DraftClassRepository.getClassForYear(1993);
         require(complete.size() == 60, "1993 should still supply two rounds for 30 clubs");
-        expect(byName, "David Beckham", 18, Position.RM, 68, 84, 47, 80, 80, 97);
-        expect(byName, "Edgar Davids", 20, Position.CDM, 60, 76, 75, 89, 78, 96);
-        expect(byName, "Christian Wörns", 21, Position.CB, 38, 62, 78, 89, 54, 94);
-        expect(byName, "Paul Okon", 21, Position.CDM, 49, 70, 70, 83, 65, 91);
-        expect(byName, "Andrés Palop", 20, Position.GK, 11, 39, 75, 86, 17, 91);
+        expect(byName, "David Beckham", 18, Position.RM, 69, 85, 48, 81, 81, 90);
+        expect(byName, "Edgar Davids", 20, Position.CDM, 61, 77, 76, 90, 79, 89);
+        expect(byName, "Christian Wörns", 21, Position.CB, 38, 63, 79, 90, 55, 84);
+        expect(byName, "Paul Okon", 21, Position.CDM, 48, 68, 68, 81, 63, 76);
+        expect(byName, "Andrés Palop", 20, Position.GK, 11, 40, 76, 87, 17, 82);
         require(byName.get("David Beckham").getSecondaryPosition() == Position.CM,
             "Beckham secondary position");
         System.out.println("Draft class 1993: eligibility, unique history, attributes and 60-pick depth OK.");

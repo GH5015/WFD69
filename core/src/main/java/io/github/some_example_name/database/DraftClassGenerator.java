@@ -80,6 +80,8 @@ public final class DraftClassGenerator {
         Collections.shuffle(positions, random);
         List<Player> prospects = new ArrayList<>(MINIMUM_PROSPECTS);
         Set<String> usedNames = new HashSet<>();
+        // Há gerações fortes e fracas, como nas classes reais: de -4 a +3 no teto de todos.
+        int strength = new Random(seedForYear(year) ^ 0x464F524341L).nextInt(8) - 4;
 
         for (int index = 0; index < MINIMUM_PROSPECTS; index++) {
             String nationality = NameGenerator.generateNationality(random);
@@ -89,6 +91,7 @@ public final class DraftClassGenerator {
                 nationality,
                 positions.get(index),
                 index,
+                strength,
                 random
             ));
         }
@@ -129,21 +132,22 @@ public final class DraftClassGenerator {
         String nationality,
         Position primary,
         int rank,
+        int strength,
         Random random
     ) {
         int base;
         int potentialFloor;
         int potentialCeiling;
         if (rank < 5) {
-            base = 77 + random.nextInt(6);
-            potentialFloor = 90;
-            potentialCeiling = 96;
+            base = 72 + random.nextInt(6);
+            potentialFloor = 87;
+            potentialCeiling = 94;
         } else if (rank < 20) {
-            base = 70 + random.nextInt(8);
-            potentialFloor = 84;
-            potentialCeiling = 93;
+            base = 66 + random.nextInt(8);
+            potentialFloor = 83;
+            potentialCeiling = 90;
         } else {
-            base = 62 + random.nextInt(10);
+            base = 60 + random.nextInt(9);
             potentialFloor = 75;
             potentialCeiling = 88;
         }
@@ -156,7 +160,7 @@ public final class DraftClassGenerator {
             secondaryPositionFor(primary, random),
             18 + random.nextInt(4),
             attributes,
-            potentialFloor + random.nextInt(potentialCeiling - potentialFloor + 1),
+            potentialFloor + strength + random.nextInt(potentialCeiling - potentialFloor + 1),
             9_000d + Math.max(0, 40 - rank) * 450d
         );
         prospect.rebalanceDraftPotential(Math.max(prospect.getTruePotential(), prospect.getOverall()));

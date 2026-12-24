@@ -2,19 +2,16 @@ package io.github.some_example_name.database;
 
 import io.github.some_example_name.model.Player;
 
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Supplier;
 
 /** Resolve classes históricas e gera automaticamente qualquer ano futuro. */
 public final class DraftClassRepository {
     private static final Map<Integer, Supplier<List<Player>>> HISTORICAL_CLASSES =
         new HashMap<>();
-    /** Classes cujos potenciais fornecidos já seguem a curva seletiva do Draft. */
-    private static final Set<Integer> PREBALANCED_HISTORICAL_CLASSES = new HashSet<>();
 
     static {
         HISTORICAL_CLASSES.put(1970, DraftClass1970::getPlayers);
@@ -54,10 +51,26 @@ public final class DraftClassRepository {
         HISTORICAL_CLASSES.put(2004, DraftClass2004::getPlayers);
         HISTORICAL_CLASSES.put(2005, DraftClass2005::getPlayers);
         HISTORICAL_CLASSES.put(2006, DraftClass2006::getPlayers);
-        PREBALANCED_HISTORICAL_CLASSES.add(2003);
-        PREBALANCED_HISTORICAL_CLASSES.add(2004);
-        PREBALANCED_HISTORICAL_CLASSES.add(2005);
-        PREBALANCED_HISTORICAL_CLASSES.add(2006);
+        HISTORICAL_CLASSES.put(2007, DraftClass2007::getPlayers);
+        HISTORICAL_CLASSES.put(2008, DraftClass2008::getPlayers);
+        HISTORICAL_CLASSES.put(2009, DraftClass2009::getPlayers);
+        HISTORICAL_CLASSES.put(2010, DraftClass2010::getPlayers);
+        HISTORICAL_CLASSES.put(2011, DraftClass2011::getPlayers);
+        HISTORICAL_CLASSES.put(2012, DraftClass2012::getPlayers);
+        HISTORICAL_CLASSES.put(2013, DraftClass2013::getPlayers);
+        HISTORICAL_CLASSES.put(2014, DraftClass2014::getPlayers);
+        HISTORICAL_CLASSES.put(2015, DraftClass2015::getPlayers);
+        HISTORICAL_CLASSES.put(2016, DraftClass2016::getPlayers);
+        HISTORICAL_CLASSES.put(2017, DraftClass2017::getPlayers);
+        HISTORICAL_CLASSES.put(2018, DraftClass2018::getPlayers);
+        HISTORICAL_CLASSES.put(2019, DraftClass2019::getPlayers);
+        HISTORICAL_CLASSES.put(2020, DraftClass2020::getPlayers);
+        HISTORICAL_CLASSES.put(2021, DraftClass2021::getPlayers);
+        HISTORICAL_CLASSES.put(2022, DraftClass2022::getPlayers);
+        HISTORICAL_CLASSES.put(2023, DraftClass2023::getPlayers);
+        HISTORICAL_CLASSES.put(2024, DraftClass2024::getPlayers);
+        HISTORICAL_CLASSES.put(2025, DraftClass2025::getPlayers);
+        HISTORICAL_CLASSES.put(2026, DraftClass2026::getPlayers);
     }
 
     private DraftClassRepository() {
@@ -68,11 +81,14 @@ public final class DraftClassRepository {
         List<Player> players = historical != null
             ? historical.get()
             : DraftClassGenerator.generateProceduralClass(year);
-        List<Player> completeClass = DraftClassGenerator.ensureMinimumProspects(players, year,
-            io.github.some_example_name.model.LeagueExpansionService.projectedClubCount(year) * 2);
-        return PREBALANCED_HISTORICAL_CLASSES.contains(year)
-            ? completeClass
-            : DraftPotentialBalancer.apply(completeClass);
+        // O potencial histórico é o auge real de cada jogador: só os complementos passam pela curva.
+        int realProspects = historical != null ? players.size() : 0;
+        List<Player> completeClass = DraftPotentialBalancer.apply(
+            DraftClassGenerator.ensureMinimumProspects(players, year,
+                io.github.some_example_name.model.LeagueExpansionService.projectedClubCount(year) * 2),
+            realProspects);
+        completeClass.sort(Comparator.comparingInt(Player::getTruePotential).reversed());
+        return completeClass;
     }
 
     public static boolean hasHistoricalClass(int year) {

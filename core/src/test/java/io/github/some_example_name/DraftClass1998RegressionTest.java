@@ -20,11 +20,11 @@ public final class DraftClass1998RegressionTest {
             require(!earlierNames.contains(normalize(player.getName())), "Repeated from earlier class: " + player.getName());
             require(byName.put(player.getName(), player) == null, "Duplicate " + player.getName());
         }
-        expect(byName, "Ronaldinho", Position.CAM, 78, 82, 29, 81, 94, 99);
-        expect(byName, "Xavi", Position.CM, 61, 84, 54, 73, 83, 98);
-        expect(byName, "Steven Gerrard", Position.CM, 66, 79, 63, 88, 77, 98);
-        expect(byName, "John Terry", Position.CB, 39, 63, 80, 91, 54, 97);
-        expect(byName, "Peer Kluge", Position.CM, 53, 68, 61, 83, 66, 88);
+        expect(byName, "Ronaldinho", Position.CAM, 79, 83, 29, 82, 95, 95);
+        expect(byName, "Xavi", Position.CM, 62, 85, 55, 74, 84, 93);
+        expect(byName, "Steven Gerrard", Position.CM, 67, 80, 64, 89, 78, 91);
+        expect(byName, "John Terry", Position.CB, 40, 64, 81, 92, 55, 90);
+        expect(byName, "Peer Kluge", Position.CM, 47, 60, 54, 73, 58, 76);
         require(byName.get("Ronaldinho").getSecondaryPosition() == Position.LW, "Ronaldinho secondary position");
         require(byName.get("Ashley Cole").getSecondaryPosition() == Position.LWB, "Ashley Cole secondary position");
         System.out.println("Draft class 1998: 60 unique eligible prospects, attributes and positions OK.");
