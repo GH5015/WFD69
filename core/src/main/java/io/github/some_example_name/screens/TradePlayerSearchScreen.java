@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
@@ -1117,12 +1118,7 @@ public class TradePlayerSearchScreen implements Screen {
         return years <= 0 ? ScreenUI.DANGER : years == 1 ? ScreenUI.WARNING : ScreenUI.SUCCESS;
     }
 
-    private String formatMoney(long amount) {
-        if (amount >= 1_000_000L) {
-            return String.format(Locale.US, "WFL$ %.1fM", amount / 1_000_000d);
-        }
-        return String.format(Locale.US, "WFL$ %.0fK", amount / 1_000d);
-    }
+    private String formatMoney(long amount) { return Money.format(amount); }
 
     private void showPlayerDetails(Player player) {
         new PlayerDetailsDialog(

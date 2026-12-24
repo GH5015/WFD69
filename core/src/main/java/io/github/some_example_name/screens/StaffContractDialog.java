@@ -160,9 +160,7 @@ final class StaffContractDialog {
         box.setItems(options);
         box.setSelected(option);
     }
-    private static String money(long amount) {
-        return "WFL$ " + String.format(java.util.Locale.forLanguageTag("pt-BR"), "%,d", amount);
-    }
+    private static String money(long amount) { return Money.exact(amount); }
     private static final class SalaryOption {
         final long value;
         SalaryOption(long value) { this.value = value; }

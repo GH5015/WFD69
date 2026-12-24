@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.GL20;
@@ -49,6 +50,6 @@ public class StaffScreen implements Screen {
     private String specialty(StaffRole role){switch(role){case COACH:return "Desenvolvimento";case SCOUT:return "Jovens";case DEVELOPMENT_DIRECTOR:return "Potencial";case FITNESS_COACH:return "Recuperação";default:return "Lesões";}}
     private String systemImpact(StaffRole role,int stars){switch(role){case COACH:return String.format(java.util.Locale.US,"Tática e desempenho: %+.1f%%",(io.github.some_example_name.model.StaffImpact.coachPerformance(stars)-1d)*100d);case SCOUT:return String.format(java.util.Locale.US,"Scouting: %.1f%% por dia",io.github.some_example_name.model.StaffImpact.scoutingDailyProgress(stars));case DEVELOPMENT_DIRECTOR:return "Evolução e aproveitamento do potencial";case FITNESS_COACH:return String.format(java.util.Locale.US,"Desgaste em jogo: %.0f%%",io.github.some_example_name.model.StaffImpact.matchFatigueMultiplier(stars)*100d);default:return String.format(java.util.Locale.US,"Risco de lesão: %.0f%%",io.github.some_example_name.model.StaffImpact.injuryRiskMultiplier(stars)*100d);}}
     private Table stars(float rating){return ScreenUI.createStarRating(starTexture,rating,19f);}
-    private String money(long value){return value>=1_000_000?String.format(java.util.Locale.US,"WFL$ %.1fM",value/1_000_000d):String.format(java.util.Locale.US,"WFL$ %.0fK",value/1_000d);}
+    private String money(long value){ return Money.format(value); }
     @Override public void render(float d){Gdx.gl.glClearColor(0,0,0,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);stage.act(d);stage.draw();}@Override public void resize(int w,int h){stage.getViewport().update(w,h,true);}@Override public void pause(){}@Override public void resume(){}@Override public void hide(){io.github.some_example_name.utils.ScrollPositionMemory.capture(stage,getClass().getName());}@Override public void dispose(){stage.dispose();starTexture.dispose();}
 }

@@ -252,7 +252,7 @@ public class DraftScreen implements Screen {
         analysis.add(ScreenUI.createSubtitle(game.skin, "NECESSIDADE")).left().padTop(8f);
         analysis.add(ScreenUI.createBoldValue(game.skin, stars(positionNeed(club, selected.getPrimaryPosition())), StyleFactory.SOFT_YELLOW, Align.left)).left().padTop(8f).row();
         analysis.add(ScreenUI.createSubtitle(game.skin, "CONTRATO ROOKIE")).left().padTop(8f);
-        analysis.add(ScreenUI.createBoldValue(game.skin, "4 anos  •  " + String.format(java.util.Locale.US, "WFL$ %.1fM/ano", selected.getAnnualSalary() / 1_000_000d), ScreenUI.SUCCESS, Align.left)).left().padTop(8f).row();
+        analysis.add(ScreenUI.createBoldValue(game.skin, "4 anos  •  " + Money.format(selected.getAnnualSalary()) + "/ano", ScreenUI.SUCCESS, Align.left)).left().padTop(8f).row();
         panel.add(analysis).growX().minHeight(162f).padTop(10f).row();
         Player tip = recommended();
         Label rationale = ScreenUI.createSubtitle(game.skin, "SCOUT: " + tip.getName() + "  •  " + recommendationText(tip));
@@ -289,7 +289,7 @@ public class DraftScreen implements Screen {
         panel.add(note).left().expandX();
         Label date=ScreenUI.createBoldValue(game.skin,"" + game.league.getCurrentSeason(),StyleFactory.CREME_AGED,Align.center);date.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(date).width(110f);
-        Label cash=ScreenUI.createBoldValue(game.skin,String.format(java.util.Locale.US,"WFL$ %.1fM",club.getFinance().getBalance()/1_000_000d),ScreenUI.SUCCESS,Align.center);cash.setFontScale(ScreenUI.TEXT_CAPTION);
+        Label cash=ScreenUI.createBoldValue(game.skin,Money.format(club.getFinance().getBalance()),ScreenUI.SUCCESS,Align.center);cash.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(cash).width(125f);
         Label picks=ScreenUI.createBoldValue(game.skin,"PICKS: "+club.getDraftPicks().size(),StyleFactory.CREME_AGED,Align.center);picks.setFontScale(ScreenUI.TEXT_CAPTION);
         panel.add(picks).width(120f);

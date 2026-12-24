@@ -292,12 +292,4 @@ public class ClubFinance implements java.io.Serializable {
     public String getFormattedEconomicPower() {
         return EconomicPower.getFormattedStars(club);
     }
-
-    public static String formatWFL(long amount) {
-        return String.format("WFL$ %,d", amount).replace(',', '.');
-    }
-
-    public static String formatWFLShort(long amount) {
-        return String.format("WFL$ %,dM", amount / 1_000_000);
-    }
 }

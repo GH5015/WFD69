@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
@@ -37,7 +38,6 @@ import io.github.some_example_name.utils.StyleFactory;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 /** Central de renovação de contratos do clube controlado pelo usuário. */
 public class ContractRenewalScreen implements Screen {
@@ -354,7 +354,7 @@ public class ContractRenewalScreen implements Screen {
             long projected = club.getFinance().getAnnualPayroll() - player.getAnnualSalary() + offered;
             long capSpace = club.getFinance().getHardCap() - projected;
             int probability = ContractRenewalService.estimateAcceptanceChance(player, club, currentYear, offered, years[0]);
-            offeredSalary.setText(formatMoney(offered) + " / ano");
+            offeredSalary.setText(Money.exact(offered) + " / ano");
             capImpact.setText("Folha: " + formatMoney(club.getFinance().getAnnualPayroll()) + " → " + formatMoney(projected)
                 + "  •  " + club.getFinance().getPayrollStatus(projected) + "  •  espaço Hard Cap: " + formatMoney(capSpace));
             capImpact.setColor(capSpace < 0 ? ScreenUI.DANGER : projected > club.getFinance().getLuxuryTaxThreshold()
@@ -414,8 +414,8 @@ public class ContractRenewalScreen implements Screen {
         panel.add(ScreenUI.createBoldValue(game.skin, player.getName(), Color.WHITE, Align.center)).colspan(3).center().padBottom(5f).row();
         panel.add(ScreenUI.createSubtitle(game.skin, player.getPosition() + " • " + player.getAge() + " anos • OVR " + player.getOverall())).colspan(3).center().padBottom(10f).row();
         panel.add(createDemandValue("ATUAL", formatMoney(player.getAnnualSalary()))).growX().uniformX().padRight(5f);
-        panel.add(createDemandValue("MÍNIMO", formatMoney(demand.minimumAnnualSalary))).growX().uniformX().padRight(5f);
-        panel.add(createDemandValue("DESEJADO", formatMoney(demand.desiredAnnualSalary))).growX().uniformX().row();
+        panel.add(createDemandValue("MÍNIMO", Money.exact(demand.minimumAnnualSalary))).growX().uniformX().padRight(5f);
+        panel.add(createDemandValue("DESEJADO", Money.exact(demand.desiredAnnualSalary))).growX().uniformX().row();
         panel.add(ScreenUI.createSubtitle(game.skin, "Interesse " + formatStars(demand.interestStars) + " • " + demand.performanceSummary + " • " + player.getRemainingContractYears(currentYear) + " ano(s) restante(s)")).colspan(3).center().padTop(8f);
         return panel;
     }
@@ -447,7 +447,7 @@ public class ContractRenewalScreen implements Screen {
             Table counter = ScreenUI.createSubtlePanel();
             counter.add(ScreenUI.createSubtitle(game.skin, player.getName() + " deseja:")).colspan(2).center().padBottom(6f).row();
             counter.add(ScreenUI.createBoldValue(game.skin, "+" + decision.counterYears + " anos", Color.WHITE, Align.center)).width(230f);
-            counter.add(ScreenUI.createBoldValue(game.skin, formatMoney(decision.counterAnnualSalary) + " / ano", StyleFactory.PLAYOFF_GOLD, Align.center)).width(230f).row();
+            counter.add(ScreenUI.createBoldValue(game.skin, Money.exact(decision.counterAnnualSalary) + " / ano", StyleFactory.PLAYOFF_GOLD, Align.center)).width(230f).row();
             content.add(counter).width(520f).height(88f).padBottom(9f).row();
 
             TextButton accept = ScreenUI.createPrimaryButton(game.skin, "ACEITAR");
@@ -607,14 +607,7 @@ public class ContractRenewalScreen implements Screen {
         return "PROPOSTA RECUSADA";
     }
 
-    private String formatMoney(long amount) {
-        String sign = amount < 0 ? "-" : "";
-        long absolute = Math.abs(amount);
-        if (absolute >= 1_000_000L) {
-            return sign + String.format(Locale.US, "WFL$ %.2fM", absolute / 1_000_000.0);
-        }
-        return sign + String.format(Locale.US, "WFL$ %,d", absolute);
-    }
+    private String formatMoney(long amount) { return Money.format(amount); }
 
     @Override public void render(float delta) { Gdx.gl.glClearColor(0f, 0f, 0f, 1f); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT); stage.act(delta); stage.draw(); }
     @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }

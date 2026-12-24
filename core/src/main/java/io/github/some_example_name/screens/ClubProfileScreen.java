@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
@@ -1988,12 +1989,7 @@ public class ClubProfileScreen implements Screen {
             );
     }
 
-    private String money(long value) {
-        if (value >= 1_000_000L) {
-            return String.format(Locale.US, "WFL$ %.1fM", value / 1_000_000d);
-        }
-        return String.format(Locale.US, "WFL$ %.0fK", value / 1_000d);
-    }
+    private String money(long value) { return Money.format(value); }
 
     private Texture loadTextureOrNull(
         String path

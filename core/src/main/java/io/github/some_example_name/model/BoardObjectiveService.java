@@ -469,8 +469,5 @@ public final class BoardObjectiveService {
         final BoardObjective.Type value; T(BoardObjective.Type value) { this.value = value; }
     }
     private static double clamp(double value) { return Math.max(0d, Math.min(100d, value)); }
-    private static String money(long value) {
-        return value >= 1_000_000L ? String.format(Locale.US, "WFL$ %.1fM", value / 1_000_000d)
-            : String.format(Locale.US, "WFL$ %.0fK", value / 1_000d);
-    }
+    private static String money(long value) { return Money.format(value); }
 }

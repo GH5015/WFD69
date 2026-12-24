@@ -208,6 +208,6 @@ final class ExpansionRosterDialog {
     private Label text(String value, float scale, Color color) { Label l = new Label(value, game.skin); l.setFontScale(scale); l.setColor(color); return l; }
     private void addCell(Table row, String value, float width, Color color) { Label l = text(value, .5f, color); l.setEllipsis(true); row.add(l).width(width).left(); }
     private TextButton button(String title, Runnable action) { TextButton b = ScreenUI.createSecondaryButton(game.skin, title); b.getLabel().setFontScale(ScreenUI.TEXT_CAPTION); b.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) { if (!b.isDisabled()) action.run(); } }); return b; }
-    private String money(long amount) { return String.format(Locale.US, "WFL$ %.2fM", amount / 1_000_000d); }
+    private String money(long amount) { return Money.format(amount); }
     private String group(Player p) { String pos = p.getPrimaryPosition().name(); return "GK".equals(pos) ? "GK" : pos.endsWith("B") || "SW".equals(pos) ? "DEF" : pos.contains("M") ? "MEI" : "ATA"; }
 }

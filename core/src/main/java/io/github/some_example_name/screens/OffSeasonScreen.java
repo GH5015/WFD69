@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Input;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.KeyboardShortcuts;
@@ -733,15 +734,9 @@ public class OffSeasonScreen implements Screen {
         return Math.max(0, (int) ((target.getTimeInMillis() - now.getTimeInMillis()) / 86_400_000L));
     }
 
-    private String formatMoney(long amount) {
-        if (Math.abs(amount) >= 1_000_000L) return String.format(Locale.US, "WFL$ %.1fM", amount / 1_000_000d);
-        return "WFL$ " + String.format(Locale.US, "%,d", amount);
-    }
+    private String formatMoney(long amount) { return Money.format(amount); }
 
-    private String compactMoney(long amount) {
-        if (Math.abs(amount) >= 1_000_000L) return String.format(Locale.US, "W$%.1fM", amount / 1_000_000d);
-        return String.format(Locale.US, "W$%.0fK", amount / 1_000d);
-    }
+    private String compactMoney(long amount) { return Money.format(amount); }
 
     @Override public void render(float delta) { Gdx.gl.glClearColor(0f, 0f, 0f, 1f); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT); stage.act(delta); stage.draw(); }
     @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }

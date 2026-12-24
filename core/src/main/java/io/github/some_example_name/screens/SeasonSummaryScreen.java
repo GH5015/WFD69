@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -33,7 +34,6 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /** Painel de fechamento da temporada antes da entrada na Off Season. */
@@ -639,15 +639,9 @@ public class SeasonSummaryScreen implements Screen {
         return null;
     }
 
-    private String money(long value) {
+    private String money(long value) { return Money.format(value); }
 
-        return String.format(Locale.US, "WFL$ %.1fM", value / 1_000_000d);
-    }
-
-    private String signedMoney(long value) {
-
-        return (value >= 0 ? "+" : "-") + money(Math.abs(value));
-    }
+    private String signedMoney(long value) { return Money.signed(value); }
 
     private Texture loadLogo() {
 

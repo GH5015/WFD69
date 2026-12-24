@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Input;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.KeyboardShortcuts;
@@ -748,9 +749,7 @@ public class FreeAgencyScreen implements Screen {
         return label;
     }
 
-    private String money(long amount) {
-        return String.format(Locale.US, "WFL$ %.1fM", amount / 1_000_000.0);
-    }
+    private String money(long amount) { return Money.format(amount); }
 
     private String stars(int count) {
         return ScreenUI.formatStars(count);

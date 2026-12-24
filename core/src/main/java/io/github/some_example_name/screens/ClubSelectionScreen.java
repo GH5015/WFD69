@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -823,10 +824,7 @@ public class ClubSelectionScreen implements Screen {
         }
     }
 
-    private String money(long value) {
-        return value >= 1_000_000L ? String.format(Locale.US, "WFL$ %.1fM", value / 1_000_000d)
-            : String.format(Locale.US, "WFL$ %.0fK", value / 1_000d);
-    }
+    private String money(long value) { return Money.format(value); }
 
     private String level(float v) { return v >= 70f ? "ALTO" : v >= 58f ? "MÉDIO-ALTO" : v >= 42f ? "MÉDIO" : "BAIXO"; }
     private Color levelColor(float v) { return v >= 70f ? ScreenUI.SUCCESS : v >= 58f ? StyleFactory.SOFT_YELLOW : v >= 42f ? ScreenUI.WARNING : ScreenUI.DANGER; }

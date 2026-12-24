@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
@@ -1244,9 +1245,7 @@ public class ClubManagementScreen implements Screen {
         return years + " ano" + (years > 1 ? "s" : "");
     }
 
-    private String formatAnnualSalary(long salary) {
-        return String.format(Locale.US, "WFL$ %.2fM", salary / 1_000_000.0);
-    }
+    private String formatAnnualSalary(long salary) { return Money.format(salary); }
 
     private String getPlayerStatus(Player player) {
         if (player.isInjured()) return "LESIONADO • " + player.getInjuryDaysRemaining() + " dia" + (player.getInjuryDaysRemaining() == 1 ? "" : "s");
@@ -1897,37 +1896,7 @@ public class ClubManagementScreen implements Screen {
         );
     }
 
-    private String formatSalary(
-        long salary
-    ) {
-
-        if (
-            salary >=
-                1_000_000
-        ) {
-
-            return String.format(
-                "WFL$ %.1fM",
-                salary /
-                    1_000_000f
-            );
-        }
-
-        if (
-            salary >=
-                1_000
-        ) {
-
-            return String.format(
-                "WFL$ %.0fK",
-                salary /
-                    1_000f
-            );
-        }
-
-        return "WFL$ " +
-            salary;
-    }
+    private String formatSalary(long salary) { return Money.format(salary); }
 
     private Texture loadLogo(
         Club target

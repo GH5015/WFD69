@@ -1,5 +1,16 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
+import com.badlogic.gdx.utils.Scaling;
+import io.github.some_example_name.model.TradeValueCalculator;
+import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.ClubUniformAssets;
+import io.github.some_example_name.utils.LineChart;
+import io.github.some_example_name.utils.RadarChart;
+import java.util.ArrayList;
+import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.GL20;
@@ -35,13 +46,16 @@ import java.util.Map;
 /** Perfil completo do atleta, conectado ao estado real da carreira. */
 public final class PlayerProfileScreen implements Screen {
     private static final String[] TABS = {
-        "VISÃO GERAL", "ATRIBUTOS", "CONTRATO", "DESENV.", "HISTÓRICO"
+        "VISÃO GERAL", "CARREIRA", "DESENVOLVIMENTO", "CONTRATO"
     };
     private final Main game;
     private final Club club;
     private final Player player;
     private final Stage stage;
     private final boolean fromDevelopment;
+    private final Texture uniform;
+    private final Drawable shirt;
+    private final Color accent;
     private String activeTab = TABS[0];
 
     public PlayerProfileScreen(Main game, Club club, Player player) {
@@ -54,6 +68,10 @@ public final class PlayerProfileScreen implements Screen {
         this.player = player;
         this.fromDevelopment = fromDevelopment;
         this.stage = new Stage(new ResponsiveViewport());
+        Club owner = player.getCurrentClub() == null ? club : player.getCurrentClub();
+        uniform = ClubUniformAssets.load(ClubUniformAssets.forClub(owner));
+        shirt = ClubUniformAssets.drawable(uniform);
+        accent = ClubColors.of(owner).accent;
     }
 
     @Override public void show() {
@@ -71,8 +89,7 @@ public final class PlayerProfileScreen implements Screen {
         Table page = ScreenUI.createPage(true);
         String clubName = player.getCurrentClub() == null ? "SEM CLUBE" : player.getCurrentClub().getName();
         page.add(ScreenUI.createHeader(game.skin, player.getName().toUpperCase(Locale.ROOT),
-            "#" + player.getSquadNumber() + "  •  " + player.getPosition() + "  •  "
-                + player.getNationality() + "  •  " + player.getAge() + " ANOS  •  " + clubName))
+            player.getNationality() + "  •  " + player.getAge() + " ANOS  •  " + clubName))
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
 
         Table tabs = ScreenUI.createPanel();
@@ -91,8 +108,8 @@ public final class PlayerProfileScreen implements Screen {
         page.add(tabs).growX().height(70f).padBottom(10f).row();
 
         Table workspace = new Table();
-        workspace.add(createMainPanel()).grow().minWidth(0f).padRight(10f);
-        workspace.add(createStatusPanel()).width(375f).growY();
+        workspace.add(createCard()).width(360f).growY().padRight(10f);
+        workspace.add(createContent()).grow().minWidth(0f);
         page.add(workspace).grow().minHeight(0f).row();
 
         TextButton back = ScreenUI.createInteractiveButton(
@@ -108,200 +125,369 @@ public final class PlayerProfileScreen implements Screen {
         NavigationDrawer.attach(stage, game, club, fromDevelopment ? "DESENV." : "ELENCO", true);
     }
 
-    private Table createMainPanel() {
-        Table panel = ScreenUI.createPanel();
-        panel.top().left().pad(16f);
+    // ---------------------------------------------------------------- cartão
+
+    /** Fica sempre à vista: quem é, como está e o que espera do clube. */
+    private Table createCard() {
+        Table card = ScreenUI.createPanel();
+        card.top().pad(16f);
+        Stack jersey = new Stack();
+        Image image = new Image(shirt);
+        image.setScaling(Scaling.fit);
+        jersey.add(image);
+        Label number = new Label(String.valueOf(player.getSquadNumber()), game.skin, "font-title");
+        number.setFontScale(1.15f);
+        number.setColor(Color.WHITE);
+        Table chest = new Table();
+        // Abaixo do patrocinador, para um não cobrir o outro.
+        chest.bottom().add(number).padBottom(34f);
+        jersey.add(chest);
+        card.add(jersey).size(250f, 262f).row();
+
+        Table identity = new Table();
+        identity.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition())))
+            .width(64f).height(30f).padRight(10f);
+        identity.add(ScreenUI.createBoldValue(game.skin, player.getSquadRole().getLabel(), StyleFactory.SOFT_YELLOW, Align.left));
+        card.add(identity).padTop(4f).row();
+        card.add(ScreenUI.createSubtitle(game.skin, expectation(player.getSquadRole()))).padTop(4f).padBottom(12f).row();
+
+        int morale = player.getMorale();
+        meter(card, "MORAL", player.getMoraleStatus() + "  " + player.getMoraleTrendSymbol(), morale, level(morale, 60, 40));
+        int condition = player.getFatigue();
+        meter(card, "CONDIÇÃO FÍSICA", condition + "%", condition, level(condition, 70, 45));
+
+        boolean available = player.canPlay();
+        statusLine(card, available ? "Disponível para jogar" : player.isInjured() ? "Lesionado" : "Suspenso", available);
+        double minutes = player.getPlayingTimeSatisfactionRatio();
+        if (!Double.isNaN(minutes)) statusLine(card, minutes >= .68 ? "Satisfeito com os minutos" : "Quer jogar mais", minutes >= .68);
+        int teamMood = player.getCurrentClub() == null ? 0 : player.getCurrentClub().getSquadMoraleModifier();
+        statusLine(card, teamMood >= 0 ? "Bom ambiente na equipe" : "Incomodado com os resultados", teamMood >= 0);
+        int years = remainingYears();
+        statusLine(card, years > 1 ? "Contrato estável até " + player.getContractEndYear() : "Contrato perto do fim", years > 1);
+        card.add().expandY().row();
+        if (player.getCurrentClub() == club) {
+            TextButton change = ScreenUI.createSecondaryButton(game.skin, "TROCAR NÚMERO DA CAMISA");
+            change.addListener(new ClickListener() {
+                @Override public void clicked(InputEvent event, float x, float y) { showNumberEditor(); }
+            });
+            card.add(change).growX().height(45f);
+        }
+        return card;
+    }
+
+    private void meter(Table card, String name, String value, int percent, Color color) {
+        Table line = new Table();
+        line.add(ScreenUI.createSubtitle(game.skin, name)).left().expandX();
+        line.add(ScreenUI.createBoldValue(game.skin, value, color, Align.right)).right();
+        card.add(line).growX().row();
+        card.add(ScreenUI.createBlockProgress(game.skin, percent, 20, color)).growX().height(10f).padTop(4f).padBottom(11f).row();
+    }
+
+    private void statusLine(Table card, String text, boolean positive) {
+        Table line = new Table();
+        Image mark = new Image(StyleFactory.createBadge(positive ? ScreenUI.SUCCESS : ScreenUI.WARNING));
+        line.add(mark).size(9f).padRight(10f);
+        Label label = ScreenUI.createSubtitle(game.skin, text);
+        label.setColor(positive ? StyleFactory.TEXT_SECONDARY : ScreenUI.WARNING);
+        line.add(label).left().growX();
+        card.add(line).growX().padTop(7f).row();
+    }
+
+    // ---------------------------------------------------------------- abas
+
+    private Table createContent() {
         Table content = new Table();
         content.top().left();
         switch (activeTab) {
-            case "ATRIBUTOS": buildAttributes(content); break;
+            case "CARREIRA": buildCareer(content); break;
+            case "DESENVOLVIMENTO": buildDevelopment(content); break;
             case "CONTRATO": buildContract(content); break;
-            case "DESENV.": buildDevelopment(content); break;
-            case "HISTÓRICO": buildHistory(content); break;
             default: buildOverview(content);
         }
-        ScrollPane scroll = new ScrollPane(content, game.skin);
-        scroll.setFadeScrollBars(false);
-        scroll.setScrollingDisabled(true, false);
-        panel.add(scroll).grow();
-        return panel;
+        return content;
     }
 
     private void buildOverview(Table content) {
-        section(content, "VISÃO GERAL");
         Table headline = new Table();
-        headline.add(ScreenUI.createStatusBox(game.skin, "OVERALL",
-            String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW)).growX().padRight(8f);
-        headline.add(ScreenUI.createStatusBox(game.skin, "POTENCIAL",
-            PlayerPotentialDisplay.forViewer(player, club), ScreenUI.SUCCESS)).growX().padRight(8f);
-        headline.add(ScreenUI.createStatusBox(game.skin, "POSIÇÃO",
-            player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).growX();
-        content.add(headline).growX().height(95f).padBottom(12f).row();
+        box(headline, "OVERALL", String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW);
+        box(headline, "POTENCIAL", PlayerPotentialDisplay.forViewer(player, club), ScreenUI.SUCCESS);
+        box(headline, "VALOR DE TROCA", String.valueOf(TradeValueCalculator.calculateTradeValue(player, game.league.getCurrentSeason())), StyleFactory.TEXT_PRIMARY);
+        box(headline, "SALÁRIO ANUAL", Money.format(player.getAnnualSalary()), StyleFactory.TEXT_PRIMARY);
+        content.add(headline).growX().height(80f).padBottom(10f).row();
 
-        content.add(attributeSummary()).growX().height(186f).padBottom(12f).row();
-        section(content, "FORMA RECENTE");
-        Table form = ScreenUI.createSubtlePanel();
-        List<Double> ratings = player.getRecentMatchRatings();
-        if (ratings.isEmpty()) {
-            form.add(ScreenUI.createSubtitle(game.skin, "Ainda não há notas de partida nesta temporada."))
-                .growX().left().pad(12f);
-        } else {
-            for (int i = ratings.size() - 1; i >= 0; i--) {
-                double rating = ratings.get(i);
-                form.add(ScreenUI.createStatusBox(game.skin, "JOGO " + (ratings.size() - i),
-                    String.format(Locale.US, "%.1f", rating), rating >= 7.5
-                        ? ScreenUI.SUCCESS : rating >= 6.0 ? StyleFactory.SOFT_YELLOW : ScreenUI.DANGER))
-                    .growX().uniformX().padRight(7f);
-            }
-        }
-        content.add(form).growX().height(78f).padBottom(12f).row();
+        Table charts = new Table();
+        Table skills = panel("ESTILO DE JOGO");
+        skills.add(radar()).grow();
+        charts.add(skills).grow().uniformX().padRight(10f);
+        Table growth = panel("EVOLUÇÃO DO OVERALL");
+        growth.add(evolutionChart()).grow().padTop(6f);
+        charts.add(growth).grow().uniformX();
+        content.add(charts).grow().minHeight(0f).padBottom(10f).row();
 
-        section(content, "TEMPORADA " + game.league.getCurrentSeason());
-        Table season = new Table();
-        season.add(stat("JOGOS", String.valueOf(player.getSeasonAppearances()))).growX().uniformX().padRight(7f);
-        season.add(stat("GOLS", String.valueOf(player.getSeasonGoals()))).growX().uniformX().padRight(7f);
-        season.add(stat("ASSISTÊNCIAS", String.valueOf(player.getSeasonAssists()))).growX().uniformX().padRight(7f);
-        season.add(stat("NOTA MÉDIA", rating(player.getSeasonAverageRating()))).growX().uniformX();
-        content.add(season).growX().height(86f).padBottom(12f).row();
-
-        Table footer = new Table();
-        footer.add(stat("MORAL", player.getMoraleStatus() + "  " + player.getMoraleTrendSymbol()))
-            .growX().padRight(8f);
-        footer.add(stat("CONTRATO", player.getRemainingContractYears(game.league.getCurrentSeason())
-            + " ano(s)  •  " + salary(player.getAnnualSalary()) + "/ano")).growX();
-        content.add(footer).growX().height(82f);
+        Table season = panel("TEMPORADA " + game.league.getCurrentSeason());
+        Table numbers = new Table();
+        boolean keeper = player.getPrimaryPosition() != null && player.getPrimaryPosition().isGoalkeeper();
+        box(numbers, "JOGOS", String.valueOf(player.getSeasonAppearances()), StyleFactory.TEXT_PRIMARY);
+        box(numbers, keeper ? "SEM SOFRER GOL" : "GOLS", String.valueOf(keeper ? player.getSeasonCleanSheets() : player.getSeasonGoals()), StyleFactory.SOFT_YELLOW);
+        box(numbers, "ASSISTÊNCIAS", String.valueOf(player.getSeasonAssists()), StyleFactory.SOFT_YELLOW);
+        box(numbers, "NOTA MÉDIA", rating(player.getSeasonAverageRating()), ratingColor(player.getSeasonAverageRating()));
+        box(numbers, "CARTÕES", player.getSeasonYellowCards() + " A  " + player.getSeasonRedCards() + " V", StyleFactory.TEXT_PRIMARY);
+        season.add(numbers).growX().height(74f).padBottom(8f).row();
+        season.add(recentForm()).growX().height(66f);
+        content.add(season).growX();
     }
 
-    private void buildAttributes(Table content) {
-        section(content, "ATRIBUTOS TÉCNICOS");
-        TechnicalAttributes attributes = player.getTechnicalAttributes();
-        addAttribute(content, "ATAQUE", attributes.getAtaque());
-        addAttribute(content, "PASSE", attributes.getPasse());
-        addAttribute(content, "DEFESA", attributes.getDefesa());
-        addAttribute(content, "FÍSICO", attributes.getFisico());
-        addAttribute(content, "DRIBLE", attributes.getDrible());
-        addAttribute(content, "GOLEIRO", attributes.getGoleiro());
-        content.add(ScreenUI.createSubtitle(game.skin,
-            "OVR reflete a posição principal e o desenvolvimento desses atributos."))
-            .left().padTop(18f);
+    /** Últimas notas, da mais antiga para a mais nova, com a barra na altura da nota. */
+    private Table recentForm() {
+        Table form = new Table();
+        List<Double> ratings = player.getRecentMatchRatings();
+        form.add(ScreenUI.createSubtitle(game.skin, "ÚLTIMAS NOTAS")).left().width(150f);
+        if (ratings.isEmpty()) {
+            form.add(ScreenUI.createSubtitle(game.skin, "Ainda sem partidas nesta temporada.")).left().expandX();
+            return form;
+        }
+        for (double value : ratings) {
+            Table bar = new Table();
+            bar.bottom();
+            bar.add(ScreenUI.createBoldValue(game.skin, rating(value), ratingColor(value), Align.center)).row();
+            float height = 6f + 26f * (float) Math.max(0d, Math.min(1d, (value - 4d) / 6d));
+            bar.add(new Image(StyleFactory.createSolid(ratingColor(value)))).growX().height(height).padTop(4f);
+            form.add(bar).growX().uniformX().growY().padLeft(8f);
+        }
+        return form;
+    }
+
+    private RadarChart radar() {
+        TechnicalAttributes a = player.getTechnicalAttributes();
+        boolean keeper = player.getPrimaryPosition() != null && player.getPrimaryPosition().isGoalkeeper();
+        return keeper
+            ? new RadarChart(game.skin, new String[] {"GOLEIRO", "FÍSICO", "PASSE", "DRIBLE", "DEFESA"},
+                new int[] {a.getGoleiro(), a.getFisico(), a.getPasse(), a.getDrible(), a.getDefesa()}, accent)
+            : new RadarChart(game.skin, new String[] {"ATAQUE", "DRIBLE", "FÍSICO", "DEFESA", "PASSE"},
+                new int[] {a.getAtaque(), a.getDrible(), a.getFisico(), a.getDefesa(), a.getPasse()}, accent);
+    }
+
+    /** Um ponto por temporada; no primeiro ano compara o começo com hoje. */
+    private LineChart evolutionChart() {
+        List<Integer> points = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        int current = game.league.getCurrentSeason();
+        for (Map.Entry<Integer, Integer> year : player.getYearlyDevelopmentHistory().entrySet()) {
+            if (year.getKey() >= current) continue;
+            points.add(year.getValue());
+            labels.add(String.valueOf(year.getKey()));
+        }
+        if (points.isEmpty()) {
+            points.add(player.getSeasonStartingOverall());
+            labels.add("INÍCIO DE " + current);
+        }
+        points.add(player.getOverall());
+        labels.add("HOJE");
+        return new LineChart(game.skin, points, labels, 8d, accent, value -> String.valueOf(Math.round(value)));
+    }
+
+    private void buildCareer(Table content) {
+        LeagueHistory.PlayerCareer career = game.league.getHistory().getPlayerCareer(player.getId());
+        List<LeagueHistory.PlayerSeason> seasons = career == null ? new ArrayList<>() : career.getSeasons();
+        // Entre o fim da temporada e a virada do ano, a atual já está nos registros.
+        boolean running = seasons.stream().noneMatch(season -> season.getYear() == game.league.getCurrentSeason());
+        int extra = running ? 1 : 0;
+        Table totals = new Table();
+        box(totals, "JOGOS", String.valueOf(sum(career, "J") + extra * player.getSeasonAppearances()), StyleFactory.TEXT_PRIMARY);
+        box(totals, "GOLS", String.valueOf(sum(career, "G") + extra * player.getSeasonGoals()), StyleFactory.SOFT_YELLOW);
+        box(totals, "ASSISTÊNCIAS", String.valueOf(sum(career, "A") + extra * player.getSeasonAssists()), StyleFactory.SOFT_YELLOW);
+        box(totals, "TÍTULOS", String.valueOf(career == null ? 0 : career.getTitles()), StyleFactory.GOLD);
+        box(totals, "MVP", String.valueOf(career == null ? 0 : career.getMvpAwards()), StyleFactory.GOLD);
+        box(totals, "ARTILHARIAS", String.valueOf(career == null ? 0 : career.getTopScorerAwards()), StyleFactory.GOLD);
+        content.add(totals).growX().height(80f).padBottom(10f).row();
+
+        Table columns = new Table();
+        Table timeline = panel("LINHA DA CARREIRA");
+        Table rows = new Table();
+        rows.top();
+        if (running) {
+            careerRow(rows, String.valueOf(game.league.getCurrentSeason()), player.getCurrentClub() == null ? "Sem clube" : player.getCurrentClub().getName(),
+                player.getSeasonAppearances(), player.getSeasonGoals(), player.getSeasonAssists(), player.getSeasonAverageRating(), player.getOverall(), true, "TEMPORADA ATUAL");
+        }
+        for (int index = seasons.size() - 1; index >= 0; index--) {
+            LeagueHistory.PlayerSeason season = seasons.get(index);
+            boolean moved = index > 0 && !seasons.get(index - 1).getClubName().equals(season.getClubName());
+            careerRow(rows, String.valueOf(season.getYear()), season.getClubName(), season.getAppearances(), season.getGoals(),
+                season.getAssists(), season.getAverageRating(), season.getOverall(), false,
+                index == 0 ? "PRIMEIRO REGISTRO NA WFL" : moved ? "MUDOU DE CLUBE" : season.getAge() + " ANOS");
+        }
+        timeline.add(scroll(rows)).grow();
+        columns.add(timeline).grow().minWidth(0f).padRight(10f);
+
+        Table moments = panel("MOMENTOS RECENTES");
+        Table events = new Table();
+        events.top();
+        if (player.getRecentMoraleEvents().isEmpty()) {
+            Label empty = ScreenUI.createSubtitle(game.skin, "Nada marcante aconteceu nas últimas semanas.");
+            empty.setWrap(true);
+            events.add(empty).growX().row();
+        }
+        for (Player.MoraleEvent event : player.getRecentMoraleEvents()) {
+            Table row = ScreenUI.createRow(events.getRows());
+            Label reason = ScreenUI.createSubtitle(game.skin, event.getReason());
+            reason.setEllipsis(true);
+            row.add(reason).growX().minWidth(0f).left().padLeft(10f);
+            row.add(ScreenUI.createBoldValue(game.skin, signed(event.getDelta()),
+                event.getDelta() >= 0 ? ScreenUI.SUCCESS : ScreenUI.DANGER, Align.right)).width(44f).padRight(10f);
+            events.add(row).growX().height(44f).padBottom(4f).row();
+        }
+        moments.add(scroll(events)).grow();
+        columns.add(moments).width(390f).growY();
+        content.add(columns).grow().minHeight(0f);
+    }
+
+    private int sum(LeagueHistory.PlayerCareer career, String what) {
+        if (career == null) return 0;
+        return "J".equals(what) ? career.getAppearances() : "G".equals(what) ? career.getGoals() : career.getAssists();
+    }
+
+    /** Trilho com um ponto por temporada, do presente para o passado. */
+    private void careerRow(Table rows, String year, String clubName, int games, int goals, int assists,
+                           double average, int overall, boolean current, String note) {
+        Table row = new Table();
+        Stack rail = new Stack();
+        Table line = new Table();
+        line.add(new Image(StyleFactory.createSolid(StyleFactory.BORDER_STRONG))).width(3f).growY();
+        rail.add(line);
+        Table dot = new Table();
+        dot.add(new Image(StyleFactory.createBadge(current ? StyleFactory.GOLD : accent))).size(current ? 18f : 14f);
+        rail.add(dot);
+        row.add(rail).width(30f).growY();
+        row.add(ScreenUI.createBoldValue(game.skin, year, current ? StyleFactory.GOLD : StyleFactory.SOFT_YELLOW, Align.left)).width(64f).padLeft(8f);
+
+        Table data = ScreenUI.createSubtlePanel();
+        data.pad(6f, 14f, 6f, 14f);
+        Table where = new Table();
+        Label name = ScreenUI.createBoldValue(game.skin, clubName, StyleFactory.TEXT_PRIMARY, Align.left);
+        name.setEllipsis(true);
+        where.add(name).growX().minWidth(0f).row();
+        where.add(ScreenUI.createSubtitle(game.skin, note)).left();
+        data.add(where).growX().minWidth(0f);
+        figure(data, "JOGOS", String.valueOf(games), StyleFactory.TEXT_PRIMARY);
+        figure(data, "GOLS", String.valueOf(goals), StyleFactory.SOFT_YELLOW);
+        figure(data, "ASSIST.", String.valueOf(assists), StyleFactory.SOFT_YELLOW);
+        figure(data, "NOTA", rating(average), ratingColor(average));
+        figure(data, "OVR", String.valueOf(overall), ScreenUI.SUCCESS);
+        row.add(data).growX().minWidth(0f).height(62f).padTop(5f).padBottom(5f);
+        rows.add(row).growX().row();
+    }
+
+    private void figure(Table data, String name, String value, Color color) {
+        Table figure = new Table();
+        figure.add(ScreenUI.createSubtitle(game.skin, name)).row();
+        figure.add(ScreenUI.createBoldValue(game.skin, value, color, Align.center));
+        data.add(figure).width(80f);
+    }
+
+    private void buildDevelopment(Table content) {
+        Table headline = new Table();
+        box(headline, "OVERALL", String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW);
+        box(headline, "POTENCIAL", PlayerPotentialDisplay.forViewer(player, club), ScreenUI.SUCCESS);
+        int growth = player.getSeasonOverallGrowth();
+        box(headline, "NESTA TEMPORADA", growth == 0 ? "ESTÁVEL" : signed(growth) + " OVR",
+            growth > 0 ? ScreenUI.SUCCESS : growth < 0 ? ScreenUI.DANGER : StyleFactory.TEXT_PRIMARY);
+        box(headline, "MINUTOS JOGADOS", String.format(Locale.forLanguageTag("pt-BR"), "%,d", player.getSeasonMinutes()), StyleFactory.TEXT_PRIMARY);
+        content.add(headline).growX().height(80f).padBottom(10f).row();
+
+        Table columns = new Table();
+        Table skills = panel("ATRIBUTOS");
+        TechnicalAttributes a = player.getTechnicalAttributes();
+        addAttribute(skills, "ATAQUE", a.getAtaque());
+        addAttribute(skills, "PASSE", a.getPasse());
+        addAttribute(skills, "DRIBLE", a.getDrible());
+        addAttribute(skills, "DEFESA", a.getDefesa());
+        addAttribute(skills, "FÍSICO", a.getFisico());
+        addAttribute(skills, "GOLEIRO", a.getGoleiro());
+        skills.add().expandY();
+        columns.add(skills).grow().uniformX().padRight(10f);
+
+        Table plan = panel("PLANO DE TREINO");
+        Table focus = new Table();
+        focus.add(ScreenUI.createSubtitle(game.skin, "Foco atual")).left().expandX();
+        focus.add(ScreenUI.createBoldValue(game.skin, player.getDevelopmentFocus().getLabel(), StyleFactory.SOFT_YELLOW, Align.right));
+        plan.add(focus).growX().height(34f).row();
+        meter(plan, "PROGRESSO ATÉ O POTENCIAL", player.getDevelopmentPercent() + "%", player.getDevelopmentPercent(), ScreenUI.SUCCESS);
+        if (player.getCurrentClub() == club) {
+            TextButton change = ScreenUI.createPrimaryButton(game.skin, "ALTERAR FOCO");
+            change.addListener(new ClickListener() {
+                @Override public void clicked(InputEvent event, float x, float y) {
+                    new PlayerDevelopmentDialog(game.skin, player, club).show(stage);
+                }
+            });
+            plan.add(change).growX().height(46f).padTop(4f).row();
+        }
+        plan.add(ScreenUI.createSectionTitle(game.skin, "EVOLUÇÃO DO OVERALL")).growX().left().padTop(18f).row();
+        plan.add(evolutionChart()).grow();
+        columns.add(plan).grow().uniformX();
+        content.add(columns).grow().minHeight(0f);
     }
 
     private void buildContract(Table content) {
-        section(content, "CONTRATO E PAPEL NO ELENCO");
-        data(content, "Clube", player.getCurrentClub() == null ? "Sem clube" : player.getCurrentClub().getName());
-        data(content, "Papel esperado", player.getSquadRole().getLabel());
-        data(content, "Salário anual", salary(player.getAnnualSalary()));
-        data(content, "Término", String.valueOf(player.getContractEndYear()));
-        data(content, "Restante", player.getRemainingContractYears(game.league.getCurrentSeason()) + " ano(s)");
-        data(content, "Negociação", player.canNegotiateContract(game.league.getCurrentSeason())
-            ? "Disponível" : "Indisponível no momento");
-        if (player.getCurrentClub() == club) {
+        int years = remainingYears();
+        Table headline = new Table();
+        box(headline, "SALÁRIO ANUAL", Money.format(player.getAnnualSalary()), StyleFactory.SOFT_YELLOW);
+        box(headline, "FIM DO CONTRATO", String.valueOf(player.getContractEndYear()), StyleFactory.TEXT_PRIMARY);
+        box(headline, "RESTANTE", years == 0 ? "ÚLTIMO ANO" : years + (years == 1 ? " ANO" : " ANOS"), years > 1 ? ScreenUI.SUCCESS : ScreenUI.WARNING);
+        content.add(headline).growX().height(80f).padBottom(10f).row();
+
+        Table details = panel("PESO NA FOLHA");
+        Club owner = player.getCurrentClub();
+        if (owner != null) {
+            long payroll = Math.max(1L, owner.getFinance().getAnnualPayroll());
+            int share = (int) Math.round(player.getAnnualSalary() * 100d / payroll);
+            meter(details, "PARTE DA FOLHA SALARIAL", share + "%", share, share >= 15 ? ScreenUI.WARNING : ScreenUI.SUCCESS);
+            long better = owner.getSquad().stream().filter(other -> other.getAnnualSalary() > player.getAnnualSalary()).count();
+            data(details, "Posição entre os salários", (better + 1) + "º de " + owner.getSquad().size());
+            long stronger = owner.getSquad().stream().filter(other -> other.getOverall() > player.getOverall()).count();
+            data(details, "Posição em overall no elenco", (stronger + 1) + "º de " + owner.getSquad().size());
+        }
+        data(details, "Papel esperado", player.getSquadRole().getLabel() + "  •  " + expectation(player.getSquadRole()));
+        boolean open = player.canNegotiateContract(game.league.getCurrentSeason());
+        data(details, "Negociação", open ? "Aceita conversar" : "Recusou conversar até " + player.getNextContractNegotiationYear());
+        if (owner == club) {
             TextButton contracts = ScreenUI.createPrimaryButton(game.skin, "ABRIR CONTRATOS");
             contracts.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) {
                     game.setScreen(new ContractRenewalScreen(game, club));
                 }
             });
-            content.add(contracts).width(260f).height(48f).left().padTop(18f).row();
+            details.add(contracts).width(280f).height(48f).left().padTop(16f).row();
         }
+        details.add().expandY();
+        content.add(details).grow();
     }
 
-    private void buildDevelopment(Table content) {
-        section(content, "DESENVOLVIMENTO");
-        data(content, "Overall atual", String.valueOf(player.getOverall()));
-        data(content, "Potencial", PlayerPotentialDisplay.forViewer(player, club));
-        data(content, "Evolução na temporada", signed(player.getSeasonOverallGrowth()) + " OVR");
-        data(content, "Foco de treino", player.getDevelopmentFocus().getLabel());
-        data(content, "Progresso", player.getDevelopmentPercent() + "%");
-        data(content, "Jogos / minutos", player.getSeasonAppearances() + " / " + player.getSeasonMinutes());
-        if (player.getCurrentClub() == club) {
-            TextButton focus = ScreenUI.createPrimaryButton(game.skin, "ALTERAR FOCO");
-            focus.addListener(new ClickListener() {
-                @Override public void clicked(InputEvent event, float x, float y) {
-                    new PlayerDevelopmentDialog(game.skin, player, club).show(stage);
-                }
-            });
-            content.add(focus).width(260f).height(48f).left().padTop(18f).row();
-        }
-        section(content, "EVOLUÇÃO ANUAL DE OVR");
-        Map<Integer, Integer> years = player.getYearlyDevelopmentHistory();
-        if (years.isEmpty()) content.add(ScreenUI.createSubtitle(game.skin,
-            "O histórico anual aparecerá após a primeira temporada concluída.")).left().row();
-        for (Map.Entry<Integer, Integer> year : years.entrySet()) {
-            data(content, String.valueOf(year.getKey()), "OVR " + year.getValue());
-        }
-    }
-
-    private void buildHistory(Table content) {
-        section(content, "HISTÓRICO NA WFL");
-        LeagueHistory.PlayerCareer career = game.league.getHistory().getPlayerCareer(player.getId());
-        if (career == null || career.getSeasons().isEmpty()) {
-            content.add(ScreenUI.createSubtitle(game.skin,
-                "Ainda não há temporadas encerradas registradas para este atleta."))
-                .left().padBottom(14f).row();
-        } else {
-            Table totals = new Table();
-            totals.add(stat("JOGOS", String.valueOf(career.getAppearances()))).growX().uniformX().padRight(7f);
-            totals.add(stat("GOLS", String.valueOf(career.getGoals()))).growX().uniformX().padRight(7f);
-            totals.add(stat("ASSIST.", String.valueOf(career.getAssists()))).growX().uniformX().padRight(7f);
-            totals.add(stat("TÍTULOS", String.valueOf(career.getTitles()))).growX().uniformX();
-            content.add(totals).growX().height(80f).padBottom(14f).row();
-            for (LeagueHistory.PlayerSeason season : career.getSeasons()) {
-                data(content, String.valueOf(season.getYear()) + "  •  " + season.getClubName(),
-                    season.getAppearances() + " J  •  " + season.getGoals() + " G  •  "
-                        + season.getAssists() + " A  •  OVR " + season.getOverall()
-                        + "  •  NOTA " + rating(season.getAverageRating()));
-            }
-        }
-        section(content, "MOMENTOS RECENTES");
-        List<Player.MoraleEvent> events = player.getRecentMoraleEvents();
-        if (events.isEmpty()) content.add(ScreenUI.createSubtitle(game.skin,
-            "Nenhum evento pessoal registrado recentemente.")).left().row();
-        for (Player.MoraleEvent event : events) {
-            data(content, event.getReason(), signed(event.getDelta()) + " moral");
-        }
-    }
-
-    private Table createStatusPanel() {
+    private Table panel(String title) {
         Table panel = ScreenUI.createPanel();
-        panel.top().left().pad(18f);
-        panel.add(ScreenUI.createSectionTitle(game.skin, "STATUS")).growX().left().row();
-        panel.add(ScreenUI.createBoldValue(game.skin, player.getSquadRole().getLabel(),
-            StyleFactory.SOFT_YELLOW, Align.left)).growX().left().padTop(12f).row();
-        panel.add(ScreenUI.createSubtitle(game.skin, player.canPlay() ? "Disponível para jogar"
-            : player.isInjured() ? "Lesionado" : "Suspenso")).growX().left().padTop(5f).row();
-        panel.add(ScreenUI.createSubtitle(game.skin, "Condição física: " + player.getFatigue() + "%"))
-            .growX().left().padTop(5f).row();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "EXPECTATIVA"))
-            .growX().left().padTop(26f).row();
-        panel.add(ScreenUI.createSubtitle(game.skin, expectation(player.getSquadRole())))
-            .growX().left().padTop(8f).row();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "SATISFAÇÃO"))
-            .growX().left().padTop(26f).row();
-        double minutesRatio = player.getPlayingTimeSatisfactionRatio();
-        statusLine(panel, Double.isNaN(minutesRatio) ? "SEM DADOS  •  Tempo de jogo"
-            : minutesRatio >= .68 ? "OK  •  Tempo de jogo" : "ATENÇÃO  •  Poucos minutos",
-            Double.isNaN(minutesRatio) || minutesRatio >= .68);
-        int teamMood = player.getCurrentClub() == null ? 0 : player.getCurrentClub().getSquadMoraleModifier();
-        statusLine(panel, teamMood >= 0 ? "OK  •  Ambiente da equipe" : "ATENÇÃO  •  Resultados da equipe", teamMood >= 0);
-        int years = player.getRemainingContractYears(game.league.getCurrentSeason());
-        statusLine(panel, years > 1 ? "OK  •  Contrato estável" : "ATENÇÃO  •  Renovação próxima", years > 1);
-        panel.add(ScreenUI.createSectionTitle(game.skin, "MORAL"))
-            .growX().left().padTop(26f).row();
-        panel.add(ScreenUI.createBoldValue(game.skin,
-            player.getMoraleStatus() + "  " + player.getMorale() + "  " + player.getMoraleTrendSymbol(),
-            player.getMorale() >= 60 ? ScreenUI.SUCCESS : player.getMorale() >= 40
-                ? ScreenUI.WARNING : ScreenUI.DANGER, Align.left)).growX().left().padTop(8f).row();
-        panel.add().expandY().row();
-        if (player.getCurrentClub() == club) {
-            TextButton number = ScreenUI.createSecondaryButton(game.skin,
-                "ALTERAR CAMISA  #" + player.getSquadNumber());
-            number.addListener(new ClickListener() {
-                @Override public void clicked(InputEvent event, float x, float y) { showNumberEditor(); }
-            });
-            panel.add(number).growX().height(45f);
-        }
+        panel.top().pad(14f, 16f, 14f, 16f);
+        panel.add(ScreenUI.createSectionTitle(game.skin, title)).growX().left().padBottom(10f).row();
         return panel;
+    }
+
+    private void box(Table row, String name, String value, Color color) {
+        row.add(ScreenUI.createStatusBox(game.skin, name, value, color)).grow().uniformX().space(8f);
+    }
+
+    private ScrollPane scroll(Table content) {
+        ScrollPane scroll = new ScrollPane(content, game.skin);
+        scroll.setFadeScrollBars(false);
+        scroll.setScrollingDisabled(true, false);
+        return scroll;
+    }
+
+    private int remainingYears() { return player.getRemainingContractYears(game.league.getCurrentSeason()); }
+
+    private static Color level(int value, int good, int fair) {
+        return value >= good ? ScreenUI.SUCCESS : value >= fair ? ScreenUI.WARNING : ScreenUI.DANGER;
+    }
+
+    private static Color ratingColor(double value) {
+        return value <= 0 ? ScreenUI.MUTED_TEXT : value >= 7.2 ? ScreenUI.SUCCESS : value >= 6 ? StyleFactory.SOFT_YELLOW : ScreenUI.DANGER;
     }
 
     private void showNumberEditor() {
@@ -334,21 +520,6 @@ public final class PlayerProfileScreen implements Screen {
         stage.setKeyboardFocus(number);
     }
 
-    private Table attributeSummary() {
-        Table summary = ScreenUI.createSubtlePanel();
-        summary.top();
-        summary.add(ScreenUI.createSectionTitle(game.skin, "ATRIBUTOS-CHAVE"))
-            .colspan(3).growX().left().padBottom(8f).row();
-        TechnicalAttributes a = player.getTechnicalAttributes();
-        summary.add(stat("ATA", String.valueOf(a.getAtaque()))).growX().uniformX().padRight(7f);
-        summary.add(stat("PAS", String.valueOf(a.getPasse()))).growX().uniformX().padRight(7f);
-        summary.add(stat("DEF", String.valueOf(a.getDefesa()))).growX().uniformX().row();
-        summary.add(stat("FIS", String.valueOf(a.getFisico()))).growX().uniformX().padTop(7f).padRight(7f);
-        summary.add(stat("DRI", String.valueOf(a.getDrible()))).growX().uniformX().padTop(7f).padRight(7f);
-        summary.add(stat("GK", String.valueOf(a.getGoleiro()))).growX().uniformX().padTop(7f);
-        return summary;
-    }
-
     private void addAttribute(Table content, String name, int value) {
         Table row = ScreenUI.createRow(value);
         row.add(ScreenUI.createBoldValue(game.skin, name, StyleFactory.CREME_AGED, Align.left))
@@ -361,11 +532,6 @@ public final class PlayerProfileScreen implements Screen {
         content.add(row).growX().height(62f).padBottom(7f).row();
     }
 
-    private void section(Table content, String text) {
-        content.add(ScreenUI.createSectionTitle(game.skin, text))
-            .growX().left().padBottom(12f).row();
-    }
-
     private void data(Table content, String name, String value) {
         Table row = ScreenUI.createRow(content.getRows());
         row.add(ScreenUI.createSubtitle(game.skin, name)).width(290f).left().padLeft(12f);
@@ -374,16 +540,6 @@ public final class PlayerProfileScreen implements Screen {
         detail.setFontScale(ScreenUI.TEXT_BODY);
         row.add(detail).growX().left().padRight(10f);
         content.add(row).growX().height(55f).padBottom(5f).row();
-    }
-
-    private Table stat(String name, String value) {
-        return ScreenUI.createStatusBox(game.skin, name, value, StyleFactory.SOFT_YELLOW);
-    }
-
-    private void statusLine(Table panel, String text, boolean positive) {
-        Label label = ScreenUI.createSubtitle(game.skin, text);
-        label.setColor(positive ? ScreenUI.SUCCESS : ScreenUI.WARNING);
-        panel.add(label).growX().left().padTop(12f).row();
     }
 
     private String expectation(SquadRole role) {
@@ -397,12 +553,8 @@ public final class PlayerProfileScreen implements Screen {
         }
     }
 
-    private String salary(long annual) {
-        return String.format(Locale.US, "WFL$ %.2fM", annual / 1_000_000d);
-    }
-
     private String rating(double value) {
-        return value <= 0 ? "—" : String.format(Locale.US, "%.1f", value);
+        return value <= 0 ? "—" : String.format(Locale.forLanguageTag("pt-BR"), "%.1f", value);
     }
 
     private String signed(int value) { return value > 0 ? "+" + value : String.valueOf(value); }
@@ -417,5 +569,5 @@ public final class PlayerProfileScreen implements Screen {
     @Override public void pause() { }
     @Override public void resume() { }
     @Override public void hide() { }
-    @Override public void dispose() { stage.dispose(); }
+    @Override public void dispose() { stage.dispose(); uniform.dispose(); }
 }
