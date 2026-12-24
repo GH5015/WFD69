@@ -52,6 +52,25 @@ public final class DraftClassRepository {
         HISTORICAL_CLASSES.put(2005, DraftClass2005::getPlayers);
         HISTORICAL_CLASSES.put(2006, DraftClass2006::getPlayers);
         HISTORICAL_CLASSES.put(2007, DraftClass2007::getPlayers);
+        HISTORICAL_CLASSES.put(2008, DraftClass2008::getPlayers);
+        HISTORICAL_CLASSES.put(2009, DraftClass2009::getPlayers);
+        HISTORICAL_CLASSES.put(2010, DraftClass2010::getPlayers);
+        HISTORICAL_CLASSES.put(2011, DraftClass2011::getPlayers);
+        HISTORICAL_CLASSES.put(2012, DraftClass2012::getPlayers);
+        HISTORICAL_CLASSES.put(2013, DraftClass2013::getPlayers);
+        HISTORICAL_CLASSES.put(2014, DraftClass2014::getPlayers);
+        HISTORICAL_CLASSES.put(2015, DraftClass2015::getPlayers);
+        HISTORICAL_CLASSES.put(2016, DraftClass2016::getPlayers);
+        HISTORICAL_CLASSES.put(2017, DraftClass2017::getPlayers);
+        HISTORICAL_CLASSES.put(2018, DraftClass2018::getPlayers);
+        HISTORICAL_CLASSES.put(2019, DraftClass2019::getPlayers);
+        HISTORICAL_CLASSES.put(2020, DraftClass2020::getPlayers);
+        HISTORICAL_CLASSES.put(2021, DraftClass2021::getPlayers);
+        HISTORICAL_CLASSES.put(2022, DraftClass2022::getPlayers);
+        HISTORICAL_CLASSES.put(2023, DraftClass2023::getPlayers);
+        HISTORICAL_CLASSES.put(2024, DraftClass2024::getPlayers);
+        HISTORICAL_CLASSES.put(2025, DraftClass2025::getPlayers);
+        HISTORICAL_CLASSES.put(2026, DraftClass2026::getPlayers);
     }
 
     private DraftClassRepository() {

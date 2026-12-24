@@ -304,6 +304,12 @@ tasks.register('draftClass2007Regression', JavaExec) {
   mainClass = 'io.github.some_example_name.DraftClass2007RegressionTest'
 }
 
+tasks.register('draftClassesModernRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.DraftClassesModernRegressionTest'
+}
+
 tasks.register('saveGameSerializationRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

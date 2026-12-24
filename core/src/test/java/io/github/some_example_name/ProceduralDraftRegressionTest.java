@@ -7,7 +7,7 @@ import java.util.*;
 
 public final class ProceduralDraftRegressionTest {
     public static void main(String[] args) {
-        for (int year : new int[]{2008, 2010, 2035, 2090}) {
+        for (int year : new int[]{2027, 2030, 2045, 2090}) {
             List<Player> first = DraftClassRepository.getClassForYear(year);
             List<Player> second = DraftClassRepository.getClassForYear(year);
             require(first.size() == 60 && second.size() == 60, "Missing future draft picks");

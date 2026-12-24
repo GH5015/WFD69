@@ -17,7 +17,8 @@ import java.util.Set;
 /** Potencial é o auge real de cada jogador: não há cota por posição na lista e a força varia por geração. */
 public final class DraftPotentialBalanceRegressionTest {
     // Homônimos reais, não a mesma pessoa.
-    private static final Set<String> NAMESAKES = new HashSet<>(Arrays.asList("ze maria", "luis suarez"));
+    private static final Set<String> NAMESAKES = new HashSet<>(Arrays.asList("ze maria", "luis suarez", "fred",
+        "jose maria gimenez", "victor munoz"));
 
     public static void main(String[] args) throws Exception {
         Map<String, String> used = new HashMap<>();
@@ -33,7 +34,7 @@ public final class DraftPotentialBalanceRegressionTest {
 
         Set<Integer> starsPerClass = new HashSet<>();
         int checked = 0;
-        for (int year = 1970; year <= 2007; year++) {
+        for (int year = 1970; year <= 2026; year++) {
             @SuppressWarnings("unchecked")
             List<Player> real = (List<Player>) Class.forName("io.github.some_example_name.database.DraftClass" + year)
                 .getMethod("getPlayers").invoke(null);
@@ -69,8 +70,13 @@ public final class DraftPotentialBalanceRegressionTest {
         order(2006, "Robert Lewandowski", "Willian", "Kerlon");
         order(2007, "Gareth Bale", "Toby Alderweireld", "Alexandre Pato", "Freddy Adu");
 
+        order(2010, "Neymar", "Koke", "Ahmed Musa");
+        order(2016, "Kylian Mbappé", "Jules Koundé", "Musa Barrow");
+        order(2020, "Pedri", "Nico Williams", "Ansu Fati");
+        order(2025, "Lamine Yamal", "Ethan Nwaneri", "Otto Stange");
+
         Set<Integer> futureTops = new HashSet<>();
-        for (int year = 2008; year < 2048; year++) {
+        for (int year = 2027; year < 2067; year++) {
             List<Player> future = DraftClassRepository.getClassForYear(year);
             requireSorted(year, future);
             futureTops.add(future.get(4).getTruePotential());
