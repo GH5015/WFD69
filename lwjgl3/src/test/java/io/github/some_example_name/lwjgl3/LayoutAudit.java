@@ -10,6 +10,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.Window;
+import com.badlogic.gdx.scenes.scene2d.utils.Layout;
 import com.badlogic.gdx.utils.Align;
 
 import java.util.ArrayList;
@@ -42,12 +43,22 @@ final class LayoutAudit {
         LayoutAudit audit = new LayoutAudit();
         Rectangle screen = new Rectangle(0, 0, stage.getWidth(), stage.getHeight());
         audit.screen = screen;
+        arrange(stage.getRoot());
         // Com um diálogo aberto, só ele importa: o resto está coberto.
         Actor top = stage.getRoot();
         for (Actor actor : stage.getActors()) if (actor instanceof Window && actor.isVisible()) top = actor;
+        // A faixa de gol cobre a partida de propósito enquanto está no ar.
+        Actor goal = stage.getRoot().findActor("match-goal-overlay");
+        if (goal != null && goal.isVisible() && !(top instanceof Window)) top = goal;
         audit.visit(top, screen, null, screen);
         audit.compareTexts();
         return audit.issues;
+    }
+
+    /** Quem mudou no último passo só é posicionado ao desenhar; mede já no lugar. */
+    private static void arrange(Actor actor) {
+        if (actor instanceof Layout) ((Layout) actor).validate();
+        if (actor instanceof Group) for (Actor child : ((Group) actor).getChildren()) arrange(child);
     }
 
     private void visit(Actor actor, Rectangle panel, Actor owner, Rectangle clip) {

@@ -17,6 +17,7 @@ public class Club implements java.io.Serializable {
     private String country;
     private String confederation;
     private int reputation;
+    private int lastReputationChange;
     private double budget;
     private String stadiumName;
     private int stadiumCapacity = 30000;
@@ -37,6 +38,7 @@ public class Club implements java.io.Serializable {
     private long stadiumRenovationCost;
     private int stadiumRenovationTemporaryCapacity;
     private int lastAiStadiumRenovationSeason;
+    private int stadiumProjectSeason;
     private String philosophy = "Desenvolver Jovens";
     private String tacticalCoachName;
     private String logoPath;
@@ -56,6 +58,8 @@ public class Club implements java.io.Serializable {
     private int boardConfidence = 50;
     private int previousBoardConfidence = 50;
     private Set<String> shownBoardReviews = new HashSet<>();
+    /** Confiança registrada em cada avaliação da temporada corrente. */
+    private java.util.Map<String, Integer> boardCheckpoints = new java.util.HashMap<>();
     private int finalBoardEvaluationSeason = -1;
     private int finalBoardPreviousConfidence = 50;
     private int finalBoardScore = 50;
@@ -230,6 +234,14 @@ public class Club implements java.io.Serializable {
         if (shownBoardReviews == null) shownBoardReviews = new HashSet<>();
         shownBoardReviews.add(season + ":" + checkpoint);
     }
+    public void recordBoardCheckpoint(int season, String checkpoint, int confidence) {
+        if (boardCheckpoints == null) boardCheckpoints = new java.util.HashMap<>();
+        boardCheckpoints.put(season + ":" + checkpoint, Math.max(0, Math.min(100, confidence)));
+    }
+    /** Confiança na avaliação indicada, ou -1 se ela ainda não aconteceu. */
+    public int getBoardCheckpoint(int season, String checkpoint) {
+        return boardCheckpoints == null ? -1 : boardCheckpoints.getOrDefault(season + ":" + checkpoint, -1);
+    }
     public void recordFinalBoardEvaluation(int season, int score, boolean dismissed) {
         if (finalBoardEvaluationSeason == season) return;
         finalBoardEvaluationSeason = season;
@@ -238,6 +250,7 @@ public class Club implements java.io.Serializable {
         finalBoardDismissed = dismissed;
         updateBoardConfidence(finalBoardScore);
         markBoardReviewShown(season, "FINAL");
+        recordBoardCheckpoint(season, "FINAL", finalBoardScore);
     }
     public int getFinalBoardEvaluationSeason() { return finalBoardEvaluationSeason; }
     public int getFinalBoardPreviousConfidence() { return finalBoardPreviousConfidence; }
@@ -760,9 +773,10 @@ public class Club implements java.io.Serializable {
         }
     }
 
-    public void finishSeason(String ligaResult, String copaResult) {
-        seasonHistories.add(0, new SeasonHistory(this.currentYear, ligaResult, copaResult));
-        this.currentYear++;
+    /** Guarda a campanha encerrada; a mais recente fica no topo. */
+    public void archiveSeason(int year, String leagueResult, String playoffResult) {
+        for (SeasonHistory history : seasonHistories) if (history.getYear() == year) return;
+        seasonHistories.add(0, new SeasonHistory(year, leagueResult, playoffResult));
     }
 
     public void addPlayerToSquad(Player player) {
@@ -1461,6 +1475,15 @@ public class Club implements java.io.Serializable {
     public int getReputation() { return reputation; }
     public void setReputation(int reputation) { this.reputation = reputation; }
 
+    /** Variação da última temporada encerrada; zero em saves anteriores. */
+    public int getLastReputationChange() { return lastReputationChange; }
+    /** "92", ou "92  ▲ +2" quando a última temporada mudou a reputação. */
+    public String describeReputation() {
+        if (lastReputationChange == 0) return String.valueOf(reputation);
+        return reputation + (lastReputationChange > 0 ? "  ▲ +" : "  ▼ ") + lastReputationChange;
+    }
+    public void setLastReputationChange(int change) { lastReputationChange = change; }
+
     public double getBudget() { return budget; }
     public void setBudget(double budget) { this.budget = budget; }
 
@@ -1590,6 +1613,7 @@ public class Club implements java.io.Serializable {
         stadiumRenovationDaysRemaining = plan.getDurationDays();
         stadiumRenovationCost = plan.getCost();
         stadiumRenovationTemporaryCapacity = previewTemporaryStadiumCapacity(plan);
+        stadiumProjectSeason = boardObjectiveSeason;
         return true;
     }
 
@@ -1606,6 +1630,10 @@ public class Club implements java.io.Serializable {
         return false;
     }
 
+    /** Há obra em andamento ou alguma começou na temporada avaliada pela diretoria. */
+    public boolean hasStadiumProject(int season) {
+        return isStadiumRenovationInProgress() || season > 0 && stadiumProjectSeason == season;
+    }
     public boolean isStadiumRenovationInProgress() { return stadiumRenovationDaysRemaining > 0; }
     public String getStadiumRenovationName() { return stadiumRenovationName; }
     public int getStadiumRenovationTargetCapacity() { return stadiumRenovationTargetCapacity; }

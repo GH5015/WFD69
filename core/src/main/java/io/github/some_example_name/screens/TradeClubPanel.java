@@ -49,7 +49,7 @@ final class TradeClubPanel {
         Table header = new Table();
         if (side.user) header.add(createIdentity(club)).left().expandX();
         else header.add(createPartnerSelector(club)).width(340f).height(50f).left().expandX();
-        header.add(ScreenUI.createBadge(skin, phase.name(), TradeText.phaseColor(phase))).height(28f).right();
+        header.add(ScreenUI.createBadge(skin, TradeText.phase(phase), TradeText.phaseColor(phase))).height(28f).right();
 
         Table info = new Table();
         info.add(ScreenUI.createStatusBox(skin, "ELENCO", projectedRoster + "/26",

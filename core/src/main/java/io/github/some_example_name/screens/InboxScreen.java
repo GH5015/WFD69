@@ -75,7 +75,7 @@ public final class InboxScreen implements Screen {
             .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
 
         Table columns = new Table();
-        columns.add(createList(messages)).width(390f).growY().padRight(10f);
+        columns.add(createList(messages)).width(560f).growY().padRight(10f);
         columns.add(createDetail(selected)).grow().minWidth(0f);
         page.add(columns).grow().minHeight(0f).row();
 
@@ -141,8 +141,8 @@ public final class InboxScreen implements Screen {
                 StyleFactory.CREME_AGED, Align.left);
             title.setEllipsis(true);
             title.setFontScale(ScreenUI.TEXT_BODY);
-            text.add(title).growX().left().padTop(3f);
-            row.add(text).growX().pad(7f);
+            text.add(title).growX().minWidth(0f).left().padTop(3f);
+            row.add(text).growX().minWidth(0f).pad(7f);
             row.addListener(new ClickListener() {
                 @Override public void clicked(InputEvent event, float x, float y) {
                     selectedId = message.getId();
@@ -194,7 +194,7 @@ public final class InboxScreen implements Screen {
     private String actionLabel(String action) {
         if ("SCOUTING".equals(action)) return "VER RELATÓRIO";
         if ("FREE_AGENCY".equals(action)) return "ABRIR FREE AGENCY";
-        if ("CLUB_PROFILE".equals(action)) return "VER OBJETIVOS";
+        if ("BOARD".equals(action) || "CLUB_PROFILE".equals(action)) return "VER OBJETIVOS";
         if ("TACTICS".equals(action)) return "REVISAR TÁTICAS";
         if ("NEWS".equals(action)) return WflNewsDialog.openLabel(game);
         return "ABRIR";
@@ -210,8 +210,8 @@ public final class InboxScreen implements Screen {
             game.setScreen(new DraftScoutingScreen(game, club, game.draftScoutManager, player));
         } else if ("FREE_AGENCY".equals(action)) {
             game.setScreen(new FreeAgencyScreen(game, club));
-        } else if ("CLUB_PROFILE".equals(action)) {
-            game.setScreen(new ClubProfileScreen(game, club));
+        } else if ("BOARD".equals(action) || "CLUB_PROFILE".equals(action)) {
+            game.setScreen(new BoardScreen(game, club));
         } else if ("TACTICS".equals(action)) {
             game.setScreen(new TacticsScreen(game, club));
         } else if ("NEWS".equals(action)) {

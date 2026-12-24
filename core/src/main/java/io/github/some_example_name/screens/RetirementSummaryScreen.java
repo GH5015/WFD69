@@ -59,7 +59,7 @@ public class RetirementSummaryScreen implements Screen {
         root.add(shade);
 
         Table page = ScreenUI.createPage(false);
-        page.add(createHeader()).growX().height(76f).padBottom(10f).row();
+        page.add(createHeader()).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
         page.add(createTitle()).growX().height(48f).padBottom(10f).row();
         page.add(createSummary()).growX().height(70f).padBottom(10f).row();
         page.add(createRetirementsPanel()).grow().padBottom(12f).row();
@@ -68,27 +68,8 @@ public class RetirementSummaryScreen implements Screen {
     }
 
     private Table createHeader() {
-        Table header = ScreenUI.createPanel();
-
-        Table identity = new Table();
-        Label title = new Label("DESPEDIDAS DA TEMPORADA", game.skin, "font-title");
-        title.setFontScale(ScreenUI.TEXT_SUBTITLE);
-        title.setColor(StyleFactory.GOLD);
-        identity.add(title).left().row();
-
-        Label subtitle = ScreenUI.createSubtitle(game.skin, "WFL • TEMPORADA " + game.league.getCurrentSeason());
-        subtitle.setColor(ScreenUI.MUTED_TEXT);
-        subtitle.setFontScale(ScreenUI.TEXT_CAPTION);
-        identity.add(subtitle).left();
-
-        header.add(identity).left().expandX();
-        header.add(ScreenUI.createStatusBox(
-            game.skin,
-            "PRÓXIMA ETAPA",
-            "OFF SEASON",
-            StyleFactory.SOFT_YELLOW
-        )).width(190f).height(48f);
-        return header;
+        return ScreenUI.createHeader(game.skin, "DESPEDIDAS DA TEMPORADA",
+            "TEMPORADA " + game.league.getCurrentSeason() + "  •  PRÓXIMA ETAPA: OFF SEASON");
     }
 
     private Table createTitle() {
@@ -161,12 +142,12 @@ public class RetirementSummaryScreen implements Screen {
         table.top();
 
         Table header = ScreenUI.createTableHeaderRow();
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "JOGADOR", Align.left)).width(300f).padLeft(10f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "ÚLTIMO CLUBE", Align.left)).width(250f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "IDADE", Align.center)).width(80f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "POS", Align.center)).width(78f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "OVR", Align.center)).width(82f);
-        header.add(ScreenUI.createTableHeaderLabel(game.skin, "TEMPORADA", Align.center)).width(220f);
+        header.add(ScreenUI.createTableHeaderLabel(game.skin, "JOGADOR", Align.left)).width(540f).padLeft(10f);
+        header.add(ScreenUI.createTableHeaderLabel(game.skin, "ÚLTIMO CLUBE", Align.left)).width(470f);
+        header.add(ScreenUI.createTableHeaderLabel(game.skin, "IDADE", Align.center)).width(140f);
+        header.add(ScreenUI.createTableHeaderLabel(game.skin, "POS", Align.center)).width(78f).padLeft(20f).padRight(20f);
+        header.add(ScreenUI.createTableHeaderLabel(game.skin, "OVR", Align.center)).width(140f);
+        header.add(ScreenUI.createTableHeaderLabel(game.skin, "TEMPORADA", Align.center)).width(360f);
         table.add(header).growX().height(42f).row();
 
         int index = 0;
@@ -175,6 +156,7 @@ public class RetirementSummaryScreen implements Screen {
         }
 
         ScrollPane scroll = new ScrollPane(table, game.skin);
+        scroll.setScrollingDisabled(true, false);
         scroll.setFadeScrollBars(false);
         panel.add(scroll).grow();
         return panel;
@@ -189,22 +171,22 @@ public class RetirementSummaryScreen implements Screen {
             return row;
         }
 
-        row.add(value(ScreenUI.shorten(player.getName(), 28), Color.WHITE, Align.left)).left().width(300f).padLeft(10f);
-        row.add(value(ScreenUI.shorten(record.getLastClubName(), 24), StyleFactory.CREME_AGED, Align.left)).left().width(250f);
-        row.add(value(String.valueOf(player.getAge()), Color.WHITE, Align.center)).width(80f);
-        row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).width(78f).height(27f);
-        row.add(value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.center)).width(82f);
+        row.add(value(ScreenUI.shorten(player.getName(), 28), Color.WHITE, Align.left)).left().width(540f).padLeft(10f);
+        row.add(value(ScreenUI.shorten(record.getLastClubName(), 24), StyleFactory.CREME_AGED, Align.left)).left().width(470f);
+        row.add(value(String.valueOf(player.getAge()), Color.WHITE, Align.center)).width(140f);
+        row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).width(78f).height(27f).padLeft(20f).padRight(20f);
+        row.add(value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.center)).width(140f);
         row.add(value(
             player.getSeasonAppearances() + " J  •  " + player.getSeasonGoals() + " G  •  " + player.getSeasonAssists() + " A",
             ScreenUI.MUTED_TEXT,
             Align.center
-        )).width(220f);
+        )).width(360f);
         return row;
     }
 
     private Label value(String text, Color color, int align) {
         Label label = ScreenUI.createBoldValue(game.skin, text, color, align);
-        label.setFontScale(ScreenUI.TEXT_CAPTION);
+        label.setFontScale(ScreenUI.TEXT_BODY);
         return label;
     }
 

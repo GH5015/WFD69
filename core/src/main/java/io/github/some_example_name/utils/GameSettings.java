@@ -14,7 +14,6 @@ public final class GameSettings {
         {2560, 1440}
     };
     public static final int[] FPS_LIMITS = {60, 120, 144, 240};
-    public static final int[] VOLUME_LEVELS = {0, 25, 50, 75, 100};
 
     private static final String PREFERENCES = "worldfd69-settings";
     private static final String INITIALIZED = "initialized";
@@ -27,7 +26,22 @@ public final class GameSettings {
     private static final String MUSIC_VOLUME = "music-volume";
     private static final String ANIMATIONS = "animations";
 
+    private static final int NO_PREVIEW = -1;
+    private static int previewVolume = NO_PREVIEW;
+    private static int previewMusic = NO_PREVIEW;
+
     private GameSettings() { }
+
+    /** Faz o jogo soar com volumes ainda não gravados, até {@link #clearVolumePreview()}. */
+    public static void previewVolume(int volumePercent, int musicVolumePercent) {
+        previewVolume = clamp(volumePercent, 0, 100);
+        previewMusic = clamp(musicVolumePercent, 0, 100);
+    }
+
+    public static void clearVolumePreview() {
+        previewVolume = NO_PREVIEW;
+        previewMusic = NO_PREVIEW;
+    }
 
     /** Aplica as opções gravadas sem alterar a configuração inicial na primeira execução. */
     public static void applySaved() {
@@ -127,7 +141,7 @@ public final class GameSettings {
     }
 
     public static float getMasterVolume() {
-        return getVolumePercent() / 100f;
+        return (previewVolume == NO_PREVIEW ? getVolumePercent() : previewVolume) / 100f;
     }
 
     /** Relativo ao volume geral. */
@@ -136,7 +150,7 @@ public final class GameSettings {
     }
 
     public static float getMusicVolume() {
-        return getMusicVolumePercent() / 100f;
+        return (previewMusic == NO_PREVIEW ? getMusicVolumePercent() : previewMusic) / 100f;
     }
 
     private static int[] closestResolution() {

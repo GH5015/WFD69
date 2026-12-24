@@ -50,13 +50,13 @@ public final class SolidarityFundService {
     private static void notifyUser(League league, Club club) {
         long amount = club.getFinance().getLastSolidarityAdjustment();
         if (amount == 0L) return;
-        String value = ClubFinance.formatWFL(Math.abs(amount));
+        String value = Money.format(Math.abs(amount));
         league.postInboxMessage(new InboxMessage(
             "solidarity:" + league.getCurrentSeason() + ":" + club.getName(), league.getCurrentDate(), "FINANÇAS",
             amount < 0L ? "Contribuição ao Fundo de Solidariedade" : "Repasse do Fundo de Solidariedade",
             amount < 0L
                 ? "O clube contribuiu com " + value + ": 25% do caixa acima de "
-                    + ClubFinance.formatWFL(FREE_RESERVE) + ". Investir no estádio e na equipe reduz a próxima contribuição."
+                    + Money.format(FREE_RESERVE) + ". Investir no estádio e na equipe reduz a próxima contribuição."
                 : "O clube recebeu " + value + " do fundo formado pelas franquias mais ricas da liga.",
             null, null));
     }

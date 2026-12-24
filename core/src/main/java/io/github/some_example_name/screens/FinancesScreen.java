@@ -5,1210 +5,299 @@ import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
-import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
-import com.badlogic.gdx.utils.Scaling;
-import io.github.some_example_name.utils.ResponsiveViewport;
-
 import io.github.some_example_name.Main;
+import io.github.some_example_name.model.AttendanceService;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubFinance;
 import io.github.some_example_name.model.EconomicPower;
 import io.github.some_example_name.model.FinancialHealthState;
+import io.github.some_example_name.model.Match;
+import io.github.some_example_name.model.Money;
+import io.github.some_example_name.utils.LineChart;
+import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.List;
+
+/** Para onde o caixa vai, de onde vem o dinheiro e o que dá para decidir agora. */
 public class FinancesScreen implements Screen {
+    static final String[] MONTHS = {"JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"};
+    private static final int SHOWN_MONTHS = 12;
+    private static final int PROJECTED_MONTHS = 3;
 
     private final Main game;
     private final Club club;
+    private final ClubFinance finance;
+    private final Stage stage = new Stage(new ResponsiveViewport());
+    private final Texture starTexture = ScreenUI.loadTintableIcon("Icons8/icons8-estrela-48.png");
 
-    private final Stage stage;
-
-
-    private Texture starTexture;
-
-    // =========================================================
-    // CONSTRUTOR
-    // =========================================================
-
-    public FinancesScreen(
-        Main game,
-        Club club
-    ) {
-
-        this.game =
-            game;
-
-        this.club =
-            club;
-
-        this.stage =
-            new Stage(
-                new ResponsiveViewport()
-            );
-
-
-        try {
-
-            if (
-                Gdx.files
-                    .internal(
-                        "Icons8/icons8-estrela-48.png"
-                    )
-                    .exists()
-            ) {
-
-                starTexture = ScreenUI.loadTintableIcon("Icons8/icons8-estrela-48.png");
-            }
-
-        } catch (
-            Exception ignored
-        ) {
-
-            starTexture =
-                null;
-        }
+    public FinancesScreen(Main game, Club club) {
+        this.game = game;
+        this.club = club;
+        this.finance = club.getFinance();
     }
 
-    // =========================================================
-    // SHOW
-    // =========================================================
-
-    @Override
-    public void show() {
-
-        Gdx.input.setInputProcessor(
-            stage
-        );
-
+    @Override public void show() {
+        Gdx.input.setInputProcessor(stage);
         refreshUI();
     }
 
-    // =========================================================
-    // UI
-    // =========================================================
-
     private void refreshUI() {
-
         stage.clear();
+        Stack root = new Stack();
+        root.setFillParent(true);
+        stage.addActor(root);
+        root.add(new Image(game.background));
 
-        Stack root =
-            new Stack();
+        Table page = ScreenUI.createPage(true);
+        page.add(ScreenUI.createHeader(game.skin, "FINANÇAS", club.getName().toUpperCase()))
+            .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
+        page.add(createHeadline()).growX().height(84f).padBottom(10f).row();
 
-        root.setFillParent(
-            true
-        );
+        Table left = new Table();
+        left.add(createCashPanel()).grow().minHeight(0f).padBottom(10f).row();
+        Table flows = new Table();
+        flows.add(createRevenuePanel()).grow().uniformX().padRight(10f);
+        flows.add(createExpensePanel()).grow().uniformX();
+        left.add(flows).growX().height(352f);
 
-        stage.addActor(
-            root
-        );
-
-        Image bg =
-            new Image(
-                game.background
-            );
-
-        bg.setFillParent(
-            true
-        );
-
-        root.add(
-            bg
-        );
-
-        Table page =
-            ScreenUI.createPage(
-                true
-            );
-
-        ClubFinance finance =
-            club.getFinance();
-
-        // =====================================================
-        // HEADER
-        // =====================================================
-
-        page
-            .add(
-                ScreenUI.createHeader(
-                    game.skin,
-                    "FINANÇAS",
-                    club.getName()
-                        .toUpperCase()
-                )
-            )
-            .growX()
-            .height(
-                ScreenUI.HEADER_HEIGHT
-            )
-            .padBottom(10f)
-            .row();
-
-        // =====================================================
-        // TOP CARDS
-        // =====================================================
-
-        Table topCards =
-            createTopCards(
-                finance
-            );
-
-        page
-            .add(topCards)
-            .growX()
-            .height(112f)
-            .padBottom(10f)
-            .row();
-
-        // =====================================================
-        // RECEITAS / DESPESAS
-        // =====================================================
-
-        Table middle =
-            new Table();
-
-        middle
-            .add(
-                createRevenuePanel(
-                    finance
-                )
-            )
-            .grow()
-            .uniformX()
-            .padRight(10f);
-
-        middle
-            .add(
-                createExpensePanel(
-                    finance
-                )
-            )
-            .grow()
-            .uniformX();
-
-        page
-            .add(middle)
-            .grow()
-            .padBottom(10f)
-            .row();
-
-        // =====================================================
-        // BOTTOM
-        // =====================================================
-
-        Table bottom =
-            new Table();
-
-        bottom
-            .add(
-                createSalaryCapPanel(
-                    finance
-                )
-            )
-            .grow()
-            .uniformX()
-            .padRight(10f);
-
-        bottom
-            .add(
-                createEconomicPowerPanel(
-                    finance
-                )
-            )
-            .grow()
-            .uniformX()
-            .padRight(10f);
-
-        bottom
-            .add(
-                createHealthPanel(
-                    finance
-                )
-            )
-            .grow()
-            .uniformX();
-
-        page
-            .add(bottom)
-            .growX()
-            .height(330f)
-            .row();
-
-        root.add(
-            page
-        );
-
-        NavigationDrawer.attach(
-            stage,
-            game,
-            club,
-            "FINANÇAS",
-            true
-        );
-
+        Table body = new Table();
+        body.add(left).grow().minWidth(0f).padRight(10f);
+        body.add(createDecisions()).width(480f).growY();
+        page.add(body).grow().minHeight(0f);
+        root.add(page);
+        NavigationDrawer.attach(stage, game, club, "FINANÇAS", true);
     }
 
-    // =========================================================
-    // TOP CARDS
-    // =========================================================
-
-    private Table createTopCards(
-        ClubFinance finance
-    ) {
-
-        Table cards =
-            new Table();
-
-        long balance =
-            finance.getBalance();
-
-        long revenue =
-            finance.getTotalMonthlyRevenue();
-
-        long expenses =
-            finance.getTotalMonthlyExpenses();
-
-        long net =
-            finance.getMonthlyNetResult();
-
-        cards
-            .add(
-                createLargeFinanceCard(
-                    "SALDO ATUAL",
-                    formatWFL(
-                        balance
-                    ),
-                    balance >= 0
-                        ? StyleFactory.GOLD
-                        : ScreenUI.DANGER
-                )
-            )
-            .growX()
-            .uniformX()
-            .padRight(8f);
-
-        cards
-            .add(
-                createLargeFinanceCard(
-                    "RECEITA MENSAL",
-                    "+" +
-                        formatWFL(
-                            revenue
-                        ),
-                    ScreenUI.SUCCESS
-                )
-            )
-            .growX()
-            .uniformX()
-            .padRight(8f);
-
-        cards
-            .add(
-                createLargeFinanceCard(
-                    "DESPESAS MENSAIS",
-                    "-" +
-                        formatWFL(
-                            expenses
-                        ),
-                    ScreenUI.DANGER
-                )
-            )
-            .growX()
-            .uniformX()
-            .padRight(8f);
-
-        cards
-            .add(
-                createLargeFinanceCard(
-                    "RESULTADO MENSAL",
-                    (
-                        net >= 0
-                            ? "+"
-                            : "-"
-                    ) +
-                        formatWFL(
-                            Math.abs(
-                                net
-                            )
-                        ),
-                    net >= 0
-                        ? ScreenUI.SUCCESS
-                        : ScreenUI.DANGER
-                )
-            )
-            .growX()
-            .uniformX();
-
-        return cards;
+    private Table createHeadline() {
+        Table row = new Table();
+        FinancialHealthState health = finance.getHealthState();
+        long balance = finance.getBalance(), net = finance.getMonthlyNetResult();
+        box(row, "CAIXA", Money.format(balance), balance >= 0 ? StyleFactory.GOLD : ScreenUI.DANGER);
+        box(row, "RESULTADO DO MÊS", Money.signed(net), net >= 0 ? ScreenUI.SUCCESS : ScreenUI.DANGER);
+        box(row, "SAÚDE FINANCEIRA", health.getLabel().toUpperCase(), health.getColor());
+        box(row, "VALOR DO CLUBE", Money.format(finance.getClubValuation()), StyleFactory.TEXT_PRIMARY);
+        Table power = ScreenUI.createSubtlePanel();
+        power.pad(4f, 11f, 4f, 11f);
+        power.add(ScreenUI.createSubtitle(game.skin, "PODER ECONÔMICO")).padBottom(5f).row();
+        power.add(ScreenUI.createStarRating(starTexture, EconomicPower.getDisplayStarRating(club), 24f));
+        row.add(power).grow().uniformX();
+        return row;
     }
 
-    private Table createLargeFinanceCard(
-        String title,
-        String value,
-        Color valueColor
-    ) {
+    private void box(Table row, String name, String value, Color color) {
+        row.add(ScreenUI.createStatusBox(game.skin, name, value, color)).grow().uniformX().padRight(8f);
+    }
 
-        Table panel =
-            ScreenUI.createPanel();
+    // ---------------------------------------------------------------- caixa
 
-        Label titleLabel =
-            new Label(
-                title,
-                game.skin,
-                "font-bold"
-            );
-
-        titleLabel.setFontScale(ScreenUI.TEXT_CAPTION);
-
-        titleLabel.setColor(
-            ScreenUI.MUTED_TEXT
-        );
-
-        titleLabel.setAlignment(
-            Align.center
-        );
-
-        panel
-            .add(titleLabel)
-            .center()
-            .row();
-
-        Label valueLabel =
-            new Label(
-                value,
-                game.skin,
-                "font-title"
-            );
-
-        valueLabel.setFontScale(ScreenUI.TEXT_VALUE);
-
-        valueLabel.setColor(
-            valueColor
-        );
-
-        valueLabel.setAlignment(
-            Align.center
-        );
-
-        panel
-            .add(valueLabel)
-            .center()
-            .padTop(8f);
-
+    private Table createCashPanel() {
+        Table panel = panel("EVOLUÇÃO DO CAIXA", "Parte apagada: previsão para os próximos " + PROJECTED_MONTHS + " meses");
+        List<ClubFinance.MonthRecord> history = finance.getCashHistory();
+        List<Double> points = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        for (int index = Math.max(0, history.size() - SHOWN_MONTHS); index < history.size(); index++) {
+            ClubFinance.MonthRecord month = history.get(index);
+            points.add(month.balance / 1_000_000d);
+            labels.add(MONTHS[month.month] + "/" + String.format("%02d", month.year % 100));
+        }
+        points.add(finance.getBalance() / 1_000_000d);
+        labels.add("HOJE");
+        int projected = points.size();
+        Calendar calendar = Calendar.getInstance();
+        if (game.league.getCurrentDate() != null) calendar.setTime(game.league.getCurrentDate());
+        for (int ahead = 1; ahead <= PROJECTED_MONTHS; ahead++) {
+            points.add((finance.getBalance() + finance.getProjectedMonthlyResult() * ahead) / 1_000_000d);
+            labels.add(MONTHS[calendar.get(Calendar.MONTH)] + "/" + String.format("%02d", calendar.get(Calendar.YEAR) % 100));
+            calendar.add(Calendar.MONTH, 1);
+        }
+        panel.add(new LineChart(game.skin, points, labels, 4d, StyleFactory.GOLD,
+            value -> Money.format(Math.round(value * 1_000_000d)).replace("WFL$ ", "")).projectedFrom(projected)).grow();
         return panel;
     }
 
-    // =========================================================
-    // RECEITAS
-    // =========================================================
+    // ---------------------------------------------------------------- receitas e despesas
 
-    private Table createRevenuePanel(
-        ClubFinance finance
-    ) {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        panel.top();
-
-        Table header =
-            new Table();
-
-        Label title =
-            ScreenUI.createSectionTitle(
-                game.skin,
-                "RECEITAS MENSAIS"
-            );
-
-        header
-            .add(title)
-            .left()
-            .expandX();
-
-        Label total =
-            ScreenUI.createBoldValue(
-                game.skin,
-                formatWFL(
-                    finance.getTotalMonthlyRevenue()
-                ),
-                ScreenUI.SUCCESS,
-                Align.right
-            );
-
-        header
-            .add(total)
-            .right();
-
-        panel
-            .add(header)
-            .growX().colspan(2)
-            .padBottom(12f)
-            .row();
-
-        addFinanceLine(
-            panel,
-            "Bilheteria",
-            finance.getTicketRevenue(),
-            ScreenUI.SUCCESS
-        );
-
-        addFinanceLine(
-            panel,
-            "Direitos de TV",
-            finance.getTvRevenue(),
-            ScreenUI.SUCCESS
-        );
-
-        addFinanceLine(
-            panel,
-            "Venda de camisas",
-            finance.getShirtSalesRevenue(),
-            ScreenUI.SUCCESS
-        );
-
-        addFinanceLine(
-            panel,
-            "Premiações",
-            finance.getPrizeMoneyRevenue(),
-            ScreenUI.SUCCESS
-        );
-
-        panel
-            .add(
-                ScreenUI.createDivider()
-            )
-            .growX()
-            .height(1f)
-            .colspan(2)
-            .padTop(9f)
-            .padBottom(9f)
-            .row();
-
-        addFinanceLine(
-            panel,
-            "TOTAL",
-            finance.getTotalMonthlyRevenue(),
-            ScreenUI.SUCCESS,
-            true
-        );
-
+    private Table createRevenuePanel() {
+        long total = finance.getTotalMonthlyRevenue();
+        Table panel = panel("RECEITAS DO MÊS", Money.format(total));
+        long largest = Math.max(finance.getTvRevenue(), Math.max(finance.getTicketRevenue(), Math.max(finance.getShirtSalesRevenue(), finance.getPrizeMoneyRevenue())));
+        flow(panel, "Direitos de TV", finance.getTvRevenue(), largest, ScreenUI.SUCCESS);
+        flow(panel, "Bilheteria", finance.getTicketRevenue(), largest, ScreenUI.SUCCESS);
+        flow(panel, "Venda de camisas", finance.getShirtSalesRevenue(), largest, ScreenUI.SUCCESS);
+        flow(panel, "Premiações", finance.getPrizeMoneyRevenue(), largest, ScreenUI.SUCCESS);
+        panel.add().expandY().row();
+        Table season = new Table();
+        season.add(ScreenUI.createSubtitle(game.skin, "Bilheteria na temporada")).left().expandX();
+        season.add(ScreenUI.createBoldValue(game.skin, Money.format(finance.getSeasonTicketRevenue()), StyleFactory.SOFT_YELLOW, Align.right)).row();
+        season.add(ScreenUI.createSubtitle(game.skin, "Prêmios na temporada")).left().padTop(6f);
+        season.add(ScreenUI.createBoldValue(game.skin, Money.format(finance.getSeasonPrizeEarnings()), StyleFactory.SOFT_YELLOW, Align.right)).right().padTop(6f);
+        panel.add(season).growX();
         return panel;
     }
 
-    // =========================================================
-    // DESPESAS
-    // =========================================================
-
-    private Table createExpensePanel(
-        ClubFinance finance
-    ) {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        panel.top();
-
-        Table header =
-            new Table();
-
-        header
-            .add(
-                ScreenUI.createSectionTitle(
-                    game.skin,
-                    "DESPESAS MENSAIS"
-                )
-            )
-            .left()
-            .expandX();
-
-        header
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    formatWFL(
-                        finance.getTotalMonthlyExpenses()
-                    ),
-                    ScreenUI.DANGER,
-                    Align.right
-                )
-            )
-            .right();
-
-        panel
-            .add(header)
-            .growX().colspan(2)
-            .padBottom(12f)
-            .row();
-
-        addFinanceLine(
-            panel,
-            "Folha salarial do elenco",
-            finance.getPlayerSalariesExpense(),
-            ScreenUI.DANGER
-        );
-
-        addFinanceLine(
-            panel,
-            "Equipe técnica (" + finance.getStaffMemberCount() + " profissionais)",
-            finance.getStaffExpense(),
-            ScreenUI.DANGER
-        );
-
-        addFinanceLine(
-            panel,
-            "Infraestrutura",
-            finance.getInfrastructureExpense(),
-            ScreenUI.DANGER
-        );
-
-        addFinanceLine(
-            panel,
-            "Manutenção do estádio (" + club.getStadiumCondition() + "%)",
-            finance.getStadiumMaintenanceExpense(),
-            club.getStadiumCondition() < 55 ? ScreenUI.WARNING : ScreenUI.DANGER
-        );
-
-        addFinanceLine(
-            panel,
-            "Operação do departamento médico",
-            finance.getMedicalExpense(),
-            ScreenUI.DANGER
-        );
-
-        addFinanceLine(
-            panel,
-            "Operação de scouting",
-            finance.getScoutingExpense(),
-            ScreenUI.DANGER
-        );
-
+    private Table createExpensePanel() {
+        Table panel = panel("DESPESAS DO MÊS", Money.format(finance.getTotalMonthlyExpenses()));
+        long largest = Math.max(finance.getPlayerSalariesExpense(), Math.max(finance.getInfrastructureExpense(),
+            Math.max(finance.getStaffExpense(), Math.max(finance.getStadiumMaintenanceExpense(), finance.getMonthlyLuxuryTaxExpense()))));
+        flow(panel, "Salários do elenco", finance.getPlayerSalariesExpense(), largest, ScreenUI.DANGER);
+        flow(panel, "Infraestrutura", finance.getInfrastructureExpense(), largest, ScreenUI.DANGER);
+        flow(panel, "Estádio (condição " + club.getStadiumCondition() + "%)", finance.getStadiumMaintenanceExpense(), largest,
+            club.getStadiumCondition() < 55 ? ScreenUI.WARNING : ScreenUI.DANGER);
+        flow(panel, "Comissão técnica (" + finance.getStaffMemberCount() + ")", finance.getStaffExpense(), largest, ScreenUI.DANGER);
+        flow(panel, "Departamento médico", finance.getMedicalExpense(), largest, ScreenUI.DANGER);
+        flow(panel, "Scouting", finance.getScoutingExpense(), largest, ScreenUI.DANGER);
         if (finance.getMonthlyLuxuryTaxExpense() > 0L) {
-            addFinanceLine(
-                panel,
-                "Luxury Tax",
-                finance.getMonthlyLuxuryTaxExpense(),
-                ScreenUI.WARNING
-            );
+            flow(panel, "Taxa de luxo", finance.getMonthlyLuxuryTaxExpense(), largest, ScreenUI.WARNING);
         }
-
-        panel
-            .add(
-                ScreenUI.createDivider()
-            )
-            .growX()
-            .height(1f)
-            .colspan(2)
-            .padTop(9f)
-            .padBottom(9f)
-            .row();
-
-        addFinanceLine(
-            panel,
-            "TOTAL",
-            finance.getTotalMonthlyExpenses(),
-            ScreenUI.DANGER,
-            true
-        );
-
+        panel.add().expandY();
         return panel;
     }
 
-    // =========================================================
-    // SALARY CAP
-    // =========================================================
+    /** Nome, barra proporcional ao maior item e valor. */
+    private void flow(Table panel, String name, long value, long largest, Color color) {
+        Table row = new Table();
+        Label label = ScreenUI.createSubtitle(game.skin, name);
+        label.setColor(StyleFactory.TEXT_SECONDARY);
+        label.setEllipsis(true);
+        row.add(label).width(205f).left();
+        float share = largest <= 0L ? 0f : value / (float) largest;
+        Table bar = new Table();
+        bar.left();
+        bar.add(new Image(StyleFactory.createSolid(color))).height(9f)
+            .width(Value.percentWidth(Math.max(.01f, share), bar));
+        row.add(bar).growX().minWidth(0f).padRight(12f);
+        row.add(ScreenUI.createBoldValue(game.skin, Money.format(value), value == 0L ? ScreenUI.MUTED_TEXT : StyleFactory.TEXT_PRIMARY, Align.right)).width(130f);
+        panel.add(row).growX().height(36f).row();
+    }
 
-    private Table createSalaryCapPanel(
-        ClubFinance finance
-    ) {
+    // ---------------------------------------------------------------- decisões
 
-        Table panel =
-            ScreenUI.createPanel();
+    private Table createDecisions() {
+        Table panel = panel("DECISÕES DO MÊS", "");
+        panel.add(createTicketCard()).grow().uniformY().padBottom(8f).row();
 
-        panel.top();
+        long payroll = finance.getAnnualPayroll(), hardCap = finance.getHardCap();
+        int used = (int) Math.round(payroll * 100d / hardCap);
+        Color level = payroll > hardCap ? ScreenUI.DANGER : payroll > finance.getLuxuryTaxThreshold() ? ScreenUI.WARNING
+            : payroll > finance.getSalaryCap() ? StyleFactory.SOFT_YELLOW : ScreenUI.SUCCESS;
+        String room = payroll > finance.getLuxuryTaxThreshold()
+            ? "A taxa de luxo custa " + Money.format(finance.getAnnualLuxuryTax()) + " por ano."
+            : "Cabem mais " + Money.format(finance.getLuxuryTaxThreshold() - payroll) + " por ano antes da taxa de luxo.";
+        panel.add(card("FOLHA SALARIAL", Money.format(payroll) + " de " + Money.format(hardCap), used, level, room,
+            "CONTRATOS", () -> game.setScreen(new ContractRenewalScreen(game, club)))).grow().uniformY().padBottom(8f).row();
 
-        panel
-            .add(
-                ScreenUI.createSectionTitle(
-                    game.skin,
-                    "SALARY CAP"
-                )
-            )
-            .left()
-            .padBottom(12f)
-            .row();
+        int condition = club.getStadiumCondition();
+        String stadium = club.isStadiumRenovationInProgress() ? "Obra em andamento no estádio."
+            : condition < 55 ? "Gramado ruim encarece a manutenção. Vale tratar agora."
+            : "Manutenção de " + Money.format(finance.getStadiumMaintenanceExpense()) + " por mês.";
+        panel.add(card("ESTÁDIO", "Condição " + condition + "%", condition,
+            condition < 55 ? ScreenUI.DANGER : condition < 75 ? ScreenUI.WARNING : ScreenUI.SUCCESS, stadium,
+            "ESTÁDIO", () -> game.setScreen(ClubProfileScreen.stadium(game, club)))).grow().uniformY().padBottom(8f).row();
 
-        long cap =
-            finance.getSalaryCap();
-
-        long payroll =
-            finance.getAnnualPayroll();
-
-        long available =
-            finance.getAvailableHardCapSpace();
-
-        double percentage =
-            finance.getHardCap() > 0
-                ? (
-                payroll *
-                    100.0 /
-                    finance.getHardCap()
-            )
-                : 0.0;
-
-        Table capNumbers =
-            new Table();
-
-        capNumbers
-            .add(
-                ScreenUI.createSubtitle(
-                    game.skin,
-                    "CAP"
-                )
-            )
-            .left()
-            .expandX();
-
-        capNumbers
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    formatWFL(
-                        cap
-                    ),
-                    StyleFactory.SOFT_YELLOW,
-                    Align.right
-                )
-            )
-            .right()
-            .row();
-
-        addFinanceLine(capNumbers, "LUXURY TAX", finance.getLuxuryTaxThreshold(), ScreenUI.WARNING);
-        addFinanceLine(capNumbers, "HARD CAP", finance.getHardCap(), ScreenUI.DANGER);
-
-        capNumbers
-            .add(
-                ScreenUI.createSubtitle(
-                    game.skin,
-                    "FOLHA"
-                )
-            )
-            .left()
-            .expandX()
-            .padTop(5f);
-
-        capNumbers
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    formatWFL(
-                        payroll
-                    ),
-                    Color.WHITE,
-                    Align.right
-                )
-            )
-            .right()
-            .padTop(5f)
-            .row();
-
-        addFinanceLine(capNumbers, "TAX ANUAL", finance.getAnnualLuxuryTax(),
-            finance.getAnnualLuxuryTax() > 0 ? ScreenUI.DANGER : ScreenUI.SUCCESS);
-
-        panel
-            .add(capNumbers)
-            .growX()
-            .padBottom(10f)
-            .row();
-
-        Table percentageRow =
-            new Table();
-
-        Label used =
-            new Label(
-                String.format(
-                    "%.1f%% utilizado",
-                    percentage
-                ),
-                game.skin,
-                "font-bold"
-            );
-
-        used.setFontScale(ScreenUI.TEXT_VALUE);
-
-        Color usageColor = payroll > finance.getHardCap()
-            ? ScreenUI.DANGER
-            : payroll > finance.getLuxuryTaxThreshold()
-            ? ScreenUI.WARNING
-            : payroll > cap ? StyleFactory.SOFT_YELLOW : ScreenUI.SUCCESS;
-
-        used.setColor(
-            usageColor
-        );
-
-        percentageRow
-            .add(used)
-            .left()
-            .expandX();
-
-        percentageRow
-            .add(
-                ScreenUI.createBlockProgress(
-                    game.skin,
-                    percentage,
-                    12,
-                    usageColor
-                )
-            )
-            .right();
-
-        panel
-            .add(percentageRow)
-            .growX()
-            .padBottom(8f)
-            .row();
-
-        Table space =
-            ScreenUI.createStatusBox(
-                game.skin,
-                "ESPAÇO ATÉ O HARD CAP",
-                formatWFL(
-                    available
-                ),
-                available >= 0
-                    ? ScreenUI.SUCCESS
-                    : ScreenUI.DANGER
-            );
-
-        panel
-            .add(space)
-            .growX()
-            .height(56f);
-
+        long reserve = finance.getTotalMonthlyExpenses();
+        double months = reserve <= 0L ? 12d : Math.max(0d, finance.getBalance() / (double) reserve);
+        panel.add(card("RESERVA DE CAIXA", months >= 24d ? "Mais de 2 anos" : (int) months + (months >= 1d && months < 2d ? " mês" : " meses"),
+            (int) Math.min(100d, months * 100d / 12d), months < 3d ? ScreenUI.DANGER : months < 6d ? ScreenUI.WARNING : ScreenUI.SUCCESS,
+            months >= 6d ? "Há folga para investir em comissão técnica." : "Tempo que o caixa paga as despesas sem receita.",
+            "COMISSÃO", () -> game.setScreen(new StaffScreen(game, club)))).grow().uniformY();
         return panel;
     }
 
-    // =========================================================
-    // ECONOMIC POWER
-    // =========================================================
+    private Table card(String name, String value, int percent, Color color, String advice, String action, Runnable open) {
+        Table card = ScreenUI.createSubtlePanel();
+        card.pad(8f, 14f, 8f, 14f);
+        Table line = new Table();
+        line.add(ScreenUI.createSubtitle(game.skin, name)).left().expandX();
+        line.add(ScreenUI.createBoldValue(game.skin, value, color, Align.right)).right();
+        card.add(line).growX().row();
+        card.add(ScreenUI.createBlockProgress(game.skin, percent, 24, color)).growX().height(10f).padTop(6f).padBottom(8f).row();
+        Table foot = new Table();
+        Label text = ScreenUI.createSubtitle(game.skin, advice);
+        text.setColor(StyleFactory.TEXT_SECONDARY);
+        text.setWrap(true);
+        foot.add(text).growX().minWidth(0f).left().padRight(12f);
+        TextButton button = ScreenUI.createSecondaryButton(game.skin, action);
+        button.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { open.run(); }
+        });
+        foot.add(button).width(140f).height(42f);
+        card.add(foot).growX();
+        return card;
+    }
 
-    private Table createEconomicPowerPanel(
-        ClubFinance finance
-    ) {
+    /** O preço muda aqui mesmo e a estimativa do próximo jogo em casa acompanha. */
+    private Table createTicketCard() {
+        Table card = ScreenUI.createSubtlePanel();
+        card.pad(8f, 14f, 8f, 14f);
+        final int price = club.getAverageTicketPrice();
+        Table line = new Table();
+        line.add(ScreenUI.createSubtitle(game.skin, "INGRESSO MÉDIO")).left().expandX();
+        line.add(priceButton("-", price - 5, price <= 10)).size(44f, 38f);
+        line.add(ScreenUI.createBoldValue(game.skin, Money.format(price), StyleFactory.SOFT_YELLOW, Align.center)).width(112f);
+        line.add(priceButton("+", price + 5, price >= 100)).size(44f, 38f);
+        card.add(line).growX().padBottom(6f).row();
 
-        Table panel =
-            ScreenUI.createPanel();
+        Match next = AttendanceService.findNextHomeMatch(game.league, club);
+        String estimate = "Sem jogo em casa marcado. Preço sugerido: " + Money.format(club.getSuggestedTicketPrice()) + ".";
+        if (next != null) {
+            int demand = AttendanceService.estimateDemand(game.league, next), seats = club.getOperationalStadiumCapacity();
+            long gate = Math.round(Math.min(demand, seats) * (long) price * ClubFinance.CLUB_GATE_REVENUE_SHARE);
+            estimate = "Contra " + next.getAwayTeam().getName() + ": " + Math.min(100, Math.round(demand * 100f / Math.max(1, seats)))
+                + "% do estádio e " + Money.format(gate) + " para o clube. Sugerido: " + Money.format(club.getSuggestedTicketPrice()) + ".";
+        }
+        Label text = ScreenUI.createSubtitle(game.skin, estimate);
+        text.setColor(StyleFactory.TEXT_SECONDARY);
+        text.setWrap(true);
+        card.add(text).growX().minWidth(0f);
+        return card;
+    }
 
-        panel.top();
+    private TextButton priceButton(String text, int price, boolean blocked) {
+        TextButton button = ScreenUI.createSecondaryButton(game.skin, text);
+        button.setDisabled(blocked || !club.isUserControlled());
+        button.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) {
+                if (button.isDisabled()) return;
+                club.setAverageTicketPrice(price);
+                Match next = AttendanceService.findNextHomeMatch(game.league, club);
+                if (next != null) next.resetAttendanceProjection();
+                refreshUI();
+            }
+        });
+        return button;
+    }
 
-        panel
-            .add(
-                ScreenUI.createSectionTitle(
-                    game.skin,
-                    "PODER ECONÔMICO"
-                )
-            )
-            .left()
-            .padBottom(10f)
-            .row();
-
-        panel
-            .add(
-                createStarsWidget()
-            )
-            .left()
-            .padBottom(12f)
-            .row();
-
-        Table values =
-            new Table();
-
-        values
-            .add(
-                ScreenUI.createSubtitle(
-                    game.skin,
-                    "RECEITA ANUAL"
-                )
-            )
-            .left()
-            .expandX();
-
-        values
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    compactWFL(
-                        finance.getTotalAnnualRevenue()
-                    ),
-                    Color.WHITE,
-                    Align.right
-                )
-            )
-            .right()
-            .row();
-
-        values
-            .add(
-                ScreenUI.createSubtitle(
-                    game.skin,
-                    "VALOR DO CLUBE"
-                )
-            )
-            .left()
-            .expandX()
-            .padTop(7f);
-
-        values
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    compactWFL(
-                        finance.getClubValuation()
-                    ),
-                    StyleFactory.GOLD,
-                    Align.right
-                )
-            )
-            .right()
-            .padTop(7f);
-
-        panel
-            .add(values)
-            .growX();
-
+    private Table panel(String title, String detail) {
+        Table panel = ScreenUI.createPanel();
+        panel.top().pad(12f, 16f, 12f, 16f);
+        Table heading = new Table();
+        heading.add(ScreenUI.createSectionTitle(game.skin, title)).left().expandX();
+        heading.add(ScreenUI.createSubtitle(game.skin, detail)).right();
+        panel.add(heading).growX().padBottom(8f).row();
         return panel;
     }
 
-    // =========================================================
-    // HEALTH
-    // =========================================================
-
-    private Table createHealthPanel(
-        ClubFinance finance
-    ) {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        panel.top();
-
-        panel
-            .add(
-                ScreenUI.createSectionTitle(
-                    game.skin,
-                    "SAÚDE FINANCEIRA"
-                )
-            )
-            .left()
-            .padBottom(12f)
-            .row();
-
-        FinancialHealthState health =
-            finance.getHealthState();
-
-        Table stateBox =
-            ScreenUI.createStatusBox(
-                game.skin,
-                "SITUAÇÃO",
-                health.getFormattedStatus(),
-                health.getColor()
-            );
-
-        panel
-            .add(stateBox)
-            .growX()
-            .height(56f)
-            .padBottom(9f)
-            .row();
-
-        long monthlyNet =
-            finance.getMonthlyNetResult();
-
-        panel
-            .add(
-                ScreenUI.createStatusBox(
-                    game.skin,
-                    "FLUXO MENSAL",
-                    (
-                        monthlyNet >= 0
-                            ? "+"
-                            : "-"
-                    ) +
-                        formatWFL(
-                            Math.abs(
-                                monthlyNet
-                            )
-                        ),
-                    monthlyNet >= 0
-                        ? ScreenUI.SUCCESS
-                        : ScreenUI.DANGER
-                )
-            )
-            .growX()
-            .height(56f)
-            .padBottom(9f)
-            .row();
-
-        panel
-            .add(
-                ScreenUI.createStatusBox(
-                    game.skin,
-                    "CAIXA",
-                    compactWFL(
-                        finance.getBalance()
-                    ),
-                    finance.getBalance() >=
-                        0
-                        ? StyleFactory.SOFT_YELLOW
-                        : ScreenUI.DANGER
-                )
-            )
-            .growX()
-            .height(56f);
-
-        return panel;
-    }
-
-    // =========================================================
-    // FINANCE ROW
-    // =========================================================
-
-    private void addFinanceLine(
-        Table panel,
-        String label,
-        long amount,
-        Color valueColor
-    ) {
-
-        addFinanceLine(
-            panel,
-            label,
-            amount,
-            valueColor,
-            false
-        );
-    }
-
-    private void addFinanceLine(
-        Table panel,
-        String label,
-        long amount,
-        Color valueColor,
-        boolean bold
-    ) {
-
-        Label labelActor;
-
-        if (
-            bold
-        ) {
-
-            labelActor =
-                new Label(
-                    label,
-                    game.skin,
-                    "font-bold"
-                );
-
-        } else {
-
-            labelActor =
-                new Label(
-                    label,
-                    game.skin
-                );
-        }
-
-        labelActor.setFontScale(
-            bold
-                ? ScreenUI.TEXT_VALUE
-                : ScreenUI.TEXT_BODY
-        );
-
-        labelActor.setColor(
-            bold
-                ? Color.WHITE
-                : ScreenUI.MUTED_TEXT
-        );
-
-        panel
-            .add(labelActor)
-            .left()
-            .expandX()
-            .padBottom(8f);
-
-        Label amountActor =
-            new Label(
-                formatWFL(
-                    amount
-                ),
-                game.skin,
-                "font-bold"
-            );
-
-        amountActor.setFontScale(
-            bold
-                ? ScreenUI.TEXT_VALUE
-                : ScreenUI.TEXT_BODY
-        );
-
-        amountActor.setColor(
-            valueColor
-        );
-
-        panel
-            .add(amountActor)
-            .right()
-            .padBottom(8f)
-            .row();
-    }
-
-    // =========================================================
-    // STARS
-    // =========================================================
-
-    private Table createStarsWidget() {
-        return ScreenUI.createStarRating(
-            starTexture,
-            EconomicPower.getDisplayStarRating(club),
-            24f
-        );
-    }
-
-    // =========================================================
-    // FORMAT
-    // =========================================================
-
-    private String formatWFL(
-        long amount
-    ) {
-
-        return "WFL$ " +
-            String.format(
-                "%,d",
-                amount
-            ).replace(
-                ',',
-                '.'
-            );
-    }
-
-    private String compactWFL(
-        long amount
-    ) {
-
-        long absolute =
-            Math.abs(
-                amount
-            );
-
-        String prefix =
-            amount <
-                0
-                ? "-WFL$ "
-                : "WFL$ ";
-
-        if (
-            absolute >=
-                1_000_000_000L
-        ) {
-
-            return prefix +
-                String.format(
-                    "%.2fB",
-                    absolute /
-                        1_000_000_000f
-                );
-        }
-
-        if (
-            absolute >=
-                1_000_000L
-        ) {
-
-            return prefix +
-                String.format(
-                    "%.2fM",
-                    absolute /
-                        1_000_000f
-                );
-        }
-
-        if (
-            absolute >=
-                1_000L
-        ) {
-
-            return prefix +
-                String.format(
-                    "%.0fK",
-                    absolute /
-                        1_000f
-                );
-        }
-
-        return prefix +
-            absolute;
-    }
-
-    // =========================================================
-    // SCREEN
-    // =========================================================
-
-    @Override
-    public void render(
-        float delta
-    ) {
-
-        Gdx.gl.glClearColor(
-            0f,
-            0f,
-            0f,
-            1f
-        );
-
-        Gdx.gl.glClear(
-            GL20.GL_COLOR_BUFFER_BIT
-        );
-
-        stage.act(
-            delta
-        );
-
+    @Override public void render(float delta) {
+        Gdx.gl.glClearColor(0f, 0f, 0f, 1f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        stage.act(delta);
         stage.draw();
     }
-
-    @Override
-    public void resize(
-        int width,
-        int height
-    ) {
-
-        stage
-            .getViewport()
-            .update(
-                width,
-                height,
-                true
-            );
-    }
-
-    @Override public void pause() {}
-    @Override public void resume() {}
-    @Override public void hide() {}
-
-    @Override
-    public void dispose() {
-
+    @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }
+    @Override public void pause() { }
+    @Override public void resume() { }
+    @Override public void hide() { }
+    @Override public void dispose() {
         stage.dispose();
-
-        if (
-            starTexture != null
-        ) {
-
-            starTexture.dispose();
-        }
+        starTexture.dispose();
     }
 }

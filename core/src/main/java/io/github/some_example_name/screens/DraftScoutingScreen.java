@@ -8,7 +8,6 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
-import com.badlogic.gdx.scenes.scene2d.ui.CheckBox;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
@@ -46,7 +45,7 @@ import java.util.Set;
 
 /** Central de busca, acompanhamento e relatórios da classe do Draft. */
 public class DraftScoutingScreen implements Screen {
-    private static final int PLAYERS_PER_PAGE = 12;
+    private static final int PLAYERS_PER_PAGE = 16;
 
     private final Main game;
     private final Club club;
@@ -61,7 +60,7 @@ public class DraftScoutingScreen implements Screen {
     private String ageFilter = "TODAS";
     private String potentialFilter = "QUALQUER";
     private String sortField = "POTENCIAL";
-    private boolean onlyUnobserved;
+    private boolean moreFilters;
     private int currentPage;
     private Player selectedPlayer;
 
@@ -99,7 +98,7 @@ public class DraftScoutingScreen implements Screen {
 
         Table page = ScreenUI.createPage(true);
         page.add(createHeader()).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(8f).row();
-        page.add(createSearchAndFilters()).growX().height(180f).padBottom(8f).row();
+        page.add(createSearchAndFilters()).growX().height(moreFilters ? 136f : 76f).padBottom(8f).row();
 
         Table workspace = new Table();
         workspace.top();
@@ -117,114 +116,93 @@ public class DraftScoutingScreen implements Screen {
         int classKnowledge = scoutManager == null ? 0
             : scoutManager.getOverallClassKnowledge(draftClass.size());
         return ScreenUI.createHeader(game.skin,
-            "DRAFT SCOUTING",
+            "SCOUTING DO DRAFT",
             "CLASSE DE " + game.draftClassYear + "  •  " + (SeasonCalendar.isDraftOpen(game.league) ? "DRAFT ABERTO" : "SCOUTING ABERTO  •  DRAFT EM DEZEMBRO")
                 + "  •  CONHECIMENTO " + classKnowledge + "%");
     }
 
+    /** Uma linha com o que se usa sempre; país, idade e potencial só aparecem quando pedidos. */
     private Table createSearchAndFilters() {
         Table panel = ScreenUI.createPanel();
-        panel.top();
-        panel.pad(8f, 10f, 8f, 10f);
+        panel.top().pad(8f, 10f, 8f, 10f);
 
-        Table tabs = new Table();
-        String[] tabNames = {"TODOS", "PROSPECTOS", "ALTA PRIORIDADE", "SEGUINDO", "MEUS RELATÓRIOS"};
-        for (String tab : tabNames) tabs.add(createTab(tab)).height(32f).padRight(5f);
-        tabs.add().expandX();
-        TextButton draftBoard = ScreenUI.createSecondaryButton(game.skin, "PROJEÇÃO DO DRAFT");
-        draftBoard.getLabel().setFontScale(ScreenUI.TEXT_BODY);
-        draftBoard.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                game.setScreen(new DraftBoardScreen(game, club, scoutManager));
-            }
-        });
-        tabs.add(draftBoard).width(175f).height(32f);
-        panel.add(tabs).growX().padBottom(7f).row();
-
-        Table controls = new Table();
-        Table searchControls = new Table();
+        Table line = new Table();
         TextField search = new TextField(searchQuery, game.skin);
         search.setMessageText("Buscar jogador, país ou posição...");
         search.setTextFieldListener((field, character) -> {
-            if (character == '\r' || character == '\n') {
-                searchQuery = field.getText().trim();
-                currentPage = 0;
-                refreshUI();
-            }
+            if (character == '\r' || character == '\n') applySearch(field.getText());
         });
-        searchControls.add(search).growX().height(42f).padRight(4f);
-        TextButton searchButton = ScreenUI.createPrimaryButton(game.skin, "BUSCAR");
-        searchButton.getLabel().setFontScale(ScreenUI.TEXT_BODY);
-        searchButton.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                searchQuery = search.getText().trim();
-                currentPage = 0;
-                refreshUI();
-            }
-        });
-        searchControls.add(searchButton).width(98f).height(42f).padRight(4f);
-        TextButton clearButton = ScreenUI.createSecondaryButton(game.skin, "LIMPAR");
-        clearButton.getLabel().setFontScale(ScreenUI.TEXT_BODY);
-        clearButton.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                searchQuery = "";
-                currentPage = 0;
-                refreshUI();
-            }
-        });
-        searchControls.add(clearButton).width(98f).height(42f);
-        panel.add(searchControls).growX().minWidth(0).height(42f).padBottom(6f).row();
-        controls.add(filterSelect("POSIÇÃO", positionFilter,
+        Table searchBox = new Table();
+        Label searchLabel = ScreenUI.createSubtitle(game.skin, "BUSCA");
+        searchLabel.setFontScale(ScreenUI.TEXT_BODY);
+        searchBox.add(searchLabel).colspan(2).left().row();
+        searchBox.add(search).growX().minWidth(0f).height(34f).padTop(2f).padRight(4f);
+        searchBox.add(filterButton("BUSCAR", () -> applySearch(search.getText()))).width(100f).height(34f).padTop(2f);
+        line.add(searchBox).growX().minWidth(0f).height(56f).padRight(10f);
+        line.add(filterSelect("MOSTRAR", activeTab,
+            new String[]{"TODOS", "NÃO OBSERVADOS", "SEGUINDO", "MEUS RELATÓRIOS", "ALTA PRIORIDADE", "PROSPECTOS"},
+            value -> activeTab = value)).width(215f).height(56f).padRight(8f);
+        line.add(filterSelect("POSIÇÃO", positionFilter,
             new String[]{"TODAS", "GK", "DEF", "MID", "ATA"}, value -> positionFilter = value))
-            .width(128f).height(54f).padRight(6f);
-        controls.add(filterSelect("PAÍS", countryFilter, countryOptions(), value -> countryFilter = value))
-            .width(145f).height(54f).padRight(6f);
-        controls.add(filterSelect("IDADE", ageFilter,
-            new String[]{"TODAS", "ATÉ 17", "18 - 19", "20 - 21", "22+"}, value -> ageFilter = value))
-            .width(130f).height(54f).padRight(6f);
-        controls.add(filterSelect("POTENCIAL", potentialFilter,
-            new String[]{"QUALQUER", "ELITE 90+", "ALTO 85-89", "MÉDIO 80-84", "PROJETO <80"}, value -> potentialFilter = value))
-            .width(145f).height(54f).padRight(7f);
+            .width(130f).height(56f).padRight(8f);
+        line.add(filterSelect("ORDENAR", sortField,
+            new String[]{"POTENCIAL", "OVR", "IDADE", "NOME", "CONHECIMENTO"}, value -> sortField = value))
+            .width(185f).height(56f).padRight(8f);
+        if (moreFilters || hasActiveFilters()) {
+            line.add(filterButton("LIMPAR", this::clearFilters)).width(100f).height(34f).bottom().padRight(8f);
+        }
+        if (!moreFilters) {
+            line.add(filterButton("MAIS FILTROS", () -> { moreFilters = true; refreshUI(); }))
+                .width(150f).height(34f).bottom().padRight(8f);
+        }
+        line.add(filterButton("PROJEÇÃO DO DRAFT", () -> game.setScreen(new DraftBoardScreen(game, club, scoutManager))))
+            .width(210f).height(34f).bottom();
+        panel.add(line).growX().height(56f).row();
 
-        CheckBox unobserved = new CheckBox(" APENAS NÃO OBSERVADOS", game.skin);
-        unobserved.setChecked(onlyUnobserved);
-        unobserved.getLabel().setFontScale(ScreenUI.TEXT_BODY);
-        unobserved.addListener(new ChangeListener() {
-            @Override public void changed(ChangeEvent event, Actor actor) {
-                onlyUnobserved = unobserved.isChecked();
-                currentPage = 0;
-                refreshUI();
-            }
-        });
-        controls.add(unobserved).width(280f).left().padRight(7f);
-        controls.add(createScoutTeam()).growX().height(54f).padRight(6f);
-
-        TextButton assign = ScreenUI.createPrimaryButton(game.skin, "ATRIBUIR SCOUT");
-        assign.getLabel().setFontScale(ScreenUI.TEXT_BODY);
-        assign.setDisabled(scoutManager == null || scoutManager.isFull());
-        assign.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                if (scoutManager == null || scoutManager.isFull()) return;
-                new DraftSelectionDialog(game.skin, stage, scoutManager, draftClass,
-                    DraftScoutingScreen.this::refreshUI).show(stage);
-            }
-        });
-        controls.add(assign).width(155f).height(42f);
-        panel.add(controls).growX();
+        if (moreFilters) {
+            Table extra = new Table();
+            extra.add(filterSelect("PAÍS", countryFilter, countryOptions(), value -> countryFilter = value))
+                .width(230f).height(56f).padRight(8f);
+            extra.add(filterSelect("IDADE", ageFilter,
+                new String[]{"TODAS", "ATÉ 17", "18 - 19", "20 - 21", "22+"}, value -> ageFilter = value))
+                .width(150f).height(56f).padRight(8f);
+            extra.add(filterSelect("POTENCIAL", potentialFilter,
+                new String[]{"QUALQUER", "ELITE 90+", "ALTO 85-89", "MÉDIO 80-84", "PROJETO <80"}, value -> potentialFilter = value))
+                .width(185f).height(56f);
+            extra.add().expandX();
+            panel.add(extra).growX().height(56f).padTop(4f);
+        }
         return panel;
     }
 
-    private TextButton createTab(String tab) {
-        TextButton button = ScreenUI.createInteractiveButton(tab, game.skin, "toggle");
+    private void applySearch(String text) {
+        searchQuery = text.trim();
+        currentPage = 0;
+        refreshUI();
+    }
+
+    private boolean hasActiveFilters() {
+        return !searchQuery.isEmpty() || !"TODOS".equals(activeTab) || !"TODAS".equals(positionFilter)
+            || !"TODOS".equals(countryFilter) || !"TODAS".equals(ageFilter) || !"QUALQUER".equals(potentialFilter);
+    }
+
+    private void clearFilters() {
+        searchQuery = "";
+        activeTab = "TODOS";
+        positionFilter = "TODAS";
+        countryFilter = "TODOS";
+        ageFilter = "TODAS";
+        potentialFilter = "QUALQUER";
+        moreFilters = false;
+        currentPage = 0;
+        refreshUI();
+    }
+
+    private TextButton filterButton(String text, Runnable action) {
+        TextButton button = ScreenUI.createSecondaryButton(game.skin, text);
         button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
-        boolean selected = tab.equals(activeTab);
-        button.setChecked(selected);
         button.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                activeTab = tab;
-                currentPage = 0;
-                refreshUI();
-            }
+            @Override public void clicked(InputEvent event, float x, float y) { action.run(); }
         });
         return button;
     }
@@ -248,12 +226,6 @@ public class DraftScoutingScreen implements Screen {
         return box;
     }
 
-    private Table createScoutTeam() {
-        int occupied = scoutManager == null ? 0 : scoutManager.getActiveTargets().size();
-        int maximum = scoutManager == null ? 0 : scoutManager.getMaxScoutedPlayers();
-        return ScreenUI.createStatusBox(game.skin, "EQUIPE DE SCOUTS", occupied + "/" + maximum,
-            occupied >= maximum && maximum > 0 ? ScreenUI.WARNING : ScreenUI.SUCCESS);
-    }
 
     private Table createProspectList(List<Player> players) {
         Table panel = ScreenUI.createTablePanel();
@@ -295,7 +267,7 @@ public class DraftScoutingScreen implements Screen {
         addHeader(row, "IDADE", 55f, Align.center);
         addHeader(row, "POS", 60f, Align.center);
         addHeader(row, "PAÍS", 68f, Align.center);
-        addHeader(row, "OVR EST.", 78f, Align.center);
+        addHeader(row, "OVR EST.", 108f, Align.center);
         addHeader(row, "POT. EST.", 78f, Align.center);
         addHeader(row, "RELATÓRIO", 95f, Align.center);
         addHeader(row, "STATUS", 150f, Align.center);
@@ -320,7 +292,7 @@ public class DraftScoutingScreen implements Screen {
             .width(68f).height(24f);
         String overall = target == null ? "?" : target.getDisplayOverall();
         String potential = target == null ? "?" : target.getDisplayPotential();
-        row.add(value(overall, gradeColor(overall))).width(78f);
+        row.add(value(overall, gradeColor(overall))).width(108f);
         row.add(value(potential, gradeColor(potential))).width(78f);
         row.add(value(reportLevel(target), target == null ? ScreenUI.MUTED_TEXT : StyleFactory.CREME_AGED)).width(95f);
         row.add(value(targetStatus(target), statusColor(target))).width(150f);
@@ -340,20 +312,13 @@ public class DraftScoutingScreen implements Screen {
         count.setFontScale(ScreenUI.TEXT_BODY);
         footer.add(count).left().expandX();
 
-        Label sortLabel = ScreenUI.createSubtitle(game.skin, "ORDENAR POR:");
-        sortLabel.setFontScale(ScreenUI.TEXT_BODY);
-        footer.add(sortLabel).padRight(5f);
-        SelectBox<String> sort = ScreenUI.createSelectBox(game.skin);
-        sort.setItems("POTENCIAL", "OVR", "IDADE", "NOME", "CONHECIMENTO");
-        sort.setSelected(sortField);
-        sort.addListener(new ChangeListener() {
-            @Override public void changed(ChangeEvent event, Actor actor) {
-                sortField = sort.getSelected();
-                currentPage = 0;
-                refreshUI();
-            }
-        });
-        footer.add(sort).width(132f).height(30f).padRight(8f);
+        int occupied = scoutManager == null ? 0 : scoutManager.getActiveTargets().size();
+        int maximum = scoutManager == null ? 0 : scoutManager.getMaxScoutedPlayers();
+        Label scouts = ScreenUI.createBoldValue(game.skin,
+            occupied + " DE " + maximum + (maximum == 1 ? " OBSERVAÇÃO" : " OBSERVAÇÕES") + " EM USO",
+            occupied >= maximum ? ScreenUI.WARNING : ScreenUI.SUCCESS, Align.right);
+        scouts.setFontScale(ScreenUI.TEXT_BODY);
+        footer.add(scouts).padRight(18f);
 
         TextButton previous = ScreenUI.createSecondaryButton(game.skin, "<");
         TextButton page = ScreenUI.createPrimaryButton(game.skin, (currentPage + 1) + " / " + pageCount);
@@ -390,6 +355,11 @@ public class DraftScoutingScreen implements Screen {
 
         ScoutTarget target = targetFor(selectedPlayer);
         panel.add(createIdentity(target)).growX().minWidth(0).height(140f).padBottom(6f).row();
+        if (target == null) {
+            panel.add(createUnobservedCard()).grow().minHeight(0f).padBottom(6f).row();
+            panel.add(createDetailActions(null)).growX().height(47f);
+            return panel;
+        }
         Table analysis = new Table();
         analysis.add(createAttributes(target)).grow().uniformX().padRight(6f);
         analysis.add(createPositionAndStyle(target)).grow().uniformX();
@@ -430,11 +400,34 @@ public class DraftScoutingScreen implements Screen {
         String overall = target == null ? "?" : target.getDisplayOverall();
         String potential = target == null ? "?" : target.getDisplayPotential();
         details.add(ScreenUI.createStatusBox(game.skin, "OVR EST.", overall, gradeColor(overall)))
-            .width(105f).height(51f).padRight(5f);
+            .width(140f).height(51f).padRight(5f);
         details.add(ScreenUI.createStatusBox(game.skin, "POTENCIAL", potential, gradeColor(potential)))
             .width(105f).height(51f);
         identity.add(details).growX();
         return identity;
+    }
+
+    /** Sem observação não há números a mostrar: a tela explica o que o scout revelaria. */
+    private Table createUnobservedCard() {
+        Table card = ScreenUI.createSubtlePanel();
+        card.pad(24f);
+        boolean full = scoutManager == null || scoutManager.isFull();
+        Label title = ScreenUI.createBoldValue(game.skin, "AINDA NÃO OBSERVADO", StyleFactory.SOFT_YELLOW, Align.center);
+        title.setFontScale(ScreenUI.TEXT_HEADING);
+        card.add(title).growX().padBottom(12f).row();
+        Label text = new Label("Um scout revela aos poucos o overall, o potencial, os atributos e o estilo de jogo.", game.skin);
+        text.setWrap(true);
+        text.setAlignment(Align.center);
+        text.setFontScale(ScreenUI.TEXT_VALUE);
+        text.setColor(StyleFactory.CREME_AGED);
+        card.add(text).growX().padBottom(18f).row();
+        Label slots = ScreenUI.createBoldValue(game.skin,
+            full ? "Todas as observações estão em uso." : "Há observação livre. Atribua um scout abaixo.",
+            full ? ScreenUI.WARNING : ScreenUI.SUCCESS, Align.center);
+        slots.setFontScale(ScreenUI.TEXT_BODY);
+        slots.setWrap(true);
+        card.add(slots).growX();
+        return card;
     }
 
     private Table createAttributes(ScoutTarget target) {
@@ -446,7 +439,7 @@ public class DraftScoutingScreen implements Screen {
         addAttribute(card, "Defesa", target, selectedPlayer.getDefenseStat());
         addAttribute(card, "Físico", target, selectedPlayer.getPhysicalStat());
         addAttribute(card, "Drible", target, selectedPlayer.getDribbleStat());
-        addAttribute(card, "Goleiro", target, selectedPlayer.getTechnicalAttributes().getGoleiro());
+        if ("GK".equals(selectedPlayer.getPosition())) addAttribute(card, "Goleiro", target, selectedPlayer.getTechnicalAttributes().getGoleiro());
         return card;
     }
 
@@ -468,7 +461,6 @@ public class DraftScoutingScreen implements Screen {
             StyleFactory.getPositionColor(selectedPlayer.getPosition()))).width(78f).height(29f).left().row();
         addStyleLine(card, "FUNÇÃO", positionName(selectedPlayer.getPosition()));
         addStyleLine(card, "PERFIL", target == null || target.getKnowledgePercentage() < 30 ? "A observar" : playStyle(selectedPlayer));
-        addStyleLine(card, "PÉ", "Não informado");
         addStyleLine(card, "STATUS", targetStatus(target));
         return card;
     }
@@ -520,14 +512,11 @@ public class DraftScoutingScreen implements Screen {
         TextButton favorite = ScreenUI.createSecondaryButton(game.skin,
             scoutManager != null && scoutManager.isFavorite(selectedPlayer) ? "★ ALTA PRIORIDADE" : "☆ ALTA PRIORIDADE");
         TextButton assign = ScreenUI.createPrimaryButton(game.skin,
-            target == null ? "ATRIBUIR SCOUT" : target.isFullyScouted() ? "RELATÓRIO PRONTO" : "EM OBSERVAÇÃO");
-        TextButton report = ScreenUI.createSecondaryButton(game.skin, "VER RELATÓRIO");
+            target == null ? "ATRIBUIR SCOUT" : target.isFullyScouted() ? "VER RELATÓRIO COMPLETO" : "VER RELATÓRIO PARCIAL");
         favorite.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         assign.getLabel().setFontScale(ScreenUI.TEXT_BODY);
-        report.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         favorite.setDisabled(scoutManager == null);
         assign.setDisabled(scoutManager == null || (target == null && scoutManager.isFull()));
-        report.setDisabled(target == null);
         favorite.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 if (scoutManager != null) { scoutManager.toggleFavorite(selectedPlayer); refreshUI(); }
@@ -541,12 +530,8 @@ public class DraftScoutingScreen implements Screen {
                 else openReport(target);
             }
         });
-        report.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) { if (target != null) openReport(target); }
-        });
         actions.add(favorite).growX().uniformX().height(44f).padRight(5f);
-        actions.add(assign).growX().uniformX().height(44f).padRight(5f);
-        actions.add(report).growX().uniformX().height(44f);
+        actions.add(assign).growX().uniformX().height(44f);
         return actions;
     }
 
@@ -565,7 +550,6 @@ public class DraftScoutingScreen implements Screen {
 
     private boolean matchesFilters(Player player) {
         ScoutTarget target = targetFor(player);
-        if (onlyUnobserved && target != null) return false;
         if (!matchesTab(player, target) || !matchesPosition(player) || !matchesAge(player) || !matchesPotential(player)) return false;
         if (!"TODOS".equals(countryFilter) && !countryFilter.equals(safeCountry(player))) return false;
         if (!searchQuery.trim().isEmpty()) {
@@ -577,6 +561,7 @@ public class DraftScoutingScreen implements Screen {
     }
 
     private boolean matchesTab(Player player, ScoutTarget target) {
+        if ("NÃO OBSERVADOS".equals(activeTab)) return target == null;
         if ("PROSPECTOS".equals(activeTab)) {
             return target != null && target.getKnowledgePercentage() >= 30 && player.getPotential() >= 85;
         }

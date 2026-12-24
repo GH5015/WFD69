@@ -803,6 +803,7 @@ public class Main extends Game {
     @Override
     public void render() {
         super.render();
+        io.github.some_example_name.utils.HoverScroll.update();
         io.github.some_example_name.utils.Motion.tick(Gdx.graphics.getDeltaTime());
         renderTransition();
         flushAutosave();

@@ -70,6 +70,48 @@ tasks.register('careerBookRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.CareerBookRegressionTest'
 }
 
+tasks.register('clubHonoursRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.ClubHonoursRegressionTest'
+}
+
+tasks.register('tradeTableRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.TradeTableRegressionTest'
+}
+
+tasks.register('matchFlowRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.MatchFlowRegressionTest'
+}
+
+tasks.register('boardConfidenceRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.BoardConfidenceRegressionTest'
+}
+
+tasks.register('scorerSpreadRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.ScorerSpreadRegressionTest'
+}
+
+tasks.register('leagueStyleRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.LeagueStyleRegressionTest'
+}
+
+tasks.register('clubReputationRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.ClubReputationRegressionTest'
+}
+
 tasks.register('newsEraRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
@@ -471,6 +513,12 @@ tasks.register('proceduralDraftRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
   mainClass = 'io.github.some_example_name.ProceduralDraftRegressionTest'
+}
+
+tasks.register('moneyAndCashHistoryRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.MoneyAndCashHistoryRegressionTest'
 }
 
 // O comando padrão precisa executá-los de verdade e propagar suas falhas.

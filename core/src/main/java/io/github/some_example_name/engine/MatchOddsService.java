@@ -2,6 +2,7 @@ package io.github.some_example_name.engine;
 
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Formation;
+import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.Position;
 import io.github.some_example_name.model.TechnicalAttributes;
@@ -74,10 +75,31 @@ public final class MatchOddsService {
 
         double homeExpectedGoals = clamp((neutralVenue ? 1.275d : 1.35d) * Math.exp(homeLogStrength), .25d, 3.60d);
         double awayExpectedGoals = clamp((neutralVenue ? 1.275d : 1.20d) * Math.exp(awayLogStrength), .25d, 3.60d);
-        double[] raw = poissonOutcomes(homeExpectedGoals, awayExpectedGoals);
+        double[] raw = poissonOutcomes(homeExpectedGoals, awayExpectedGoals, 0);
         int[] percentages = roundedPercentages(raw);
         return new Probabilities(percentages[0], percentages[1], percentages[2],
             homeExpectedGoals, awayExpectedGoals);
+    }
+
+    /**
+     * Chances de quem vence a partir de agora: placar atual somado ao que ainda
+     * pode acontecer no tempo restante, com o xG já criado e as expulsões.
+     */
+    public static Probabilities live(Match match, int minute) {
+        Probabilities start = calculate(match.getHomeTeam(), match.getAwayTeam(), match.isFinalMatch());
+        double played = clamp(minute / 90d, 0d, 1d), remaining = 1d - played;
+        // Quanto mais jogo jogado, mais o que se viu em campo pesa sobre o favoritismo.
+        double observed = played * .45d;
+        double homeRate = start.homeExpectedGoals * (1d - observed)
+            + (played > 0d ? match.getHomeXG() / Math.max(.25d, played) : 0d) * observed;
+        double awayRate = start.awayExpectedGoals * (1d - observed)
+            + (played > 0d ? match.getAwayXG() / Math.max(.25d, played) : 0d) * observed;
+        double flow = match.getFlow().getMomentum() * .18d;
+        double homeLeft = clamp(homeRate * (1d + flow), .15d, 4.5d) * remaining;
+        double awayLeft = clamp(awayRate * (1d - flow), .15d, 4.5d) * remaining;
+        double[] raw = poissonOutcomes(homeLeft, awayLeft, match.getHomeGoals() - match.getAwayGoals());
+        int[] percentages = roundedPercentages(raw);
+        return new Probabilities(percentages[0], percentages[1], percentages[2], homeLeft, awayLeft);
     }
 
     private static TeamSnapshot snapshot(Club club) {
@@ -219,15 +241,15 @@ public final class MatchOddsService {
         return weight > 0d ? total / weight : fallback;
     }
 
-    private static double[] poissonOutcomes(double homeExpectedGoals, double awayExpectedGoals) {
+    private static double[] poissonOutcomes(double homeExpectedGoals, double awayExpectedGoals, int homeLead) {
         double[] homeGoals = poissonProbabilities(homeExpectedGoals);
         double[] awayGoals = poissonProbabilities(awayExpectedGoals);
         double homeWin = 0d, draw = 0d, awayWin = 0d;
         for (int home = 0; home <= MAX_GOALS; home++) {
             for (int away = 0; away <= MAX_GOALS; away++) {
                 double probability = homeGoals[home] * awayGoals[away];
-                if (home > away) homeWin += probability;
-                else if (home == away) draw += probability;
+                if (home + homeLead > away) homeWin += probability;
+                else if (home + homeLead == away) draw += probability;
                 else awayWin += probability;
             }
         }

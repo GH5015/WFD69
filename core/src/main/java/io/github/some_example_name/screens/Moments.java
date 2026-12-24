@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
@@ -93,8 +94,5 @@ public final class Moments {
         return "Pick " + pick.getYear() + "  •  " + pick.getRound() + "ª rodada";
     }
 
-    private static String money(long amount) {
-        return amount >= 1_000_000L ? String.format(Locale.US, "WFL$ %.2fM", amount / 1_000_000.0)
-            : String.format(Locale.US, "WFL$ %,d", amount);
-    }
+    private static String money(long amount) { return Money.format(amount); }
 }

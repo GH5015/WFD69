@@ -21,9 +21,9 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 ## O que há no jogo
 
 - **Liga mundial fechada:** 20 clubes fundadores em 1969 e expansões até 30 em 1990, com duas conferências, playoffs e final.
-- **Partidas ao vivo:** narração, xG, domínio do jogo, substituições, pênaltis e técnicos adversários que mudam de plano em campo.
+- **Partidas ao vivo:** narração, embalo do jogo, chance de vitória ao vivo, ordens do banco, conversa no intervalo, pênaltis e técnicos adversários que mudam de plano em campo.
 - **29 formações** e instruções de ritmo, pressão, passe, amplitude e mentalidade.
-- **Mercado no estilo das ligas americanas:** trocas de jogadores e picks, Free Agency, renovações e salary cap.
+- **Mercado no estilo das ligas americanas:** trocas com clubes que explicam o que querem e perdem a paciência, Free Agency, renovações e salary cap.
 - **Draft e scouting:** classes com jogadores reais de 1970 a 2026, cada um na sua geração. O potencial só aparece com observação.
 - **Carreira longa:** desenvolvimento, moral, fadiga, lesões, comissão técnica, finanças e cobranças da diretoria.
 - **Notícias de cada época:** a semana chega pelo jornal em 1969, depois pela TV (1977), pelo teletexto (1986), pelo portal (1995) e pelo celular (2008).
@@ -46,6 +46,7 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 | --- | --- |
 | `Espaço` | Avança o dia; na partida, pausa ou continua |
 | `1` `2` `3` | Ritmo da partida: 1x, 2.5x e AUTO |
+| `Q` `W` `E` `R` | Ordens do banco: Pra cima!, Segura!, Acredita!, Calma! |
 | `T` | Abre as táticas durante a partida |
 | `Enter` | Confirma o botão principal do pré-jogo, do intervalo e dos resumos |
 | `Esc` | Fecha as janelas de menu |
@@ -84,7 +85,7 @@ Antes de alterar o código, leia as [instruções de manutenção](AGENT.md).
 
 ## Créditos e situação
 
-Fontes [Barlow](assets/Barlow/OFL.txt) e [VT323](assets/VT323/OFL.txt), sob licença SIL OFL 1.1. Parte dos ícones vem da [Icons8](https://icons8.com). Os sons de partida e de menu são gerados pelo próprio projeto.
+Fontes [Barlow](assets/Barlow/OFL.txt) e [VT323](assets/VT323/OFL.txt), sob licença SIL OFL 1.1. Parte dos ícones vem da [Icons8](https://icons8.com). Os símbolos de parte dos escudos e uniformes usam ícones do [Game-icons.net](https://game-icons.net), sob licença [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), recoloridos e recortados; a lista está em [CREDITOS.txt](assets/CREDITOS.txt). Os patrocinadores das camisas são fictícios. Os sons de partida e de menu são gerados pelo próprio projeto.
 
 Projeto independente, sem vínculo com clubes, atletas ou federações. O repositório ainda não define uma licença de uso, e a procedência de alguns recursos está em revisão: veja o [inventário](docs/RECURSOS_E_DISTRIBUICAO.md) e a [auditoria de qualidade](docs/AUDITORIA_PUBLICACAO.md).
 

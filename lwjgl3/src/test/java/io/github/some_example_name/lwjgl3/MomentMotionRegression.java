@@ -19,7 +19,7 @@ import io.github.some_example_name.model.FreeAgencyService;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.NewsEvent;
 import io.github.some_example_name.model.Player;
-import io.github.some_example_name.model.TradeNegotiator;
+import io.github.some_example_name.model.TradeTable;
 import io.github.some_example_name.model.TradeOffer;
 import io.github.some_example_name.screens.Moments;
 import io.github.some_example_name.screens.RoundSummaryDialog;
@@ -85,8 +85,8 @@ public final class MomentMotionRegression extends ApplicationAdapter {
         play("troca", motion, true, () -> Moments.trade(stage, game, offer, () -> closed++));
         require(closed == 1, "O retorno da troca deveria acontecer uma vez, foram " + closed);
         play("draft", motion, true, () -> Moments.draft(stage, game, partner, partner.getSquad().get(2), 3, 1, "VALOR JUSTO", null));
-        play("resposta", motion, false, () -> new TradeFeedbackDialog(game.skin, partner.getName(),
-            TradeNegotiator.analyzeProposal(offer, game.league.getCurrentSeason()), null).show(stage));
+        play("resposta", motion, false, () -> new TradeFeedbackDialog(game.skin, partner,
+            TradeTable.present(game.league, offer), null).show(stage));
 
         Date day = firstRound();
         play("rodada", motion, false, () -> open(RoundSummaryDialog.class, day));

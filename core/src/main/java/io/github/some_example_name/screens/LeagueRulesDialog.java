@@ -220,12 +220,12 @@ public final class LeagueRulesDialog {
             case 3:
                 addRule(content, game, "SALARY CAP",
                     "• Todos os salários do elenco contam para o teto anual.\n" +
-                    "• Salary Cap: WFL$ 14,5M — pode ser ultrapassado.\n" +
-                    "• Luxury Tax: WFL$ 16,0M — imposto financeiro pesado.\n" +
-                    "• Hard Cap: WFL$ 17,5M — nenhuma operação pode ultrapassá-lo.\n" +
+                    "• Salary Cap: WFL$ 14,5 mi — pode ser ultrapassado.\n" +
+                    "• Luxury Tax: WFL$ 16,0 mi — imposto financeiro pesado.\n" +
+                    "• Hard Cap: WFL$ 17,5 mi — nenhuma operação pode ultrapassá-lo.\n" +
                     "• A tela de finanças mostra folha, teto e espaço disponível em tempo real.");
                 addRule(content, game, "LUXURY TAX",
-                    "É permitido ultrapassar o Salary Cap. Acima de WFL$ 16,0M, a franquia paga " +
+                    "É permitido ultrapassar o Salary Cap. Acima de WFL$ 16,0 mi, a franquia paga " +
                     "250% sobre tudo que exceder a linha da Luxury Tax. O valor é debitado mensalmente.");
                 addRule(content, game, "IMPACTO DO STAFF",
                     "• Treinador: tática, desempenho e desenvolvimento.\n" +
@@ -237,8 +237,8 @@ public final class LeagueRulesDialog {
                     "Parte das receitas comerciais da liga é distribuída entre as franquias. " +
                     "A divisão combina uma parcela igualitária com reputação e desempenho, evitando domínio financeiro permanente.");
                 addRule(content, game, "FUNDO DE SOLIDARIEDADE",
-                    "No fim da temporada, cada clube contribui com 25% do caixa que passar de WFL$ 60,0M. " +
-                    "Clubes sem dívida abaixo desse valor recebem até WFL$ 4,0M, começando pelos mais pobres.");
+                    "No fim da temporada, cada clube contribui com 25% do caixa que passar de WFL$ 60,0 mi. " +
+                    "Clubes sem dívida abaixo desse valor recebem até WFL$ 4,0 mi, começando pelos mais pobres.");
                 addRule(content, game, "INFRAESTRUTURA",
                     "Cada clube administra estádio, centro de treinamento, academia, departamento médico e scouting. " +
                     "Os níveis vão de uma a cinco estrelas e afetam somente seus sistemas correspondentes.");

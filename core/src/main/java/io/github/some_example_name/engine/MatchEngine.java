@@ -9,6 +9,7 @@ import io.github.some_example_name.model.League;
 import io.github.some_example_name.model.LeagueHistory;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
+import io.github.some_example_name.model.MatchFlow;
 import io.github.some_example_name.model.NarrativeCategory;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.PossessionSequence;
@@ -26,6 +27,11 @@ import java.util.stream.Collectors;
 
 public class MatchEngine {
     /** Chance-base por equipe/minuto; fadiga e intensidade continuam pesando. */
+    /** Quanto maior, menos o melhor finalizador se destaca dos companheiros. */
+    private static final double FINISHING_SPREAD = 30d;
+    /** Parcela das assistências que fica com quem conduziu a jogada até a área. */
+    private static final double CREATOR_ASSIST_SHARE = .45d;
+
     private static final double INJURY_CHECK_CHANCE = 0.0115d;
     static final int POSSESSION_DUEL_STAGE_COUNT = 6;
     private static final int DUEL_VARIATION_LIMIT = 4;
@@ -49,6 +55,9 @@ public class MatchEngine {
     private static final double DIRECT_RED_CHANCE = .010d;
     /** Faltas leves por minuto e por time: só estatística, sem parar a jogada. */
     private static final double MINOR_FOUL_CHANCE = .065d;
+
+    /** A partir deste xG um chute perdido entra para os momentos do jogo. */
+    private static final double BIG_CHANCE_XG = .30d;
 
     private final Random random = new Random();
     private final League league;
@@ -129,7 +138,41 @@ public class MatchEngine {
         }
     }
 
+    /** Joga um minuto e deixa o que aconteceu nele mexer no embalo da partida. */
     public MatchEvent simulateMinute(Match match, int minute) {
+        MatchFlow flow = match.getFlow();
+        flow.beginMinute(minute);
+        int homeOnTarget = match.getHomeShotsOnTarget(), awayOnTarget = match.getAwayShotsOnTarget();
+        int homeShots = match.getHomeShots(), awayShots = match.getAwayShots();
+        int homeReds = match.getHomeRedCards(), awayReds = match.getAwayRedCards();
+        double homeXG = match.getHomeXG(), awayXG = match.getAwayXG();
+        MatchEvent event = playMinute(match, minute);
+
+        flow.push(true, (match.getHomePossession() - 50) * .0012f
+            + (match.getHomeShots() - homeShots) * .05f + (match.getHomeShotsOnTarget() - homeOnTarget) * .09f);
+        flow.push(false, (match.getAwayShots() - awayShots) * .05f
+            + (match.getAwayShotsOnTarget() - awayOnTarget) * .09f);
+        if (event == null) return null;
+
+        String player = event.getGoalScorer() != null ? event.getGoalScorer().getName() : "";
+        if ("GOL".equals(event.type)) {
+            flow.push(event.isHomeTeam, .30f);
+            flow.remember(MatchFlow.MomentType.GOAL, event.isHomeTeam, player);
+        } else if (match.getHomeRedCards() > homeReds || match.getAwayRedCards() > awayReds) {
+            boolean homeSentOff = match.getHomeRedCards() > homeReds;
+            flow.push(!homeSentOff, .30f);
+            flow.remember(MatchFlow.MomentType.RED_CARD, homeSentOff, "Expulsão");
+        } else if ("LESIONADO".equals(event.type)) {
+            flow.remember(MatchFlow.MomentType.INJURY, event.isHomeTeam, "Lesão");
+        } else if ("RECUPERACAO_ALTA".equals(event.type)) {
+            flow.push(event.isHomeTeam, .06f);
+        } else if (match.getHomeXG() - homeXG >= BIG_CHANCE_XG || match.getAwayXG() - awayXG >= BIG_CHANCE_XG) {
+            flow.remember(MatchFlow.MomentType.BIG_CHANCE, match.getHomeXG() > homeXG, "Grande chance");
+        }
+        return event;
+    }
+
+    private MatchEvent playMinute(Match match, int minute) {
         Club home = match.getHomeTeam();
         Club away = match.getAwayTeam();
 
@@ -142,8 +185,8 @@ public class MatchEngine {
         );
         TacticalModifiers hMods = tacticalContext.getHomeModifiers();
         TacticalModifiers aMods = tacticalContext.getAwayModifiers();
-        applyMinuteFatigue(home, hStarters, hMods.fatigueMultiplier);
-        applyMinuteFatigue(away, aStarters, aMods.fatigueMultiplier);
+        applyMinuteFatigue(home, hStarters, hMods.fatigueMultiplier * match.getFlow().fatigueMultiplier(true));
+        applyMinuteFatigue(away, aStarters, aMods.fatigueMultiplier * match.getFlow().fatigueMultiplier(false));
         match.recordTacticalSample(
             true,
             home,
@@ -310,7 +353,7 @@ public class MatchEngine {
             return processShotSequence(match, minute, homeAttacking, attacker, defender,
                 attStarters, defStarters, atkPower, defPower, attMods, defMods,
                 isCounterAttack, highRegain,
-                contextDuelEdge(neutralVenue, homeAttacking, attacker, defender, defMods,
+                contextDuelEdge(match, neutralVenue, homeAttacking, attacker, defender, defMods,
                     isCounterAttack, pressBroken));
         }
 
@@ -794,7 +837,7 @@ public class MatchEngine {
 
         FieldSectorProfile attackingShape = FieldSectorProfile.from(attacker);
         FieldSector.Lane attackingLane = attackingShape.chooseLane(attMods.widthSetting, random);
-        Player shooter = getBestAvailableAttacker(attStarters, attacker, attackingLane);
+        Player shooter = drawShooter(attStarters, attacker, attackingLane);
         Player goalkeeper = getGoalkeeper(defStarters);
 
         if (shooter == null) {
@@ -812,7 +855,7 @@ public class MatchEngine {
             );
         }
 
-        int shooterAtkAttr = shooter.getTechnicalAttributes().getAtaque();
+        int shooterAtkAttr = finishingSkill(shooter);
         PossessionResolution possession = resolvePossessionSequence(
             attacker, defender, attStarters, defStarters, shooter, attMods, defMods,
             attackingLane, counterAttack, highRegain, contextEdge
@@ -877,7 +920,7 @@ public class MatchEngine {
                 match.addGoalScorer(shooter);
                 shooter.addGoal();
 
-                Player assisterCandidate = getRandomAssister(attStarters, shooter);
+                Player assisterCandidate = drawAssister(attStarters, attacker, shooter, possession.getAttackingPlayer(4));
                 Player creditedAssister = null;
                 if (assisterCandidate != null && random.nextDouble() < 0.65) {
                     creditedAssister = assisterCandidate;
@@ -959,11 +1002,13 @@ public class MatchEngine {
      * consegue chegar até ele.
      */
     private int contextDuelEdge(
+        Match match,
         boolean neutralVenue, boolean homeAttacking, Club attacker, Club defender,
         TacticalModifiers defenseModifiers, boolean counterAttack, boolean pressBroken
     ) {
         double edge = neutralVenue ? 0d : homeAttacking ? HOME_DUEL_EDGE : -HOME_DUEL_EDGE;
         edge += (coachMultiplier(attacker) - coachMultiplier(defender)) * COACH_DUEL_WEIGHT;
+        edge += match.getFlow().attackEdge(homeAttacking, match.getHomeGoals() - match.getAwayGoals());
         if (counterAttack) {
             edge += (defenseModifiers.counterVulnerabilityMultiplier - 1d) * COUNTER_EXPOSURE_WEIGHT;
         }
@@ -1110,7 +1155,7 @@ public class MatchEngine {
                 (progress.getPasse() + progress.getDrible()) / 2 + tacticalWidth
                     + finalThirdAttackSupport + mentalitySupport, progressor),
             conditionedSequenceScore(
-                finish.getAtaque() + finalThirdAttackSupport + mentalitySupport, shooter)
+                finishingSkill(shooter) + finalThirdAttackSupport + mentalitySupport, shooter)
         };
         int[] defenseScores = {
             pressureScore + buildDefensePressure - directPlayPressEscape,
@@ -2756,33 +2801,93 @@ public class MatchEngine {
         return attackers.get(random.nextInt(attackers.size()));
     }
 
-    private Player getBestAvailableAttacker(
-        List<Player> starters,
-        Club club,
-        FieldSector.Lane desiredLane
-    ) {
-        Player best = null;
-        int bestScore = Integer.MIN_VALUE;
+    /**
+     * Sorteia quem finaliza. A função em campo, o corredor da jogada e o ataque
+     * pesam na chance: o craque chuta mais que todos, mas não chuta sempre.
+     */
+    private Player drawShooter(List<Player> starters, Club club, FieldSector.Lane lane) {
+        return drawWeighted(starters, null, player -> {
+            String position = tacticalPositionOf(club, player);
+            return finishingWeight(position)
+                * laneWeight(position, lane)
+                * Math.exp((Math.max(60, player.getTechnicalAttributes().getAtaque()) - 75) / FINISHING_SPREAD);
+        });
+    }
+
+    /**
+     * O passe para o gol costuma sair de quem conduziu a jogada; o restante é
+     * dividido entre os companheiros conforme a função e a qualidade do passe.
+     */
+    private Player drawAssister(List<Player> starters, Club club, Player scorer, Player creator) {
+        if (creator != null && creator != scorer && creator.getMatchRedCards() == 0 && !creator.isInjured()
+            && random.nextDouble() < CREATOR_ASSIST_SHARE) return creator;
+        return drawWeighted(starters, scorer, player -> creationWeight(tacticalPositionOf(club, player))
+            * Math.exp((player.getTechnicalAttributes().getPasse() - 75) / 16d));
+    }
+
+    /**
+     * Qualidade na conclusão. O craque já finaliza mais vezes; a distância para
+     * os outros é encurtada aqui para meias e zagueiros também marcarem.
+     */
+    private static int finishingSkill(Player player) {
+        // O piso representa o zagueiro que sobe para cabecear na bola parada.
+        int attack = Math.max(55, player.getTechnicalAttributes().getAtaque());
+        return (int) Math.round(82d + (attack - 80) * .55d);
+    }
+
+    private Player drawWeighted(List<Player> starters, Player excluded, java.util.function.ToDoubleFunction<Player> weight) {
         if (starters == null) return null;
-
+        List<Player> options = new ArrayList<>();
+        double total = 0d;
         for (Player player : starters) {
-            if (player == null || player.getMatchRedCards() > 0 || player.isInjured()
+            if (player == null || player == excluded || player.getMatchRedCards() > 0 || player.isInjured()
                 || player.getPrimaryPosition().isGoalkeeper()) continue;
-
-            TechnicalAttributes attributes = player.getTechnicalAttributes();
-            String tacticalPosition = tacticalPositionOf(club, player);
-            int laneBonus = strategicPositionBonus(tacticalPosition, desiredLane, "FINISH");
-            int score = attributes.getAtaque() * 4
-                + attributes.getDrible() * 2
-                + attributes.getPasse()
-                + attributes.getFisico()
-                + laneBonus;
-            if (score > bestScore) {
-                bestScore = score;
-                best = player;
-            }
+            options.add(player);
+            total += weight.applyAsDouble(player);
         }
-        return best;
+        if (options.isEmpty()) return null;
+        double roll = random.nextDouble() * total;
+        for (Player player : options) {
+            roll -= weight.applyAsDouble(player);
+            if (roll < 0d) return player;
+        }
+        return options.get(options.size() - 1);
+    }
+
+    private static double finishingWeight(String position) {
+        switch (position == null ? "CM" : position.toUpperCase()) {
+            case "ST": return 1d;
+            case "CF": return .95d;
+            case "LW": case "RW": return .72d;
+            case "CAM": return .62d;
+            case "LM": case "RM": return .48d;
+            case "CM": return .34d;
+            case "CDM": return .18d;
+            case "CB": return .13d;
+            default: return .14d;
+        }
+    }
+
+    private static double creationWeight(String position) {
+        switch (position == null ? "CM" : position.toUpperCase()) {
+            case "CAM": return 1d;
+            case "LW": case "RW": return .90d;
+            case "LM": case "RM": return .85d;
+            case "CF": return .70d;
+            case "CM": return .65d;
+            case "ST": return .45d;
+            case "LB": case "RB": case "LWB": case "RWB": return .45d;
+            case "CDM": return .30d;
+            default: return .08d;
+        }
+    }
+
+    /** O lado da jogada aproxima os pontas daquele corredor e afasta os do outro. */
+    private double laneWeight(String position, FieldSector.Lane lane) {
+        FieldSector.Lane own = laneOfPosition(position);
+        if (lane == null || lane == FieldSector.Lane.CENTER) return own == FieldSector.Lane.CENTER ? 1.15d : .75d;
+        if (own == lane) return 1.8d;
+        return own == FieldSector.Lane.CENTER ? 1d : .6d;
     }
 
     private String tacticalPositionOf(Club club, Player player) {
@@ -2825,15 +2930,6 @@ public class MatchEngine {
             .filter(p -> p.getPosition().equalsIgnoreCase("GK") && p.getMatchRedCards() == 0 && !p.isInjured())
             .findFirst()
             .orElse(null);
-    }
-
-    private Player getRandomAssister(List<Player> starters, Player scorer) {
-        List<Player> passers = starters.stream()
-            .filter(p -> p != scorer && p.getMatchRedCards() == 0 && !p.isInjured() && p.getPosition().matches("(?i)CM|CAM|LM|RM|RB|LB|LWB|RWB"))
-            .collect(Collectors.toList());
-
-        if (passers.isEmpty()) return null;
-        return passers.get(random.nextInt(passers.size()));
     }
 
     private double clamp(double value, double minimum, double maximum) {

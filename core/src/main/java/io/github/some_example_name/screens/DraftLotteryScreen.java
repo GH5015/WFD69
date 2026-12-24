@@ -70,7 +70,7 @@ public class DraftLotteryScreen implements Screen {
     private void refresh() {
         stage.clear(); countdown = null; hero = null; envelope = null;
         Stack root = new Stack(); root.setFillParent(true); stage.addActor(root);
-        Table page = new Table(); page.pad(20, 28, 18, 28);
+        Table page = new Table(); page.pad(ScreenUI.PAGE_TOP, 28, 18, 28);
         page.add(header()).growX().height(90).padBottom(8).row();
         page.add(steps()).growX().height(55).padBottom(16).row();
         Table columns = new Table();
@@ -194,7 +194,7 @@ public class DraftLotteryScreen implements Screen {
         for (Club origin : projected) if (ownsPick(origin)) { origins.add(origin); firstChance += odds.get(origin); }
         fact(facts, "Melhor projeção", origins.isEmpty() ? "Fora da loteria" : "#" + (projected.indexOf(origins.get(0)) + 1));
         fact(facts, "Chance Pick #1", percent(firstChance / 100d)); fact(facts, "Chance Top 4", percent(ownTopFour));
-        fact(facts, "Caixa", String.format(java.util.Locale.US, "WFL$ %.1fM", club.getFinance().getBalance() / 1_000_000d));
+        fact(facts, "Caixa", Money.format(club.getFinance().getBalance()));
         own.add(facts).growX().minWidth(0).row();
         own.add(wrapped(ownedPicks(), .38f, GOLD)).colspan(2).growX().height(55).padTop(6).row();
         Table status = new Table(); status.background(rowBackground); status.pad(10);

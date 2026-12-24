@@ -6,73 +6,84 @@ import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.Align;
 import io.github.some_example_name.model.Match;
+import io.github.some_example_name.utils.ClubColors;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
 import java.util.Locale;
 
-/** Estatísticas ao vivo das duas equipes. */
+/** Estatísticas ao vivo: cada linha mostra os dois números e quem leva vantagem. */
 final class MatchStatsPanel {
-    private final Table view = ScreenUI.createPanel();
-    static final Color HOME = Color.valueOf("3A9BFF");
-    static final Color AWAY = Color.valueOf("FF5959");
-
+    private final Table view;
     private final Skin skin;
-    private final Label[] possession;
-    private final Label[] shots;
-    private final Label[] onTarget;
-    private final Label[] corners;
-    private final Label[] fouls;
-    private final Label[] xg;
+    private final Color home, away;
+    private final Row possession, shots, onTarget, corners, fouls, xg;
 
-    MatchStatsPanel(Skin skin) {
+    private static final class Row {
+        Label home, away;
+        MatchBar bar;
+
+        void set(String homeText, String awayText, double homeValue, double awayValue) {
+            home.setText(homeText);
+            away.setText(awayText);
+            bar.set((float) homeValue, (float) awayValue);
+        }
+        void set(int homeValue, int awayValue) { set("" + homeValue, "" + awayValue, homeValue, awayValue); }
+    }
+
+    MatchStatsPanel(Skin skin, ClubColors[] colors) { this(skin, colors, ScreenUI.createPanel(), true); }
+
+    /** Sem título, para ser usado dentro de um diálogo. */
+    MatchStatsPanel(Skin skin, ClubColors[] colors, Table view, boolean titled) {
         this.skin = skin;
+        this.view = view;
+        home = colors[0].accent;
+        away = colors[1].accent;
         view.top();
-        view.add(ScreenUI.createSectionTitle(skin, "ESTATÍSTICAS")).left().colspan(3).padBottom(8f).row();
-        possession = addPair("POSSE", "50%");
-        shots = addPair("FINALIZAÇÕES", "0");
-        onTarget = addPair("NO ALVO", "0");
-        corners = addPair("ESCANTEIOS", "0");
-        fouls = addPair("FALTAS", "0");
-        xg = addPair("xG", "0.00");
+        if (titled) view.add(ScreenUI.createSectionTitle(skin, "ESTATÍSTICAS")).left().padBottom(6f).row();
+        possession = addRow("POSSE");
+        shots = addRow("FINALIZAÇÕES");
+        onTarget = addRow("NO ALVO");
+        xg = addRow("GOLS ESPERADOS (xG)");
+        corners = addRow("ESCANTEIOS");
+        fouls = addRow("FALTAS");
     }
 
     Table view() { return view; }
 
     void refresh(Match match) {
-        set(possession, match.getHomePossession() + "%", match.getAwayPossession() + "%");
-        set(shots, match.getHomeShots(), match.getAwayShots());
-        set(onTarget, match.getHomeShotsOnTarget(), match.getAwayShotsOnTarget());
-        set(corners, match.getHomeCorners(), match.getAwayCorners());
-        set(fouls, match.getHomeFouls(), match.getAwayFouls());
-        set(xg, String.format(Locale.US, "%.2f", match.getHomeXG()), String.format(Locale.US, "%.2f", match.getAwayXG()));
+        possession.set(match.getHomePossession() + "%", match.getAwayPossession() + "%",
+            match.getHomePossession(), match.getAwayPossession());
+        shots.set(match.getHomeShots(), match.getAwayShots());
+        onTarget.set(match.getHomeShotsOnTarget(), match.getAwayShotsOnTarget());
+        corners.set(match.getHomeCorners(), match.getAwayCorners());
+        fouls.set(match.getHomeFouls(), match.getAwayFouls());
+        xg.set(String.format(Locale.US, "%.2f", match.getHomeXG()), String.format(Locale.US, "%.2f", match.getAwayXG()),
+            match.getHomeXG(), match.getAwayXG());
     }
 
-    private static void set(Label[] pair, Object home, Object away) {
-        pair[0].setText(String.valueOf(home));
-        pair[1].setText(String.valueOf(away));
-    }
-
-    private Label[] addPair(String title, String initial) {
-        Label[] pair = {value(initial, HOME), value(initial, AWAY)};
+    private Row addRow(String title) {
+        Row row = new Row();
+        row.home = value(Align.left);
+        row.away = value(Align.right);
+        row.bar = new MatchBar(home, away);
         Label category = ScreenUI.createSubtitle(skin, title);
         category.setFontScale(ScreenUI.TEXT_CAPTION);
-        category.setColor(StyleFactory.CREME_AGED);
+        category.setColor(StyleFactory.TEXT_SECONDARY);
         category.setAlignment(Align.center);
 
-        Table row = ScreenUI.createSubtlePanel();
-        row.add(pair[0]).width(72f).left();
-        row.add(category).expandX().center();
-        row.add(pair[1]).width(72f).right();
-        view.add(row).growX().height(29f).padBottom(3f).row();
-        return pair;
+        Table numbers = new Table();
+        numbers.add(row.home).width(72f).left();
+        numbers.add(category).expandX().center();
+        numbers.add(row.away).width(72f).right();
+        view.add(numbers).growX().height(25f).row();
+        view.add(row.bar).growX().height(7f).padBottom(5f).row();
+        return row;
     }
 
-    private Label value(String text, Color color) {
-        Label label = new Label(text, skin, "font-bold");
-        label.setFontScale(ScreenUI.TEXT_BODY);
-        label.setColor(color);
-        label.setAlignment(Align.center);
+    private Label value(int align) {
+        Label label = ScreenUI.createBoldValue(skin, "0", Color.WHITE, align);
+        label.setFontScale(ScreenUI.TEXT_VALUE);
         return label;
     }
 }

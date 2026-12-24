@@ -14,23 +14,26 @@ import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import com.badlogic.gdx.utils.Align;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
+import io.github.some_example_name.model.ClubNeedEvaluator;
 import io.github.some_example_name.model.DraftOrderService;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.SeasonCalendar;
-import io.github.some_example_name.model.SmartTradeEvaluator;
+import io.github.some_example_name.model.TradeDesk;
 import io.github.some_example_name.model.TradeExecutionService;
-import io.github.some_example_name.model.TradeNegotiator;
 import io.github.some_example_name.model.TradeOffer;
 import io.github.some_example_name.model.TradeRulesValidator;
-import io.github.some_example_name.utils.InterestBarWidget;
+import io.github.some_example_name.model.TradeTable;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.ScrollPositionMemory;
 import io.github.some_example_name.utils.StyleFactory;
+
+import java.util.List;
+import java.util.Random;
 
 /**
  * Central de trocas. Mantém a proposta em montagem e o fluxo de negociação; as
@@ -43,6 +46,8 @@ public class TradeScreen implements Screen {
     private Club targetClub;
     private final Stage stage;
     private TradeOffer currentOffer;
+    /** De onde a barra de interesse parte ao redesenhar a tela. */
+    private int shownInterest;
 
     public TradeScreen(Main game, Club userClub) {
         this(game, userClub, findDefaultPartner(game, userClub));
@@ -124,7 +129,7 @@ public class TradeScreen implements Screen {
         columns.add(new TradeClubPanel(game, stage, user.opposite(), this::refreshUI, this::choosePartner).build())
             .grow().uniformX();
 
-        page.add(createInterestHeader()).growX().height(100f).padBottom(10f).row();
+        page.add(createInterestHeader()).growX().height(112f).padBottom(10f).row();
         page.add(columns).grow().padBottom(10f).row();
         page.add(new TradeOfferSummary(game, currentOffer, this::analyzeOffer).build()).growX().height(212f).row();
     }
@@ -155,21 +160,39 @@ public class TradeScreen implements Screen {
     }
 
     private Table createInterestHeader() {
-        int interest = SmartTradeEvaluator.calculateInterestScore(currentOffer, game.league.getCurrentSeason());
-        String status = interest >= 80 ? "MUITO INTERESSADO" : interest >= 60 ? "INTERESSADO"
-            : interest >= 40 ? "AVALIANDO" : "POUCO INTERESSE";
-        Color color = interest >= 80 ? ScreenUI.SUCCESS : interest >= 60 ? StyleFactory.SOFT_YELLOW
-            : interest >= 40 ? ScreenUI.WARNING : ScreenUI.DANGER;
-        Label statusLabel = new Label(targetClub.getName() + " • " + status, game.skin, "font-bold");
-        statusLabel.setFontScale(ScreenUI.TEXT_VALUE);
-        statusLabel.setColor(color);
+        TradeDesk desk = game.league.getTradeDesk();
+        int interest = TradeTable.interest(currentOffer, game.league.getCurrentSeason());
+        ClubNeedEvaluator.TeamPhase phase = ClubNeedEvaluator.getTeamPhase(targetClub);
+        Color color = TradeInterestBar.colorFor(interest);
 
+        Label status = new Label(TradeInterestBar.labelFor(interest), game.skin, "font-bold");
+        status.setFontScale(ScreenUI.TEXT_HEADING);
+        status.setColor(interest == 0 ? ScreenUI.MUTED_TEXT : color);
         Table info = new Table();
-        info.add(ScreenUI.createSectionTitle(game.skin, "INTERESSE NA NEGOCIAÇÃO")).left().row();
-        info.add(statusLabel).left().padTop(4f);
+        info.add(status).left().row();
+        info.add(ScreenUI.createSubtitle(game.skin, targetClub.getName() + " " + TradeText.appetite(phase)
+            + "  •  " + TradeText.seeking(targetClub))).left().padTop(4f);
+
+        Table meter = new Table();
+        meter.add(ScreenUI.createSubtitle(game.skin, "INTERESSE")).left().expandX();
+        meter.add(TradeFeedbackDialog.createPatience(game.skin, desk.patience(targetClub, game.league.getCurrentDate()),
+            desk.daysClosed(targetClub, game.league.getCurrentDate()))).right().row();
+        meter.add(new TradeInterestBar(interest, shownInterest)).colspan(2).growX().height(16f).padTop(12f).padBottom(4f);
+        shownInterest = interest;
+
+        TextButton ideas = ScreenUI.createSecondaryButton(game.skin, "O QUE FARIA DAR CERTO?");
+        ideas.setName("trade-ideas");
+        ideas.setDisabled(currentOffer.getTargetAssetCount() == 0);
+        ideas.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) {
+                if (!ideas.isDisabled()) showIdeas();
+            }
+        });
+
         Table panel = ScreenUI.createPanel();
         panel.add(info).left().expandX();
-        panel.add(InterestBarWidget.createWidget(targetClub, interest, game.skin)).width(430f).right();
+        panel.add(ideas).width(260f).height(48f).padRight(24f);
+        panel.add(meter).width(560f).right();
         return panel;
     }
 
@@ -190,16 +213,62 @@ public class TradeScreen implements Screen {
     }
 
     private void analyzeOffer() {
-        new TradeFeedbackDialog(game.skin, targetClub.getName(),
-            TradeNegotiator.analyzeProposal(currentOffer, game.league.getCurrentSeason()),
-            new TradeFeedbackDialog.TradeDialogListener() {
-                @Override public void onAcceptCounterOffer(TradeOffer counterOffer) {
-                    if (counterOffer != null) currentOffer = counterOffer;
-                    executeTrade();
-                }
-                @Override public void onModifyOffer() { refreshUI(); }
-                @Override public void onCancel() { restartOffer(); }
-            }).show(stage);
+        TradeTable.Response response = TradeTable.present(game.league, currentOffer);
+        game.requestAutosave();
+        refreshUI();
+        new TradeFeedbackDialog(game.skin, targetClub, response, new TradeFeedbackDialog.TradeDialogListener() {
+            @Override public void onClose(TradeOffer offer) {
+                if (offer != null) currentOffer = offer;
+                executeTrade();
+            }
+            @Override public void onLoad(TradeOffer offer) { load(offer); }
+            @Override public void onPress() { press(); }
+            @Override public void onModify() { refreshUI(); }
+        }).show(stage);
+    }
+
+    private void load(TradeOffer offer) {
+        currentOffer = offer;
+        refreshUI();
+    }
+
+    private void press() {
+        if (TradeTable.press(game.league, currentOffer, new Random())) {
+            executeTrade();
+            return;
+        }
+        game.requestAutosave();
+        refreshUI();
+        int days = game.league.getTradeDesk().daysClosed(targetClub, game.league.getCurrentDate());
+        showMessage("O CLUBE NÃO CEDEU", days > 0
+            ? targetClub.getName() + " deixou a mesa por " + days + " dias."
+            : targetClub.getName() + " manteve o preço e perdeu parte da paciência.");
+    }
+
+    /** Consulta sem compromisso: mostra caminhos aceitos e não gasta a paciência do clube. */
+    private void showIdeas() {
+        List<TradeTable.Idea> ideas = TradeTable.ideas(game.league, currentOffer);
+        GameDialog dialog = new GameDialog("O QUE FARIA DAR CERTO?", game.skin);
+        dialog.setName("trade-ideas-dialog");
+        Table content = dialog.getContentTable();
+        content.pad(18f);
+        if (ideas.isEmpty()) {
+            Label none = ScreenUI.createSubtitle(game.skin, TradeTable.interest(currentOffer, game.league.getCurrentSeason()) >= 100
+                ? "A proposta atual já basta. Apresente-a ao clube."
+                : "Nada do seu elenco ou das suas escolhas completa este negócio. Peça outro nome.");
+            none.setWrap(true);
+            none.setAlignment(Align.center);
+            content.add(none).width(620f).pad(20f);
+        }
+        for (TradeTable.Idea idea : ideas) {
+            content.add(TradeFeedbackDialog.createIdeaRow(game.skin, idea, () -> {
+                dialog.hide();
+                load(idea.getOffer());
+            }, null)).width(820f).padBottom(8f).row();
+        }
+        TextButton back = ScreenUI.createSecondaryButton(game.skin, "VOLTAR");
+        dialog.button(back, true);
+        dialog.show(stage);
     }
 
     private void executeTrade() {
@@ -209,6 +278,7 @@ public class TradeScreen implements Screen {
             showMessage("TROCA BLOQUEADA", validation.reason);
             return;
         }
+        game.league.getTradeDesk().dealClosed(targetClub);
         game.requestAutosave();
         TradeOffer completed = currentOffer;
         restartOffer();

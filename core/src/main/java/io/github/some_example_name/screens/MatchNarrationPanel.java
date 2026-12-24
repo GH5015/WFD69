@@ -3,6 +3,7 @@ package io.github.some_example_name.screens;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
@@ -12,6 +13,7 @@ import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.NarrativeCategory;
 import io.github.some_example_name.model.PossessionSequence;
+import io.github.some_example_name.utils.ClubColors;
 import io.github.some_example_name.utils.MatchNarrator;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -21,14 +23,16 @@ final class MatchNarrationPanel {
     private final Table view = ScreenUI.createPanel();
     private final Skin skin;
     private final Match match;
+    private final ClubColors[] colors;
     private final Table events = new Table();
     private final ScrollPane scroll;
 
-    MatchNarrationPanel(Skin skin, Match match) {
+    MatchNarrationPanel(Skin skin, Match match, ClubColors[] colors) {
+        this.colors = colors;
         this.skin = skin;
         this.match = match;
         view.top();
-        view.add(ScreenUI.createSectionTitle(skin, "NARRAÇÃO DA PARTIDA")).left().padBottom(8f).row();
+        view.add(ScreenUI.createSectionTitle(skin, "NARRAÇÃO")).left().padBottom(8f).row();
 
         events.top().left();
         Label kickoff = ScreenUI.createValueLabel(skin, "0'   A bola está rolando.", ScreenUI.MUTED_TEXT, Align.left);
@@ -47,22 +51,25 @@ final class MatchNarrationPanel {
 
     void addEvent(MatchEvent event) {
         if (event == null) return;
-        boolean dangerous = "CHUTE".equals(event.type) || event.getNarrativeCategory() == NarrativeCategory.CHANCE;
+        boolean goal = "GOL".equals(event.type);
+        boolean dangerous = !goal && ("CHUTE".equals(event.type) || event.getNarrativeCategory() == NarrativeCategory.CHANCE);
         Color color = eventColor(event.getNarrativeCategory());
 
         Label text = new Label(MatchNarrator.generateCommentary(event, match), skin);
-        text.setFontScale(ScreenUI.TEXT_CAPTION);
+        text.setFontScale(ScreenUI.TEXT_BODY);
         text.setWrap(true);
-        text.setColor(dangerous ? StyleFactory.CREME_AGED : Color.WHITE);
+        text.setColor(goal || dangerous ? StyleFactory.CREME_AGED : Color.WHITE);
 
-        Table block = dangerous
+        Table block = goal ? highlightedBlock(StyleFactory.SELECTED, StyleFactory.PLAYOFF_GOLD) : dangerous
             ? highlightedBlock(new Color(.11f, .052f, .018f, .98f), StyleFactory.WARNING)
             : ScreenUI.createSubtlePanel();
-        block.pad(6f, 8f, 6f, 8f);
+        block.pad(6f, 0f, 6f, 8f);
+        addSide(block, event.isHomeTeam);
         block.add(badge(event.minute + "'", .53f, color, color, 5f)).width(40f).height(29f).top().left().padRight(7f);
 
-        if (dangerous) {
-            Label live = ScreenUI.createBoldValue(skin, "⚠  LANCE EM ALTA TENSÃO", StyleFactory.WARNING, Align.left);
+        if (goal || dangerous) {
+            Label live = ScreenUI.createBoldValue(skin, goal ? "GOOOL!" : "⚠  LANCE EM ALTA TENSÃO",
+                goal ? StyleFactory.PLAYOFF_GOLD : StyleFactory.WARNING, Align.left);
             live.setFontScale(ScreenUI.TEXT_CAPTION);
             Table narration = new Table();
             narration.add(live).growX().left().padBottom(2f).row();
@@ -75,7 +82,7 @@ final class MatchNarrationPanel {
         append(block);
     }
 
-    void addSequenceStep(String timestamp, PossessionSequence.Step step) {
+    void addSequenceStep(String timestamp, PossessionSequence.Step step, boolean homeTeam) {
         PossessionSequence.Phase phase = step.getPhase();
         NarrativeCategory category = step.getNarrativeCategory();
         boolean decisive = MatchDangerText.isDecisive(phase);
@@ -85,7 +92,8 @@ final class MatchNarrationPanel {
         Table block = decisive
             ? highlightedBlock(new Color(.105f, .05f, .016f, .98f), phaseColor)
             : ScreenUI.createSubtlePanel();
-        block.pad(5f, 7f, 5f, 7f);
+        block.pad(5f, 0f, 5f, 7f);
+        addSide(block, homeTeam);
         block.add(badge(timestamp, .47f, StyleFactory.SOFT_YELLOW, StyleFactory.DARK_GOLD, 4f))
             .width(52f).height(29f).top().left().padRight(7f);
 
@@ -96,7 +104,7 @@ final class MatchNarrationPanel {
             decisive ? phaseColor : StyleFactory.SOFT_YELLOW, Align.left);
         context.setFontScale(ScreenUI.TEXT_CAPTION);
         Label text = new Label(step.getDescription(), skin);
-        text.setFontScale(ScreenUI.TEXT_CAPTION);
+        text.setFontScale(ScreenUI.TEXT_BODY);
         text.setWrap(true);
         text.setColor(decisive ? StyleFactory.CREME_AGED : Color.WHITE);
 
@@ -106,6 +114,11 @@ final class MatchNarrationPanel {
         block.add(narration).growX().left();
         if (decisive) pulse(block, 1.012f, .10f, .14f);
         append(block);
+    }
+
+    /** Faixa com a cor do clube: dá para seguir o jogo sem ler o nome do time. */
+    private void addSide(Table block, boolean homeTeam) {
+        block.add(new Image(StyleFactory.createSolid(colors[homeTeam ? 0 : 1].accent))).width(4f).growY().padRight(8f);
     }
 
     private void append(Table block) {

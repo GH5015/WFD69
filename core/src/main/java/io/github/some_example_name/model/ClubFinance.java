@@ -1,5 +1,10 @@
 package io.github.some_example_name.model;
 
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.List;
+
 public class ClubFinance implements java.io.Serializable {
     private static final long serialVersionUID = 1L;
     /** Parcela da bilheteria bruta que entra no caixa do clube mandante. */
@@ -35,6 +40,9 @@ public class ClubFinance implements java.io.Serializable {
     private long currentMonthTicketRevenue;
     private long previousMonthTicketRevenue;
     private long seasonTicketRevenue;
+    private static final int HISTORY_MONTHS = 24;
+    /** Nulo em saves anteriores ao histórico. */
+    private ArrayList<MonthRecord> cashHistory;
 
     public ClubFinance(Club club) {
         this.club = club;
@@ -269,13 +277,63 @@ public class ClubFinance implements java.io.Serializable {
     // --- SALDO E CAIXA ---
     public long getBalance() { return balance; }
     public void setBalance(long balance) { this.balance = balance; }
-    public void applyMonthlyBalance() {
+    public void applyMonthlyBalance() { applyMonthlyBalance(null); }
+
+    /** Fecha o mês que terminou na véspera de today e guarda o resultado no histórico. */
+    public void applyMonthlyBalance(Date today) {
         club.autoMaintainStadiumPitch();
+        long revenue = getTotalMonthlyRevenue(), expenses = getTotalMonthlyExpenses();
         // O prêmio aparece no resultado do mês, mas já entrou no caixa no dia do jogo.
         this.balance += getMonthlyNetResult() - currentMonthPrizeEarnings;
         currentMonthPrizeEarnings = 0L;
         previousMonthTicketRevenue = currentMonthTicketRevenue;
         currentMonthTicketRevenue = 0L;
+        if (today != null) recordMonth(today, revenue, expenses);
+    }
+
+    private void recordMonth(Date today, long revenue, long expenses) {
+        Calendar closed = Calendar.getInstance();
+        closed.setTime(today);
+        closed.add(Calendar.DAY_OF_MONTH, -1);
+        int year = closed.get(Calendar.YEAR), month = closed.get(Calendar.MONTH);
+        if (cashHistory == null) cashHistory = new ArrayList<>();
+        if (!cashHistory.isEmpty()) {
+            // O fechamento da temporada pode cair em um mês que já foi registrado.
+            MonthRecord last = cashHistory.get(cashHistory.size() - 1);
+            if (last.year == year && last.month == month) {
+                cashHistory.remove(cashHistory.size() - 1);
+                revenue += last.revenue;
+                expenses += last.expenses;
+            }
+        }
+        cashHistory.add(new MonthRecord(year, month, revenue, expenses, balance));
+        while (cashHistory.size() > HISTORY_MONTHS) cashHistory.remove(0);
+    }
+
+    /** Meses fechados, do mais antigo para o mais recente; saves antigos começam vazios. */
+    public List<MonthRecord> getCashHistory() {
+        return cashHistory == null ? new ArrayList<>() : new ArrayList<>(cashHistory);
+    }
+
+    /** Resultado esperado de um mês comum: sem prêmios e com a melhor referência recente de bilheteria. */
+    public long getProjectedMonthlyResult() {
+        return Math.max(currentMonthTicketRevenue, previousMonthTicketRevenue)
+            + getTvRevenue() + getShirtSalesRevenue() - getTotalMonthlyExpenses();
+    }
+
+    /** Um mês fechado; month segue Calendar.MONTH. */
+    public static final class MonthRecord implements java.io.Serializable {
+        private static final long serialVersionUID = 1L;
+        public final int year, month;
+        public final long revenue, expenses, balance;
+
+        MonthRecord(int year, int month, long revenue, long expenses, long balance) {
+            this.year = year;
+            this.month = month;
+            this.revenue = revenue;
+            this.expenses = expenses;
+            this.balance = balance;
+        }
     }
 
     /** Débito único para investimentos do clube, sem permitir caixa negativo. */
@@ -291,13 +349,5 @@ public class ClubFinance implements java.io.Serializable {
 
     public String getFormattedEconomicPower() {
         return EconomicPower.getFormattedStars(club);
-    }
-
-    public static String formatWFL(long amount) {
-        return String.format("WFL$ %,d", amount).replace(',', '.');
-    }
-
-    public static String formatWFLShort(long amount) {
-        return String.format("WFL$ %,dM", amount / 1_000_000);
     }
 }

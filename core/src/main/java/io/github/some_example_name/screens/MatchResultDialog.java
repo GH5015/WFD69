@@ -1,5 +1,9 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.ConfettiBurst;
+import io.github.some_example_name.utils.Motion;
 import com.badlogic.gdx.Input;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.ClubLogoAssets;
@@ -36,6 +40,8 @@ public class MatchResultDialog extends GameDialog {
     private final Main game;
     private final Match match;
 
+    private final MatchMood mood;
+    private final Color homeColor, awayColor;
     private Table contentContainer;
 
     private final TextButton[] tabButtons = new TextButton[4];
@@ -62,6 +68,13 @@ public class MatchResultDialog extends GameDialog {
             match;
 
         setName("match-result-dialog");
+
+        mood = MatchMood.of(game.league, match, game.playerClub);
+        homeColor = ClubColors.of(match.getHomeTeam()).accent;
+        // Dois clubes de cor parecida continuam distinguíveis nas barras.
+        Color visitor = ClubColors.of(match.getAwayTeam()).accent;
+        awayColor = Math.abs(visitor.r - homeColor.r) + Math.abs(visitor.g - homeColor.g) + Math.abs(visitor.b - homeColor.b) < .45f
+            ? StyleFactory.CREME_AGED : visitor;
 
         homeLogoTexture =
             loadLogo(
@@ -101,7 +114,7 @@ public class MatchResultDialog extends GameDialog {
                 createHeader()
             )
             .growX()
-            .height(268f)
+            .height(300f)
             .padBottom(8f)
             .row();
 
@@ -124,7 +137,7 @@ public class MatchResultDialog extends GameDialog {
                 contentContainer
             )
             .grow()
-            .height(508f)
+            .height(552f)
             .padBottom(8f)
             .row();
 
@@ -155,191 +168,56 @@ public class MatchResultDialog extends GameDialog {
     // =========================================================
 
     private Table createHeader() {
+        Table header = new Table();
+        // A cor do resultado aparece no fundo, sem disputar com o texto.
+        Color tone = new Color(StyleFactory.SURFACE).lerp(mood.color, .16f);
+        header.background(StyleFactory.createRoundedPanel(tone, mood.color));
+        header.pad(10f, 22f, 10f, 22f);
 
-        Table header =
-            ScreenUI.createPanel();
+        Label headline = new Label(mood.headline, game.skin, "font-title");
+        headline.setFontScale(1.15f);
+        headline.setColor(mood.color);
+        headline.setAlignment(Align.center);
+        header.add(headline).colspan(3).growX().center().row();
+        Label detail = ScreenUI.createSubtitle(game.skin, mood.detail);
+        detail.setColor(StyleFactory.TEXT_PRIMARY);
+        detail.setAlignment(Align.center);
+        header.add(detail).colspan(3).center().padBottom(4f).row();
+        Motion.reveal(headline, .20f);
+        Motion.reveal(detail, .45f);
 
-        header.pad(
-            8f,
-            22f,
-            8f,
-            22f
-        );
-
-        Label competition =
-            new Label(
-                "WFL • FIM DE JOGO",
-                game.skin,
-                "font-bold"
-            );
-
-        competition.setFontScale(ScreenUI.TEXT_BODY);
-
-        competition.setColor(
-            StyleFactory.GOLD
-        );
-
-        header
-            .add(competition)
-            .colspan(3)
-            .center()
-            .padBottom(5f)
-            .row();
-
-        // =====================================================
-        // HOME
-        // =====================================================
-
-        Table home =
-            createTeamHeader(
-                match.getHomeTeam(),
-                homeLogoTexture
-            );
-
-        // =====================================================
-        // SCORE
-        // =====================================================
-
-        Table center =
-            new Table();
-
-        Label score =
-            new Label(
-                match.getHomeGoals() +
-                    "   -   " +
-                    match.getAwayGoals(),
-                game.skin,
-                "font-title"
-            );
-
-        score.setFontScale(
-            1.45f
-        );
-
-        score.setColor(
-            Color.WHITE
-        );
-
-        center
-            .add(score)
-            .center()
-            .row();
-
+        Table center = new Table();
+        Label score = new Label(match.getHomeGoals() + " - " + match.getAwayGoals(), game.skin, "font-title");
+        score.setFontScale(1.6f);
+        score.setColor(Color.WHITE);
+        center.add(score).row();
         if (match.hasPenaltyShootout()) {
-            Label penalties = new Label(
-                "PÊNALTIS  " + match.getHomePenaltyGoals() + " - " + match.getAwayPenaltyGoals(),
-                game.skin,
-                "font-bold"
-            );
-            penalties.setFontScale(ScreenUI.TEXT_CAPTION);
-            penalties.setColor(StyleFactory.GOLD);
-            center.add(penalties).center().padTop(2f).row();
+            Label penalties = ScreenUI.createBoldValue(game.skin, "PÊNALTIS  " + match.getHomePenaltyGoals() + " - "
+                + match.getAwayPenaltyGoals(), StyleFactory.GOLD, Align.center);
+            center.add(penalties).padTop(2f).row();
         }
-
-        Label result =
-            new Label(
-                getResultDescription(),
-                game.skin,
-                "font-bold"
-            );
-
-        result.setFontScale(ScreenUI.TEXT_CAPTION);
-
-        result.setColor(
-            StyleFactory.SOFT_YELLOW
-        );
-
-        center
-            .add(result)
-            .center()
-            .padTop(4f);
-
-        // =====================================================
-        // AWAY
-        // =====================================================
-
-        Table away =
-            createTeamHeader(
-                match.getAwayTeam(),
-                awayLogoTexture
-            );
-
-        header
-            .add(home)
-            .expandX()
-            .right();
-
-        header
-            .add(center)
-            .width(240f)
-            .center();
-
-        header
-            .add(away)
-            .expandX()
-            .left()
-            .row();
-
-        // =====================================================
-        // SCORERS
-        // =====================================================
-
-        Table scorers =
-            new Table();
-
-        scorers
-            .add(
-                createScorers(
-                    match.getHomeTeam(),
-                    true
-                )
-            )
-            .expandX()
-            .right()
-            .padRight(80f);
-
-        scorers
-            .add()
-            .width(240f);
-
-        scorers
-            .add(
-                createScorers(
-                    match.getAwayTeam(),
-                    false
-                )
-            )
-            .expandX()
-            .left()
-            .padLeft(80f);
-
-        header
-            .add(scorers)
-            .colspan(3)
-            .growX()
-            .padTop(5f)
-            .row();
-
-        Label venue =
-            new Label(
-                match.getHomeTeam()
-                    .getStadium(),
-                game.skin
-            );
-
+        Label venue = ScreenUI.createSubtitle(game.skin, match.getHomeTeam().getStadium());
         venue.setFontScale(ScreenUI.TEXT_CAPTION);
+        center.add(venue).padTop(2f);
 
-        venue.setColor(
-            ScreenUI.MUTED_TEXT
-        );
-
-        header
-            .add(venue)
-            .colspan(3)
-            .center()
-            .padTop(5f);
-
+        header.add(createTeamHeader(match.getHomeTeam(), homeLogoTexture)).growX().uniformX();
+        header.add(center).width(300f);
+        header.add(createTeamHeader(match.getAwayTeam(), awayLogoTexture)).growX().uniformX().row();
+        header.add(createScorers(match.getHomeTeam())).growX().uniformX().top();
+        header.add();
+        header.add(createScorers(match.getAwayTeam())).growX().uniformX().top();
         return header;
+    }
+
+    @Override public Dialog show(Stage stage) {
+        super.show(stage);
+        if (mood.celebrate && Motion.isEnabled()) {
+            ClubColors colors = ClubColors.of(game.playerClub);
+            ConfettiBurst confetti = new ConfettiBurst(140, stage.getWidth() * .86f, colors.shirt, colors.trim, colors.accent, StyleFactory.GOLD);
+            confetti.setPosition(stage.getWidth() * .07f, 0f);
+            stage.addActor(confetti);
+        }
+        return this;
     }
 
     private Table createTeamHeader(
@@ -399,62 +277,22 @@ public class MatchResultDialog extends GameDialog {
         return block;
     }
 
-    private Table createScorers(
-        Club club,
-        boolean right
-    ) {
-
-        Table table =
-            new Table();
-
-        List<Player> scorers =
-            getScorersForTeam(
-                club
-            );
-
-        if (
-            scorers.isEmpty()
-        ) {
-
-            table.add(
-                ScreenUI.createSubtitle(
-                    game.skin,
-                    "Sem gols"
-                )
-            );
-
-            return table;
+    private Table createScorers(Club club) {
+        Table table = new Table();
+        // Uma linha só: quem marcou mais de uma vez aparece com a contagem.
+        java.util.Map<String, Integer> goals = new java.util.LinkedHashMap<>();
+        for (Player scorer : getScorersForTeam(club)) goals.merge(scorer.getName(), 1, Integer::sum);
+        StringBuilder names = new StringBuilder();
+        for (java.util.Map.Entry<String, Integer> entry : goals.entrySet()) {
+            if (names.length() > 0) names.append(", ");
+            names.append(entry.getKey());
+            if (entry.getValue() > 1) names.append(" (").append(entry.getValue()).append(")");
         }
-
-        for (
-            Player scorer :
-            scorers
-        ) {
-
-            Label label =
-                new Label(
-                    scorer.getName(),
-                    game.skin
-                );
-
-            label.setFontScale(ScreenUI.TEXT_CAPTION);
-
-            label.setColor(
-                StyleFactory.CREME_AGED
-            );
-
-            label.setAlignment(
-                right
-                    ? Align.right
-                    : Align.left
-            );
-
-            table
-                .add(label)
-                .right()
-                .row();
-        }
-
+        Label label = ScreenUI.createSubtitle(game.skin, names.length() == 0 ? "Sem gols" : names.toString());
+        label.setColor(names.length() == 0 ? ScreenUI.MUTED_TEXT : StyleFactory.CREME_AGED);
+        label.setWrap(true);
+        label.setAlignment(Align.center);
+        table.add(label).width(350f);
         return table;
     }
 
@@ -608,82 +446,19 @@ public class MatchResultDialog extends GameDialog {
             .padBottom(16f)
             .row();
 
-        addComparison(
-            stats,
-            match.getHomePossession() +
-                "%",
-            "POSSE",
-            match.getAwayPossession() +
-                "%"
-        );
-
-        addComparison(
-            stats,
-            String.valueOf(
-                match.getHomeShots()
-            ),
-            "FINALIZAÇÕES",
-            String.valueOf(
-                match.getAwayShots()
-            )
-        );
-
-        addComparison(
-            stats,
-            String.valueOf(
-                match.getHomeShotsOnTarget()
-            ),
-            "NO ALVO",
-            String.valueOf(
-                match.getAwayShotsOnTarget()
-            )
-        );
-
-        addComparison(
-            stats,
-            String.format(
-                "%.2f",
-                match.getHomeXG()
-            ),
-            "xG",
-            String.format(
-                "%.2f",
-                match.getAwayXG()
-            )
-        );
-
-        addComparison(
-            stats,
-            String.valueOf(
-                match.getHomeCorners()
-            ),
-            "ESCANTEIOS",
-            String.valueOf(
-                match.getAwayCorners()
-            )
-        );
-
-        addComparison(
-            stats,
-            String.valueOf(
-                match.getHomeFouls()
-            ),
-            "FALTAS",
-            String.valueOf(
-                match.getAwayFouls()
-            )
-        );
-
-        addComparison(
-            stats,
-            getFormattedCards(
-                true
-            ),
-            "CARTÕES",
-            getFormattedCards(
-                false
-            )
-        );
+        addComparison(stats, match.getHomePossession(), "POSSE DE BOLA", match.getAwayPossession(), "%.0f%%");
+        addComparison(stats, match.getHomeShots(), "FINALIZAÇÕES", match.getAwayShots(), "%.0f");
+        addComparison(stats, match.getHomeShotsOnTarget(), "NO ALVO", match.getAwayShotsOnTarget(), "%.0f");
+        addComparison(stats, match.getHomeXG(), "GOLS ESPERADOS", match.getAwayXG(), "%.2f");
+        addComparison(stats, match.getHomeCorners(), "ESCANTEIOS", match.getAwayCorners(), "%.0f");
+        addComparison(stats, match.getHomeFouls(), "FALTAS", match.getAwayFouls(), "%.0f");
+        Table cards = new Table();
+        cards.add(ScreenUI.createBoldValue(game.skin, getFormattedCards(true), StyleFactory.SOFT_YELLOW, Align.left)).width(80f);
+        Label cardsTitle = ScreenUI.createSubtitle(game.skin, "CARTÕES");
+        cardsTitle.setAlignment(Align.center);
+        cards.add(cardsTitle).growX();
+        cards.add(ScreenUI.createBoldValue(game.skin, getFormattedCards(false), StyleFactory.SOFT_YELLOW, Align.right)).width(80f);
+        stats.add(cards).growX().expandY();
 
         layout
             .add(stats)
@@ -717,7 +492,7 @@ public class MatchResultDialog extends GameDialog {
 
         side
             .add(
-                createTopFour()
+                createSituation()
             )
             .growX();
 
@@ -731,57 +506,33 @@ public class MatchResultDialog extends GameDialog {
             .grow();
     }
 
-    private void addComparison(
-        Table table,
-        String home,
-        String label,
-        String away
-    ) {
-
-        Table row =
-            new Table();
-        Label caption = ScreenUI.createSubtitle(game.skin, label);
+    /** Os dois lados crescem a partir do centro, na proporção de cada time. */
+    private void addComparison(Table table, double home, String name, double away, String format) {
+        java.util.Locale locale = java.util.Locale.forLanguageTag("pt-BR");
+        double total = Math.max(.0001d, home + away);
+        Table texts = new Table();
+        texts.add(ScreenUI.createBoldValue(game.skin, String.format(locale, format, home),
+            home >= away ? StyleFactory.SOFT_YELLOW : ScreenUI.MUTED_TEXT, Align.left)).width(80f);
+        Label caption = ScreenUI.createSubtitle(game.skin, name);
         caption.setAlignment(Align.center);
+        texts.add(caption).growX();
+        texts.add(ScreenUI.createBoldValue(game.skin, String.format(locale, format, away),
+            away >= home ? StyleFactory.SOFT_YELLOW : ScreenUI.MUTED_TEXT, Align.right)).width(80f);
+        Table row = new Table();
+        row.add(texts).growX().row();
+        Table bars = new Table();
+        bars.add(comparisonBar((float) (home / total), homeColor, true)).growX().uniformX().height(9f).padRight(3f);
+        bars.add(comparisonBar((float) (away / total), awayColor, false)).growX().uniformX().height(9f).padLeft(3f);
+        row.add(bars).growX().padTop(4f);
+        table.add(row).growX().expandY().row();
+    }
 
-        row
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    home,
-                    StyleFactory.SOFT_YELLOW,
-                    Align.right
-                )
-            )
-            .width(150f)
-            .right()
-            .padRight(28f);
-
-        row
-            .add(
-                caption
-            )
-            .width(210f)
-            .center();
-
-        row
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    away,
-                    StyleFactory.SOFT_YELLOW,
-                    Align.left
-                )
-            )
-            .width(150f)
-            .left()
-            .padLeft(28f);
-
-        table
-            .add(row)
-            .growX()
-            .height(34f)
-            .padBottom(8f)
-            .row();
+    private Table comparisonBar(float share, Color color, boolean right) {
+        Table track = new Table();
+        track.background(StyleFactory.createSolid(StyleFactory.SURFACE_DEEP));
+        if (right) track.right(); else track.left();
+        track.add(new Image(StyleFactory.createSolid(color))).height(9f).width(Value.percentWidth(share, track));
+        return track;
     }
 
     // =========================================================
@@ -850,7 +601,7 @@ public class MatchResultDialog extends GameDialog {
         Label gradeLabel =
             new Label(
                 String.format(
-                    "%.1f",
+                    java.util.Locale.forLanguageTag("pt-BR"), "%.1f",
                     gradeValue
                 ),
                 game.skin,
@@ -886,10 +637,7 @@ public class MatchResultDialog extends GameDialog {
         Label stats =
             ScreenUI.createSubtitle(
                 game.skin,
-                goals +
-                    " gols • " +
-                    assists +
-                    " assistências"
+                goals + (goals == 1 ? " gol • " : " gols • ") + assists + (assists == 1 ? " assistência" : " assistências")
             );
 
         panel
@@ -982,8 +730,7 @@ public class MatchResultDialog extends GameDialog {
             count++;
 
             if (
-                count >=
-                    4
+                count >= 3
             ) {
 
                 break;
@@ -1012,97 +759,47 @@ public class MatchResultDialog extends GameDialog {
     // TOP 4
     // =========================================================
 
-    private Table createTopFour() {
-
-        Table panel =
-            ScreenUI.createSubtlePanel();
-
+    /** Onde o resultado deixou o clube: tabela, sequência recente e próximo compromisso. */
+    private Table createSituation() {
+        Table panel = ScreenUI.createSubtlePanel();
         panel.top();
-
-        panel
-            .add(
-                ScreenUI.createSectionTitle(
-                    game.skin,
-                    "TOP 4 DA WFL"
-                )
-            )
-            .left()
-            .padBottom(6f)
-            .row();
-
-        List<StandingsRow> standings =
-            game.league
-                .getFullStandings(
-                    null
-                );
-
-        int limit =
-            Math.min(
-                4,
-                standings.size()
-            );
-
-        for (
-            int i = 0;
-            i < limit;
-            i++
-        ) {
-
-            StandingsRow row =
-                standings.get(i);
-
-            Table line =
-                new Table();
-
-            line
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        String.valueOf(
-                            i + 1
-                        ),
-                        i == 0
-                            ? StyleFactory.PLAYOFF_GOLD
-                            : Color.WHITE,
-                        Align.center
-                    )
-                )
-                .width(28f);
-
-            line
-                .add(
-                    ScreenUI.createValueLabel(
-                        game.skin,
-                        ScreenUI.shorten(
-                            row.club.getName(),
-                            20
-                        ),
-                        Color.WHITE,
-                        Align.left
-                    )
-                )
-                .left()
-                .expandX();
-
-            line
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        row.points +
-                            " pts",
-                        StyleFactory.SOFT_YELLOW,
-                        Align.right
-                    )
-                )
-                .width(65f);
-
-            panel
-                .add(line)
-                .growX()
-                .padBottom(3f)
-                .row();
+        Club club = game.playerClub;
+        if (club == null) return panel;
+        panel.add(ScreenUI.createSectionTitle(game.skin, "SEU MOMENTO")).left().padBottom(6f).row();
+        List<StandingsRow> standings = game.league.getFullStandings(null);
+        for (int index = 0; index < standings.size(); index++) {
+            if (standings.get(index).club != club) continue;
+            Table line = new Table();
+            Label position = ScreenUI.createBoldValue(game.skin, (index + 1) + "º lugar", StyleFactory.GOLD, Align.left);
+            position.setFontScale(ScreenUI.TEXT_HEADING);
+            line.add(position).left().expandX();
+            line.add(ScreenUI.createBoldValue(game.skin, standings.get(index).points + " pontos", StyleFactory.TEXT_PRIMARY, Align.right));
+            panel.add(line).growX().padBottom(8f).row();
         }
-
+        java.util.LinkedList<Match> recent = new java.util.LinkedList<>();
+        Match next = null;
+        for (Match other : game.league.getSchedule()) {
+            if (other.getHomeTeam() != club && other.getAwayTeam() != club) continue;
+            if (other.isPlayed()) {
+                recent.add(other);
+                if (recent.size() > 5) recent.removeFirst();
+            } else if (next == null) next = other;
+        }
+        Table form = new Table();
+        form.add(ScreenUI.createSubtitle(game.skin, "Últimos jogos")).left().expandX();
+        for (Match other : recent) {
+            int margin = (other.getHomeGoals() - other.getAwayGoals()) * (other.getHomeTeam() == club ? 1 : -1);
+            form.add(ScreenUI.createBadge(game.skin, margin > 0 ? "V" : margin < 0 ? "D" : "E",
+                margin > 0 ? ScreenUI.SUCCESS : margin < 0 ? ScreenUI.DANGER : StyleFactory.BORDER_STRONG)).size(32f, 28f).padLeft(4f);
+        }
+        panel.add(form).growX().padBottom(6f).row();
+        if (next != null) {
+            boolean home = next.getHomeTeam() == club;
+            Label label = ScreenUI.createSubtitle(game.skin, "Próximo: " + (home ? next.getAwayTeam() : next.getHomeTeam()).getName()
+                + (home ? " em casa" : " fora"));
+            label.setEllipsis(true);
+            panel.add(label).growX().minWidth(0f);
+        }
         return panel;
     }
 
@@ -1132,7 +829,7 @@ public class MatchResultDialog extends GameDialog {
         grade.add(stars).center().row();
 
         Label rating = new Label(
-            String.format(java.util.Locale.US, "%.1f", report.getRating()),
+            String.format(java.util.Locale.forLanguageTag("pt-BR"), "%.1f", report.getRating()),
             game.skin,
             "font-title"
         );
@@ -1332,7 +1029,7 @@ public class MatchResultDialog extends GameDialog {
         Label gradeLabel =
             new Label(
                 String.format(
-                    "%.1f",
+                    java.util.Locale.forLanguageTag("pt-BR"), "%.1f",
                     gradeValue
                 ),
                 game.skin,
@@ -1552,7 +1249,7 @@ public class MatchResultDialog extends GameDialog {
                     ScreenUI.createBoldValue(
                         game.skin,
                         String.format(
-                            "%.1f",
+                            java.util.Locale.forLanguageTag("pt-BR"), "%.1f",
                             grade
                         ),
                         getGradeColor(
@@ -1990,25 +1687,6 @@ public class MatchResultDialog extends GameDialog {
     // =========================================================
     // RESULT DESCRIPTION
     // =========================================================
-
-    private String getResultDescription() {
-
-        int home =
-            match.getHomeGoals();
-
-        int away =
-            match.getAwayGoals();
-
-        if (home == away && !match.hasPenaltyShootout()) {
-            return "EMPATE";
-        }
-
-        Club winner = match.getWinningClub();
-
-        return (match.hasPenaltyShootout() ? "VITÓRIA NOS PÊNALTIS • " : "VITÓRIA • ") +
-            winner.getName()
-                .toUpperCase();
-    }
 
     // =========================================================
     // LOGOS

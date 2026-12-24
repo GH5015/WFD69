@@ -1,20 +1,24 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
+import com.badlogic.gdx.scenes.scene2d.ui.SelectBox;
 import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
+import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
@@ -106,11 +110,11 @@ public class TradePlayerSearchScreen implements Screen {
 
         page.add(ScreenUI.createHeader(
             game.skin,
-            "TRADE FINDER",
-            "BUSCA DE JOGADORES E PICKS • " + resultCount(players, picks) + " RESULTADO" + (resultCount(players, picks) == 1 ? "" : "S")
+            "BUSCA DE TROCAS",
+            "JOGADORES".equals(assetType) ? "JOGADORES DA LIGA" : "PICKS DO DRAFT"
         )).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(8f).row();
 
-        page.add(createControls()).growX().height("JOGADORES".equals(assetType) ? 184f : 140f).padBottom(7f).row();
+        page.add(createControls()).growX().height(76f).padBottom(7f).row();
 
         Table body = new Table();
         body.add("JOGADORES".equals(assetType) ? createResultsPanel(players) : createPickResultsPanel(picks))
@@ -147,179 +151,89 @@ public class TradePlayerSearchScreen implements Screen {
         io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
     }
 
+    /** Uma linha só: o que procurar, onde, e como ordenar. */
     private Table createControls() {
-        Table panel = ScreenUI.createPanel();
-        panel.pad(9f, 12f, 9f, 12f);
+        boolean players = "JOGADORES".equals(assetType);
+        Table line = ScreenUI.createPanel();
+        line.pad(8f, 10f, 8f, 10f);
 
-        Table left = new Table();
-        left.top().left();
-        Table filterFields = new Table();
-        filterFields.top().left();
-        Table scopeTabs = new Table();
-        scopeTabs.add(modeButton("MERCADO DA LIGA", "LIGA", true)).width(210f).height(34f).padRight(7f);
-        scopeTabs.add(modeButton("MEUS ATIVOS", "MEUS", true)).width(185f).height(34f);
-        scopeTabs.add().growX();
-        filterFields.add(scopeTabs).growX().left().padBottom(7f).row();
-
-        Table searchRow = new Table();
-        searchField = new TextField(query, game.skin);
-        searchField.setMessageText(
-            "JOGADORES".equals(assetType)
-                ? "Ex.: Silva, Brasil, ST ou nome do clube..."
-                : "Digite o clube de origem ou o ano da pick..."
-        );
-        searchField.setTextFieldListener(new TextField.TextFieldListener() {
-            @Override public void keyTyped(TextField textField, char character) {
-                if (character == '\r' || character == '\n') {
-                    query = textField.getText().trim();
-                    refreshUI();
-                }
-            }
-        });
-        searchRow.add(searchField).growX().height(36f).padRight(8f);
-
-        TextButton search = ScreenUI.createPrimaryButton(game.skin, "BUSCAR");
-        search.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        search.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                query = searchField.getText().trim();
-                refreshUI();
-            }
-        });
-        searchRow.add(search).width(145f).height(36f).padRight(7f);
-
-        TextButton clear = ScreenUI.createInteractiveButton("LIMPAR", game.skin, "toggle");
-        clear.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        clear.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
+        line.add(select("PROCURAR", players ? "JOGADORES" : "PICKS DO DRAFT",
+            new String[]{"JOGADORES", "PICKS DO DRAFT"}, value -> {
+                assetType = "JOGADORES".equals(value) ? "JOGADORES" : "PICKS";
+                sortMode = "JOGADORES".equals(assetType) ? "ENCAIXE" : "VALOR";
                 query = "";
-                refreshUI();
-            }
+            })).width(205f).height(56f).padRight(8f);
+
+        Table searchBox = new Table();
+        searchBox.add(controlLabel("BUSCA")).colspan(2).left().row();
+        searchField = new TextField(query, game.skin);
+        searchField.setMessageText(players ? "Nome, clube, país ou posição..." : "Clube de origem ou ano...");
+        searchField.setTextFieldListener((field, character) -> {
+            if (character == '\r' || character == '\n') applySearch();
         });
-        searchRow.add(clear).width(135f).height(36f);
-        filterFields.add(searchRow).growX().padBottom(7f).row();
+        searchBox.add(searchField).growX().minWidth(0f).height(34f).padTop(2f).padRight(4f);
+        searchBox.add(controlButton("BUSCAR", this::applySearch)).width(100f).height(34f).padTop(2f);
+        line.add(searchBox).growX().minWidth(0f).height(56f).padRight(10f);
 
-        if ("JOGADORES".equals(assetType)) {
-            Table positionRow = new Table();
-            positionRow.add(compactControlLabel("POSIÇÃO")).width(95f).left();
-            Table filters = new Table();
-            filters.left();
-            for (String filter : new String[]{"TODOS", "GK", "DEF", "MEI", "ATA"}) {
-                filters.add(positionButton(filter)).width(108f).height(32f).padRight(7f);
-            }
-            positionRow.add(filters).growX().left();
-            filterFields.add(positionRow).growX().padBottom(6f).row();
-
-            Table profileRow = new Table();
-            profileRow.add(compactControlLabel("PERFIL")).width(95f).left();
-            Table profiles = new Table();
-            profiles.left();
-            for (String profile : new String[]{"TODOS", "ENCAIXE", "NEGOCIÁVEIS", "OPORTUNIDADES", "JOVENS", "EXPIRANDO"}) {
-                profiles.add(profileButton(profile)).width(profile.length() > 9 ? 176f : 118f).height(32f).padRight(7f);
-            }
-            profileRow.add(profiles).growX().left();
-            filterFields.add(profileRow).growX();
-        } else {
-            filterFields.add(ScreenUI.createSubtitle(
-                game.skin,
-                "1ª e 2ª rodadas pertencentes ao dono atual"
-            )).left().padTop(8f);
+        line.add(select("ONDE", "LIGA".equals(ownerScope) ? "OUTROS CLUBES" : "MEU CLUBE",
+            new String[]{"OUTROS CLUBES", "MEU CLUBE"},
+            value -> ownerScope = "MEU CLUBE".equals(value) ? "MEUS" : "LIGA")).width(195f).height(56f).padRight(8f);
+        if (players) {
+            line.add(select("POSIÇÃO", positionFilter, new String[]{"TODOS", "GK", "DEF", "MEI", "ATA"},
+                value -> positionFilter = value)).width(130f).height(56f).padRight(8f);
+            line.add(select("PERFIL", marketProfile,
+                new String[]{"TODOS", "ENCAIXE", "NEGOCIÁVEIS", "OPORTUNIDADES", "JOVENS", "EXPIRANDO"},
+                value -> marketProfile = value)).width(195f).height(56f).padRight(8f);
         }
-
-        left.add(filterFields).grow().minWidth(0f);
-
-        Table right = new Table();
-        right.top().left();
-        Table typeRow = new Table();
-        typeRow.add(compactControlLabel("TIPO")).width(115f).left();
-        typeRow.add(modeButton("JOGADORES", "JOGADORES", false)).width(150f).height(34f).padRight(7f);
-        typeRow.add(modeButton("PICKS DO DRAFT", "PICKS", false)).width(165f).height(34f);
-        right.add(typeRow).growX().left().padBottom(12f).row();
-
-        Table sortRow = new Table();
-        sortRow.add(compactControlLabel("ORDENAR POR")).width(115f).left();
-        String[] sortOptions = "JOGADORES".equals(assetType)
-            ? new String[]{"ENCAIXE", "DISPON.", "VALOR", "OVR", "IDADE"}
-            : new String[]{"VALOR", "ANO", "RODADA"};
-        for (String mode : sortOptions) {
-            sortRow.add(sortButton(mode)).width(84f).height(34f).padRight(6f);
+        line.add(select("ORDENAR", "DISPON.".equals(sortMode) ? "DISPONIBILIDADE" : sortMode,
+            players ? new String[]{"ENCAIXE", "DISPONIBILIDADE", "VALOR", "OVR", "IDADE"}
+                : new String[]{"VALOR", "ANO", "RODADA"},
+            value -> sortMode = "DISPONIBILIDADE".equals(value) ? "DISPON." : value)).width(200f).height(56f);
+        if (!query.isEmpty() || !"TODOS".equals(positionFilter) || !"TODOS".equals(marketProfile)) {
+            line.add(controlButton("LIMPAR", () -> {
+                query = "";
+                positionFilter = "TODOS";
+                marketProfile = "TODOS";
+                refreshUI();
+            })).width(100f).height(34f).bottom().padLeft(8f);
         }
-        right.add(sortRow).growX().left().padBottom(18f).row();
-
-        Table hint = new Table();
-        hint.add(ScreenUI.createSubtitle(
-            game.skin,
-            "Use encaixe e disponibilidade para priorizar alvos realistas."
-        )).left().growX();
-        right.add(hint).growX().left();
-
-        panel.add(left).grow().minWidth(0f).padRight(18f);
-        panel.add(right).width(650f).growY().minWidth(0f);
-        return panel;
+        return line;
     }
 
-    private Label compactControlLabel(String text) {
+    private void applySearch() {
+        query = searchField.getText().trim();
+        refreshUI();
+    }
+
+    private Label controlLabel(String text) {
         Label label = ScreenUI.createSubtitle(game.skin, text);
-        label.setFontScale(ScreenUI.TEXT_CAPTION);
-        label.setColor(StyleFactory.CREME_AGED);
+        label.setFontScale(ScreenUI.TEXT_BODY);
         return label;
     }
 
-    private TextButton profileButton(final String profile) {
-        TextButton button = ScreenUI.createInteractiveButton(profile, game.skin, "toggle");
-        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        button.setChecked(profile.equals(marketProfile));
+    private TextButton controlButton(String text, Runnable action) {
+        TextButton button = ScreenUI.createSecondaryButton(game.skin, text);
+        button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                marketProfile = profile;
-                refreshUI();
-            }
+            @Override public void clicked(InputEvent event, float x, float y) { action.run(); }
         });
         return button;
     }
 
-    private TextButton modeButton(final String label, final String value, final boolean scope) {
-        TextButton button = ScreenUI.createInteractiveButton(label, game.skin, "toggle");
-        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        button.setChecked(scope ? value.equals(ownerScope) : value.equals(assetType));
-        button.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                if (scope) ownerScope = value;
-                else {
-                    assetType = value;
-                    sortMode = "JOGADORES".equals(value) ? "ENCAIXE" : "VALOR";
-                }
-                query = "";
+    private Table select(String title, String selectedValue, String[] options, java.util.function.Consumer<String> handler) {
+        Table box = new Table();
+        box.add(controlLabel(title)).left().row();
+        SelectBox<String> select = ScreenUI.createSelectBox(game.skin);
+        select.setItems(options);
+        select.setSelected(selectedValue);
+        select.addListener(new ChangeListener() {
+            @Override public void changed(ChangeEvent event, Actor actor) {
+                handler.accept(select.getSelected());
                 refreshUI();
             }
         });
-        return button;
-    }
-
-    private TextButton positionButton(final String filter) {
-        TextButton button = ScreenUI.createInteractiveButton(filter, game.skin, "toggle");
-        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        button.setChecked(filter.equals(positionFilter));
-        button.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                positionFilter = filter;
-                refreshUI();
-            }
-        });
-        return button;
-    }
-
-    private TextButton sortButton(final String mode) {
-        TextButton button = ScreenUI.createInteractiveButton(mode, game.skin, "toggle");
-        button.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        button.setChecked(mode.equals(sortMode));
-        button.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                sortMode = mode;
-                refreshUI();
-            }
-        });
-        return button;
+        box.add(select).growX().minWidth(0f).height(34f).padTop(2f);
+        return box;
     }
 
     private Table createResultsPanel(List<Player> players) {
@@ -331,7 +245,7 @@ public class TradePlayerSearchScreen implements Screen {
         heading.add(icon).width(30f).padRight(5f);
         heading.add(ScreenUI.createSectionTitle(game.skin, "JOGADORES ENCONTRADOS")).left();
         heading.add().expandX();
-        heading.add(ScreenUI.createSubtitle(game.skin, players.size() + " RESULTADOS")).right();
+        heading.add(ScreenUI.createSubtitle(game.skin, players.size() + (players.size() == 1 ? " RESULTADO" : " RESULTADOS"))).right();
         panel.add(heading).growX().padBottom(7f).row();
 
         Table list = new Table();
@@ -343,10 +257,10 @@ public class TradePlayerSearchScreen implements Screen {
         addHeader(header, "ID", 50f, Align.center);
         addHeader(header, "OVR", 55f, Align.center);
         addHeader(header, "POT", 55f, Align.center);
-        addHeader(header, "SALÁRIO", 115f, Align.center);
+        addHeader(header, "SALÁRIO", 160f, Align.center);
         addHeader(header, "CONTR.", 90f, Align.center);
         addHeader(header, "ENC", 60f, Align.center, fitTooltip(null));
-        addHeader(header, "MERCADO", 165f, Align.center, availabilityTooltip(null));
+        addHeader(header, "MERCADO", 155f, Align.center, availabilityTooltip(null));
         addHeader(header, "VAL", 70f, Align.center, valueTooltip(null));
         addHeader(header, "", 48f, Align.center);
         list.add(header).growX().height(38f).row();
@@ -393,14 +307,14 @@ public class TradePlayerSearchScreen implements Screen {
         row.add(value(String.valueOf(player.getAge()), ScreenUI.MUTED_TEXT, Align.center)).width(50f);
         row.add(value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.center)).width(55f);
         row.add(value(io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(player, userClub), ScreenUI.SUCCESS, Align.center)).width(55f);
-        row.add(value(formatMoney(player.getAnnualSalary()), Color.WHITE, Align.center)).width(115f);
+        row.add(value(formatMoney(player.getAnnualSalary()), Color.WHITE, Align.center)).width(160f);
         row.add(value(contractText(player), contractColor(player), Align.center)).width(90f);
         int fit = fitScore(player);
         row.add(InfoTooltips.attach(value(String.valueOf(fit), scoreColor(fit), Align.center),
             game.skin, "ENCAIXE ESPORTIVO", fit + " / 100", fitFactors())).width(60f);
         String market = marketLabel(player);
         row.add(InfoTooltips.attach(value(market, marketColor(player), Align.center),
-            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(165f);
+            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(155f);
         row.add(InfoTooltips.attach(value(String.valueOf(perceivedValue(player)), StyleFactory.SOFT_YELLOW, Align.center),
             game.skin, "VALOR PARA SEU CLUBE", String.valueOf(perceivedValue(player)), valueFactors())).width(70f);
 
@@ -438,7 +352,7 @@ public class TradePlayerSearchScreen implements Screen {
         Table heading = new Table();
         heading.add(ScreenUI.createSectionTitle(game.skin, "PICKS ENCONTRADAS")).left();
         heading.add().expandX();
-        heading.add(ScreenUI.createSubtitle(game.skin, picks.size() + " RESULTADOS")).right();
+        heading.add(ScreenUI.createSubtitle(game.skin, picks.size() + (picks.size() == 1 ? " RESULTADO" : " RESULTADOS"))).right();
         panel.add(heading).growX().padBottom(7f).row();
 
         Table list = new Table();
@@ -683,8 +597,8 @@ public class TradePlayerSearchScreen implements Screen {
         Label hint = ScreenUI.createSubtitle(
             game.skin,
             owner == userClub
-                ? "O Trade Finder buscará o melhor retorno disponível por esta escolha."
-                : "O Trade Finder calculará pacotes para adquirir esta escolha."
+                ? "A busca procura o melhor retorno disponível por esta escolha."
+                : "A busca calcula pacotes para adquirir esta escolha."
         );
         hint.setWrap(true);
         hint.setAlignment(Align.center);
@@ -1086,10 +1000,6 @@ public class TradePlayerSearchScreen implements Screen {
         );
     }
 
-    private int resultCount(List<Player> players, List<DraftPick> picks) {
-        return "JOGADORES".equals(assetType) ? players.size() : picks.size();
-    }
-
     private String needStars(Player player) {
         Map<String, Integer> needs = ClubNeedEvaluator.calculatePositionNeeds(userClub);
         int need = needs.containsKey(player.getPosition()) ? needs.get(player.getPosition()) : 3;
@@ -1117,12 +1027,7 @@ public class TradePlayerSearchScreen implements Screen {
         return years <= 0 ? ScreenUI.DANGER : years == 1 ? ScreenUI.WARNING : ScreenUI.SUCCESS;
     }
 
-    private String formatMoney(long amount) {
-        if (amount >= 1_000_000L) {
-            return String.format(Locale.US, "WFL$ %.1fM", amount / 1_000_000d);
-        }
-        return String.format(Locale.US, "WFL$ %.0fK", amount / 1_000d);
-    }
+    private String formatMoney(long amount) { return Money.format(amount); }
 
     private void showPlayerDetails(Player player) {
         new PlayerDetailsDialog(

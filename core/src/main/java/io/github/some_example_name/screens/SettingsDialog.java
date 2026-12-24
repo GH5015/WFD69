@@ -1,199 +1,298 @@
 package io.github.some_example_name.screens;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Graphics;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
+import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.SelectBox;
+import com.badlogic.gdx.scenes.scene2d.ui.Slider;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Array;
-import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
+import io.github.some_example_name.utils.GameAudio;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.GameSettings;
+import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
-/** Painel de configurações acessível pela tela inicial. */
-final class SettingsDialog {
-    private static final String WINDOWED = "JANELA";
-    private static final String FULLSCREEN = "TELA CHEIA";
-    private static final String ENABLED = "ATIVADO";
-    private static final String DISABLED = "DESATIVADO";
+/**
+ * Configurações, abertas pela tela inicial e pelo menu da carreira. O volume é
+ * ouvido enquanto se ajusta; o resto só muda ao aplicar.
+ */
+final class SettingsDialog extends GameDialog {
+    private static final float WIDTH = 1500f;
+    private static final float CONTROL_WIDTH = 330f;
+    private static final float ROW_HEIGHT = 96f;
+    /** Com 1 a linha some em janelas menores que 1920 × 1080. */
+    private static final float DIVIDER = 2f;
+    private static final int VOLUME_STEP = 5;
+    private static final int OFF = 0;
+    private static final int ON = 1;
 
-    private static final String FULL_MOTION = "COMPLETAS";
-    private static final String REDUCED_MOTION = "REDUZIDAS";
+    private final Main game;
+    private final Choice displayMode;
+    private final SelectBox<Resolution> resolution;
+    private final Choice vsync;
+    private final Choice fps;
+    private final Choice animations;
+    private final Slider volume;
+    private final Slider music;
 
-    private SettingsDialog() { }
+    private final Label resolutionHint;
+    private final Label status;
+    private final TextButton cancel;
+    private final TextButton apply;
+    private final String savedState;
 
     static void show(Main game, Stage stage) {
-        Dialog dialog = new GameDialog("", game.skin);
-        dialog.setName("settings-dialog");
-        dialog.setModal(true);
-        dialog.setMovable(false);
+        new SettingsDialog(game).show(stage);
+    }
 
-        Table content = dialog.getContentTable();
-        content.pad(28f, 34f, 22f, 34f);
-        content.setBackground(StyleFactory.createDialogBoard());
+    private SettingsDialog(Main game) {
+        super("", game.skin);
+        this.game = game;
+        setName("settings-dialog");
+        setModal(true);
 
-        Label title = ScreenUI.createSectionTitle(game.skin, "CONFIGURAÇÕES");
-        title.setAlignment(Align.center);
-        title.setFontScale(1.18f);
-        content.add(title).colspan(2).growX().padBottom(5f).row();
-        Label subtitle = ScreenUI.createSubtitle(game.skin, "Ajuste a exibição, o desempenho e o som do jogo.");
-        subtitle.setAlignment(Align.center);
-        content.add(subtitle).colspan(2).growX().padBottom(22f).row();
-
-        SelectBox<String> displayMode = select(game, WINDOWED, FULLSCREEN);
-        displayMode.setName("settings-display-mode");
-        displayMode.setSelected(GameSettings.isFullscreen() ? FULLSCREEN : WINDOWED);
-
-        SelectBox<ResolutionOption> resolution = new SelectBox<>(game.skin);
+        displayMode = new Choice("settings-display-mode", new int[] {OFF, ON}, "JANELA", "TELA CHEIA");
+        displayMode.select(GameSettings.isFullscreen() ? ON : OFF);
+        resolution = ScreenUI.createSelectBox(game.skin);
         resolution.setName("settings-resolution");
-        Array<ResolutionOption> resolutions = new Array<>();
-        for (int[] option : GameSettings.RESOLUTIONS) {
-            resolutions.add(new ResolutionOption(option[0], option[1]));
+        resolution.setItems(availableResolutions());
+        selectResolution(GameSettings.getWindowWidth(), GameSettings.getWindowHeight());
+        vsync = new Choice("settings-vsync", new int[] {ON, OFF}, "LIGADA", "DESLIGADA");
+        vsync.select(GameSettings.isVsyncEnabled() ? ON : OFF);
+        fps = new Choice("settings-fps-limit", GameSettings.FPS_LIMITS, labels(GameSettings.FPS_LIMITS));
+        fps.select(GameSettings.getFpsLimit());
+        animations = new Choice("settings-animations", new int[] {ON, OFF}, "COMPLETAS", "REDUZIDAS");
+        animations.select(GameSettings.areAnimationsEnabled() ? ON : OFF);
+        volume = volumeSlider("settings-volume", GameSettings.getVolumePercent());
+        music = volumeSlider("settings-music", GameSettings.getMusicVolumePercent());
+
+        resolutionHint = hint("");
+        status = ScreenUI.createSubtitle(game.skin, "");
+        status.setName("settings-status");
+        cancel = button("settings-cancel", ScreenUI.createSecondaryButton(game.skin, "FECHAR"), this::hide);
+        apply = button("settings-apply", ScreenUI.createPrimaryButton(game.skin, "APLICAR"), this::apply);
+        savedState = state();
+
+        buildHeader();
+        buildSections();
+        buildFooter();
+        key(Input.Keys.ESCAPE, false);
+
+        resolution.addListener(action(this::refresh));
+        refresh();
+    }
+
+    private void buildHeader() {
+        Table titles = new Table();
+        Label title = ScreenUI.createSectionTitle(game.skin, "CONFIGURAÇÕES");
+        title.setFontScale(ScreenUI.TEXT_TITLE);
+        titles.add(title).left().row();
+        titles.add(ScreenUI.createSubtitle(game.skin, "Vídeo, som e acessibilidade do jogo")).left().padTop(2f);
+
+        Table header = new Table();
+        header.add(new Image(IconTextButton.icon("Icons8/icons8-configurações-50.png").tint(StyleFactory.GOLD)))
+            .size(44f).padRight(18f);
+        header.add(titles).expandX().left();
+
+        getContentTable().pad(18f, 26f, 6f, 26f);
+        getContentTable().add(header).growX().row();
+        getContentTable().add(ScreenUI.createDivider()).growX().height(DIVIDER).padTop(16f).padBottom(18f).row();
+    }
+
+    private void buildSections() {
+        Table video = section("VÍDEO");
+        addRow(video, "Modo de exibição", hint("Janela ou monitor inteiro"), displayMode);
+        addRow(video, "Resolução da janela", resolutionHint, resolution);
+        addRow(video, "Sincronização vertical", hint("Evita cortes na imagem em movimento"), vsync);
+        addRow(video, "Limite de quadros", hint("Por segundo. Menos poupa energia"), fps);
+
+        Table sound = section("SOM");
+        addRow(sound, "Volume geral", hint("Todos os sons do jogo"), withPercent(volume));
+        addRow(sound, "Música do menu", hint("Relativa ao volume geral"), withPercent(music));
+
+        Table access = section("ACESSIBILIDADE");
+        addRow(access, "Animações", hint("Reduzidas mostram tudo já no lugar"), animations);
+
+        Table right = new Table().top();
+        right.add(sound).growX().row();
+        right.add(access).grow().padTop(16f).row();
+
+        Table columns = new Table();
+        columns.add(video).uniformX().grow().top().padRight(16f);
+        columns.add(right).uniformX().grow().top();
+        getContentTable().add(columns).width(WIDTH - 72f).row();
+    }
+
+    private void buildFooter() {
+        TextButton defaults = button("settings-restore-defaults",
+            ScreenUI.createSecondaryButton(game.skin, "RESTAURAR PADRÃO"), this::restoreDefaults);
+        Table buttons = getButtonTable();
+        buttons.pad(12f, 26f, 16f, 26f);
+        buttons.add(defaults).width(240f).height(50f);
+        buttons.add(status).minWidth(0f).expandX().right().padRight(20f);
+        buttons.add(cancel).width(180f).height(50f).padRight(12f);
+        buttons.add(apply).width(200f).height(50f);
+    }
+
+    private Table section(String title) {
+        Table section = ScreenUI.createSubtlePanel();
+        section.top().pad(14f, 20f, 8f, 20f);
+        section.add(ScreenUI.createSectionTitle(game.skin, title)).colspan(2).left().padBottom(4f).row();
+        return section;
+    }
+
+    private void addRow(Table section, String title, Label hint, Actor control) {
+        if (section.getChildren().size > 1) {
+            section.add(ScreenUI.createDivider()).colspan(2).growX().height(DIVIDER).row();
         }
-        resolution.setItems(resolutions);
-        selectResolution(resolution, GameSettings.getWindowWidth(), GameSettings.getWindowHeight());
+        Table text = new Table();
+        text.add(ScreenUI.createBoldValue(game.skin, title, StyleFactory.TEXT_PRIMARY, Align.left)).left().row();
+        text.add(hint).left().padTop(2f);
+        section.add(text).expandX().left().height(ROW_HEIGHT).padRight(16f);
+        section.add(control).width(CONTROL_WIDTH).height(46f).right().row();
+    }
 
-        SelectBox<String> vsync = select(game, ENABLED, DISABLED);
-        vsync.setName("settings-vsync");
-        vsync.setSelected(GameSettings.isVsyncEnabled() ? ENABLED : DISABLED);
+    private Label hint(String text) {
+        return ScreenUI.createSubtitle(game.skin, text);
+    }
 
-        SelectBox<FpsOption> fps = new SelectBox<>(game.skin);
-        fps.setName("settings-fps-limit");
-        Array<FpsOption> fpsOptions = new Array<>();
-        for (int value : GameSettings.FPS_LIMITS) fpsOptions.add(new FpsOption(value));
-        fps.setItems(fpsOptions);
-        selectFps(fps, GameSettings.getFpsLimit());
+    private Slider volumeSlider(String name, int percent) {
+        Slider slider = ScreenUI.createPercentSlider(game.skin, VOLUME_STEP);
+        slider.setName(name);
+        slider.setValue(percent);
+        return slider;
+    }
 
-        SelectBox<VolumeOption> volume = volumeSelect(game, "settings-volume", GameSettings.getVolumePercent());
-        SelectBox<VolumeOption> music = volumeSelect(game, "settings-music", GameSettings.getMusicVolumePercent());
-
-        SelectBox<String> animations = select(game, FULL_MOTION, REDUCED_MOTION);
-        animations.setName("settings-animations");
-        animations.setSelected(GameSettings.areAnimationsEnabled() ? FULL_MOTION : REDUCED_MOTION);
-
-        addRow(game, content, "MODO DE EXIBIÇÃO", displayMode);
-        addRow(game, content, "RESOLUÇÃO DA JANELA", resolution);
-        addRow(game, content, "SINCRONIZAÇÃO VERTICAL", vsync);
-        addRow(game, content, "LIMITE DE QUADROS", fps);
-        addRow(game, content, "ANIMAÇÕES", animations);
-        addRow(game, content, "VOLUME GERAL", volume);
-        addRow(game, content, "MÚSICA DO MENU", music);
-
-        Label note = ScreenUI.createSubtitle(
-            game.skin,
-            "A resolução é usada no modo janela. Em tela cheia, o jogo utiliza a resolução atual do monitor."
-        );
-        note.setWrap(true);
-        note.setAlignment(Align.center);
-        content.add(note).colspan(2).growX().height(58f).padTop(12f).row();
-
-        TextButton defaults = ScreenUI.createInteractiveButton("RESTAURAR PADRÃO", game.skin);
-        defaults.setName("settings-restore-defaults");
-        defaults.addListener(action(() -> {
-            displayMode.setSelected(WINDOWED);
-            selectResolution(resolution, 1280, 720);
-            vsync.setSelected(ENABLED);
-            selectFps(fps, 120);
-            animations.setSelected(FULL_MOTION);
-            selectVolume(volume, 100);
-            selectVolume(music, 50);
+    private Table withPercent(Slider slider) {
+        Label percent = ScreenUI.createBoldValue(game.skin, "", StyleFactory.SOFT_YELLOW, Align.right);
+        Runnable write = () -> percent.setText(value(slider) == 0 ? "MUDO" : value(slider) + "%");
+        write.run();
+        slider.addListener(action(() -> {
+            write.run();
+            GameSettings.previewVolume(value(volume), value(music));
+            refresh();
         }));
+        if (slider == volume) {
+            // Na carreira não há música tocando: o som ao soltar dá a referência.
+            slider.addListener(new InputListener() {
+                @Override public boolean touchDown(InputEvent event, float x, float y, int pointer, int button) {
+                    return true;
+                }
 
-        TextButton cancel = ScreenUI.createInteractiveButton("CANCELAR", game.skin);
-        cancel.setName("settings-cancel");
-        cancel.addListener(action(dialog::hide));
+                @Override public void touchUp(InputEvent event, float x, float y, int pointer, int button) {
+                    game.getAudio().play(GameAudio.Cue.NOTICE, 1f);
+                }
+            });
+        }
+        Table row = new Table();
+        row.add(slider).growX().height(40f).padRight(12f);
+        row.add(percent).width(68f);
+        return row;
+    }
 
-        TextButton apply = ScreenUI.createPrimaryButton(game.skin, "APLICAR");
-        apply.setName("settings-apply");
-        apply.addListener(action(() -> {
-            ResolutionOption selectedResolution = resolution.getSelected();
-            boolean applied = GameSettings.saveAndApply(
-                FULLSCREEN.equals(displayMode.getSelected()),
-                ENABLED.equals(vsync.getSelected()),
-                selectedResolution.width,
-                selectedResolution.height,
-                fps.getSelected().value,
-                volume.getSelected().value,
-                music.getSelected().value
-            );
-            if (applied) {
-                GameSettings.setAnimationsEnabled(FULL_MOTION.equals(animations.getSelected()));
-                dialog.hide();
+    private void refresh() {
+        boolean fullscreen = displayMode.value() == ON;
+        Graphics.DisplayMode monitor = Gdx.graphics.getDisplayMode();
+        resolution.setDisabled(fullscreen);
+        resolutionHint.setText(fullscreen
+            ? "Usa a do monitor: " + new Resolution(monitor.width, monitor.height)
+            : "Tamanho da janela do jogo");
+        boolean changed = !state().equals(savedState);
+        apply.setDisabled(!changed);
+        cancel.setText(changed ? "DESCARTAR" : "FECHAR");
+        status.setText(changed ? "Há alterações não aplicadas" : "Tudo salvo");
+        status.setColor(changed ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_MUTED);
+    }
+
+    /** Resumo do que está escolhido, para saber se algo mudou. */
+    private String state() {
+        return displayMode.value() + "|" + resolution.getSelected() + "|" + vsync.value() + "|" + fps.value()
+            + "|" + animations.value() + "|" + value(volume) + "|" + value(music);
+    }
+
+    private void restoreDefaults() {
+        displayMode.select(OFF);
+        selectResolution(1280, 720);
+        vsync.select(ON);
+        fps.select(120);
+        animations.select(ON);
+        volume.setValue(100f);
+        music.setValue(50f);
+        refresh();
+    }
+
+    private void apply() {
+        Resolution window = resolution.getSelected();
+        boolean applied = GameSettings.saveAndApply(displayMode.value() == ON, vsync.value() == ON,
+            window.width, window.height, fps.value(), value(volume), value(music));
+        if (applied) {
+            GameSettings.setAnimationsEnabled(animations.value() == ON);
+            hide();
+            return;
+        }
+        Dialog error = new GameDialog("CONFIGURAÇÃO NÃO APLICADA", game.skin);
+        error.text("O modo de vídeo solicitado não está disponível.\nEscolha outra resolução ou use o modo janela.");
+        error.button("VOLTAR");
+        error.show(getStage());
+    }
+
+    /** Vale para qualquer saída: botões, Esc ou troca de tela. */
+    @Override protected void setStage(Stage stage) {
+        super.setStage(stage);
+        if (stage == null) GameSettings.clearVolumePreview();
+    }
+
+    /** Só tamanhos que cabem no monitor; a menor fica sempre disponível. */
+    private static Array<Resolution> availableResolutions() {
+        Graphics.DisplayMode monitor = Gdx.graphics.getDisplayMode();
+        Array<Resolution> options = new Array<>();
+        for (int[] option : GameSettings.RESOLUTIONS) {
+            if (options.size == 0 || (option[0] <= monitor.width && option[1] <= monitor.height)) {
+                options.add(new Resolution(option[0], option[1]));
             }
-            else {
-                Dialog error = new GameDialog("CONFIGURAÇÃO NÃO APLICADA", game.skin);
-                error.text("O modo de vídeo solicitado não está disponível.\nEscolha outra resolução ou use o modo janela.");
-                error.button("VOLTAR");
-                error.show(stage);
-            }
-        }));
-
-        dialog.getButtonTable().add(defaults).width(235f).height(48f).pad(10f, 8f, 12f, 8f);
-        dialog.getButtonTable().add(cancel).width(165f).height(48f).pad(10f, 8f, 12f, 8f);
-        dialog.getButtonTable().add(apply).width(185f).height(48f).pad(10f, 8f, 12f, 8f);
-        dialog.key(com.badlogic.gdx.Input.Keys.ESCAPE, false);
-        dialog.show(stage);
-        dialog.setSize(760f, 718f);
-        dialog.setPosition((stage.getWidth() - dialog.getWidth()) / 2f, (stage.getHeight() - dialog.getHeight()) / 2f);
+        }
+        return options;
     }
 
-    private static SelectBox<String> select(Main game, String... options) {
-        SelectBox<String> select = new SelectBox<>(game.skin);
-        select.setItems(options);
-        return select;
-    }
-
-    private static SelectBox<VolumeOption> volumeSelect(Main game, String name, int percent) {
-        SelectBox<VolumeOption> select = new SelectBox<>(game.skin);
-        select.setName(name);
-        Array<VolumeOption> options = new Array<>();
-        for (int value : GameSettings.VOLUME_LEVELS) options.add(new VolumeOption(value));
-        select.setItems(options);
-        selectVolume(select, percent);
-        return select;
-    }
-
-    private static void addRow(Main game, Table table, String title, Actor control) {
-        Label label = ScreenUI.createBoldValue(game.skin, title, StyleFactory.CREME_AGED, Align.left);
-        table.add(label).growX().left().height(50f).padRight(22f);
-        table.add(control).width(300f).height(42f).right().padBottom(8f).row();
-    }
-
-    private static void selectResolution(SelectBox<ResolutionOption> select, int width, int height) {
-        ResolutionOption closest = select.getItems().first();
+    private void selectResolution(int width, int height) {
+        Resolution closest = null;
         long distance = Long.MAX_VALUE;
-        for (ResolutionOption option : select.getItems()) {
+        for (Resolution option : resolution.getItems()) {
             long dx = option.width - width;
             long dy = option.height - height;
-            long candidate = dx * dx + dy * dy;
-            if (candidate < distance) {
+            if (dx * dx + dy * dy < distance) {
                 closest = option;
-                distance = candidate;
+                distance = dx * dx + dy * dy;
             }
         }
-        select.setSelected(closest);
+        resolution.setSelected(closest);
     }
 
-    private static void selectFps(SelectBox<FpsOption> select, int requested) {
-        FpsOption closest = select.getItems().first();
-        for (FpsOption option : select.getItems()) {
-            if (Math.abs(option.value - requested) < Math.abs(closest.value - requested)) closest = option;
-        }
-        select.setSelected(closest);
+    private static int value(Slider slider) { return Math.round(slider.getValue()); }
+
+    private static String[] labels(int[] values) {
+        String[] labels = new String[values.length];
+        for (int index = 0; index < values.length; index++) labels[index] = String.valueOf(values[index]);
+        return labels;
     }
 
-    private static void selectVolume(SelectBox<VolumeOption> select, int requested) {
-        VolumeOption closest = select.getItems().first();
-        for (VolumeOption option : select.getItems()) {
-            if (Math.abs(option.value - requested) < Math.abs(closest.value - requested)) closest = option;
-        }
-        select.setSelected(closest);
+    private static TextButton button(String name, TextButton button, Runnable runnable) {
+        button.setName(name);
+        button.addListener(action(runnable));
+        return button;
     }
 
     private static ChangeListener action(Runnable runnable) {
@@ -202,31 +301,50 @@ final class SettingsDialog {
         };
     }
 
-    private static final class ResolutionOption {
+    /** Opções lado a lado, com a atual marcada. */
+    private final class Choice extends Table {
+        private final int[] values;
+        private final TextButton[] buttons;
+        private int selected;
+
+        Choice(String name, int[] values, String... labels) {
+            this.values = values;
+            buttons = new TextButton[values.length];
+            setName(name);
+            defaults().minWidth(0f).prefWidth(0f).uniformX().grow().space(6f);
+            for (int index = 0; index < values.length; index++) {
+                int value = values[index];
+                buttons[index] = button(name + "-" + value,
+                    ScreenUI.createSecondaryButton(game.skin, labels[index]), () -> {
+                        select(value);
+                        refresh();
+                    });
+                add(buttons[index]);
+            }
+        }
+
+        int value() { return selected; }
+
+        void select(int requested) {
+            selected = values[0];
+            for (int value : values) {
+                if (Math.abs(value - requested) < Math.abs(selected - requested)) selected = value;
+            }
+            for (int index = 0; index < values.length; index++) {
+                ScreenUI.setSelected(buttons[index], values[index] == selected);
+            }
+        }
+    }
+
+    private static final class Resolution {
         final int width;
         final int height;
 
-        ResolutionOption(int width, int height) {
+        Resolution(int width, int height) {
             this.width = width;
             this.height = height;
         }
 
         @Override public String toString() { return width + " × " + height; }
-    }
-
-    private static final class FpsOption {
-        final int value;
-
-        FpsOption(int value) { this.value = value; }
-
-        @Override public String toString() { return value + " FPS"; }
-    }
-
-    private static final class VolumeOption {
-        final int value;
-
-        VolumeOption(int value) { this.value = value; }
-
-        @Override public String toString() { return value + "%"; }
     }
 }

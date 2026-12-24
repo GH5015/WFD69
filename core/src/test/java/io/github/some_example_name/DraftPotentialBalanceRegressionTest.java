@@ -22,10 +22,9 @@ public final class DraftPotentialBalanceRegressionTest {
 
     public static void main(String[] args) throws Exception {
         Map<String, String> used = new HashMap<>();
-        // Os reservas ganham nomes sorteados; só os fixos aparecem em duas criações independentes.
+        // Os reservas ganham nomes sorteados; só os fixos aparecem em todas as criações independentes.
         Set<String> authored = databaseNames();
-        authored.retainAll(databaseNames());
-        authored.retainAll(databaseNames());
+        for (int sample = 0; sample < 11; sample++) authored.retainAll(databaseNames());
         for (String name : authored) used.put(name, "GameDatabase");
         // Mesma pessoa com o nome escrito de outro jeito.
         require(!authored.contains("hans-georg schwarzenbeck"), "Schwarzenbeck is twice in the initial squads");

@@ -61,7 +61,7 @@ public class UnemployedScreen implements Screen {
 
         Table page = new Table();
         page.setFillParent(true);
-        page.top().pad(28f, 145f, 24f, 145f);
+        page.top().pad(ScreenUI.PAGE_TOP, 145f, 24f, 145f);
         page.add(ScreenUI.createHeader(
             game.skin,
             "MERCADO DE TREINADORES",
@@ -69,7 +69,7 @@ public class UnemployedScreen implements Screen {
         )).growX().height(78f).padBottom(11f).row();
 
         Table body = new Table();
-        body.add(profilePanel()).width(410f).growY().padRight(12f);
+        body.add(profilePanel()).width(500f).growY().padRight(12f);
         body.add(offersPanel()).grow();
         page.add(body).grow().padBottom(12f).row();
         page.add(footer()).growX().height(68f);
@@ -84,10 +84,12 @@ public class UnemployedScreen implements Screen {
         Label status = ScreenUI.createSectionTitle(game.skin, "VOCÊ ESTÁ DESEMPREGADO");
         status.setColor(ScreenUI.WARNING);
         panel.add(status).growX().left().padBottom(7f).row();
-        panel.add(ScreenUI.createSubtitle(
+        Label advice = ScreenUI.createSubtitle(
             game.skin,
             "Sua carreira continua. Analise as vagas ou avance o tempo para receber novas propostas."
-        )).growX().left().padBottom(18f).row();
+        );
+        advice.setWrap(true);
+        panel.add(advice).growX().minWidth(0f).left().padBottom(18f).row();
 
         Table reputation = ScreenUI.createSubtlePanel();
         reputation.pad(14f);
@@ -129,7 +131,9 @@ public class UnemployedScreen implements Screen {
                 row.add(ScreenUI.createBoldValue(
                     game.skin, String.valueOf(record.getSeason()), StyleFactory.SOFT_YELLOW, Align.left
                 )).width(62f).left();
-                row.add(ScreenUI.createSubtitle(game.skin, record.getClubName())).growX().left();
+                Label clubName = ScreenUI.createSubtitle(game.skin, record.getClubName());
+                clubName.setEllipsis(true);
+                row.add(clubName).growX().minWidth(0f).left().padRight(8f);
                 row.add(ScreenUI.createBoldValue(
                     game.skin, result, record.isChampion() ? StyleFactory.GOLD : ScreenUI.MUTED_TEXT, Align.right
                 )).right();

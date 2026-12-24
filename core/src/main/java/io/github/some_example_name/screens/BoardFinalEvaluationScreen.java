@@ -40,11 +40,11 @@ public class BoardFinalEvaluationScreen implements Screen {
         this.stage = new Stage(new ResponsiveViewport());
         this.starTexture = ScreenUI.loadTintableIcon("Icons8/icons8-estrela-48.png");
         this.season = game.league.getCurrentSeason();
-        this.evaluation = BoardObjectiveService.evaluate(game.league, club);
-        this.historyBonus = game.managerCareer.calculateHistoryConfidenceBonus(club, season);
+        this.evaluation = BoardObjectiveService.evaluate(game.league, club, game.managerCareer);
+        this.historyBonus = evaluation.getHistoryBonus();
 
         if (club.getFinalBoardEvaluationSeason() != season) {
-            int score = Math.min(100, evaluation.getConfidence() + historyBonus);
+            int score = evaluation.getConfidence();
             club.recordFinalBoardEvaluation(season, score, shouldDismiss(score));
         }
         game.managerCareer.recordSeason(
@@ -82,7 +82,7 @@ public class BoardFinalEvaluationScreen implements Screen {
         Table page = new Table();
         page.setFillParent(true);
         page.top();
-        page.pad(28f, 190f, 24f, 190f);
+        page.pad(ScreenUI.PAGE_TOP, 190f, 24f, 190f);
         page.add(ScreenUI.createHeader(game.skin, "AVALIAÇÃO DA DIRETORIA • " + season, club.getName().toUpperCase()))
             .growX().height(74f).padBottom(10f).row();
         page.add(createResult()).growX().height(174f).padBottom(10f).row();
@@ -121,7 +121,7 @@ public class BoardFinalEvaluationScreen implements Screen {
         overview.add(ScreenUI.createSubtitle(game.skin, "Confiança anterior: " + previous)).left().row();
         overview.add(ScreenUI.createSubtitle(
             game.skin,
-            "Avaliação dos objetivos: " + evaluation.getConfidence()
+            "Avaliação dos objetivos: " + evaluation.getObjectivesScore()
                 + "  •  Histórico: +" + historyBonus
         )).left().padTop(3f).row();
         Label current = ScreenUI.createBoldValue(
@@ -181,7 +181,7 @@ public class BoardFinalEvaluationScreen implements Screen {
         Label state = new Label(progress.getState(), game.skin, "font-bold");
         state.setFontScale(ScreenUI.TEXT_CAPTION);
         state.setColor(color);
-        row.add(state).width(185f).right();
+        row.add(state).width(250f).right();
         Label percent = new Label(pct + "%", game.skin, "font-bold");
         percent.setFontScale(ScreenUI.TEXT_VALUE);
         percent.setColor(color);

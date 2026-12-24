@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Input;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.KeyboardShortcuts;
@@ -155,7 +156,7 @@ public class OffSeasonScreen implements Screen {
             Label name = ScreenUI.createSubtitle(game.skin, p.getName()); name.setEllipsis(true);
             row.add(name).growX().minWidth(0);
             row.add(ScreenUI.createSubtitle(game.skin, p.getPosition() + "  •  " + p.getOverall())).width(95);
-            row.add(ScreenUI.createSubtitle(game.skin, compactMoney(p.getAnnualSalary()) + "/ano")).width(125);
+            row.add(ScreenUI.createSubtitle(game.skin, compactMoney(p.getAnnualSalary()) + "/ano")).width(145);
             list.add(row).growX().height(33).row();
         }
         if (players.isEmpty()) list.add(ScreenUI.createSubtitle(game.skin, "Nenhum contrato próximo do fim.")).left();
@@ -418,8 +419,13 @@ public class OffSeasonScreen implements Screen {
         long firstRound = club.getDraftPicks().stream().filter(p -> p.getYear() == game.league.getCurrentSeason() + 1 && p.getRound() == 1 && p.isAvailableForTrade(game.league)).count();
         long secondRound = club.getDraftPicks().stream().filter(p -> p.getYear() == game.league.getCurrentSeason() + 1 && p.getRound() == 2 && p.isAvailableForTrade(game.league)).count();
         panel.add(ScreenUI.createStatusBox(game.skin, "ESCOLHAS NO DRAFT", "R1: " + firstRound + "  •  R2: " + secondRound, StyleFactory.INFO)).growX().uniformX().padRight(7f);
-        panel.add(ScreenUI.createStatusBox(game.skin, "REPUTAÇÃO", String.valueOf(club.getReputation()), StyleFactory.SOFT_YELLOW)).growX().uniformX();
+        panel.add(ScreenUI.createStatusBox(game.skin, "REPUTAÇÃO", club.describeReputation(), reputationColor())).growX().uniformX();
         return panel;
+    }
+
+    private com.badlogic.gdx.graphics.Color reputationColor() {
+        int change = club.getLastReputationChange();
+        return change > 0 ? ScreenUI.SUCCESS : change < 0 ? ScreenUI.DANGER : StyleFactory.SOFT_YELLOW;
     }
 
     private Table createFranchiseSituation() {
@@ -465,7 +471,7 @@ public class OffSeasonScreen implements Screen {
         }
         addSituationRow(panel, "PICKS", picks, StyleFactory.INFO);
         addSituationRow(panel, "SCOUTING", game.draftScoutManager.getActiveTargets().size() + " / " + game.draftScoutManager.getMaxScoutedPlayers(), StyleFactory.SOFT_YELLOW);
-        addSituationRow(panel, "REPUTAÇÃO", String.valueOf(club.getReputation()), StyleFactory.SOFT_YELLOW);
+        addSituationRow(panel, "REPUTAÇÃO", club.describeReputation(), reputationColor());
 
         panel.add(ScreenUI.createSectionTitle(game.skin, "PENDÊNCIAS")).left().padTop(7f).padBottom(3f).row();
         if (expiring > 0) addPending(panel, expiring + " contratos expiram em breve", true);
@@ -728,15 +734,9 @@ public class OffSeasonScreen implements Screen {
         return Math.max(0, (int) ((target.getTimeInMillis() - now.getTimeInMillis()) / 86_400_000L));
     }
 
-    private String formatMoney(long amount) {
-        if (Math.abs(amount) >= 1_000_000L) return String.format(Locale.US, "WFL$ %.1fM", amount / 1_000_000d);
-        return "WFL$ " + String.format(Locale.US, "%,d", amount);
-    }
+    private String formatMoney(long amount) { return Money.format(amount); }
 
-    private String compactMoney(long amount) {
-        if (Math.abs(amount) >= 1_000_000L) return String.format(Locale.US, "W$%.1fM", amount / 1_000_000d);
-        return String.format(Locale.US, "W$%.0fK", amount / 1_000d);
-    }
+    private String compactMoney(long amount) { return Money.format(amount); }
 
     @Override public void render(float delta) { Gdx.gl.glClearColor(0f, 0f, 0f, 1f); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT); stage.act(delta); stage.draw(); }
     @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }

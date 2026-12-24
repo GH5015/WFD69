@@ -1,7 +1,5 @@
 package io.github.some_example_name.screens;
 
-import io.github.some_example_name.utils.ClubLogoAssets;
-
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
@@ -15,6 +13,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
@@ -22,483 +21,392 @@ import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubFinance;
 import io.github.some_example_name.model.Match;
+import io.github.some_example_name.model.Money;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.PlayoffSeries;
 import io.github.some_example_name.model.StandingsRow;
+import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.ClubLogoAssets;
+import io.github.some_example_name.utils.ClubUniformAssets;
+import io.github.some_example_name.utils.ConfettiBurst;
+import io.github.some_example_name.utils.LineChart;
+import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
-/** Painel de fechamento da temporada antes da entrada na Off Season. */
+/** A história do ano antes da offseason: onde terminou, como chegou lá e quem fez a diferença. */
 public class SeasonSummaryScreen implements Screen {
-
     private final Main game;
     private final Club club;
-    private final Stage stage;
-    /** Snapshot calculado somente a partir dos jogos do ano que acabou. */
-    private final SeasonClubStatistics seasonStatistics;
-    private Texture clubLogo;
+    private final Stage stage = new Stage(new ResponsiveViewport());
+    /** Calculado somente a partir dos jogos do ano que acabou. */
+    private final SeasonClubStatistics statistics;
+    private final Texture clubLogo;
+    private final Texture uniform;
+    private final Drawable shirt;
+    private final Color accent;
+    private final int finalPosition;
+    private final String playoffs;
 
-    public SeasonSummaryScreen(
-        Main game,
-        Club club
-    ) {
-
+    public SeasonSummaryScreen(Main game, Club club) {
         this.game = game;
         this.club = club;
-        this.stage = new Stage(new ResponsiveViewport());
-        this.clubLogo = loadLogo();
-        this.seasonStatistics = SeasonClubStatistics.forClub(
-            game.league.getSchedule(), club, game.league.getCurrentSeason()
-        );
+        clubLogo = loadLogo();
+        uniform = ClubUniformAssets.load(ClubUniformAssets.forClub(club));
+        shirt = ClubUniformAssets.drawable(uniform);
+        accent = ClubColors.of(club).accent;
+        statistics = SeasonClubStatistics.forClub(game.league.getSchedule(), club, game.league.getCurrentSeason());
+        finalPosition = getFinalPosition();
+        playoffs = playoffResult();
     }
 
-    @Override
-    public void show() {
-
+    @Override public void show() {
         Gdx.input.setInputProcessor(stage);
         refresh();
+        if (isMemorable() && Motion.isEnabled()) {
+            ClubColors colors = ClubColors.of(club);
+            ConfettiBurst confetti = new ConfettiBurst(170, stage.getWidth() * .9f, colors.shirt, colors.trim, colors.accent, StyleFactory.GOLD);
+            confetti.setPosition(stage.getWidth() * .05f, 0f);
+            stage.addActor(confetti);
+        }
     }
 
+    private boolean isMemorable() { return getChampion() == club || finalPosition <= 3; }
+
     private void refresh() {
-
         stage.clear();
-
         Stack root = new Stack();
         root.setFillParent(true);
         stage.addActor(root);
         root.add(new Image(game.background));
 
-        Image shade = new Image(
-            StyleFactory.createSolid(new Color(0f, 0.02f, 0.015f, 0.46f))
-        );
-        shade.setFillParent(true);
-        root.add(shade);
-
         Table page = new Table();
         page.setFillParent(true);
-        page.top();
-        page.pad(20f, 32f, 18f, 32f);
-
-        page.add(createTopHeader()).growX().height(57f).padBottom(8f).row();
-        page.add(createSeasonTitle()).growX().height(44f).padBottom(8f).row();
-        page.add(createClubRecap()).growX().height(150f).padBottom(10f).row();
-        page.add(createMetrics()).growX().height(101f).padBottom(10f).row();
-        page.add(createInformationGrid()).growX().height(246f).padBottom(10f).row();
-        page.add(createProgression()).growX().height(62f).padBottom(12f).row();
-        page.add(createActions()).growX().height(58f);
-
+        page.top().pad(60f, 40f, 20f, 40f);
+        page.add(createHero()).growX().height(264f).padBottom(12f).row();
+        Table middle = new Table();
+        middle.add(createJourney()).grow().minWidth(0f).padRight(12f);
+        middle.add(createMoments()).width(600f).growY();
+        page.add(middle).grow().minHeight(0f).padBottom(12f).row();
+        Table bottom = new Table();
+        bottom.add(createStars()).grow().minWidth(0f).padRight(12f);
+        bottom.add(createVerdict()).width(600f).growY();
+        page.add(bottom).growX().height(252f).padBottom(14f).row();
+        page.add(createActions()).growX().height(56f);
         root.add(page);
     }
 
-    private Table createTopHeader() {
+    // ---------------------------------------------------------------- manchete
 
-        Table header = ScreenUI.createPanel();
-
-        Label season = new Label(
-            "TEMPORADA " + game.league.getCurrentSeason(),
-            game.skin,
-            "font-title"
-        );
-        season.setFontScale(ScreenUI.TEXT_SUBTITLE);
-        season.setColor(StyleFactory.GOLD);
-
-        Label clubName = ScreenUI.createBoldValue(
-            game.skin,
-            club.getName().toUpperCase(),
-            StyleFactory.SOFT_YELLOW,
-            Align.right
-        );
-        clubName.setFontScale(ScreenUI.TEXT_HEADING);
-
-        header.add(season).left().expandX();
-        header.add(clubName).right().padRight(10f);
-
+    private Table createHero() {
+        Table hero = new Table();
+        hero.background(StyleFactory.createRoundedPanel(new Color(StyleFactory.SURFACE).lerp(accent, .20f), accent));
+        hero.pad(14f, 26f, 14f, 30f);
         if (clubLogo != null) {
             Image logo = new Image(new TextureRegionDrawable(clubLogo));
             logo.setScaling(Scaling.fit);
-            header.add(logo).size(52f);
+            hero.add(logo).size(236f).padRight(18f);
         }
+        Table story = new Table();
+        story.left();
+        Label season = ScreenUI.createBoldValue(game.skin, club.getName().toUpperCase() + "  •  TEMPORADA " + game.league.getCurrentSeason(),
+            StyleFactory.TEXT_SECONDARY, Align.left);
+        story.add(season).left().row();
+        Label headline = new Label(headline(), game.skin, "font-title");
+        headline.setFontScale(1.3f);
+        headline.setColor(StyleFactory.GOLD);
+        headline.setEllipsis(true);
+        story.add(headline).growX().minWidth(0f).left().padTop(4f).row();
+        Label detail = ScreenUI.createSubtitle(game.skin, detail());
+        detail.setFontScale(ScreenUI.TEXT_HEADING);
+        detail.setColor(StyleFactory.TEXT_PRIMARY);
+        detail.setWrap(true);
+        story.add(detail).growX().minWidth(0f).left().padTop(6f).padBottom(14f).row();
+        Table record = new Table();
+        record.left();
+        number(record, "VITÓRIAS", statistics.wins, ScreenUI.SUCCESS);
+        number(record, "EMPATES", statistics.draws, StyleFactory.SOFT_YELLOW);
+        number(record, "DERROTAS", statistics.losses, ScreenUI.DANGER);
+        number(record, "GOLS FEITOS", statistics.goalsFor, StyleFactory.TEXT_PRIMARY);
+        number(record, "GOLS SOFRIDOS", statistics.goalsAgainst, StyleFactory.TEXT_PRIMARY);
+        story.add(record).left();
+        hero.add(story).grow().minWidth(0f);
+        Motion.reveal(headline, .25f);
+        Motion.reveal(detail, .55f);
 
-        return header;
+        Table place = new Table();
+        Label position = new Label("", game.skin, "font-title");
+        position.setFontScale(2.6f);
+        position.setColor(StyleFactory.TEXT_PRIMARY);
+        Motion.countUp(position, "", finalPosition, "º", .15f);
+        place.add(ScreenUI.createSubtitle(game.skin, "POSIÇÃO FINAL")).row();
+        place.add(position).height(130f).row();
+        place.add(ScreenUI.createSubtitle(game.skin, "de " + game.league.getClubs().size() + " clubes")).row();
+        place.add(ScreenUI.createBadge(game.skin, playoffs, playoffs.equals("CAMPEÃO") ? StyleFactory.DARK_GOLD : StyleFactory.TRACK))
+            .height(32f).padTop(10f);
+        hero.add(place).width(320f);
+        return hero;
     }
 
-    private Table createSeasonTitle() {
-
-        Table title = new Table();
-
-        Label summary = new Label(
-            "—  RESUMO DA TEMPORADA  —",
-            game.skin,
-            "font-bold"
-        );
-        summary.setFontScale(ScreenUI.TEXT_HEADING);
-        summary.setColor(Color.WHITE);
-
-        Label completed = ScreenUI.createBoldValue(
-            game.skin,
-            "TEMPORADA CONCLUÍDA",
-            ScreenUI.SUCCESS,
-            Align.center
-        );
-        completed.setFontScale(ScreenUI.TEXT_CAPTION);
-
-        title.add(summary).center().row();
-        title.add(completed).center().padTop(3f);
-
-        return title;
+    private void number(Table row, String name, int value, Color color) {
+        Table box = new Table();
+        Label number = new Label("", game.skin, "font-title");
+        number.setFontScale(ScreenUI.TEXT_TITLE);
+        number.setColor(color);
+        Motion.countUp(number, "", value, "", .3f);
+        box.add(number).left().row();
+        box.add(ScreenUI.createSubtitle(game.skin, name)).left();
+        row.add(box).left().padRight(38f);
     }
 
-    private Table createClubRecap() {
+    private String headline() {
+        int clubs = game.league.getClubs().size();
+        if (getChampion() == club) return "CAMPEÕES DA WFL!";
+        if (playoffs.equals("VICE-CAMPEÃO")) return "A UM PASSO DA GLÓRIA";
+        if (finalPosition == 1) return "OS MELHORES DA FASE REGULAR";
+        if (!playoffs.equals("FORA DOS PLAYOFFS")) return "TEMPORADA DE PLAYOFFS";
+        if (finalPosition <= clubs / 2) return "FALTOU POUCO";
+        return finalPosition <= clubs * 3 / 4 ? "UM ANO DE LIÇÕES" : "UM ANO PARA VIRAR A PÁGINA";
+    }
 
-        Table panel = ScreenUI.createPanel();
-        panel.pad(12f, 18f, 12f, 18f);
+    private String detail() {
+        if (getChampion() == club) return "O nome do clube está gravado na história da liga.";
+        if (playoffs.equals("VICE-CAMPEÃO")) return "A final escapou, mas ninguém esquece a campanha.";
+        if (!playoffs.equals("FORA DOS PLAYOFFS")) return "O time esteve entre os melhores e quer ir mais longe.";
+        if (statistics.maxUnbeatenStreak >= 7) return "A sequência de " + statistics.maxUnbeatenStreak + " jogos sem perder mostrou o caminho.";
+        return "A offseason é a chance de montar um time melhor.";
+    }
 
-        if (clubLogo != null) {
-            Image logo = new Image(new TextureRegionDrawable(clubLogo));
-            logo.setScaling(Scaling.fit);
-            panel.add(logo).size(120f).padRight(20f);
+    // ---------------------------------------------------------------- caminhada
+
+    /** Posição na tabela depois de cada jogo do clube na fase regular. */
+    private Table createJourney() {
+        List<Integer> path = positionPath();
+        Table panel = panel("A CAMINHADA NA TABELA", path.isEmpty() ? "" : "Melhor posição: "
+            + path.stream().mapToInt(Integer::intValue).min().getAsInt() + "º");
+        if (path.size() < 2) {
+            panel.add(ScreenUI.createSubtitle(game.skin, "Sem jogos suficientes para o gráfico.")).expand();
+            return panel;
         }
-
-        Table identity = new Table();
-        identity.add(ScreenUI.createSectionTitle(game.skin, club.getName().toUpperCase()))
-            .left().padBottom(5f).row();
-        identity.add(ScreenUI.createSubtitle(game.skin, "WFL • " + club.getCountry()))
-            .left().padBottom(12f).row();
-        identity.add(ScreenUI.createBoldValue(
-            game.skin,
-            "CAMPANHA: " + record(),
-            StyleFactory.SOFT_YELLOW,
-            Align.left
-        )).left();
-
-        panel.add(identity).width(365f).left().padRight(16f);
-        panel.add(createHeroStat("POSIÇÃO FINAL", getFinalPosition() + "º", "de " + game.league.getClubs().size()))
-            .growX().padRight(8f);
-        panel.add(createHeroStat("GOLS MARCADOS", String.valueOf(seasonStatistics.goalsFor), "na temporada"))
-            .growX().padRight(8f);
-        panel.add(createHeroStat("GOLS SOFRIDOS", String.valueOf(seasonStatistics.goalsAgainst), "na temporada"))
-            .growX().padRight(8f);
-        panel.add(createHeroStat("PLAYOFFS", playoffDisplay(), getChampion() == club ? "campeão da WFL" : "pós-temporada"))
-            .growX();
-
+        List<Integer> points = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        for (int index = 0; index < path.size(); index++) {
+            // Primeiro lugar fica no alto do gráfico.
+            points.add(100 - path.get(index));
+            labels.add("Jogo " + (index + 1));
+        }
+        panel.add(new LineChart(game.skin, points, labels, 6d, accent, value -> 100 - Math.round(value) + "º")).grow();
         return panel;
     }
 
-    private Table createHeroStat(
-        String title,
-        String value,
-        String hint
-    ) {
-
-        Table block = new Table();
-        block.add(ScreenUI.createSubtitle(game.skin, title)).center().padBottom(6f).row();
-
-        Label main = ScreenUI.createBoldValue(game.skin, value, Color.WHITE, Align.center);
-        main.setFontScale(value.length() > 8 ? 0.55f : 0.90f);
-        block.add(main).center().row();
-
-        Label note = ScreenUI.createSubtitle(game.skin, hint);
-        note.setFontScale(ScreenUI.TEXT_CAPTION);
-        block.add(note).center().padTop(3f);
-        return block;
+    private List<Integer> positionPath() {
+        Map<Club, int[]> table = new HashMap<>();
+        for (Club item : game.league.getClubs()) table.put(item, new int[3]);
+        List<Integer> path = new ArrayList<>();
+        for (Match match : game.league.getSchedule()) {
+            if (!match.isPlayed() || match.isPlayoffs()) continue;
+            int[] home = table.get(match.getHomeTeam()), away = table.get(match.getAwayTeam());
+            if (home == null || away == null) continue;
+            int margin = match.getHomeGoals() - match.getAwayGoals();
+            home[0] += margin > 0 ? 3 : margin == 0 ? 1 : 0;
+            away[0] += margin < 0 ? 3 : margin == 0 ? 1 : 0;
+            home[1] += margin;
+            away[1] -= margin;
+            home[2] += match.getHomeGoals();
+            away[2] += match.getAwayGoals();
+            if (match.getHomeTeam() != club && match.getAwayTeam() != club) continue;
+            int[] own = table.get(club);
+            int position = 1;
+            for (int[] other : table.values()) {
+                if (other[0] > own[0] || other[0] == own[0] && (other[1] > own[1] || other[1] == own[1] && other[2] > own[2])) position++;
+            }
+            path.add(position);
+        }
+        return path;
     }
 
-    private Table createMetrics() {
+    // ---------------------------------------------------------------- momentos
 
-        Table metrics = new Table();
-
-        int points = seasonStatistics.points();
-        int goalDifferenceValue = seasonStatistics.goalDifference();
-        String goalDifference = goalDifferenceValue > 0 ? "+" + goalDifferenceValue : String.valueOf(goalDifferenceValue);
-
-        metrics.add(metricCard("VITÓRIAS", String.valueOf(seasonStatistics.wins), ScreenUI.SUCCESS)).growX().padRight(8f);
-        metrics.add(metricCard("EMPATES", String.valueOf(seasonStatistics.draws), StyleFactory.SOFT_YELLOW)).growX().padRight(8f);
-        metrics.add(metricCard("DERROTAS", String.valueOf(seasonStatistics.losses), ScreenUI.DANGER)).growX().padRight(8f);
-        metrics.add(metricCard("PONTOS", String.valueOf(points), Color.WHITE)).growX().padRight(8f);
-        metrics.add(metricCard("SALDO DE GOLS", goalDifference, goalDifferenceValue >= 0 ? ScreenUI.SUCCESS : ScreenUI.DANGER)).growX().padRight(8f);
-        metrics.add(metricCard("APROVEITAMENTO", seasonStatistics.winPercentage() + "%", StyleFactory.SOFT_YELLOW)).growX();
-
-        return metrics;
-    }
-
-    private Table metricCard(
-        String title,
-        String value,
-        Color accent
-    ) {
-
-        Table card = ScreenUI.createSubtlePanel();
-        card.add(ScreenUI.createSubtitle(game.skin, title)).center().padTop(8f).row();
-
-        Label number = ScreenUI.createBoldValue(game.skin, value, Color.WHITE, Align.center);
-        number.setFontScale(ScreenUI.TEXT_SUBTITLE);
-        card.add(number).center().padTop(2f).row();
-
-        Table underline = new Table();
-        underline.background(StyleFactory.createSolid(accent));
-        card.add(underline).width(34f).height(3f).center().padTop(6f).padBottom(8f);
-        return card;
-    }
-
-    private Table createInformationGrid() {
-
-        Table grid = new Table();
-        grid.add(createHighlightsPanel()).width(500f).growY().padRight(10f);
-        grid.add(createFinancialPanel()).width(610f).growY().padRight(10f);
-        grid.add(createReviewPanel()).growX().growY();
-        return grid;
-    }
-
-    private Table createHighlightsPanel() {
-
-        Table panel = ScreenUI.createPanel();
-        panel.top();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "DESTAQUES DO CLUBE")).left().padBottom(8f).row();
-        addHighlight(panel, "ARTILHEIRO", seasonStatistics.topScorerName(), seasonStatistics.topScorerGoals() + " gols");
-        addHighlight(panel, "LÍDER EM ASSISTÊNCIAS", seasonStatistics.topAssisterName(), seasonStatistics.topAssisterCount() + " ass.");
-        addHighlight(panel, "MAIS PARTIDAS", seasonStatistics.mostGamesPlayerName(), seasonStatistics.mostGamesCount() + " jogos");
-        addHighlight(panel, "MAIOR INVENCIBILIDADE", "Sequência da temporada", seasonStatistics.maxUnbeatenStreak + " jogos");
+    private Table createMoments() {
+        Table panel = panel("MOMENTOS DO ANO", "");
+        Match best = null, worst = null;
+        for (Match match : game.league.getSchedule()) {
+            if (!match.isPlayed() || match.getHomeTeam() != club && match.getAwayTeam() != club) continue;
+            if (margin(match) > 0 && (best == null || margin(match) > margin(best))) best = match;
+            if (margin(match) < 0 && (worst == null || margin(match) < margin(worst))) worst = match;
+        }
+        moment(panel, "A MAIOR VITÓRIA", best == null ? "Nenhuma vitória" : describe(best), best == null ? "-" : score(best), ScreenUI.SUCCESS);
+        moment(panel, "O DIA MAIS DIFÍCIL", worst == null ? "Nenhuma derrota" : describe(worst), worst == null ? "-" : score(worst), ScreenUI.DANGER);
+        moment(panel, "MAIOR INVENCIBILIDADE", "Jogos seguidos sem perder", String.valueOf(statistics.maxUnbeatenStreak), StyleFactory.SOFT_YELLOW);
         return panel;
     }
 
-    private void addHighlight(
-        Table panel,
-        String category,
-        String name,
-        String value
-    ) {
+    private int margin(Match match) {
+        int margin = match.getHomeGoals() - match.getAwayGoals();
+        return match.getHomeTeam() == club ? margin : -margin;
+    }
 
+    private String score(Match match) {
+        return match.getHomeTeam() == club ? match.getHomeGoals() + " - " + match.getAwayGoals() : match.getAwayGoals() + " - " + match.getHomeGoals();
+    }
+
+    private String describe(Match match) {
+        boolean home = match.getHomeTeam() == club;
+        return (home ? match.getAwayTeam() : match.getHomeTeam()).getName() + (home ? ", em casa" : ", fora de casa");
+    }
+
+    private void moment(Table panel, String title, String text, String value, Color color) {
         Table row = ScreenUI.createSubtlePanel();
-        row.add(ScreenUI.createSubtitle(game.skin, category)).left().expandX().row();
-        row.add(ScreenUI.createBoldValue(game.skin, name, Color.WHITE, Align.left)).left().expandX();
-        row.add(ScreenUI.createBoldValue(game.skin, value, StyleFactory.SOFT_YELLOW, Align.right)).right();
-        panel.add(row).growX().height(43f).padBottom(4f).row();
-    }
-
-    private Table createFinancialPanel() {
-
-        ClubFinance finance = club.getFinance();
-        long ticket = finance.getSeasonTicketRevenue();
-        long tv = finance.getTvRevenue() * 12L;
-        long shirts = finance.getShirtSalesRevenue() * 12L;
-        long prizes = finance.getSeasonPrizeEarnings();
-        long revenue = finance.getTotalAnnualRevenue();
-        long expenses = finance.getTotalMonthlyExpenses() * 12L;
-
-        Table panel = ScreenUI.createPanel();
-        panel.top();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "RESUMO FINANCEIRO")).left().padBottom(8f).row();
-
-        Table content = new Table();
-        Table lines = new Table();
-        addFinanceLine(lines, "Receita estimada", money(revenue), Color.WHITE);
-        addFinanceLine(lines, "Premiações", money(prizes), StyleFactory.SOFT_YELLOW);
-        addFinanceLine(lines, "Bilheteria", money(ticket), Color.WHITE);
-        addFinanceLine(lines, "TV", money(tv), Color.WHITE);
-        addFinanceLine(lines, "Camisas", money(shirts), Color.WHITE);
-        addFinanceLine(lines, "Folha e despesas", "-" + money(expenses), ScreenUI.DANGER);
-        long solidarity = finance.getLastSolidarityAdjustment();
-        if (solidarity != 0L) {
-            addFinanceLine(lines, "Fundo de Solidariedade", signedMoney(solidarity),
-                solidarity > 0L ? ScreenUI.SUCCESS : ScreenUI.DANGER);
-        }
-        addFinanceLine(lines, "RESULTADO", signedMoney(revenue - expenses + solidarity), revenue + solidarity >= expenses ? ScreenUI.SUCCESS : ScreenUI.DANGER);
-
-        content.add(lines).growX().padRight(18f);
-        content.add(createRevenueBars(ticket, tv, shirts, prizes)).width(185f).growY();
-        panel.add(content).grow();
-        return panel;
-    }
-
-    private void addFinanceLine(
-        Table table,
-        String title,
-        String value,
-        Color color
-    ) {
-
-        table.add(ScreenUI.createSubtitle(game.skin, title)).left().expandX().padBottom(5f);
-        table.add(ScreenUI.createBoldValue(game.skin, value, color, Align.right)).right().padBottom(5f).row();
-    }
-
-    private Table createRevenueBars(
-        long ticket,
-        long tv,
-        long shirts,
-        long prizes
-    ) {
-
-        long max = Math.max(1L, Math.max(Math.max(ticket, tv), Math.max(shirts, prizes)));
-        Table chart = ScreenUI.createSubtlePanel();
-        chart.add(ScreenUI.createSubtitle(game.skin, "RECEITAS (ANUAL)")).center().padBottom(8f).row();
-        addRevenueBar(chart, "BIL", ticket, max);
-        addRevenueBar(chart, "TV", tv, max);
-        addRevenueBar(chart, "CAM", shirts, max);
-        addRevenueBar(chart, "PRÊ", prizes, max);
-        return chart;
-    }
-
-    private void addRevenueBar(
-        Table chart,
-        String name,
-        long value,
-        long max
-    ) {
-
-        Table row = new Table();
-        Table fill = new Table();
-        fill.background(StyleFactory.createSolid(ScreenUI.SUCCESS));
-        row.add(ScreenUI.createSubtitle(game.skin, name)).width(30f).left();
-        row.add(fill).width(Math.max(4f, 115f * value / max)).height(10f).left();
-        chart.add(row).growX().height(29f).row();
-    }
-
-    private Table createReviewPanel() {
-
-        Table panel = ScreenUI.createPanel();
-        panel.top();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "BALANÇO DA TEMPORADA")).left().padBottom(8f).row();
-        addBullet(panel, getFinalPosition() <= 8 ? "Classificação competitiva na temporada" : "Necessidade de reforços no elenco");
-        addBullet(panel, countExpiringContracts() + " contrato(s) precisam de atenção");
-        addBullet(panel, Math.max(0, 26 - club.getSquad().size()) + " vaga(s) disponível(is) no elenco");
-        addBullet(panel, "Foco: Off Season, Free Agency e Draft");
-
-        Table divider = new Table();
-        divider.background(StyleFactory.createSolid(StyleFactory.DARK_GOLD));
-        panel.add(divider).growX().height(1f).pad(7f, 0f, 7f, 0f).row();
-
-        panel.add(ScreenUI.createSectionTitle(game.skin, "AVALIAÇÃO DA DIRETORIA")).left().padBottom(6f).row();
-        int boardScore = club.getFinalBoardScore();
-        addObjective(panel, "Resultado geral: " + boardScore + " / 100");
-        addObjective(panel, boardScore >= 50
-            ? "Permanência confirmada para o próximo ciclo"
-            : "Próxima temporada começará sob pressão");
-        addObjective(panel, "Novos objetivos serão apresentados em janeiro");
-        return panel;
-    }
-
-    private void addBullet(
-        Table panel,
-        String text
-    ) {
-
-        Label bullet = ScreenUI.createSubtitle(game.skin, "•  " + text);
-        bullet.setColor(StyleFactory.CREME_AGED);
-        panel.add(bullet).left().padBottom(5f).row();
-    }
-
-    private void addObjective(
-        Table panel,
-        String text
-    ) {
-
-        Table row = ScreenUI.createSubtlePanel();
-        row.add(ScreenUI.createBoldValue(game.skin, "○", StyleFactory.SOFT_YELLOW, Align.center)).width(20f);
-        row.add(ScreenUI.createSubtitle(game.skin, text)).left().expandX().padLeft(4f);
-        panel.add(row).growX().height(30f).padBottom(3f).row();
-    }
-
-    private Table createProgression() {
-
-        Table flow = ScreenUI.createPanel();
-        flow.add(progressStep("✓", "TEMPORADA REGULAR", "Concluída", ScreenUI.SUCCESS)).growX().padRight(12f);
-        flow.add(ScreenUI.createBoldValue(game.skin, "›", ScreenUI.MUTED_TEXT, Align.center)).width(30f);
-        flow.add(progressStep(playoffResult().equals("CAMPEÃO") ? "✓" : "○", "PLAYOFFS", playoffResult(), StyleFactory.SOFT_YELLOW)).growX().padRight(12f);
-        flow.add(ScreenUI.createBoldValue(game.skin, "›", ScreenUI.MUTED_TEXT, Align.center)).width(30f);
-        flow.add(progressStep("○", "OFF SEASON", "Próxima etapa", StyleFactory.GOLD)).growX();
-        return flow;
-    }
-
-    private Table progressStep(
-        String marker,
-        String title,
-        String state,
-        Color color
-    ) {
-
-        Table step = new Table();
-        Label icon = ScreenUI.createBoldValue(game.skin, marker, color, Align.center);
-        icon.setFontScale(ScreenUI.TEXT_TITLE);
-        step.add(icon).width(38f).padRight(6f);
+        row.pad(6f, 16f, 6f, 18f);
         Table copy = new Table();
         copy.add(ScreenUI.createSubtitle(game.skin, title)).left().row();
-        copy.add(ScreenUI.createBoldValue(game.skin, state, Color.WHITE, Align.left)).left().padTop(2f);
-        step.add(copy).left();
-        return step;
+        Label name = ScreenUI.createBoldValue(game.skin, text, StyleFactory.TEXT_PRIMARY, Align.left);
+        name.setEllipsis(true);
+        copy.add(name).growX().minWidth(0f).padTop(3f);
+        row.add(copy).growX().minWidth(0f).padRight(12f);
+        Label amount = new Label(value, game.skin, "font-title");
+        amount.setFontScale(ScreenUI.TEXT_TITLE);
+        amount.setColor(color);
+        row.add(amount);
+        panel.add(Motion.cascade(row)).grow().uniformY().minHeight(0f).padBottom(8f).row();
+    }
+
+    // ---------------------------------------------------------------- destaques
+
+    private Table createStars() {
+        Table panel = panel("QUEM FEZ A DIFERENÇA", "");
+        Table row = new Table();
+        star(row, "ARTILHEIRO", statistics.goals, "gol", "gols");
+        star(row, "GARÇOM", statistics.assists, "assistência", "assistências");
+        star(row, "PRESENÇA CONSTANTE", statistics.appearances, "jogo", "jogos");
+        panel.add(row).grow();
+        return panel;
+    }
+
+    private void star(Table row, String title, Map<Player, Integer> values, String one, String many) {
+        Player player = SeasonClubStatistics.leader(values);
+        int amount = player == null ? 0 : values.get(player);
+        Table card = ScreenUI.createSubtlePanel();
+        card.pad(8f, 10f, 8f, 12f);
+        Stack jersey = new Stack();
+        Image image = new Image(shirt);
+        image.setScaling(Scaling.fit);
+        jersey.add(image);
+        if (player != null) {
+            Label number = new Label(String.valueOf(player.getSquadNumber()), game.skin, "font-title");
+            number.setFontScale(ScreenUI.TEXT_VALUE);
+            number.setColor(Color.WHITE);
+            Table chest = new Table();
+            // Abaixo do patrocinador, para um não cobrir o outro.
+            chest.bottom().add(number).padBottom(18f);
+            jersey.add(chest);
+        }
+        card.add(jersey).size(120f, 132f).padRight(8f);
+        Table copy = new Table();
+        copy.add(ScreenUI.createSubtitle(game.skin, title)).left().row();
+        Label name = ScreenUI.createBoldValue(game.skin, player == null ? "Sem registros" : player.getName(), StyleFactory.TEXT_PRIMARY, Align.left);
+        name.setWrap(true);
+        copy.add(name).growX().minWidth(0f).left().padTop(4f).padBottom(6f).row();
+        Label value = new Label(String.valueOf(amount), game.skin, "font-title");
+        value.setFontScale(ScreenUI.TEXT_TITLE);
+        value.setColor(StyleFactory.GOLD);
+        copy.add(value).left().row();
+        copy.add(ScreenUI.createSubtitle(game.skin, amount == 1 ? one : many)).left();
+        card.add(copy).growX().minWidth(0f);
+        row.add(Motion.cascade(card)).grow().uniformX().space(10f);
+    }
+
+    // ---------------------------------------------------------------- diretoria e caixa
+
+    private Table createVerdict() {
+        int score = club.getFinalBoardScore();
+        Color color = score >= 65 ? ScreenUI.SUCCESS : score >= 50 ? StyleFactory.SOFT_YELLOW : ScreenUI.DANGER;
+        Table panel = panel("A DIRETORIA AVALIOU", score + " / 100");
+        panel.add(ScreenUI.createBlockProgress(game.skin, score, 30, color)).growX().height(13f).padBottom(8f).row();
+        Label verdict = ScreenUI.createBoldValue(game.skin, score >= 65 ? "Trabalho aprovado para o próximo ciclo."
+            : score >= 50 ? "Você continua, com cobrança por mais." : "O próximo ano começa sob pressão.", color, Align.left);
+        panel.add(verdict).left().padBottom(8f).row();
+        ClubFinance finance = club.getFinance();
+        long result = finance.getTotalAnnualRevenue() - finance.getTotalMonthlyExpenses() * 12L + finance.getLastSolidarityAdjustment();
+        int change = club.getLastReputationChange();
+        line(panel, "Resultado financeiro estimado", Money.signed(result), result >= 0 ? ScreenUI.SUCCESS : ScreenUI.DANGER);
+        line(panel, "Reputação", club.describeReputation(), change > 0 ? ScreenUI.SUCCESS : change < 0 ? ScreenUI.DANGER : StyleFactory.TEXT_PRIMARY);
+        int expiring = countExpiringContracts();
+        line(panel, "Contratos para resolver", String.valueOf(expiring), expiring > 0 ? ScreenUI.WARNING : ScreenUI.SUCCESS);
+        return panel;
+    }
+
+    private void line(Table panel, String name, String value, Color color) {
+        Table row = new Table();
+        row.add(ScreenUI.createSubtitle(game.skin, name)).left().expandX();
+        row.add(ScreenUI.createBoldValue(game.skin, value, color, Align.right)).right();
+        panel.add(row).growX().expandY().row();
+    }
+
+    private Table panel(String title, String detail) {
+        Table panel = ScreenUI.createPanel();
+        panel.top().pad(12f, 18f, 12f, 18f);
+        Table heading = new Table();
+        heading.add(ScreenUI.createSectionTitle(game.skin, title)).left().expandX();
+        heading.add(ScreenUI.createBoldValue(game.skin, detail, StyleFactory.SOFT_YELLOW, Align.right)).right();
+        panel.add(heading).growX().padBottom(8f).row();
+        return panel;
     }
 
     private Table createActions() {
-
         Table actions = new Table();
-
         TextButton standings = ScreenUI.createSecondaryButton(game.skin, "VER TABELA FINAL");
-        standings.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
         standings.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                game.setScreen(new StandingsScreen(game, club));
-            }
+            @Override public void clicked(InputEvent event, float x, float y) { game.setScreen(new StandingsScreen(game, club)); }
         });
-
-        TextButton enter = ScreenUI.createPrimaryButton(game.skin, "VER PRÊMIOS WFL  ›");
-        enter.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
+        TextButton enter = ScreenUI.createPrimaryButton(game.skin, "VER PRÊMIOS DA WFL");
         enter.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                game.setScreen(new WflAwardsScreen(game, club));
-            }
+            @Override public void clicked(InputEvent event, float x, float y) { game.setScreen(new WflAwardsScreen(game, club)); }
         });
-
-        actions.add(standings).width(230f).height(44f).left().expandX();
-        actions.add(enter).width(430f).height(54f).center();
-        actions.add().width(230f).expandX();
+        actions.add(standings).width(280f).height(50f).left().expandX();
+        actions.add(enter).width(440f).height(54f).right();
         return actions;
     }
 
     private int getFinalPosition() {
-
         List<StandingsRow> rows = game.league.getFullStandings(null);
-        for (int index = 0; index < rows.size(); index++) {
-            if (rows.get(index).club == club) return index + 1;
-        }
+        for (int index = 0; index < rows.size(); index++) if (rows.get(index).club == club) return index + 1;
         return game.league.getClubs().size();
     }
 
-    private String playoffResult() {
-
-        if (getChampion() == club) return "CAMPEÃO";
-        for (PlayoffSeries series : game.league.getPlayoffSeries()) {
-            if (series.getFirstSeed() == club || series.getSecondSeed() == club) return "DISPUTOU";
-        }
-        return "NÃO SE CLASSIFICOU";
+    private Club getChampion() {
+        for (PlayoffSeries series : game.league.getPlayoffSeries()) if ("F".equals(series.getId())) return series.getWinner();
+        return null;
     }
 
-    private String playoffDisplay() {
-
-        return playoffResult().equals("NÃO SE CLASSIFICOU")
-            ? "NÃO SE\nCLASSIFICOU"
-            : playoffResult();
+    /** A fase mais longe que o clube alcançou. */
+    private String playoffResult() {
+        String result = "FORA DOS PLAYOFFS";
+        int furthest = 0;
+        for (PlayoffSeries series : game.league.getPlayoffSeries()) {
+            if (series.getFirstSeed() != club && series.getSecondSeed() != club) continue;
+            String id = series.getId();
+            int stage = "F".equals(id) ? 4 : id.startsWith("SF") ? 3 : id.startsWith("QF") ? 2 : 1;
+            if (stage <= furthest) continue;
+            furthest = stage;
+            result = stage == 4 ? series.getWinner() == club ? "CAMPEÃO" : "VICE-CAMPEÃO"
+                : stage == 3 ? "SEMIFINALISTA" : stage == 2 ? "QUARTAS DE FINAL" : "PLAY-IN";
+        }
+        return result;
     }
 
     private int countExpiringContracts() {
-
-        int count = 0;
-        int year = game.league.getCurrentSeason();
-        for (Player player : club.getSquad()) {
-            if (player.getRemainingContractYears(year) <= 1) count++;
-        }
+        int count = 0, year = game.league.getCurrentSeason();
+        for (Player player : club.getSquad()) if (player.getRemainingContractYears(year) <= 1) count++;
         return count;
-    }
-
-    private String record() {
-
-        return seasonStatistics.wins + "V  " + seasonStatistics.draws + "E  " + seasonStatistics.losses + "D";
     }
 
     /**
@@ -508,7 +416,6 @@ public class SeasonSummaryScreen implements Screen {
      * fase regular quanto os playoffs efetivamente disputados naquele ano.
      */
     private static final class SeasonClubStatistics {
-        private static final String NO_RECORDS = "Sem registros";
 
         private int wins;
         private int draws;
@@ -581,28 +488,6 @@ public class SeasonSummaryScreen implements Screen {
             if (player != null) values.put(player, values.getOrDefault(player, 0) + 1);
         }
 
-        int points() { return wins * 3 + draws; }
-        int goalDifference() { return goalsFor - goalsAgainst; }
-        int games() { return wins + draws + losses; }
-        int winPercentage() { return games() == 0 ? 0 : (int) Math.round(wins * 100d / games()); }
-
-        String topScorerName() { return leaderName(goals); }
-        int topScorerGoals() { return leaderValue(goals); }
-        String topAssisterName() { return leaderName(assists); }
-        int topAssisterCount() { return leaderValue(assists); }
-        String mostGamesPlayerName() { return leaderName(appearances); }
-        int mostGamesCount() { return leaderValue(appearances); }
-
-        private static String leaderName(Map<Player, Integer> values) {
-            Player leader = leader(values);
-            return leader == null ? NO_RECORDS : leader.getName();
-        }
-
-        private static int leaderValue(Map<Player, Integer> values) {
-            Player leader = leader(values);
-            return leader == null ? 0 : values.get(leader);
-        }
-
         private static Player leader(Map<Player, Integer> values) {
             Player leader = null;
             for (Map.Entry<Player, Integer> entry : values.entrySet()) {
@@ -616,34 +501,9 @@ public class SeasonSummaryScreen implements Screen {
         }
     }
 
-    private Club getChampion() {
-
-        for (PlayoffSeries series : game.league.getPlayoffSeries()) {
-            if ("F".equals(series.getId())) return series.getWinner();
-        }
-        return null;
-    }
-
-    private String money(long value) {
-
-        return String.format(Locale.US, "WFL$ %.1fM", value / 1_000_000d);
-    }
-
-    private String signedMoney(long value) {
-
-        return (value >= 0 ? "+" : "-") + money(Math.abs(value));
-    }
-
     private Texture loadLogo() {
-
-        if (club == null || club.getLogoPath() == null) return null;
-        try {
-            if (Gdx.files.internal(club.getLogoPath()).exists()) {
-                return ClubLogoAssets.load(club.getLogoPath());
-            }
-        } catch (Exception ignored) {
-        }
-        return null;
+        String path = club.getLogoPath();
+        return path != null && Gdx.files.internal(path).exists() ? ClubLogoAssets.load(path) : null;
     }
 
     @Override public void render(float delta) {
@@ -652,13 +512,13 @@ public class SeasonSummaryScreen implements Screen {
         stage.act(delta);
         stage.draw();
     }
-
     @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }
     @Override public void pause() { }
     @Override public void resume() { }
     @Override public void hide() { }
     @Override public void dispose() {
         stage.dispose();
+        uniform.dispose();
         if (clubLogo != null) clubLogo.dispose();
     }
 }

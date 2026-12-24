@@ -32,9 +32,7 @@ public class TradeNegotiator {
             targetClub, offer.getTargetPlayers(), offer.getTargetPicks(), currentSeasonYear
         );
 
-        Player outgoingCornerstone = offer.getTargetPlayers().stream()
-            .max((first, second) -> Integer.compare(first.getOverall(), second.getOverall()))
-            .orElse(null);
+        Player outgoingCornerstone = cornerstone(offer);
 
         if (violatesCornerstoneProtection(offer, outgoingCornerstone)) {
             return new TradeDecision(
@@ -45,13 +43,10 @@ public class TradeNegotiator {
             );
         }
 
-        double requiredRatio = requiredAcceptanceRatio(targetClub, outgoingCornerstone);
+        double requiredRatio = requiredRatio(offer);
 
-        // O soft cap pode ser ultrapassado. O Hard Cap é absoluto e a
-        // Luxury Tax aumenta o preço exigido pela IA.
-        long newPayroll = targetClub.getFinance().getAnnualPayroll()
-            - offer.getTargetPlayers().stream().mapToLong(Player::getAnnualSalary).sum()
-            + offer.getUserPlayers().stream().mapToLong(Player::getAnnualSalary).sum();
+        // O soft cap pode ser ultrapassado. O Hard Cap é absoluto.
+        long newPayroll = projectedPayroll(offer);
 
         if (!targetClub.getFinance().isWithinHardCap(newPayroll)) {
             return new TradeDecision(
@@ -59,12 +54,6 @@ public class TradeNegotiator {
                 "Não podemos aceitar este negócio. A transação ultrapassaria o nosso Hard Cap.",
                 valueTargetReceives, valueTargetGivesUp, null
             );
-        }
-
-        if (newPayroll > targetClub.getFinance().getLuxuryTaxThreshold()) {
-            ClubNeedEvaluator.TeamPhase phase = ClubNeedEvaluator.getTeamPhase(targetClub);
-            requiredRatio += phase == ClubNeedEvaluator.TeamPhase.CONTENDER ? 0.04d
-                : phase == ClubNeedEvaluator.TeamPhase.BUYER ? 0.08d : 0.14d;
         }
 
         // 2. Aceite Direto
@@ -107,7 +96,33 @@ public class TradeNegotiator {
         );
     }
 
-    private static boolean violatesCornerstoneProtection(TradeOffer offer, Player cornerstone) {
+    static Player cornerstone(TradeOffer offer) {
+        return offer.getTargetPlayers().stream()
+            .max((first, second) -> Integer.compare(first.getOverall(), second.getOverall()))
+            .orElse(null);
+    }
+
+    /** Folha do clube consultado depois da troca. */
+    static long projectedPayroll(TradeOffer offer) {
+        return offer.getTargetClub().getFinance().getAnnualPayroll()
+            - offer.getTargetPlayers().stream().mapToLong(Player::getAnnualSalary).sum()
+            + offer.getUserPlayers().stream().mapToLong(Player::getAnnualSalary).sum();
+    }
+
+    /** Quanto o clube precisa receber, em proporção ao que cede, para dizer sim. */
+    static double requiredRatio(TradeOffer offer) {
+        Club targetClub = offer.getTargetClub();
+        double ratio = requiredAcceptanceRatio(targetClub, cornerstone(offer));
+        // A Luxury Tax não impede o negócio, mas aumenta o preço exigido.
+        if (projectedPayroll(offer) > targetClub.getFinance().getLuxuryTaxThreshold()) {
+            ClubNeedEvaluator.TeamPhase phase = ClubNeedEvaluator.getTeamPhase(targetClub);
+            ratio += phase == ClubNeedEvaluator.TeamPhase.CONTENDER ? 0.04d
+                : phase == ClubNeedEvaluator.TeamPhase.BUYER ? 0.08d : 0.14d;
+        }
+        return ratio;
+    }
+
+    static boolean violatesCornerstoneProtection(TradeOffer offer, Player cornerstone) {
         if (cornerstone == null || (cornerstone.getOverall() < 90
             && !TradeRosterImpactEvaluator.isUntouchable(offer.getTargetClub(), cornerstone))) return false;
 

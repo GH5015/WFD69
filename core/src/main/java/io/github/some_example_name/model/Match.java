@@ -362,6 +362,14 @@ public class Match implements java.io.Serializable {
 
     // Adicionar em io.github.some_example_name.model.Match
 
+    private transient MatchFlow flow;
+
+    /** Embalo, ordens e momentos do jogo em andamento; nunca vai para o save. */
+    public MatchFlow getFlow() {
+        if (flow == null) flow = new MatchFlow();
+        return flow;
+    }
+
     public boolean isPlayoffs() {
         return !"REGULAR".equalsIgnoreCase(stage);
     }

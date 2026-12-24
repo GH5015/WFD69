@@ -1,13 +1,15 @@
 package io.github.some_example_name.model;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
  * Evolução anual da identidade tática dos clubes da IA. O treinador puxa o time
  * para a própria especialidade; sem uma especialidade tática, vale o perfil do
- * elenco. Treinador novo ou temporada ruim aceleram a mudança. O clube do
- * usuário nunca é alterado.
+ * elenco. Treinador novo ou temporada ruim aceleram a mudança. A liga como um
+ * todo conserva a média e a variedade de estilos. O clube do usuário nunca é
+ * alterado.
  */
 public final class AiTacticalIdentityService {
     private static final float SAME_COACH = .15f;
@@ -16,6 +18,19 @@ public final class AiTacticalIdentityService {
     private static final double POOR_POINTS_PER_MATCH = 1d;
     private static final int COACH_SIGNATURE_RANGE = 14;
     private static final int YEARS_PER_CYCLE = 3;
+    /** Média e desvio dos estilos de 1969: ritmo, mentalidade, passe, amplitude e pressão. */
+    private static final double[] LEAGUE_STYLE = {60d, 60d, 46d, 61d, 67d};
+    private static final double[] LEAGUE_VARIETY = {10d, 24d, 15d, 14d, 9d};
+    /** Limites anuais, para que saves já padronizados recuperem a variedade aos poucos. */
+    private static final double MAX_YEARLY_STRETCH = 1.35d;
+    private static final double MAX_YEARLY_SHIFT = 4d;
+    /** Os alvos dos treinadores podem ser ampliados mais, porque o clube só se aproxima deles. */
+    private static final double MAX_TARGET_STRETCH = 2.5d;
+    private static final double MAX_TARGET_SHIFT = 20d;
+    private static final float MIN_STYLE = 15f;
+    private static final float MAX_STYLE = 85f;
+    /** Com poucos clubes a média da liga não diz nada. */
+    private static final int MIN_CLUBS = 8;
 
     private AiTacticalIdentityService() { }
 
@@ -23,6 +38,10 @@ public final class AiTacticalIdentityService {
     public static void evolve(League league) {
         if (league == null) return;
         double[] leagueProfile = averageProfile(league.getClubs());
+        List<Club> evolved = new ArrayList<>();
+        List<float[]> styles = new ArrayList<>();
+        List<float[]> targets = new ArrayList<>();
+        List<Float> steps = new ArrayList<>();
         for (Club club : league.getClubs()) {
             StaffMember coach = club.getStaffMember(StaffRole.COACH);
             String coachName = coach == null ? null : coach.getName();
@@ -31,14 +50,49 @@ public final class AiTacticalIdentityService {
             if (club.isUserControlled()) continue;
             // Saves antigos não sabem quem era o treinador: conta como continuidade.
             boolean newCoach = previous != null && !previous.equals(coachName);
-            float step = (newCoach ? NEW_COACH : SAME_COACH)
-                + (hadPoorSeason(league, club) ? POOR_SEASON : 0f);
-            float[] target = target(club, coach, leagueProfile, league.getCurrentSeason());
-            club.setTempo(approach(club.getTempo(), target[0], step));
-            club.setMentalityValue(approach(club.getMentalityValue(), target[1], step));
-            club.setPassing(approach(club.getPassing(), target[2], step));
-            club.setWidth(approach(club.getWidth(), target[3], step));
-            club.setPressure(approach(club.getPressure(), target[4], step));
+            evolved.add(club);
+            targets.add(target(club, coach, leagueProfile, league.getCurrentSeason()));
+            steps.add((newCoach ? NEW_COACH : SAME_COACH) + (hadPoorSeason(league, club) ? POOR_SEASON : 0f));
+        }
+        preserveVariety(targets, MAX_TARGET_STRETCH, MAX_TARGET_SHIFT);
+        for (int index = 0; index < evolved.size(); index++) {
+            Club club = evolved.get(index);
+            float[] style = {club.getTempo(), club.getMentalityValue(), club.getPassing(), club.getWidth(), club.getPressure()};
+            for (int axis = 0; axis < style.length; axis++) {
+                style[axis] = approach(style[axis], targets.get(index)[axis], steps.get(index));
+            }
+            styles.add(style);
+        }
+        preserveVariety(styles, MAX_YEARLY_STRETCH, MAX_YEARLY_SHIFT);
+        for (int index = 0; index < evolved.size(); index++) {
+            Club club = evolved.get(index);
+            float[] style = styles.get(index);
+            club.setTempo(style[0]);
+            club.setMentalityValue(style[1]);
+            club.setPassing(style[2]);
+            club.setWidth(style[3]);
+            club.setPressure(style[4]);
+        }
+    }
+
+    /**
+     * Os alvos são moderados e mudam com frequência; somados ano após ano, eles
+     * levariam todos ao mesmo meio-termo cauteloso e a liga perderia gols. Aqui
+     * cada clube se afasta da média na proporção em que já era diferente.
+     */
+    private static void preserveVariety(List<float[]> styles, double maxStretch, double maxShift) {
+        if (styles.size() < MIN_CLUBS) return;
+        for (int axis = 0; axis < LEAGUE_STYLE.length; axis++) {
+            double mean = 0d, variance = 0d;
+            for (float[] style : styles) mean += style[axis] / styles.size();
+            for (float[] style : styles) variance += Math.pow(style[axis] - mean, 2d) / styles.size();
+            double stretch = LEAGUE_VARIETY[axis] / Math.max(1d, Math.sqrt(variance));
+            stretch = Math.max(1d, Math.min(maxStretch, stretch));
+            double shift = Math.max(-maxShift, Math.min(maxShift, LEAGUE_STYLE[axis] - mean));
+            for (float[] style : styles) {
+                double value = mean + shift + (style[axis] - mean) * stretch;
+                style[axis] = (float) Math.max(MIN_STYLE, Math.min(MAX_STYLE, value));
+            }
         }
     }
 

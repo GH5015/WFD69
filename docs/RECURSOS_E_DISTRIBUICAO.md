@@ -6,7 +6,7 @@ Inventário técnico inicial, 11/09/2026. Este documento registra evidências pr
 | --- | --- | --- |
 | Fontes Barlow e Barlow Condensed | assets/Barlow | Licença SIL OFL 1.1 (OFL.txt presente), obtidas do repositório google/fonts. Preservar o texto na distribuição. |
 | Ícones | assets/Icons8 | A pasta identifica a origem nominal, mas não foi localizado comprovante do plano/licença adquirido nem registro de atribuição aplicável. Confirmar antes de distribuição pública. |
-| Escudos e uniformes | assets/*.png, assets/uniforms | Há arquivos e instruções de uso, mas não um inventário de autoria, origem e permissões. Preencher por recurso. |
+| Escudos, uniformes e taças | assets/*.png, assets/trofeus, tools/clubes | Desenhos vetoriais do próprio projeto, gerados por tools/clubes/gerar.js. Parte dos símbolos vem do Game-icons.net (CC BY 3.0): manter assets/CREDITOS.txt na distribuição. Letreiros com fontes SIL OFL do Fontsource, só rasterizadas. Patrocinadores criados para o jogo; sem busca formal de marcas registradas. |
 | Fundos e arte das telas | assets/*.png | Mesma pendência de procedência. A existência de um arquivo não comprova permissão comercial. |
 | Fonte VT323 (teletexto) | assets/VT323 | Licença SIL OFL 1.1 (OFL.txt presente), obtida do repositório google/fonts. Preservar o texto na distribuição. |
 | Aparelhos das notícias | assets/noticias | Arte original, desenhada por código em tools/noticias, com as fontes Barlow. |

@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.model.Money;
 import io.github.some_example_name.utils.ClubLogoAssets;
 
 import com.badlogic.gdx.Gdx;
@@ -29,6 +30,7 @@ import io.github.some_example_name.Main;
 import io.github.some_example_name.model.BoardObjective;
 import io.github.some_example_name.model.BoardObjectiveService;
 import io.github.some_example_name.model.Club;
+import io.github.some_example_name.model.ClubHonours;
 import io.github.some_example_name.model.ClubProfile;
 import io.github.some_example_name.model.LeagueExpansionService;
 import io.github.some_example_name.model.Player;
@@ -50,11 +52,11 @@ import java.util.Map;
 
 /** Painel de escolha e apresentação das vinte franquias da WFL. */
 public class ClubSelectionScreen implements Screen {
-    private static final Color PAGE_GREEN = StyleFactory.SURFACE_DEEP;
-    private static final Color CARD = StyleFactory.SURFACE_DEEP;
-    private static final Color CARD_ALT = StyleFactory.SURFACE;
-    private static final Color CARD_SELECTED = StyleFactory.SELECTED;
     private static final Color DIVIDER = StyleFactory.BORDER_SOFT;
+    private static final float HERO_HEIGHT = 484f;
+    private static final String ALL_REGIONS = "TODAS AS REGIÕES";
+    private static final String BY_REPUTATION = "POR REPUTAÇÃO", BY_OVERALL = "POR OVERALL", BY_NAME = "POR NOME";
+    private static final String[] DETAIL_TABS = {"O CLUBE", "ELENCO", "FINANÇAS E EQUIPE", "DIRETORIA", "RIVAIS E TAÇAS"};
 
     private final Main game;
     private final Stage stage;
@@ -62,8 +64,9 @@ public class ClubSelectionScreen implements Screen {
     private final Map<String, Texture> textures = new HashMap<>();
     private final Map<String, Drawable> uniformDrawables = new HashMap<>();
     private Club selectedClub;
-    private String regionFilter = "TODAS";
-    private String sortMode = "REPUTAÇÃO";
+    private String regionFilter = ALL_REGIONS;
+    private String sortMode = BY_REPUTATION;
+    private String detailTab = DETAIL_TABS[0];
     private boolean expansionCatalog;
     private final List<Club> expansionPreviews = new ArrayList<>();
 
@@ -99,7 +102,7 @@ public class ClubSelectionScreen implements Screen {
         page.top().left().pad(15f, 18f, 15f, 18f);
         page.add(topHeader()).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(12f).row();
         Table body = new Table();
-        body.add(clubBrowser()).width(675f).growY().padRight(12f);
+        body.add(clubBrowser()).width(560f).growY().padRight(12f);
         body.add(clubDetails()).grow();
         page.add(body).grow().padBottom(12f).row();
         page.add(footer()).growX().height(70f);
@@ -115,53 +118,36 @@ public class ClubSelectionScreen implements Screen {
         String season = expansionCatalog && selectedClub != null
             ? "ESTREIA " + selectedClub.getStartYear() : "TEMPORADA " + game.league.getCurrentSeason();
         return ScreenUI.createHeader(game.skin, isJobSearch() ? "MERCADO DE TREINADORES" : "SELEÇÃO DE CLUBE",
-            season + " • " + clubCount + " FRANQUIAS • LIGA FECHADA, SEM REBAIXAMENTO");
+            season + " • " + clubCount + " FRANQUIAS");
     }
 
     private Table clubBrowser() {
         Table panel = new Table();
-        panel.top().background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, DIVIDER)).pad(10f);
-        Table catalog = new Table();
-        catalog.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.GOLD));
-        catalog.pad(8f, 14f, 8f, 14f);
-        Label catalogTitle = bold(
-            isJobSearch() ? "FRANQUIAS COM VAGA" : expansionCatalog ? "FRANQUIAS DE EXPANSÃO" : "CLUBES DA WFL",
-            StyleFactory.SOFT_YELLOW,
-            Align.left,
-            ScreenUI.TEXT_BODY
-        );
-        Label catalogHint = ScreenUI.createSubtitle(
-            game.skin,
-            isJobSearch() ? "ESCOLHA SEU PRÓXIMO PROJETO" : expansionCatalog ? "ESTREIAS DE 1974 A 1990" : "FRANQUIAS FUNDADORAS"
-        );
-        catalogHint.setFontScale(ScreenUI.TEXT_CAPTION);
-        catalog.add(catalogTitle).left().expandX();
-        catalog.add(catalogHint).right();
-        panel.add(catalog).growX().height(52f).padBottom(10f).row();
+        panel.top().background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, DIVIDER)).pad(14f);
 
         if (!isJobSearch() && game.league.getCurrentSeason() == 1969) {
             Table tabs = new Table();
-            for (boolean expansion : new boolean[]{false, true}) {
-                String caption = expansion ? "EXPANSÕES • 10 CLUBES" : "FUNDADORES • 1969";
-                TextButton tab = expansion == expansionCatalog ? ScreenUI.createPrimaryButton(game.skin, caption)
-                    : ScreenUI.createSecondaryButton(game.skin, caption);
-                tab.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
+            for (final boolean expansion : new boolean[]{false, true}) {
+                TextButton tab = ScreenUI.createSecondaryButton(game.skin, expansion ? "EXPANSÕES" : "FUNDADORES");
+                tab.getLabel().setFontScale(ScreenUI.TEXT_BODY);
+                ScreenUI.setSelected(tab, expansion == expansionCatalog);
                 tab.addListener(new ClickListener() {
                     @Override public void clicked(InputEvent e, float x, float y) {
+                        if (expansionCatalog == expansion) return;
                         expansionCatalog = expansion;
                         List<Club> visible = filteredClubs();
                         selectedClub = visible.isEmpty() ? null : visible.get(0);
                         refreshUI();
                     }
                 });
-                tabs.add(tab).growX().uniformX().height(43f).pad(2f);
+                tabs.add(tab).growX().uniformX().height(48f).padRight(expansion ? 0f : 8f);
             }
-            panel.add(tabs).growX().padBottom(8f).row();
+            panel.add(tabs).growX().padBottom(10f).row();
         }
 
         Table filters = new Table();
         final SelectBox<String> region = ScreenUI.createSelectBox(game.skin);
-        region.setItems("TODAS", "OCIDENTAL", "ORIENTAL");
+        region.setItems(ALL_REGIONS, "OCIDENTAL", "ORIENTAL");
         region.setSelected(regionFilter);
         region.addListener(new ChangeListener() {
             @Override public void changed(ChangeEvent event, Actor actor) {
@@ -169,124 +155,89 @@ public class ClubSelectionScreen implements Screen {
             }
         });
         final SelectBox<String> sort = ScreenUI.createSelectBox(game.skin);
-        sort.setItems("REPUTAÇÃO", "OVERALL", "NOME");
+        sort.setItems(BY_REPUTATION, BY_OVERALL, BY_NAME);
         sort.setSelected(sortMode);
         sort.addListener(new ChangeListener() {
             @Override public void changed(ChangeEvent event, Actor actor) {
                 sortMode = sort.getSelected(); refreshUI();
             }
         });
-        filters.add(labeledFilter("REGIÃO", region)).growX().height(56f).padRight(10f);
-        filters.add(labeledFilter("ORDENAR", sort)).growX().height(56f);
-        panel.add(filters).growX().padBottom(10f).row();
-
-        Table columns = new Table();
-        columns.background(StyleFactory.createSolid(StyleFactory.SURFACE)).pad(6f, 10f, 6f, 10f);
-        columns.add(smallHeader("CLUBE", Align.left)).width(330f).left();
-        columns.add(smallHeader("REGIÃO", Align.center)).width(116f).center();
-        columns.add(smallHeader(expansionCatalog ? "ESTREIA NA WFL" : "META DA DIRETORIA", Align.right)).growX().right();
-        panel.add(columns).growX().height(34f).row();
+        filters.add(region).growX().uniformX().height(44f).padRight(8f);
+        filters.add(sort).growX().uniformX().height(44f);
+        panel.add(filters).growX().padBottom(12f).row();
 
         List<Club> visible = filteredClubs();
         Table list = new Table();
         list.top().left();
         int previousYear = -1;
-        for (int i = 0; i < visible.size(); i++) {
-            Club club = visible.get(i);
+        for (Club club : visible) {
             if (expansionCatalog && club.getStartYear() != previousYear) {
                 previousYear = club.getStartYear();
-                list.add(bold("EXPANSÃO " + previousYear + " • ASSUMA EM NOV/" + (previousYear - 1),
-                    StyleFactory.SOFT_YELLOW, Align.left, ScreenUI.TEXT_CAPTION)).growX().height(32f).padTop(5f).row();
+                list.add(bold("ESTREIA EM " + previousYear, StyleFactory.GOLD, Align.left, ScreenUI.TEXT_CAPTION))
+                    .growX().height(34f).padLeft(6f).row();
             }
-            list.add(clubRow(club, i)).growX().height(64f).row();
+            list.add(clubRow(club)).growX().height(70f).padBottom(4f).row();
         }
         ScrollPane scroll = new ScrollPane(list, game.skin);
+        scroll.setName("club-list");
         scroll.setScrollingDisabled(true, false);
         scroll.setFadeScrollBars(false);
         scroll.setOverscroll(false, false);
-        panel.add(scroll).grow().row();
-        Label count = ScreenUI.createSubtitle(game.skin,
-            "MOSTRANDO " + visible.size() + " DE "
-                + (isJobSearch() ? game.managerCareer.getJobOffers(game.league).size() : expansionCatalog ? expansionPreviews.size() : game.league.getClubs().size())
-                + (isJobSearch() ? " VAGAS" : " FRANQUIAS"));
-        count.setAlignment(Align.center);
-        panel.add(count).growX().height(34f).center();
+        panel.add(scroll).grow();
         return panel;
-    }
-
-    private Table labeledFilter(String title, SelectBox<String> select) {
-        Table box = new Table();
-        box.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, DIVIDER)).pad(6f, 10f, 6f, 10f);
-        Label label = ScreenUI.createSubtitle(game.skin, title);
-        label.setFontScale(ScreenUI.TEXT_CAPTION);
-        box.add(label).width(72f).left().padRight(6f);
-        box.add(select).grow().height(40f);
-        return box;
-    }
-
-    private Label smallHeader(String text, int align) {
-        return bold(text, StyleFactory.TEXT_MUTED, align, ScreenUI.TEXT_CAPTION);
     }
 
     private List<Club> filteredClubs() {
         List<Club> result = new ArrayList<>();
         for (Club club : expansionCatalog ? expansionPreviews : game.league.getClubs())
-            if (("TODAS".equals(regionFilter) || regionFilter.equalsIgnoreCase(club.getConference()))
+            if ((ALL_REGIONS.equals(regionFilter) || regionFilter.equalsIgnoreCase(club.getConference()))
                 && (!isJobSearch() || game.managerCareer.hasOfferFrom(game.league, club))) result.add(club);
         Comparator<Club> comparator;
-        if ("NOME".equals(sortMode)) comparator = Comparator.comparing(Club::getName, String.CASE_INSENSITIVE_ORDER);
-        else if ("OVERALL".equals(sortMode)) comparator = Comparator.comparingDouble(Club::getOverall).reversed();
+        if (BY_NAME.equals(sortMode)) comparator = Comparator.comparing(Club::getName, String.CASE_INSENSITIVE_ORDER);
+        else if (BY_OVERALL.equals(sortMode)) comparator = Comparator.comparingDouble(Club::getOverall).reversed();
         else comparator = Comparator.comparingInt(Club::getReputation).reversed();
         if (expansionCatalog) comparator = Comparator.comparingInt(Club::getStartYear).thenComparing(comparator);
         Collections.sort(result, comparator);
         return result;
     }
 
-    private Table clubRow(final Club club, final int index) {
+    private Label smallHeader(String text, int align) {
+        return bold(text, StyleFactory.TEXT_MUTED, align, ScreenUI.TEXT_CAPTION);
+    }
+
+    /** Só o que ajuda a reconhecer o clube; o resto aparece ao selecioná-lo. */
+    private Table clubRow(final Club club) {
         final Table row = new Table();
         final boolean selected = club == selectedClub;
-        setRowBackground(row, selected, false, index);
-        row.pad(6f, 10f, 6f, 10f).setTouchable(Touchable.enabled);
-        row.add(bold(selected ? "●" : "○", selected ? StyleFactory.GOLD : StyleFactory.TEXT_MUTED,
-            Align.center, ScreenUI.TEXT_BODY)).width(30f);
-        row.add(logo(club)).width(46f).height(46f).padRight(12f);
-        Label name = bold(club.getName(), selected ? StyleFactory.SOFT_YELLOW : StyleFactory.CREME_AGED,
-            Align.left, ScreenUI.TEXT_BODY);
-        name.setEllipsis(true);
-        row.add(name).width(250f).left().padRight(8f);
-        Label region = bold(countryCode(club.getCountry()) + "  " + club.getConference(),
-            StyleFactory.TEXT_SECONDARY, Align.center, ScreenUI.TEXT_CAPTION);
-        region.setEllipsis(true);
-        row.add(region).width(116f).padRight(8f);
-        ManagerCareer.JobOffer offer = isJobSearch()
-            ? game.managerCareer.getOfferFrom(game.league, club)
-            : null;
-        String expectation = offer == null
-            ? expansionCatalog ? String.valueOf(club.getStartYear()) : primaryBoardObjective(club)
-            : offer.getContractYears() + " ANOS • " + primaryBoardObjective(club);
-        Label objective = bold(expectation,
-            selected ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_SECONDARY, Align.right, ScreenUI.TEXT_CAPTION);
-        objective.setEllipsis(false);
-        objective.setWrap(true);
-        row.add(objective).growX().right().padLeft(6f);
+        setRowBackground(row, selected, false);
+        row.pad(5f, 12f, 5f, 14f).setTouchable(Touchable.enabled);
+        row.add(logo(club)).size(72f).padLeft(-8f).padRight(6f);
+        Table text = new Table();
+        text.left();
+        text.add(bold(club.getName(), selected ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_PRIMARY,
+            Align.left, ScreenUI.TEXT_VALUE)).growX().minWidth(0f).left().row();
+        ManagerCareer.JobOffer offer = isJobSearch() ? game.managerCareer.getOfferFrom(game.league, club) : null;
+        text.add(bold(offer == null ? club.getCountry() : club.getCountry() + " • contrato de " + offer.getContractYears() + " anos",
+            StyleFactory.TEXT_MUTED, Align.left, ScreenUI.TEXT_CAPTION)).growX().minWidth(0f).left().padTop(2f);
+        row.add(text).growX().minWidth(0f).padRight(10f);
+        row.add(stars(reputationStars(club.getReputation()), 17f)).right();
         row.addListener(new ClickListener() {
             @Override public void clicked(InputEvent e, float x, float y) {
                 if (selectedClub != club) { selectedClub = club; refreshUI(); }
             }
             @Override public void enter(InputEvent e, float x, float y, int p, Actor from) {
-                setRowBackground(row, club == selectedClub, true, index);
+                setRowBackground(row, club == selectedClub, true);
             }
             @Override public void exit(InputEvent e, float x, float y, int p, Actor to) {
-                setRowBackground(row, club == selectedClub, false, index);
+                setRowBackground(row, club == selectedClub, false);
             }
         });
         return row;
     }
 
-    private void setRowBackground(Table row, boolean selected, boolean hover, int index) {
-        Color fill = selected ? CARD_SELECTED : hover ? StyleFactory.PANEL_HOVER : index % 2 == 0 ? CARD : CARD_ALT;
-        Color edge = selected ? StyleFactory.GOLD : hover ? StyleFactory.DARK_GOLD : StyleFactory.SURFACE_ACTIVE;
-        row.background(StyleFactory.createRoundedPanel(fill, edge));
+    private void setRowBackground(Table row, boolean selected, boolean hover) {
+        Color fill = selected ? StyleFactory.SELECTED : hover ? StyleFactory.PANEL_HOVER : StyleFactory.SURFACE;
+        row.background(StyleFactory.createRoundedPanel(fill, selected ? StyleFactory.GOLD : fill));
     }
 
     private Table clubDetails() {
@@ -294,64 +245,62 @@ public class ClubSelectionScreen implements Screen {
         details.top().left();
         if (selectedClub == null) { details.add(contentPanel()).grow(); return details; }
         ClubProfile profile = ClubProfile.forClub(selectedClub);
-        details.add(hero(profile)).growX().height(250f).padBottom(10f).row();
-        Table middle = new Table();
-        middle.add(identityPanel(profile)).grow().padRight(7f);
-        middle.add(infrastructurePanel()).width(330f).growY().padRight(7f);
-        middle.add(financePanel()).width(250f).growY().padRight(7f);
-        middle.add(stylePanel()).width(225f).growY();
-        details.add(middle).growX().height(206f).padBottom(10f).row();
-        Table bottom = new Table();
-        bottom.add(squadPanel()).width(360f).growY().padRight(7f);
-        bottom.add(expectationsPanel()).width(360f).growY().padRight(7f);
-        bottom.add(rivalriesPanel(profile)).grow();
-        details.add(bottom).grow();
+        details.add(hero(profile)).growX().height(HERO_HEIGHT).padBottom(12f).row();
+        details.add(detailTabs()).growX().height(48f).padBottom(10f).row();
+        Table content = contentPanel();
+        content.pad(20f, 26f, 18f, 26f);
+        content.add(detailContent(profile)).grow();
+        details.add(content).grow();
         return details;
     }
 
     private Table hero(ClubProfile profile) {
         Table hero = contentPanel();
-        hero.pad(12f);
-        Table crest = contentPanel();
-        crest.add(logo(selectedClub)).width(184f).height(184f);
-        hero.add(crest).width(210f).growY().padRight(14f);
+        hero.pad(18f, 20f, 18f, 24f);
+        hero.add(logo(selectedClub)).size(450f).pad(-34f, -44f, -34f, -30f);
+
         Table main = new Table();
-        main.top().left();
-        Label name = ScreenUI.createSectionTitle(game.skin, selectedClub.getName().toUpperCase());
-        name.setFontScale(1.02f);
+        main.left();
+        Label name = ScreenUI.createSectionTitle(game.skin, selectedClub.getName().toUpperCase(Locale.ROOT));
+        name.setFontScale(1.45f);
+        name.setWrap(true);
         main.add(name).growX().left().row();
-        main.add(bold(profile.tagline, StyleFactory.GOLD, Align.left, ScreenUI.TEXT_CAPTION)).growX().left().padTop(5f).padBottom(10f).row();
-        main.add(line()).growX().height(1f).padBottom(11f).row();
+        Label tagline = bold(profile.tagline, StyleFactory.TEXT_SECONDARY, Align.left, ScreenUI.TEXT_HEADING);
+        tagline.setEllipsis(false);
+        tagline.setWrap(true);
+        main.add(tagline).growX().left().padTop(6f).row();
+        main.add(bold(profile.city + "  •  " + selectedClub.getCountry() + "  •  Conferência " + selectedClub.getConference(),
+            StyleFactory.TEXT_MUTED, Align.left, ScreenUI.TEXT_BODY)).growX().minWidth(0f).left().padTop(14f).row();
+
         Table facts = new Table();
-        facts.add(heroFact("PAÍS / REGIÃO", countryCode(selectedClub.getCountry()) + "  " + selectedClub.getCountry()
-            + " • " + selectedClub.getConference())).growX().left();
-        facts.add(heroFact("CIDADE-SEDE", profile.city)).growX().left();
-        facts.add(heroFact("FUNDAÇÃO", String.valueOf(profile.founded))).width(105f).left();
-        main.add(facts).growX().padBottom(12f).row();
-        Table status = new Table();
-        Table rep = new Table();
-        rep.left().add(smallHeader("REPUTAÇÃO MUNDIAL", Align.left)).left().row();
-        rep.add(stars(reputationStars(selectedClub.getReputation()), 20f)).left().padTop(4f);
-        status.add(rep).width(185f).left();
-        status.add(heroFact("OBJETIVO CRÍTICO DA DIRETORIA", primaryBoardObjective(selectedClub))).growX().left();
-        main.add(status).growX();
-        hero.add(main).grow().padRight(13f);
-        hero.add(uniformPanel()).width(220f).growY();
+        facts.left();
+        facts.add(heroFact("REPUTAÇÃO", stars(reputationStars(selectedClub.getReputation()), 24f))).growX().uniformX().fillY();
+        facts.add(heroFact(isExpansionPreview(selectedClub) ? "ESTREIA" : "OVERALL", bold(isExpansionPreview(selectedClub)
+            ? String.valueOf(selectedClub.getStartYear()) : String.valueOf(Math.round(selectedClub.getOverall())),
+            StyleFactory.SOFT_YELLOW, Align.left, ScreenUI.TEXT_TITLE))).growX().uniformX().fillY();
+        facts.add(heroFact("CAIXA", bold(money(selectedClub.getFinance().getBalance()),
+            selectedClub.getFinance().getBalance() < 0L ? ScreenUI.DANGER : ScreenUI.SUCCESS, Align.left, ScreenUI.TEXT_HEADING)))
+            .growX().uniformX().fillY();
+        main.add(facts).growX().padTop(26f).row();
+        Table goal = new Table();
+        goal.left();
+        goal.add(smallHeader("A DIRETORIA ESPERA", Align.left)).left().row();
+        Label objective = bold(primaryBoardObjective(selectedClub), StyleFactory.TEXT_PRIMARY, Align.left, ScreenUI.TEXT_HEADING);
+        goal.add(objective).growX().minWidth(0f).left().padTop(4f);
+        main.add(goal).growX().padTop(20f);
+        hero.add(main).grow().minWidth(0f).padRight(16f);
+        hero.add(uniformImage()).size(440f, 470f).pad(-14f, -20f, -18f, -18f);
         return hero;
     }
 
-    private Table heroFact(String title, String data) {
+    private Table heroFact(String title, Actor value) {
         Table fact = new Table();
-        fact.left().add(smallHeader(title, Align.left)).growX().left().row();
-        Label value = bold(data, StyleFactory.CREME_AGED, Align.left, ScreenUI.TEXT_CAPTION);
-        value.setEllipsis(true);
-        fact.add(value).growX().left().padTop(5f);
+        fact.left().add(smallHeader(title, Align.left)).left().expandX().row();
+        fact.add(value).left().expandY().padTop(4f);
         return fact;
     }
 
-    private Table uniformPanel() {
-        Table panel = contentPanel();
-        panel.pad(7f);
+    private Image uniformImage() {
         String path = ClubUniformAssets.forClub(selectedClub);
         Drawable uniform = uniformDrawables.get(path);
         if (uniform == null) {
@@ -361,156 +310,172 @@ public class ClubSelectionScreen implements Screen {
         }
         Image shirt = new Image(uniform);
         shirt.setScaling(Scaling.fit);
-        panel.add(shirt).width(170f).height(174f).expand().center().row();
-        Table badge = new Table();
-        badge.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, DIVIDER));
-        badge.add(bold("UNIFORME", StyleFactory.CREME_AGED, Align.center, ScreenUI.TEXT_CAPTION));
-        panel.add(badge).growX().height(29f).padTop(4f);
-        return panel;
+        return shirt;
     }
 
-    private Table identityPanel(ClubProfile profile) {
-        Table panel = sectionPanel("IDENTIDADE DO CLUBE");
-        Label text = ScreenUI.createSubtitle(game.skin, profile.identity);
-        text.setColor(StyleFactory.TEXT_SECONDARY);
-        text.setWrap(true);
-        text.setAlignment(Align.topLeft);
-        panel.add(text).grow().top().left().padTop(9f);
-        return panel;
-    }
-
-    private Table infrastructurePanel() {
-        Table panel = sectionPanel("EQUIPE TÉCNICA");
-        StaffRole[] displayOrder = {
-            StaffRole.COACH,
-            StaffRole.SCOUT,
-            StaffRole.DEVELOPMENT_DIRECTOR,
-            StaffRole.FITNESS_COACH,
-            StaffRole.DOCTOR
-        };
-        for (StaffRole role : displayOrder) {
-            staffRow(panel, role, selectedClub.getStaffMember(role));
+    private Table detailTabs() {
+        Table tabs = new Table();
+        tabs.left();
+        for (final String title : DETAIL_TABS) {
+            TextButton tab = ScreenUI.createSecondaryButton(game.skin, title);
+            tab.setName("club-tab-" + title);
+            tab.getLabel().setFontScale(ScreenUI.TEXT_BODY);
+            ScreenUI.setSelected(tab, title.equals(detailTab));
+            tab.addListener(new ClickListener() {
+                @Override public void clicked(InputEvent e, float x, float y) {
+                    if (!title.equals(detailTab)) { detailTab = title; refreshUI(); }
+                }
+            });
+            tabs.add(tab).growX().uniformX().height(46f).padRight(8f);
         }
-        return panel;
+        tabs.getCells().peek().padRight(0f);
+        return tabs;
     }
 
-    private void staffRow(Table panel, StaffRole role, StaffMember member) {
-        Table row = new Table();
-        Label roleLabel = bold(shortRole(role), StyleFactory.TEXT_MUTED, Align.left, ScreenUI.TEXT_CAPTION);
-        row.add(roleLabel).width(76f).left();
-
-        String memberName = member == null ? "Cargo vago" : member.getName();
-        Label name = bold(memberName, StyleFactory.CREME_AGED, Align.left, ScreenUI.TEXT_CAPTION);
-        name.setEllipsis(true);
-        row.add(name).growX().minWidth(0f).left().padRight(3f);
-        row.add(stars(member == null ? 0f : member.getDisplayRating(), 12f)).right();
-        panel.add(row).colspan(2).growX().height(30f).row();
+    private Table detailContent(ClubProfile profile) {
+        if ("ELENCO".equals(detailTab)) return squadContent();
+        if ("FINANÇAS E EQUIPE".equals(detailTab)) return twoColumns(financeContent(), staffContent());
+        if ("DIRETORIA".equals(detailTab)) return boardContent();
+        if ("RIVAIS E TAÇAS".equals(detailTab)) return twoColumns(rivalsContent(profile), trophiesContent());
+        return twoColumns(identityContent(profile), styleContent());
     }
 
-    private String shortRole(StaffRole role) {
-        switch (role) {
-            case COACH: return "TÉCNICO";
-            case SCOUT: return "SCOUT";
-            case DEVELOPMENT_DIRECTOR: return "DESENV.";
-            case FITNESS_COACH: return "FÍSICO";
-            case DOCTOR: return "MÉDICO";
-            default: return role.getLabel().toUpperCase();
-        }
+    private Table twoColumns(Table left, Table right) {
+        Table columns = new Table();
+        columns.top();
+        columns.add(left).grow().uniformX().top();
+        columns.add(new Image(StyleFactory.createSolid(DIVIDER))).width(2f).growY().padLeft(28f).padRight(28f);
+        columns.add(right).grow().uniformX().top();
+        return columns;
     }
 
-    private Table financePanel() {
-        Table panel = sectionPanel("FINANÇAS");
-        valueRow(panel, "Caixa", money(selectedClub.getFinance().getBalance()), ScreenUI.SUCCESS);
-        valueRow(panel, "Salary Cap", money(selectedClub.getFinance().getSalaryCap()), StyleFactory.SOFT_YELLOW);
-        valueRow(panel, "Folha salarial", money(selectedClub.getFinance().getAnnualPayroll()), StyleFactory.CREME_AGED);
-        long balance = selectedClub.getFinance().getBalance();
-        valueRow(panel, "Poder econômico", balance >= 60_000_000L ? "Muito forte" : balance >= 40_000_000L ? "Forte" : "Estável", ScreenUI.SUCCESS);
-        return panel;
+    private Table column(String title) {
+        Table column = new Table();
+        column.top().left();
+        Label heading = ScreenUI.createSectionTitle(game.skin, title);
+        heading.setFontScale(ScreenUI.TEXT_VALUE);
+        column.add(heading).colspan(2).growX().left().padBottom(12f).row();
+        return column;
     }
 
-    private Table stylePanel() {
-        Table panel = sectionPanel("ESTILO DA FRANQUIA");
+    private Label paragraph(String text) {
+        Label label = bold(text, StyleFactory.TEXT_SECONDARY, Align.topLeft, ScreenUI.TEXT_VALUE);
+        label.setEllipsis(false);
+        label.setWrap(true);
+        return label;
+    }
+
+    private Table identityContent(ClubProfile profile) {
+        Table column = column("QUEM SOMOS");
+        column.add(paragraph(profile.identity)).colspan(2).growX().left().padBottom(14f).row();
+        valueRow(column, "Estádio", selectedClub.getStadium(), StyleFactory.CREME_AGED);
+        valueRow(column, "Capacidade", String.format(new Locale("pt", "BR"), "%,d lugares", selectedClub.getStadiumCapacity()), StyleFactory.CREME_AGED);
+        valueRow(column, "Na WFL desde", String.valueOf(profile.founded), StyleFactory.CREME_AGED);
+        return column;
+    }
+
+    private Table styleContent() {
+        Table column = column("COMO JOGAMOS");
         float attack = (selectedClub.getMentalityValue() + selectedClub.getTempo()) / 2f;
         float defense = (100f - selectedClub.getMentalityValue() + selectedClub.getPressure()) / 2f;
         float passing = Math.max(45f, (float) selectedClub.getOverall() - 10f);
         float intensity = (selectedClub.getTempo() + selectedClub.getPressure()) / 2f;
-        valueRow(panel, "Ataque", level(attack), levelColor(attack));
-        valueRow(panel, "Passe", level(passing), levelColor(passing));
-        valueRow(panel, "Defesa", level(defense), levelColor(defense));
-        valueRow(panel, "Intensidade", level(intensity), levelColor(intensity));
-        return panel;
+        styleRow(column, "Ataque", attack);
+        styleRow(column, "Passe", passing);
+        styleRow(column, "Defesa", defense);
+        styleRow(column, "Intensidade", intensity);
+        return column;
     }
 
-    private Table squadPanel() {
-        Table panel = sectionPanel("ELENCO");
-        if (isExpansionPreview(selectedClub)) {
-            valueRow(panel, "Estreia na WFL", String.valueOf(selectedClub.getStartYear()), StyleFactory.SOFT_YELLOW);
-            Label details = value("Comece na off-season de " + (selectedClub.getStartYear() - 1)
-                + ".\n\nO elenco será formado pelo Expansion Draft, Free Agency e Draft regular."
-                + "\n\nUma escolha na 1ª rodada e uma na 2ª rodada do Draft inaugural.", StyleFactory.CREME_AGED, Align.left);
-            details.setEllipsis(false);
-            details.setWrap(true);
-            panel.add(details).colspan(2).growX().padTop(12f);
-            return panel;
-        }
-        valueRow(panel, "Tamanho do elenco", selectedClub.getSquad().size() + " jogadores", StyleFactory.CREME_AGED);
-        valueRow(panel, "Idade média", String.format(Locale.US, "%.1f anos", averageAge()), StyleFactory.CREME_AGED);
-        valueRow(panel, "Overall médio", String.valueOf(Math.round(selectedClub.getOverall())), StyleFactory.SOFT_YELLOW);
-        panel.add(smallHeader("JOGADORES-CHAVE", Align.left)).colspan(2).growX().left().padTop(5f).padBottom(3f).row();
-        List<Player> leaders = keyPlayers();
-        for (int i = 0; i < leaders.size(); i++) {
-            Player p = leaders.get(i);
-            panel.add(value((i + 1) + "  " + p.getName(), StyleFactory.CREME_AGED, Align.left)).growX().height(26f);
-            panel.add(value(p.getPrimaryPosition() + "  " + p.getOverall(), StyleFactory.SOFT_YELLOW, Align.right)).height(26f).row();
-        }
-        return panel;
+    private void styleRow(Table column, String title, float amount) {
+        Table row = new Table();
+        row.add(value(title, StyleFactory.TEXT_SECONDARY, Align.left)).width(130f).left();
+        Table bar = new Table();
+        float filled = Math.max(4f, Math.min(100f, amount));
+        bar.add(new Image(StyleFactory.createSolid(levelColor(amount)))).height(10f).width(com.badlogic.gdx.scenes.scene2d.ui.Value.percentWidth(filled / 100f, bar));
+        bar.add(new Image(StyleFactory.createSolid(StyleFactory.TRACK))).height(10f).growX();
+        row.add(bar).growX().padRight(16f);
+        row.add(value(level(amount), levelColor(amount), Align.right)).width(120f).right();
+        column.add(row).colspan(2).growX().height(44f).row();
     }
 
-    private Table expectationsPanel() {
-        Table panel = sectionPanel("OBJETIVOS DA DIRETORIA");
-        List<BoardObjective> objectives = BoardObjectiveService.objectivesFor(selectedClub);
-        for (BoardObjective objective : objectives) {
+    private Table financeContent() {
+        Table column = column("FINANÇAS");
+        long balance = selectedClub.getFinance().getBalance();
+        valueRow(column, "Poder econômico", balance >= 60_000_000L ? "Muito forte" : balance >= 40_000_000L ? "Forte"
+            : balance >= 10_000_000L ? "Estável" : "Apertado", balance >= 10_000_000L ? ScreenUI.SUCCESS : ScreenUI.WARNING);
+        valueRow(column, "Caixa", money(balance), balance < 0L ? ScreenUI.DANGER : ScreenUI.SUCCESS);
+        valueRow(column, "Folha salarial", money(selectedClub.getFinance().getAnnualPayroll()), StyleFactory.CREME_AGED);
+        valueRow(column, "Salary Cap", money(selectedClub.getFinance().getSalaryCap()), StyleFactory.CREME_AGED);
+        return column;
+    }
+
+    private Table staffContent() {
+        Table column = column("EQUIPE TÉCNICA");
+        StaffRole[] order = {StaffRole.COACH, StaffRole.SCOUT, StaffRole.DEVELOPMENT_DIRECTOR, StaffRole.FITNESS_COACH, StaffRole.DOCTOR};
+        for (StaffRole role : order) {
+            StaffMember member = selectedClub.getStaffMember(role);
             Table row = new Table();
-            Label priority = bold(
-                ScreenUI.formatActiveStars(objective.getPriority().getStars()),
-                priorityColor(objective.getPriority()),
-                Align.center,
-                ScreenUI.TEXT_CAPTION
-            );
-            row.add(priority).width(54f).left().padRight(5f);
+            row.add(value(shortRole(role), StyleFactory.TEXT_MUTED, Align.left)).width(120f).left();
+            row.add(value(member == null ? "Cargo vago" : member.getName(), StyleFactory.CREME_AGED, Align.left)).growX().minWidth(0f).left().padRight(8f);
+            row.add(stars(member == null ? 0f : member.getDisplayRating(), 17f)).right();
+            column.add(row).colspan(2).growX().height(42f).row();
+        }
+        return column;
+    }
 
-            Label title = bold(
-                objective.getTitle(),
-                StyleFactory.CREME_AGED,
-                Align.left,
-                ScreenUI.TEXT_CAPTION
-            );
-            title.setEllipsis(false);
-            title.setWrap(true);
-            row.add(title).growX().left();
-            panel.add(row).colspan(2).growX().height(44f).padBottom(2f).row();
+    private String shortRole(StaffRole role) {
+        switch (role) {
+            case COACH: return "Técnico";
+            case SCOUT: return "Scout";
+            case DEVELOPMENT_DIRECTOR: return "Formação";
+            case FITNESS_COACH: return "Físico";
+            case DOCTOR: return "Médico";
+            default: return role.getLabel();
         }
-        panel.add(smallHeader("CONFIANÇA DA DIRETORIA", Align.left)).growX().left().padTop(8f).row();
-        BoardObjectiveService.Evaluation evaluation =
-            BoardObjectiveService.evaluate(game.league, selectedClub);
-        panel.add(value(
-            evaluation.getStatus(),
-            confidenceColor(evaluation.getConfidence()),
-            Align.left
-        )).left();
-        if (isJobSearch()) {
-            ManagerCareer.JobOffer offer = game.managerCareer.getOfferFrom(game.league, selectedClub);
-            if (offer != null) {
-                panel.row();
-                panel.add(smallHeader("OFERTA", Align.left)).growX().left().padTop(7f).row();
-                panel.add(value(
-                    offer.getContractYears() + " TEMPORADAS",
-                    StyleFactory.SOFT_YELLOW,
-                    Align.left
-                )).left();
-            }
+    }
+
+    private Table squadContent() {
+        if (isExpansionPreview(selectedClub)) {
+            Table column = column("UM CLUBE DO ZERO");
+            column.add(paragraph("Você assume na off-season de " + (selectedClub.getStartYear() - 1)
+                + ". O elenco nasce do Expansion Draft, da Free Agency e do Draft regular, com uma escolha na 1ª rodada e outra na 2ª."))
+                .colspan(2).growX();
+            return column;
         }
-        return panel;
+        Table summary = column("RAIO-X DO ELENCO");
+        valueRow(summary, "Jogadores", String.valueOf(selectedClub.getSquad().size()), StyleFactory.CREME_AGED);
+        valueRow(summary, "Idade média", String.format(new Locale("pt", "BR"), "%.1f anos", averageAge()), StyleFactory.CREME_AGED);
+        valueRow(summary, "Overall médio", String.valueOf(Math.round(selectedClub.getOverall())), StyleFactory.SOFT_YELLOW);
+        Table stars = column("PRINCIPAIS NOMES");
+        for (Player player : keyPlayers()) {
+            Table row = new Table();
+            row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).width(66f).height(28f).padRight(14f);
+            row.add(value(player.getName(), StyleFactory.CREME_AGED, Align.left)).growX().minWidth(0f).left();
+            row.add(value(player.getAge() + " anos", StyleFactory.TEXT_MUTED, Align.right)).padRight(18f);
+            row.add(bold(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.right, ScreenUI.TEXT_VALUE)).width(44f);
+            stars.add(row).colspan(2).growX().height(42f).row();
+        }
+        return twoColumns(summary, stars);
+    }
+
+    private Table boardContent() {
+        Table goals = column("OBJETIVOS DA TEMPORADA");
+        for (BoardObjective objective : BoardObjectiveService.objectivesFor(selectedClub)) {
+            Table row = new Table();
+            Label title = value(objective.getTitle(), StyleFactory.CREME_AGED, Align.left);
+            row.add(title).growX().minWidth(0f).left();
+            row.add(value(priorityName(objective.getPriority()), priorityColor(objective.getPriority()), Align.right)).padLeft(12f);
+            goals.add(row).colspan(2).growX().height(44f).row();
+        }
+        Table trust = column("CONFIANÇA INICIAL");
+        BoardObjectiveService.Evaluation evaluation = BoardObjectiveService.evaluate(game.league, selectedClub);
+        trust.add(bold(evaluation.getStatus(), confidenceColor(evaluation.getConfidence()), Align.left, ScreenUI.TEXT_HEADING))
+            .colspan(2).growX().left().padBottom(12f).row();
+        ManagerCareer.JobOffer offer = isJobSearch() ? game.managerCareer.getOfferFrom(game.league, selectedClub) : null;
+        if (offer != null) valueRow(trust, "Contrato oferecido", offer.getContractYears() + " temporadas", StyleFactory.SOFT_YELLOW);
+        trust.add(paragraph("Cumprir os objetivos críticos segura o cargo. Ignorá-los custa confiança e, no limite, o emprego.")).colspan(2).growX();
+        return twoColumns(goals, trust);
     }
 
     private String primaryBoardObjective(Club club) {
@@ -522,6 +487,11 @@ public class ClubSelectionScreen implements Screen {
             }
         }
         return objectives.get(0).getTitle();
+    }
+
+    private String priorityName(BoardObjective.Priority priority) {
+        if (priority == BoardObjective.Priority.CRITICAL) return "Crítico";
+        return priority == BoardObjective.Priority.IMPORTANT ? "Importante" : "Desejável";
     }
 
     private Color priorityColor(BoardObjective.Priority priority) {
@@ -537,53 +507,56 @@ public class ClubSelectionScreen implements Screen {
         return ScreenUI.DANGER;
     }
 
-    private Table rivalriesPanel(ClubProfile profile) {
-        Table panel = sectionPanel("RIVALIDADES / DESTAQUES");
+    private Table rivalsContent(ClubProfile profile) {
+        Table column = column("GRANDES RIVAIS");
+        if (profile.rivals.length == 0) {
+            column.add(paragraph("Nenhuma rivalidade ainda. Ela vai nascer das decisões e dos jogos marcantes que o clube disputar."))
+                .colspan(2).growX();
+        }
         for (int i = 0; i < profile.rivals.length; i++) {
             Club rival = findClub(profile.rivals[i]);
             Table row = new Table();
-            if (rival != null) row.add(logo(rival)).width(44f).height(44f).padRight(9f);
+            if (rival != null) row.add(logo(rival)).size(84f).pad(-6f, -12f, -6f, 4f);
             Table text = new Table();
-            text.left().add(value(profile.rivals[i], StyleFactory.CREME_AGED, Align.left)).growX().left().row();
-            int rivalryLevel = rival == null ? Math.max(1, 5 - i) : game.league.getRivalries().level(selectedClub, rival);
-            Label type = ScreenUI.createSubtitle(game.skin,
-                rival == null ? "Rivalidade da WFL" : game.league.getRivalries().between(selectedClub, rival).getLabel());
-            type.setFontScale(ScreenUI.TEXT_CAPTION);
-            text.add(type).left();
-            row.add(text).growX().left();
-            row.add(intensityBlocks(rivalryLevel)).width(105f).right();
-            panel.add(row).colspan(3).growX().height(54f).row();
+            text.left().add(bold(profile.rivals[i], StyleFactory.CREME_AGED, Align.left, ScreenUI.TEXT_VALUE)).growX().minWidth(0f).left().row();
+            text.add(value(rival == null ? "Rivalidade da WFL" : game.league.getRivalries().between(selectedClub, rival).getLabel(),
+                StyleFactory.TEXT_MUTED, Align.left)).growX().minWidth(0f).left().padTop(2f);
+            row.add(text).growX().minWidth(0f);
+            row.add(intensityBlocks(rival == null ? Math.max(1, 5 - i) : game.league.getRivalries().level(selectedClub, rival))).right();
+            column.add(row).colspan(2).growX().height(74f).row();
         }
-        panel.add(line()).colspan(3).growX().height(1f).padTop(5f).padBottom(6f).row();
-        panel.add(trophyBox(profile.wflTitles + selectedClub.getTitlesCount(), "TÍTULOS WFL")).growX();
-        panel.add(trophyBox(profile.worldCups, "COPAS MUNDIAIS")).growX();
-        panel.add(trophyBox(profile.regionalTitles, "TÍTULOS REGIONAIS")).growX();
-        return panel;
+        return column;
+    }
+
+    private Table trophiesContent() {
+        ClubHonours honours = ClubHonours.of(game.league, selectedClub);
+        Table column = column("NA SALA DE TROFÉUS");
+        Table shelf = new Table();
+        shelf.add(trophyBox("trofeus/liga.png", honours.leagues(), "Ligas")).growX().uniformX();
+        shelf.add(trophyBox("trofeus/mundial.png", honours.worldCups, "Mundiais")).growX().uniformX();
+        shelf.add(trophyBox("trofeus/regional.png", honours.regionals, "Regionais")).growX().uniformX();
+        column.add(shelf).colspan(2).growX();
+        return column;
     }
 
     private Table intensityBlocks(int active) {
         Table table = new Table();
         for (int i = 0; i < 6; i++)
             table.add(new Image(StyleFactory.createSolid(i < active ? StyleFactory.DANGER : StyleFactory.TRACK)))
-                .width(13f).height(8f).padRight(2f);
+                .width(16f).height(10f).padRight(3f);
         return table;
     }
 
-    private Table trophyBox(int amount, String text) {
+    private Table trophyBox(String path, int amount, String text) {
         Table box = new Table();
-        box.add(bold(String.valueOf(amount), StyleFactory.SOFT_YELLOW, Align.center, ScreenUI.TEXT_HEADING)).row();
-        box.add(smallHeader(text, Align.center)).padTop(2f);
+        Image cup = textureImage(path);
+        if (amount == 0) cup.setColor(1f, 1f, 1f, 0.25f);
+        box.add(cup).size(100f, 125f).padRight(10f);
+        Table label = new Table();
+        label.add(bold(String.valueOf(amount), amount == 0 ? StyleFactory.TEXT_MUTED : StyleFactory.SOFT_YELLOW, Align.left, 1f)).left().row();
+        label.add(value(text, StyleFactory.TEXT_SECONDARY, Align.left)).left();
+        box.add(label);
         return box;
-    }
-
-    private Table sectionPanel(String title) {
-        Table panel = contentPanel();
-        panel.top().left().pad(11f, 12f, 11f, 12f);
-        Label heading = ScreenUI.createSectionTitle(game.skin, title);
-        heading.setFontScale(ScreenUI.TEXT_BODY);
-        panel.add(heading).colspan(2).growX().left().padBottom(7f).row();
-        panel.add(line()).colspan(2).growX().height(1f).padBottom(7f).row();
-        return panel;
     }
 
     private Table contentPanel() {
@@ -595,11 +568,11 @@ public class ClubSelectionScreen implements Screen {
     private Image line() { return new Image(StyleFactory.createSolid(DIVIDER)); }
 
     private void valueRow(Table panel, String title, String data, Color color) {
-        panel.add(value(title, StyleFactory.TEXT_SECONDARY, Align.left)).growX().left().height(34f).padRight(8f);
-        panel.add(value(data, color, Align.right)).right().height(34f).row();
+        panel.add(value(title, StyleFactory.TEXT_SECONDARY, Align.left)).left().height(44f).padRight(12f);
+        panel.add(value(data, color, Align.right)).growX().minWidth(0f).right().height(44f).row();
     }
 
-    private Label value(String text, Color color, int align) { return bold(text, color, align, ScreenUI.TEXT_CAPTION); }
+    private Label value(String text, Color color, int align) { return bold(text, color, align, ScreenUI.TEXT_VALUE); }
 
     private Label bold(String text, Color color, int align, float scale) {
         Label label = ScreenUI.createBoldValue(game.skin, text, color, align);
@@ -804,7 +777,7 @@ public class ClubSelectionScreen implements Screen {
     private List<Player> keyPlayers() {
         List<Player> result = new ArrayList<>(selectedClub.getSquad());
         Collections.sort(result, Comparator.comparingInt(Player::getOverall).reversed());
-        return result.subList(0, Math.min(3, result.size()));
+        return result.subList(0, Math.min(5, result.size()));
     }
 
     private double averageAge() {
@@ -851,10 +824,7 @@ public class ClubSelectionScreen implements Screen {
         }
     }
 
-    private String money(long value) {
-        return value >= 1_000_000L ? String.format(Locale.US, "WFL$ %.1fM", value / 1_000_000d)
-            : String.format(Locale.US, "WFL$ %.0fK", value / 1_000d);
-    }
+    private String money(long value) { return Money.format(value); }
 
     private String level(float v) { return v >= 70f ? "ALTO" : v >= 58f ? "MÉDIO-ALTO" : v >= 42f ? "MÉDIO" : "BAIXO"; }
     private Color levelColor(float v) { return v >= 70f ? ScreenUI.SUCCESS : v >= 58f ? StyleFactory.SOFT_YELLOW : v >= 42f ? ScreenUI.WARNING : ScreenUI.DANGER; }

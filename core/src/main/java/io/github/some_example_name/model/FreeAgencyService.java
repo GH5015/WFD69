@@ -518,9 +518,7 @@ public class FreeAgencyService implements java.io.Serializable {
             : currentYear;
     }
 
-    public static String formatMillions(long amount) {
-        return String.format(java.util.Locale.US, "WFL$ %.1fM", amount / 1_000_000.0);
-    }
+    public static String formatMillions(long amount) { return Money.format(amount); }
 
     private List<AiOffer> buildCompetitors(Player player, Club userClub) {
         List<Club> candidates = new ArrayList<>();

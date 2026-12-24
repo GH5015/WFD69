@@ -110,7 +110,7 @@ public final class ExpansionCareerSimulator {
             boolean newWeek = previous.get(Calendar.WEEK_OF_YEAR) != current.get(Calendar.WEEK_OF_YEAR);
             boolean newMonth = previous.get(Calendar.MONTH) != current.get(Calendar.MONTH);
             for (Club club : league.getClubs()) {
-                if (newMonth) club.getFinance().applyMonthlyBalance();
+                if (newMonth) club.getFinance().applyMonthlyBalance(league.getCurrentDate());
                 for (Player player : club.getSquad()) {
                     player.recover(1, StaffImpact.fitnessRecoveryMultiplier(club.getStaffLevel(StaffRole.FITNESS_COACH)));
                     player.recoverFromInjury(1 + (newWeek ? StaffImpact.medicalRecoveryBonus(club.getStaffLevel(StaffRole.DOCTOR)) : 0));

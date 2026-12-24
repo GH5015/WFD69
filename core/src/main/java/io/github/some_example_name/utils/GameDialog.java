@@ -94,11 +94,13 @@ public class GameDialog extends Dialog {
             super.draw(batch, parentAlpha);
             return;
         }
+        // O Window só desenha o título no lugar certo com a transformação ligada.
+        boolean transformed = isTransform();
         setOrigin(Align.center);
         setScale(Interpolation.swingOut.apply(0.92f, 1f, age / OPENING));
         setTransform(true);
         super.draw(batch, parentAlpha);
-        setTransform(false);
+        setTransform(transformed);
         setScale(1f);
     }
 

@@ -11,6 +11,8 @@ import java.util.Random;
 /** Gera propostas espontâneas da IA pelo avanço semanal da carreira. */
 public final class IncomingTradeOfferService {
     private static final double WEEKLY_OFFER_CHANCE = .48d;
+    private static final double LISTED_PLAYER_BONUS = .10d;
+    private static final double MAXIMUM_OFFER_CHANCE = .85d;
     private static final int PLAYER_ATTEMPTS = 3;
     private static final int PICK_ATTEMPTS = 2;
 
@@ -25,22 +27,28 @@ public final class IncomingTradeOfferService {
         }
 
         Random random = new Random(buildWeeklySeed(league, userClub));
-        if (random.nextDouble() > WEEKLY_OFFER_CHANCE) return false;
+        List<Player> listed = league.getTradeDesk().listedPlayers(userClub);
+        // Quem anuncia que quer negociar recebe mais telefonemas.
+        double chance = Math.min(MAXIMUM_OFFER_CHANCE, WEEKLY_OFFER_CHANCE + listed.size() * LISTED_PLAYER_BONUS);
+        if (random.nextDouble() > chance) return false;
 
         int season = league.getCurrentSeason();
         List<Player> players = new ArrayList<>();
         for (Player player : userClub.getSquad()) {
             if (player == null || player.getCurrentClub() != userClub
                 || player.isFreeAgent(season) || player.getTradeBlockedDays() > 0
-                || player.getOverall() < 68) {
+                || player.getOverall() < 68 && !listed.contains(player)) {
                 continue;
             }
             players.add(player);
         }
         Collections.shuffle(players, random);
+        players.sort(Comparator.comparing((Player player) -> !listed.contains(player)));
 
         List<TradeFinderService.Result> possibilities = new ArrayList<>();
         for (int index = 0; index < Math.min(PLAYER_ATTEMPTS, players.size()); index++) {
+            // Se já há interessados em alguém da lista, os demais ficam de fora.
+            if (!listed.isEmpty() && !possibilities.isEmpty() && !listed.contains(players.get(index))) break;
             addBestResults(possibilities, TradeFinderService.findForPlayer(
                 league, userClub, players.get(index)
             ));
@@ -49,7 +57,8 @@ public final class IncomingTradeOfferService {
         List<DraftPick> picks = new ArrayList<>(userClub.getDraftPicks());
         picks.removeIf(pick -> pick == null || !pick.isAvailableForTrade(league));
         Collections.shuffle(picks, random);
-        for (int index = 0; index < Math.min(PICK_ATTEMPTS, picks.size()); index++) {
+        int pickAttempts = !listed.isEmpty() && !possibilities.isEmpty() ? 0 : PICK_ATTEMPTS;
+        for (int index = 0; index < Math.min(pickAttempts, picks.size()); index++) {
             DraftPick pick = picks.get(index);
             if (pick == null || pick.getCurrentOwner() != userClub) continue;
             addBestResults(possibilities, TradeFinderService.findForPick(league, userClub, pick));

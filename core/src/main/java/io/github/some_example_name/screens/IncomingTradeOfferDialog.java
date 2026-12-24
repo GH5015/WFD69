@@ -19,12 +19,14 @@ import io.github.some_example_name.model.ClubNeedEvaluator;
 import io.github.some_example_name.model.DraftPick;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.TradeExecutionService;
+import io.github.some_example_name.model.TradeImpact;
 import io.github.some_example_name.model.TradeOffer;
 import io.github.some_example_name.model.TradeRulesValidator;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 
 import java.util.List;
+import java.util.Locale;
 
 /** Apresenta ao usuário propostas espontâneas enviadas pelas franquias da IA. */
 public final class IncomingTradeOfferDialog {
@@ -60,11 +62,7 @@ public final class IncomingTradeOfferDialog {
         heading.setFontScale(ScreenUI.TEXT_HEADING);
         content.add(heading).colspan(2).growX().center().row();
 
-        String phase = phaseLabel(ClubNeedEvaluator.getTeamPhase(partner));
-        Label subtitle = ScreenUI.createSubtitle(
-            game.skin,
-            "A franquia apresentou uma proposta oficial • " + phase
-        );
+        Label subtitle = ScreenUI.createSubtitle(game.skin, motive(partner, offer));
         subtitle.setAlignment(Align.center);
         content.add(subtitle).colspan(2).growX().center().padTop(4f).padBottom(14f).row();
 
@@ -84,15 +82,8 @@ public final class IncomingTradeOfferDialog {
             ScreenUI.WARNING
         ))).width(390f).height(260f).growY().row();
 
-        Label note = ScreenUI.createSubtitle(
-            game.skin,
-            "A proposta respeita as regras de elenco, contratos e Hard Cap da WFL."
-        );
-        note.setAlignment(Align.center);
-        note.setColor(Color.WHITE);
-        content.add(note).colspan(2).growX().center().padTop(12f);
-
-        dialog.getContentTable().add(content).width(830f).height(355f).pad(8f);
+        content.add(revealed(0.8f, createImpact(game, userClub, offer))).colspan(2).growX().padTop(10f);
+        dialog.getContentTable().add(content).width(830f).pad(8f);
 
         TextButton reject = ScreenUI.createInteractiveButton("RECUSAR", game.skin);
         TextButton negotiate = ScreenUI.createInteractiveButton("NEGOCIAR", game.skin);
@@ -128,7 +119,10 @@ public final class IncomingTradeOfferDialog {
 
                 boolean completed = TradeExecutionService.execute(game.league, offer);
                 game.league.clearPendingIncomingTradeOffer(offer);
-                if (completed) game.requestAutosave();
+                if (completed) {
+                    game.league.getTradeDesk().dealClosed(partner);
+                    game.requestAutosave();
+                }
                 dialog.hide();
                 if (completed) {
                     Moments.trade(stage, game, offer, onResolved);
@@ -214,14 +208,32 @@ public final class IncomingTradeOfferDialog {
         return panel;
     }
 
-    private static String phaseLabel(ClubNeedEvaluator.TeamPhase phase) {
-        if (phase == null) return "MERCADO ATIVO";
-        switch (phase) {
-            case CONTENDER: return "CANDIDATO AO TÍTULO";
-            case BUYER: return "COMPRADOR";
-            case SELLER: return "VENDEDOR";
-            case REBUILDING:
-            default: return "RECONSTRUÇÃO";
+    /** Por que o telefone tocou: carência, fase do clube ou a sua lista de trocas. */
+    private static String motive(Club partner, TradeOffer offer) {
+        List<String> needs = ClubNeedEvaluator.topNeeds(partner, 5);
+        String appetite = TradeText.appetite(ClubNeedEvaluator.getTeamPhase(partner));
+        for (Player player : offer.getUserPlayers()) {
+            if (needs.contains(player.getPosition())) {
+                return "Procura " + player.getPosition() + " e quer " + player.getName() + "  •  " + appetite;
+            }
         }
+        return offer.getUserPlayers().isEmpty() ? "Quer a sua escolha de Draft  •  " + appetite
+            : "Quer " + offer.getUserPlayers().get(0).getName() + "  •  " + appetite;
+    }
+
+    private static Table createImpact(Main game, Club userClub, TradeOffer offer) {
+        TradeImpact impact = TradeImpact.forClub(userClub, offer.getUserPlayers(), offer.getTargetPlayers());
+        double delta = impact.getElevenDelta();
+        boolean untouched = Math.abs(delta) < .05d;
+        Table panel = ScreenUI.createSubtlePanel();
+        panel.add(ScreenUI.createSubtitle(game.skin, "SEU TIME TITULAR")).left().expandX();
+        panel.add(ScreenUI.createSubtitle(game.skin, "SUA FOLHA ANUAL")).right().row();
+        panel.add(ScreenUI.createBoldValue(game.skin, String.format(Locale.US, "%.1f → %.1f", impact.getElevenBefore(),
+            impact.getElevenAfter()) + "  •  " + impact.getHighlight(),
+            untouched ? Color.WHITE : delta > 0 ? ScreenUI.SUCCESS : ScreenUI.DANGER, Align.left)).left().padTop(3f);
+        panel.add(ScreenUI.createBoldValue(game.skin, (impact.getPayrollDelta() >= 0 ? "+" : "")
+            + TradeText.money(impact.getPayrollDelta()), impact.getPayrollDelta() <= 0 ? ScreenUI.SUCCESS : ScreenUI.WARNING,
+            Align.right)).right().padTop(3f);
+        return panel;
     }
 }

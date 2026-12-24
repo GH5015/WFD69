@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.Timer;
@@ -21,6 +22,8 @@ import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.PossessionSequence;
+import io.github.some_example_name.model.TouchlineShout;
+import io.github.some_example_name.utils.ClubColors;
 import io.github.some_example_name.utils.ClubLogoAssets;
 import io.github.some_example_name.utils.MatchSoundscape;
 import io.github.some_example_name.utils.ResponsiveViewport;
@@ -53,6 +56,7 @@ public class MatchScreen implements Screen {
     private final Texture homeLogoTexture;
     private final Texture awayLogoTexture;
     private final MatchSoundscape sound;
+    private final ClubColors[] colors;
 
     // Bancos
     private int substitutionsUsed;
@@ -104,6 +108,7 @@ public class MatchScreen implements Screen {
         this.stage = new Stage(new ResponsiveViewport());
         this.homeLogoTexture = loadLogo(match.getHomeTeam());
         this.awayLogoTexture = loadLogo(match.getAwayTeam());
+        this.colors = ClubColors.forMatch(match.getHomeTeam(), match.getAwayTeam());
         this.sound = new MatchSoundscape(game.getAudio(), match);
     }
 
@@ -139,16 +144,16 @@ public class MatchScreen implements Screen {
         darkOverlay.setFillParent(true);
         root.add(darkOverlay);
 
-        scoreboard = new MatchScoreboard(game, match, homeLogoTexture, awayLogoTexture);
-        stats = new MatchStatsPanel(game.skin);
-        momentum = new MatchMomentumPanel(game.skin, homeLogoTexture, awayLogoTexture);
-        narration = new MatchNarrationPanel(game.skin, match);
+        scoreboard = new MatchScoreboard(game, match, homeLogoTexture, awayLogoTexture, colors);
+        stats = new MatchStatsPanel(game.skin, colors);
+        momentum = new MatchMomentumPanel(game.skin, match, colors);
+        narration = new MatchNarrationPanel(game.skin, match, colors);
         controls = new MatchControlBar(game.skin, controlActions());
         assistant = new MatchTacticalAssistant(game.skin, match, playerClub);
 
         Table rightColumn = new Table();
         rightColumn.top();
-        rightColumn.add(stats.view()).growX().height(276f).padBottom(10f).row();
+        rightColumn.add(stats.view()).growX().height(286f).padBottom(10f).row();
         rightColumn.add(narration.view()).grow();
 
         Table body = new Table();
@@ -164,9 +169,11 @@ public class MatchScreen implements Screen {
         root.add(main);
         root.add(assistant.view());
 
-        dangerFocus = new MatchDangerFocus(game.skin, stage, tacticalField, narration.scroll());
-        goalOverlay = new MatchGoalOverlay(game.skin, match, stage, this::requestTactics, this::toggleManualPause);
+        dangerFocus = new MatchDangerFocus(game.skin, stage, tacticalField, narration.scroll(), colors);
+        goalOverlay = new MatchGoalOverlay(game.skin, match, colors, stage, this::requestTactics, this::toggleManualPause);
         controls.bindKeys(stage);
+        if (playerClub == null) controls.hideShouts();
+        else refreshShouts();
     }
 
     private Table createFieldPanel() {
@@ -175,7 +182,7 @@ public class MatchScreen implements Screen {
         title.add(ScreenUI.createSubtitle(game.skin, MatchScoreboard.formationName(match.getHomeTeam())
             + "  •  " + MatchScoreboard.formationName(match.getAwayTeam()))).right();
 
-        tacticalField = new MiniTacticalField();
+        tacticalField = new MiniTacticalField(game.skin.get("font-bold", Label.LabelStyle.class).font, colors);
         tacticalField.setTeams(match.getHomeTeam(), match.getAwayTeam());
         tacticalField.setAnimationSpeed(1.1f);
 
@@ -183,7 +190,7 @@ public class MatchScreen implements Screen {
         panel.top();
         panel.add(title).growX().padBottom(8f).row();
         panel.add(tacticalField).grow().padBottom(8f).row();
-        panel.add(momentum.view()).growX().height(74f);
+        panel.add(momentum.view()).growX().height(136f);
         return panel;
     }
 
@@ -192,6 +199,8 @@ public class MatchScreen implements Screen {
             @Override public void openTactics() { requestTactics(); }
             @Override public void togglePause() { toggleManualPause(); }
             @Override public void simulateRemaining() { simulateRemainingMatch(); }
+
+            @Override public void shout(TouchlineShout shout) { giveShout(shout); }
 
             @Override public void setFixedSpeed(float speed) {
                 automaticSpeed = false;
@@ -275,6 +284,25 @@ public class MatchScreen implements Screen {
     private void hideDanger() {
         dangerFocus.hide();
         sound.setTension(false);
+    }
+
+    // =========================================================
+    // BEIRA DO CAMPO
+    // =========================================================
+
+    private boolean playerIsHome() { return playerClub == match.getHomeTeam(); }
+
+    private void giveShout(TouchlineShout shout) {
+        if (matchFinished || playerClub == null || penaltyShootoutAnimationRunning
+            || !match.getFlow().shout(playerIsHome(), shout, currentMinute)) return;
+        narration.addEvent(new MatchEvent(currentMinute,
+            "O banco de " + playerClub.getName() + " " + shout.getNarration(), "TATICA", playerIsHome()));
+        if (!goalFrozen) tacticalField.announce(shout.getLabel(), StyleFactory.PLAYOFF_GOLD);
+        refreshShouts();
+    }
+
+    private void refreshShouts() {
+        if (playerClub != null) controls.refreshShouts(match.getFlow(), playerIsHome(), currentMinute, !matchFinished);
     }
 
     // =========================================================
@@ -376,6 +404,7 @@ public class MatchScreen implements Screen {
         applyAutomaticPace(false);
         currentMinute++;
         scoreboard.setMinute(currentMinute + "'");
+        refreshShouts();
         consultAiManagers();
         MatchEvent event = game.matchEngine.simulateMinute(match, currentMinute);
 
@@ -416,8 +445,10 @@ public class MatchScreen implements Screen {
 
     private void refreshMatchStats() {
         scoreboard.refreshScore();
+        scoreboard.refreshChances(currentMinute);
         stats.refresh(match);
-        momentum.addSample(match);
+        momentum.addSample(currentMinute);
+        tacticalField.setMomentum(match.getFlow().getMomentum());
         tacticalField.setPossessionPercent(match.getHomePossession());
     }
 
@@ -477,7 +508,7 @@ public class MatchScreen implements Screen {
         }
         scoreboard.setMinute(timestamp);
         scoreboard.setState("●  " + step.getNarrativeCategory().getLabel(), StyleFactory.SOFT_YELLOW);
-        narration.addSequenceStep(timestamp, step);
+        narration.addSequenceStep(timestamp, step, dangerFocusAttackingClub == match.getHomeTeam());
     }
 
     private void narrateDanger(String timestamp, String commentary, PossessionSequence.Phase phase) {
@@ -494,12 +525,25 @@ public class MatchScreen implements Screen {
             return;
         }
         sound.event(event);
+        announceOutcome(event);
         refreshLiveNumbers();
         goalFrozen = false;
         currentInterval = BASE_INTERVAL;
         applyAutomaticPace(false);
-        scoreboard.setState("●  EM JOGO", ScreenUI.SUCCESS);
+        if (scoreboard.isFinalStretch()) scoreboard.setState("●  RETA FINAL", StyleFactory.DANGER);
+        else scoreboard.setState("●  EM JOGO", ScreenUI.SUCCESS);
         continueOrFinish(BASE_INTERVAL / timeScale);
+    }
+
+    /** O desfecho de um chute atravessa o campo antes de a bola voltar a rolar. */
+    private void announceOutcome(MatchEvent event) {
+        if ("PERDA_BOLA".equals(event.type)) return;
+        String outcome = event.getPossessionSequence().getOutcome();
+        if (outcome == null) return;
+        if (outcome.contains("rebote")) tacticalField.announce("NO REBOTE... BLOQUEADO!", StyleFactory.WARNING);
+        else if (outcome.contains("escanteio")) tacticalField.announce("ESPALMOU! ESCANTEIO", StyleFactory.INFO);
+        else if (outcome.contains("goleiro")) tacticalField.announce("DEFENDEU!", StyleFactory.INFO);
+        else if (outcome.contains("fora")) tacticalField.announce("PRA FORA!", StyleFactory.CREME_AGED);
     }
 
     private void triggerGoalFreeze(MatchEvent event) {
@@ -510,7 +554,7 @@ public class MatchScreen implements Screen {
 
         // A transmissão só confirma o gol depois de a animação terminar.
         // Assim placar e narração nunca antecipam o desfecho visual.
-        goalOverlay.show(event, () -> {
+        goalOverlay.show(event, playerClub == null || attackingClub(event) == playerClub, () -> {
             refreshMatchStats();
             assistant.observe(currentMinute);
             narration.addEvent(event);
@@ -567,7 +611,7 @@ public class MatchScreen implements Screen {
         refreshMatchStats();
         interrupt("INTERVALO", "INTERVALO", StyleFactory.SOFT_YELLOW);
         sound.halftime();
-        new MatchHalftimeDialog(game.skin, match, this::openTacticsDialog).show(stage);
+        new MatchHalftimeDialog(game.skin, match, playerClub, colors, this::openTacticsDialog).show(stage);
     }
 
     private void simulateRemainingMatch() {
@@ -588,9 +632,11 @@ public class MatchScreen implements Screen {
         while (currentMinute < lastMinute) {
             currentMinute++;
             consultAiManagers();
+            shoutForUser();
             Map<Integer, Player> homeBefore = new HashMap<>(match.getHomeTeam().getTacticsMap());
             Map<Integer, Player> awayBefore = new HashMap<>(match.getAwayTeam().getTacticsMap());
             MatchEvent event = game.matchEngine.simulateMinute(match, currentMinute);
+            momentum.addSample(currentMinute);
             if (event == null) continue;
             narration.addEvent(event);
             replaceInjuredPlayer(event, event.isHomeTeam ? homeBefore : awayBefore);
@@ -598,6 +644,15 @@ public class MatchScreen implements Screen {
         }
         scoreboard.setMinute(lastMinute + "'");
         refreshMatchStats();
+        refreshShouts();
+    }
+
+    /** Quem pula a partida deixa as ordens com o auxiliar, para não jogar em desvantagem. */
+    private void shoutForUser() {
+        if (playerClub == null) return;
+        int difference = match.getHomeGoals() - match.getAwayGoals();
+        match.getFlow().shout(playerIsHome(), match.getFlow().suggestShout(playerIsHome(),
+            playerIsHome() ? difference : -difference, currentMinute), currentMinute);
     }
 
     /** Troca automática do clube do usuário quando ele pula a partida. */
@@ -631,6 +686,7 @@ public class MatchScreen implements Screen {
         scoreboard.setMinute("90'");
         scoreboard.setState("ENCERRADO", StyleFactory.GOLD);
         refreshMatchStats();
+        refreshShouts();
         sound.fullTime();
         game.matchEngine.finalizeMatch(match);
         game.league.advanceMatch();
@@ -795,5 +851,7 @@ public class MatchScreen implements Screen {
         if (homeLogoTexture != null) homeLogoTexture.dispose();
         if (awayLogoTexture != null) awayLogoTexture.dispose();
         if (tacticalField != null) tacticalField.dispose();
+        if (momentum != null) momentum.dispose();
+        if (goalOverlay != null) goalOverlay.dispose();
     }
 }

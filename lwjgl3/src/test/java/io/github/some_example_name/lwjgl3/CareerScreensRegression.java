@@ -1,0 +1,320 @@
+package io.github.some_example_name.lwjgl3;
+
+import com.badlogic.gdx.Files;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.Group;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.Window;
+import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.Main;
+import io.github.some_example_name.model.*;
+import io.github.some_example_name.screens.*;
+import java.lang.reflect.Field;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.stream.Stream;
+
+/**
+ * Joga uma temporada de verdade e confere as telas que só enchem com dados reais:
+ * textos sobrepostos ou cortados, títulos de janelas e o lugar dos avisos.
+ */
+public final class CareerScreensRegression extends Main {
+    private final Path captures;
+    private final List<String> issues = new ArrayList<>();
+    private Throwable failure;
+    private boolean finished;
+    private int frame;
+
+    private CareerScreensRegression(Path captures) { this.captures = captures; }
+
+    public static void main(String[] args) throws Exception {
+        Path temporary = java.nio.file.Files.createTempDirectory("wfl-career-");
+        System.setProperty("wfl.saveDirectory", temporary.toString());
+        CareerScreensRegression game = new CareerScreensRegression(args.length > 0 ? java.nio.file.Paths.get(args[0]).toAbsolutePath() : null);
+        try {
+            Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
+            config.setPreferencesConfig(temporary.toString().replace('\\', '/') + "/", Files.FileType.Absolute);
+            config.setInitialVisible(false);
+            config.disableAudio(true);
+            config.setWindowedMode(1280, 720);
+            new Lwjgl3Application(game, config);
+            if (game.failure != null) throw new AssertionError(game.failure);
+            require(game.finished, "O jogo fechou antes do fim do roteiro");
+            require(game.issues.isEmpty(), "Layout:\n" + String.join("\n", game.issues));
+            System.out.println("Career screens: a real season fits every screen OK.");
+        } finally {
+            try (Stream<Path> files = java.nio.file.Files.walk(temporary)) {
+                files.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+            }
+        }
+    }
+
+    @Override public void render() {
+        super.render();
+        if (failure != null || finished) return;
+        try { step(++frame); } catch (Throwable problem) { failure = problem; Gdx.app.exit(); }
+    }
+
+    private interface Act { void run() throws Exception; }
+    private final List<String> names = new ArrayList<>();
+    private final List<Act> acts = new ArrayList<>();
+    private void add(String n, Act a) { names.add(n); acts.add(a); }
+    private Match last;
+    private void tab(Object screen, String field, Object value) throws Exception {
+        Field target = screen.getClass().getDeclaredField(field);
+        target.setAccessible(true);
+        target.set(screen, value);
+    }
+
+    private void days(java.util.Date target) {
+        while (league.getCurrentDate().before(target)) {
+            int month = league.getCurrentDate().getMonth();
+            league.advanceDateOneDay();
+            boolean newMonth = month != league.getCurrentDate().getMonth();
+            for (Club club : league.getClubs()) {
+                if (newMonth) club.getFinance().applyMonthlyBalance(league.getCurrentDate());
+                for (Player player : club.getSquad()) {
+                    player.recover(1, 1d);
+                    player.recoverFromInjury(1);
+                }
+            }
+            if (league.getCurrentDate().getDay() != 1) continue;
+            developmentEngine.updateWeekly(league);
+            AiTradeService.processWeeklyTrade(league, playerClub);
+            league.generateWeeklyNewsIfNeeded();
+            league.markWeeklyNewsDisplayed();
+            IncomingTradeOfferService.processWeeklyOffer(league, playerClub);
+        }
+    }
+
+    private void play(int count) {
+        Match match;
+        int played = 0;
+        while (played++ < count && (match = league.getNextMatch()) != null) {
+            days(match.getDate());
+            matchEngine.simulate(match);
+            league.advanceMatch();
+            if (match.getHomeTeam() == playerClub || match.getAwayTeam() == playerClub) last = match;
+        }
+    }
+
+    private void script() {
+        add("intro", () -> setScreen(new CareerIntroScreen(this, () -> new MenuScreen(this))));
+        add("ajuda", () -> {
+            setScreen(new MenuScreen(this));
+            GameHelpDialog.show(this, stage());
+        });
+        add("regras", () -> {
+            setScreen(new MenuScreen(this));
+            LeagueRulesDialog.show(stage(), this);
+        });
+        add("meio-elenco", () -> {
+            play(192);
+            setScreen(new ClubManagementScreen(this, playerClub));
+        });
+        add("resumo-rodada", () -> {
+            setScreen(new BoardScreen(this, playerClub));
+            RoundSummaryDialog.showPending(stage(), this, playerClub);
+        });
+        add("caixa", () -> setScreen(new InboxScreen(this, playerClub)));
+        add("tabela", () -> setScreen(new StandingsScreen(this, playerClub)));
+        add("calendario", () -> setScreen(new CalendarScreen(this, playerClub)));
+        add("calendario-ano", () -> {
+            CalendarScreen year = new CalendarScreen(this, playerClub);
+            tab(year, "yearView", true);
+            setScreen(year);
+        });
+        add("financas", () -> setScreen(new FinancesScreen(this, playerClub)));
+        add("jogador", () -> setScreen(new PlayerProfileScreen(this, playerClub, playerClub.getSquad().get(9))));
+        for (String tab : new String[] {"CARREIRA", "DESENVOLVIMENTO", "CONTRATO"}) {
+            add("jogador-" + tab, () -> {
+                PlayerProfileScreen profile = new PlayerProfileScreen(this, playerClub, playerClub.getSquad().get(9));
+                tab(profile, "activeTab", tab);
+                setScreen(profile);
+            });
+        }
+        add("desenvolvimento", () -> setScreen(new SquadDevelopmentScreen(this, playerClub)));
+        add("contratos", () -> setScreen(new ContractRenewalScreen(this, playerClub)));
+        add("busca-trocas", () -> setScreen(new TradePlayerSearchScreen(this, playerClub)));
+        add("scouting", () -> setScreen(new DraftScoutingScreen(this, playerClub, draftScoutManager)));
+        add("scouting-filtros", () -> {
+            Player observed = draftClass.get(0);
+            draftScoutManager.addTarget(observed);
+            for (int day = 0; day < 55; day++) draftScoutManager.advanceDay();
+            DraftScoutingScreen filters = new DraftScoutingScreen(this, playerClub, draftScoutManager);
+            tab(filters, "moreFilters", true);
+            tab(filters, "selectedPlayer", observed);
+            setScreen(filters);
+        });
+        add("busca-picks", () -> {
+            TradePlayerSearchScreen picks = new TradePlayerSearchScreen(this, playerClub);
+            tab(picks, "assetType", "PICKS");
+            tab(picks, "sortMode", "VALOR");
+            setScreen(picks);
+        });
+        add("clube-rival", () -> setScreen(new ClubDetailsScreen(this, league.getClubs().get(3), playerClub)));
+        add("resultado", () -> {
+            setScreen(new ClubManagementScreen(this, playerClub));
+            consumeSquadAlert();
+            new MatchResultDialog(this, last).show(stage());
+        });
+        add("resultado-vitoria", () -> {
+            Match best = last;
+            for (Match match : league.getSchedule()) {
+                if (match.isPlayed() && match.getWinningClub() == playerClub) best = match;
+            }
+            setScreen(new ClubManagementScreen(this, playerClub));
+            consumeSquadAlert();
+            new MatchResultDialog(this, best).show(stage());
+        });
+        add("playoffs-previa", () -> setScreen(StandingsScreen.openPlayoffs(this, playerClub)));
+        add("escalacao-dialogo", () -> {
+            setScreen(new BoardScreen(this, playerClub));
+            new LineupDialog(this, playerClub).show(stage());
+        });
+        add("substituicao", () -> {
+            setScreen(new BoardScreen(this, playerClub));
+            new SubstitutionDialog(this, playerClub, 1, () -> {}).show(stage());
+        });
+        add("prejogo-meio", () -> {
+            for (Match match : league.getSchedule()) {
+                if (match.isPlayed() || (match.getHomeTeam() != playerClub && match.getAwayTeam() != playerClub)) continue;
+                setScreen(new PreMatchScreen(this, match, playerClub));
+                return;
+            }
+        });
+        add("noticias", () -> setScreen(new ClubManagementScreen(this, playerClub)));
+        add("playoffs-fim", () -> {
+            play(9999);
+            StandingsScreen p = new StandingsScreen(this, playerClub);
+            tab(p, "viewMode", "PLAYOFFS");
+            setScreen(p);
+        });
+        add("avaliacao-final", () -> setScreen(new BoardFinalEvaluationScreen(this, playerClub)));
+        add("fim-temporada", () -> {
+            league.checkAndAdvanceStage();
+            require("OFFSEASON".equals(league.getCurrentStage()), "A temporada não foi encerrada.");
+            setScreen(new SeasonSummaryScreen(this, playerClub));
+        });
+        add("premios", () -> setScreen(new WflAwardsScreen(this, playerClub)));
+        add("aposentadorias", () -> {
+            freeAgencyService.releaseExpiredContractsAtOffseasonStart();
+            setScreen(new RetirementSummaryScreen(this, playerClub));
+        });
+        add("offseason", () -> setScreen(new OffSeasonScreen(this, playerClub)));
+        add("staff-off", () -> setScreen(new StaffScreen(this, playerClub)));
+        add("loteria", () -> {
+            if (LeagueExpansionService.isPending(league)) LeagueExpansionService.runDraft(league, null, java.util.Collections.emptyList());
+            days(new java.util.Date(league.getCurrentSeason()-1900, 11, 1));
+            setScreen(new DraftLotteryScreen(this, playerClub));
+        });
+        add("bigboard", () -> {
+            league.runDraftLottery();
+            setScreen(new DraftBoardScreen(this, playerClub, draftScoutManager));
+        });
+        add("relatorios", () -> setScreen(new CompletedScoutingScreen(this, playerClub, draftScoutManager)));
+        add("resumo-draft", () -> setScreen(new DraftSummaryScreen(this, playerClub)));
+        add("historia-temporadas", () -> setScreen(new LeagueHistoryScreen(this, playerClub)));
+        add("desempregado", () -> {
+            managerCareer.recordSeason(league, playerClub, BoardObjectiveService.evaluate(league, playerClub), 20, true);
+            managerCareer.startJob(null);
+            setScreen(new UnemployedScreen(this));
+        });
+    }
+
+    private int index = -1, wait;
+    private void step(int current) throws Exception {
+        if (current == 2) {
+            initializeNewCareer();
+            selectPlayerClub(league.getClubs().get(5));
+            script();
+            index = 0;
+            acts.get(0).run();
+            return;
+        }
+        if (index < 0) return;
+        wait++;
+        if (wait == 2) settle(3f);
+        if (wait < 4) return;
+        audit(names.get(index));
+        wait = 0;
+        if (++index == acts.size()) {
+            finished = true;
+            Gdx.app.exit();
+        } else {
+            getCareerToast().clear();
+            acts.get(index).run();
+        }
+    }
+
+    private Stage stage() {
+        try {
+            Field field = getScreen().getClass().getDeclaredField("stage");
+            field.setAccessible(true);
+            return (Stage) field.get(getScreen());
+        } catch (ReflectiveOperationException problem) { throw new AssertionError(problem); }
+    }
+
+    private void settle(float seconds) { for (float time = 0f; time < seconds; time += .05f) stage().act(.05f); }
+
+    private void audit(String name) {
+        for (String issue : LayoutAudit.inspect(stage())) issues.add(name + ": " + issue);
+        boolean dialog = false;
+        for (Actor child : stage().getActors()) {
+            if (!(child instanceof Window)) continue;
+            dialog = true;
+            // Sem a transformação o título é desenhado fora da janela.
+            if (!((Window) child).isTransform()) issues.add(name + ": título fora da janela");
+        }
+        if (!dialog) {
+            Rectangle toast = CareerToast.bounds(stage().getWidth(), stage().getHeight());
+            headerTexts(name, stage().getRoot(), toast);
+        }
+        capture(name);
+    }
+
+    /** O aviso fica na margem do topo, sem cobrir nenhum texto da tela. */
+    private void headerTexts(String name, Group parent, Rectangle toast) {
+        for (Actor child : parent.getChildren()) {
+            if (!child.isVisible()) continue;
+            if (child instanceof Label) {
+                Label label = (Label) child;
+                GlyphLayout text = label.getGlyphLayout();
+                float width = Math.min(text.width, label.getWidth());
+                float shift = (label.getLabelAlign() & Align.right) != 0 ? label.getWidth() - width
+                    : (label.getLabelAlign() & Align.left) != 0 ? 0f : (label.getWidth() - width) / 2f;
+                Vector2 corner = label.localToStageCoordinates(new Vector2(shift, (label.getHeight() - text.height) / 2f));
+                if (label.getText().length() > 0 && toast.overlaps(new Rectangle(corner.x, corner.y, width, text.height))) {
+                    issues.add(name + ": o aviso cobre \"" + label.getText() + "\"");
+                }
+            } else if (child instanceof Group) headerTexts(name, (Group) child, toast);
+        }
+    }
+
+    private void capture(String name) {
+        if (captures == null) return;
+        Pixmap pixels = Pixmap.createFromFrameBuffer(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
+        java.nio.ByteBuffer data = pixels.getPixels();
+        for (int i = 3; i < data.capacity(); i += 4) data.put(i, (byte) 255);
+        FileHandle file = Gdx.files.absolute(captures.resolve(name + ".png").toString());
+        file.parent().mkdirs();
+        PixmapIO.writePNG(file, pixels, -1, true);
+        pixels.dispose();
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}

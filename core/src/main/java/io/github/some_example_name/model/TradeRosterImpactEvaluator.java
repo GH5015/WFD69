@@ -109,7 +109,7 @@ public final class TradeRosterImpactEvaluator {
         return bestEffectiveOverall;
     }
 
-    private static String positionGroup(String position) {
+    static String positionGroup(String position) {
         if (position == null) return "";
         if (position.matches("GK")) return "GK";
         if (position.matches("CB|SW|LB|RB|LWB|RWB")) return "DEF";

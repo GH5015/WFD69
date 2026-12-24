@@ -1,5 +1,6 @@
 package io.github.some_example_name.utils;
 
+import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
@@ -77,7 +78,7 @@ public class PlayerDetailsDialog extends GameDialog {
         Table column = new Table();
         Table contract = ScreenUI.createSubtlePanel();
         contract.add(ScreenUI.createSectionTitle(skin, "CONTRATO")).colspan(2).left().padBottom(7f).row();
-        addData(contract, "SALÁRIO ANUAL", String.format(Locale.US, "WFL$ %.2fM", player.getAnnualSalary() / 1_000_000.0), StyleFactory.SOFT_YELLOW);
+        addData(contract, "SALÁRIO ANUAL", Money.format(player.getAnnualSalary()), StyleFactory.SOFT_YELLOW);
         addData(contract, "TÉRMINO", String.valueOf(player.getContractEndYear()), Color.WHITE);
         int remaining = player.getRemainingContractYears(currentYear);
         addData(contract, "RESTANTE", remaining == 0 ? "EXPIRADO" : remaining + " ano" + (remaining > 1 ? "s" : ""), remaining == 0 ? ScreenUI.DANGER : remaining == 1 ? ScreenUI.WARNING : ScreenUI.SUCCESS);

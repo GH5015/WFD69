@@ -374,14 +374,15 @@ public final class ContractRenewalService {
                 player
             )
         ) {
-            return player.getSeasonGoals() +
-                " gols • " +
-                player.getSeasonAssists() +
-                " assistências";
+            return count(player.getSeasonGoals(), "gol", "gols") + " • "
+                + count(player.getSeasonAssists(), "assistência", "assistências");
         }
 
-        return player.getSeasonCleanSheets() +
-            " jogos sem sofrer gols";
+        return count(player.getSeasonCleanSheets(), "jogo sem sofrer gol", "jogos sem sofrer gol");
+    }
+
+    private static String count(int amount, String one, String many) {
+        return amount + " " + (amount == 1 ? one : many);
     }
 
     private static double calculatePerformanceFactor(
