@@ -100,6 +100,12 @@ tasks.register('scorerSpreadRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.ScorerSpreadRegressionTest'
 }
 
+tasks.register('leagueStyleRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.LeagueStyleRegressionTest'
+}
+
 tasks.register('clubReputationRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
