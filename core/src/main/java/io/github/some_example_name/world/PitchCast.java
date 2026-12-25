@@ -33,9 +33,17 @@ public final class PitchCast {
         public boolean visible;
         public float x, z, lift, yaw;
         public Kit kit;
-        public Color skin = Color.TAN, hair = Color.BLACK, card;
-        /** 0 careca, 1 curto, 2 comprido, 3 volumoso. */
-        public int hairStyle = 1, number;
+        public Color skin = Color.TAN, hair = Color.BLACK, eyes = Color.BROWN, card;
+        /** Corte de cabelo, um dos {@code AthleteModel.STYLES}. */
+        public int hairStyle = 2, number;
+        /** 0 sem barba, 1 por fazer, 2 bigode, 3 cavanhaque, 4 cheia, 5 comprida, 6 costeletas. */
+        public int beard;
+        /** Fio crespo ou cacheado nos cortes que aceitam os dois. */
+        public boolean curly;
+        /** Rosto, de -1 a 1: largura, mandíbula, queixo, largura do nariz, ponta do nariz, lábios e abertura dos olhos. */
+        public final float[] face = new float[7];
+        /** De 0 (jovem) a 1 (veterano), e a força das sardas. */
+        public float age = .2f, freckles;
         /** Semente do rosto e do porte físico. */
         public int look;
         public float height = 1f;

@@ -230,6 +230,8 @@ public class Main extends Game {
         setupSkin();
         transitionRenderer = new ShapeRenderer();
 
+        // o busto é esculpido em segundo plano enquanto o menu está aberto
+        io.github.some_example_name.world.PortraitStudio.prepare();
         initializeNewCareer();
         setScreen(new MenuScreen(this));
     }
@@ -878,6 +880,7 @@ public class Main extends Game {
         NavigationDrawer.disposeIcons();
         CareerOverlay.disposeAssets();
         IconTextButton.dispose();
+        io.github.some_example_name.utils.PortraitGallery.dispose();
 
         if (transitionRenderer != null) {
             transitionRenderer.dispose();

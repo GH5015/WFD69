@@ -4,7 +4,6 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
@@ -18,9 +17,9 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.TextField;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.DraftScoutManager;
@@ -420,7 +419,7 @@ public class DraftScoutingScreen implements Screen {
         Label name = ScreenUI.createBoldValue(game.skin, player.getName(), Color.WHITE, Align.left);
         name.setFontScale(ScreenUI.TEXT_BODY);
         name.setEllipsis(true);
-        row.add(name).left().width(180f).padLeft(6f);
+        row.add(PlayerPortrait.beside(player, 32f, name)).left().width(180f).padLeft(6f);
         row.add(value(String.valueOf(player.getAge()), Color.WHITE)).width(55f);
         row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition())))
             .width(60f).height(24f);
@@ -499,6 +498,7 @@ public class DraftScoutingScreen implements Screen {
         Table identity = ScreenUI.createSubtlePanel();
         identity.pad(9f);
         Table main = new Table();
+        main.add(new PlayerPortrait(selectedPlayer)).size(84f).padRight(10f);
         main.add(ScreenUI.createBadge(game.skin, countryCode(selectedPlayer.getNationality()), StyleFactory.TRACK))
             .width(52f).height(28f).padRight(7f);
         Table nameBlock = new Table();

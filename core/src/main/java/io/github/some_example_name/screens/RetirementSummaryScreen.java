@@ -15,6 +15,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.viewport.Viewport;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Player;
@@ -187,7 +188,7 @@ public class RetirementSummaryScreen implements Screen {
             return row;
         }
 
-        row.add(value(ScreenUI.shorten(player.getName(), 28), Color.WHITE, Align.left)).left().width(540f).padLeft(10f);
+        row.add(PlayerPortrait.beside(player, 40f, value(player.getName(), Color.WHITE, Align.left))).left().width(540f).padLeft(10f);
         row.add(value(ScreenUI.shorten(record.getLastClubName(), 24), StyleFactory.CREME_AGED, Align.left)).left().width(470f);
         row.add(value(String.valueOf(player.getAge()), Color.WHITE, Align.center)).width(140f);
         row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).width(78f).height(27f).padLeft(20f).padRight(20f);

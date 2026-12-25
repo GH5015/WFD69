@@ -28,6 +28,7 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 - **Draft e scouting:** classes com jogadores reais de 1970 a 2026, cada um na sua geração. O potencial só aparece com observação.
 - **Carreira longa:** desenvolvimento, moral, fadiga, lesões, comissão técnica, finanças e cobranças da diretoria.
 - **Comissão técnica histórica:** mais de 300 treinadores, olheiros, formadores, preparadores e médicos reais, cada um na sua época, ao lado de nomes fictícios de todos os níveis.
+- **Rosto próprio para cada jogador:** retrato de frente nas telas e o mesmo atleta nas cenas 3D. A tabela cobre mais de 3.400 jogadores reais, e um editor no perfil muda pele, cabelo, barba e traços do rosto e salva a imagem em PNG.
 - **Clube em 3D:** estádio interativo que segue a capacidade, a condição do gramado e as obras, e centro de treinamento que cresce com o nível de cada estrutura.
 - **Vestiário:** converse com os jogadores, escolha o capitão e prometa minutos com prazo. Quem está insatisfeito procura você, e promessa quebrada pesa na renovação.
 - **Economia que acompanha o tempo:** teto, receitas, custos e novos contratos sobem juntos ano a ano, com um novo contrato de TV a cada era. Centro de treinamento, departamento médico e scouting têm nível, obra e manutenção próprios.

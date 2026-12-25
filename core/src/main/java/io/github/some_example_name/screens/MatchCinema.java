@@ -24,6 +24,7 @@ import io.github.some_example_name.model.Player;
 import io.github.some_example_name.utils.ClubColors;
 import io.github.some_example_name.utils.ClubUniformAssets;
 import io.github.some_example_name.utils.GameSettings;
+import io.github.some_example_name.utils.PlayerAppearance;
 import io.github.some_example_name.utils.KeyboardShortcuts;
 import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.utils.ScreenUI;
@@ -483,7 +484,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         figure.visible = sentOff || field.isAvailable(home, slot);
         figure.kit = (slot == 0 ? goalkeeper : outfield)[home ? 0 : 1];
         figure.number = sentOff && field.sentOffNumber() > 0 ? field.sentOffNumber() : field.squadNumberForSlot(club, slot);
-        PlayerLooks.apply(figure, club.getTacticsMap() == null ? null : club.getTacticsMap().get(slot), club.getName().hashCode() + slot);
+        PlayerAppearance.apply(figure, club.getTacticsMap() == null ? null : club.getTacticsMap().get(slot), club.getName().hashCode() + slot);
         return figure;
     }
 
@@ -492,9 +493,9 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         referee.visible = true;
         referee.kit = official;
         referee.number = 0;
-        referee.skin = PlayerLooks.SKINS[2];
-        referee.hair = PlayerLooks.HAIR[1];
-        referee.hairStyle = 1;
+        referee.skin = PlayerAppearance.SKINS[2];
+        referee.hair = PlayerAppearance.HAIRS[1];
+        referee.hairStyle = 2;
         referee.lift = 0f;
         return referee;
     }

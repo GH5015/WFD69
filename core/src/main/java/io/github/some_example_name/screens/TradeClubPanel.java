@@ -9,6 +9,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubNeedEvaluator;
@@ -139,6 +140,7 @@ final class TradeClubPanel {
         slot.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.GOLD));
         slot.add(ScreenUI.createBadge(skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition())))
             .width(55f).height(25f).padLeft(8f);
+        slot.add(new PlayerPortrait(player)).size(50f).padLeft(8f);
         slot.add(info).growX().padLeft(8f).padRight(8f);
         slot.add(details).width(32f).height(30f).padRight(3f);
         slot.add(createSymbol("×", 0.75f, ScreenUI.DANGER)).width(38f).center();

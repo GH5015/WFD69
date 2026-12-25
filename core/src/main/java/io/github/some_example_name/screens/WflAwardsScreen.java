@@ -25,6 +25,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.AwardCategory;
 import io.github.some_example_name.model.Club;
@@ -279,7 +280,7 @@ public class WflAwardsScreen implements Screen {
         Table card = new Table();
         card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, StyleFactory.BORDER_SOFT));
         card.pad(20f, 20f, 20f, 20f);
-        card.add(jersey(owner, nominee.getShirt(), 280f)).size(280f, 300f).expandY().row();
+        card.add(portrait(nominee.getPlayerName(), owner, nominee.getAge()).large().bare()).size(300f).expandY().row();
         Label name = text(nominee.getPlayerName().toUpperCase(Locale.ROOT), "font-title", .74f, StyleFactory.TEXT_PRIMARY, Align.center);
         name.setEllipsis(true);
         card.add(name).growX().minWidth(0f).padTop(8f).row();
@@ -322,7 +323,7 @@ public class WflAwardsScreen implements Screen {
         winnerCard.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.GOLD));
         winnerCard.pad(26f, 32f, 26f, 32f);
         Table identity = new Table();
-        identity.add(jersey(owner, winner.getShirt(), 310f)).size(310f, 320f).padRight(22f);
+        identity.add(portrait(winner.getPlayerName(), owner, winner.getAge()).large().bare()).size(320f).padRight(22f);
         Table copy = new Table();
         copy.left();
         if (owner == club) {
@@ -427,7 +428,7 @@ public class WflAwardsScreen implements Screen {
     private Table createPlayer(LeagueHistory.TeamOfYearMember member) {
         Club owner = clubNamed(member.getClubName());
         Table player = new Table();
-        player.add(jersey(owner, 0, 84f)).size(84f, 92f).row();
+        player.add(portrait(member.getPlayerName(), owner, 27)).size(92f).row();
         Table plate = new Table();
         plate.background(StyleFactory.createRoundedPanel(owner == club ? StyleFactory.SELECTED : StyleFactory.SURFACE_DEEP,
             owner == club ? StyleFactory.GOLD : StyleFactory.BORDER_SOFT));
@@ -613,6 +614,8 @@ public class WflAwardsScreen implements Screen {
         line.add(text(name, "default", scale, StyleFactory.TEXT_SECONDARY, Align.left));
         return line;
     }
+
+    private PlayerPortrait portrait(String name, Club owner, int age) { return PlayerPortrait.named(name, owner, age); }
 
     private Stack jersey(Club owner, int number, float width) {
         Stack jersey = new Stack();

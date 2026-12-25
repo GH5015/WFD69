@@ -2,7 +2,6 @@ package io.github.some_example_name.utils;
 
 import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
@@ -39,11 +38,22 @@ public class PlayerDetailsDialog extends GameDialog {
             .center().padBottom(12f).row();
 
         Table overview = new Table();
-        overview.add(ScreenUI.createStatusBox(skin, "POSIÇÃO", player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).width(220f).height(62f).padRight(7f);
-        overview.add(ScreenUI.createStatusBox(skin, "OVERALL", String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW)).width(220f).height(62f).padRight(7f);
-        overview.add(ScreenUI.createStatusBox(skin, "POTENCIAL", letterGrade(player.getPotential()), gradeColor(player.getPotential()))).width(220f).height(62f).padRight(7f);
-        overview.add(ScreenUI.createStatusBox(skin, "NOTA MÉDIA", averageRating(), averageColor())).width(220f).height(62f);
-        content.add(overview).width(910f).padBottom(10f).row();
+        overview.add(ScreenUI.createStatusBox(skin, "POSIÇÃO", player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).growX().uniformX().height(72f).padRight(7f);
+        overview.add(ScreenUI.createStatusBox(skin, "OVERALL", String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW)).growX().uniformX().height(72f).padRight(7f);
+        overview.add(ScreenUI.createStatusBox(skin, "POTENCIAL", letterGrade(player.getPotential()), gradeColor(player.getPotential()))).growX().uniformX().height(72f).padRight(7f);
+        overview.add(ScreenUI.createStatusBox(skin, "NOTA MÉDIA", averageRating(), averageColor())).growX().uniformX().height(72f);
+        Table top = new Table();
+        PlayerPortrait portrait = new PlayerPortrait(player).large();
+        portrait.setName("player-portrait");
+        portrait.setTouchable(com.badlogic.gdx.scenes.scene2d.Touchable.enabled);
+        portrait.addListener(new com.badlogic.gdx.scenes.scene2d.utils.ClickListener() {
+            @Override public void clicked(com.badlogic.gdx.scenes.scene2d.InputEvent event, float x, float y) {
+                new AppearanceEditorDialog(skin, player, null).show(getStage());
+            }
+        });
+        top.add(portrait).size(140f).padRight(14f);
+        top.add(overview).growX();
+        content.add(top).width(910f).padBottom(10f).row();
 
         Table columns = new Table();
         columns.add(createStatsPanel()).width(440f).height(265f).padRight(10f).top();

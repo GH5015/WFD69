@@ -16,6 +16,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.CaptainService;
 import io.github.some_example_name.model.Club;
@@ -142,6 +143,7 @@ public final class LockerRoomScreen implements Screen {
             row.setTouchable(Touchable.enabled);
             row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition())))
                 .width(58f).height(28f).padLeft(8f).padRight(6f);
+            row.add(new PlayerPortrait(player)).size(46f).padLeft(4f);
             Table identity = new Table();
             Label name = ScreenUI.createBoldValue(game.skin, player.getName() + (player == club.getCaptain() ? "  (C)" : ""),
                 StyleFactory.TEXT_PRIMARY, Align.left);
@@ -198,6 +200,7 @@ public final class LockerRoomScreen implements Screen {
         Table title = new Table();
         Label name = ScreenUI.createSectionTitle(game.skin, player.getName().toUpperCase(Locale.ROOT));
         name.setEllipsis(true);
+        title.add(new PlayerPortrait(player)).size(64f).padRight(14f);
         title.add(name).growX().minWidth(0f).left();
         TextButton profile = ScreenUI.createSecondaryButton(game.skin, "VER PERFIL");
         profile.addListener(new ClickListener() {

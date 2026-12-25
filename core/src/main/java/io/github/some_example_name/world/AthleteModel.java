@@ -15,7 +15,14 @@ final class AthleteModel {
     /** posição, normal, dois ossos, peso do segundo e a região. */
     static final int FLOATS = 10;
     static final int SKIN = 0, SHIRT = 1, SHORTS = 2, SOCK = 3, BOOT = 4, HAIR = 5, EYE = 6, COLLAR = 7;
+    /** Cortes de cabelo; {@link #BALD} não tem malha. */
+    static final int BALD = 0, BUZZ = 1, SHORT = 2, QUIFF = 3, SLICK = 4, MOP = 5, LONG = 6, CURLY = 7, AFRO = 8, MULLET = 9, DREADS = 10, BUN = 11,
+        CROWN = 12, CORNROWS = 13, RECEDING = 14, FADE = 15, STYLES = 16;
+    /** Comprimento dos fios que saem de cada corte, em metros. */
+    static final float[] STRANDS = {0f, .0030f, .0060f, .0080f, .0045f, .0085f, .0070f, .0095f, .0085f, .0075f, .0025f, .0030f, .0045f, .0015f, .0050f, .0030f};
     private static final float[] SCALES = {1f, 1.9f, 3.1f};
+    /** Passos da grade do cabelo em cada nível; o último é o busto dos retratos. */
+    private static final float[] HAIR_STEPS = {.0062f, .0105f, .0165f, .0040f};
     static final int LEVELS = SCALES.length;
     private static final float DIAGONAL = MathUtils.sinDeg(REST_ARM), SLOPE = MathUtils.cosDeg(REST_ARM);
 
@@ -26,38 +33,72 @@ final class AthleteModel {
     static final class Level {
         final float[] vertices;
         final short[] indices;
-        /** Início e quantidade de índices: corpo e, depois, os três cabelos. */
-        final int[] starts, counts;
-        Level(FloatArray vertices, IntArray indices, int[] starts, int[] counts) {
-            this.vertices = vertices.toArray();
-            this.indices = new short[indices.size];
-            for (int i = 0; i < indices.size; i++) this.indices[i] = (short) indices.get(i);
-            this.starts = starts; this.counts = counts;
+        /** Uma malha por corte; a posição zero, da careca, fica vazia. */
+        final float[][] hairVertices = new float[STYLES][];
+        final short[][] hairIndices = new short[STYLES][];
+        /** Trecho dos índices do corpo que é a cabeça, para a barba. */
+        final int headStart, headCount;
+        Level(AthleteModel body, int headStart, int headCount) {
+            vertices = body.vertices.toArray();
+            indices = pack(body);
+            this.headStart = headStart; this.headCount = headCount;
+        }
+
+        private void hair(int style, AthleteModel from) {
+            hairVertices[style] = from.vertices.toArray();
+            hairIndices[style] = pack(from);
+        }
+
+        private static short[] pack(AthleteModel from) {
+            if (from.vertices.size / FLOATS > 65535) throw new IllegalStateException("Atleta detalhado demais: " + from.vertices.size / FLOATS);
+            short[] packed = new short[from.indices.size];
+            for (int i = 0; i < packed.length; i++) packed[i] = (short) from.indices.get(i);
+            return packed;
         }
     }
 
-    private static volatile Level[] ready;
-    private static Thread sculptor;
+    private static final Level[] READY = new Level[LEVELS + 1];
+    private static final Thread[] SCULPTORS = new Thread[LEVELS + 1];
 
-    /** Começa a esculpir em segundo plano: a partida não espera por isso para abrir. */
-    static synchronized void prepare() {
-        if (ready != null || sculptor != null) return;
-        sculptor = new Thread(() -> {
-            Level[] levels = new Level[SCALES.length];
-            for (int i = 0; i < levels.length; i++) levels[i] = new AthleteModel(SCALES[i], i).sculpt();
-            ready = levels;
-        }, "atletas");
-        sculptor.setDaemon(true);
-        sculptor.start();
+    /** Começa a esculpir em segundo plano, um nível por linha de execução: a partida não espera por isso para abrir. */
+    static synchronized void prepare() { for (int i = 0; i < LEVELS; i++) prepare(i); }
+
+    /** Só a cabeça e os ombros, com mais detalhe, para os retratos. */
+    static synchronized void prepareBust() { prepare(LEVELS); }
+
+    private static void prepare(int level) {
+        if (SCULPTORS[level] != null) return;
+        SCULPTORS[level] = new Thread(() -> {
+            Level done = new AthleteModel(level == LEVELS ? 1f : SCALES[level], level).sculpt();
+            synchronized (READY) { READY[level] = done; }
+        }, "atletas " + level);
+        SCULPTORS[level].setDaemon(true);
+        SCULPTORS[level].setPriority(Thread.MIN_PRIORITY + 2);
+        SCULPTORS[level].start();
     }
 
-    static boolean isReady() { return ready != null; }
+    private static Level ready(int level) { synchronized (READY) { return READY[level]; } }
+
+    static boolean isReady() { return ready(0) != null && ready(1) != null && ready(2) != null; }
+    static boolean isBustReady() { return ready(LEVELS) != null; }
 
     static Level[] levels() {
         prepare();
-        try { sculptor.join(); } catch (InterruptedException stop) { Thread.currentThread().interrupt(); }
-        if (ready == null) throw new IllegalStateException("O modelo dos atletas não ficou pronto");
-        return ready;
+        Level[] levels = new Level[LEVELS];
+        for (int i = 0; i < LEVELS; i++) levels[i] = await(i);
+        return levels;
+    }
+
+    static Level bust() {
+        prepareBust();
+        return await(LEVELS);
+    }
+
+    private static Level await(int level) {
+        try { SCULPTORS[level].join(); } catch (InterruptedException stop) { Thread.currentThread().interrupt(); }
+        Level done = ready(level);
+        if (done == null) throw new IllegalStateException("O modelo dos atletas não ficou pronto");
+        return done;
     }
 
     private final float scale;
@@ -65,13 +106,15 @@ final class AthleteModel {
     private final FloatArray vertices = new FloatArray();
     private final IntArray indices = new IntArray();
     private int region, boneA, boneB, side = 1;
-    private float weight;
+    private float weight, open = 1f;
+    private static final float[] OPENING = {.004f, .011f, .026f};
 
     private AthleteModel(float scale, int level) { this.scale = scale; this.level = level; }
 
     private Level sculpt() {
+        boolean bust = level == LEVELS;
         // braços e pernas são esculpidos de um lado e espelhados
-        for (side = 1; side >= -1; side -= 2) {
+        if (!bust) for (side = 1; side >= -1; side -= 2) {
             region = SKIN;
             net(axis(.150f, .765f, .0095f, .55f, .765f, .0052f), axis(-.085f, .085f, .0070f, -.040f, .030f, .0050f), axis(-.085f, .095f, .0070f, -.045f, .080f, .0050f),
                 AthleteModel::armSkin, (x, y, z) -> armChain(x, 1f), true);
@@ -83,29 +126,32 @@ final class AthleteModel {
         }
         side = 1;
         region = SKIN;
-        net(axis(-.110f, .110f, .0068f, -.056f, .056f, .0031f), axis(1.425f, 1.790f, .0075f, 1.545f, 1.695f, .0031f), axis(-.135f, .130f, .0075f, .045f, .130f, .0031f),
+        int headStart = indices.size;
+        float fine = bust ? .00155f : .0029f, wide = bust ? .0050f : .0075f;
+        net(axis(-.110f, .110f, wide, -.056f, .056f, fine), axis(1.425f, 1.790f, wide, 1.542f, 1.690f, fine), axis(-.135f, .130f, wide, .045f, .124f, fine),
             AthleteModel::head, (x, y, z) -> headChain(y), false);
+        int headCount = indices.size - headStart;
         region = EYE;
-        if (level < 2) for (int eye = -1; eye <= 1; eye += 2) eyeball(eye);
+        if (level != 2) for (int eye = -1; eye <= 1; eye += 2) eyeball(eye);
         region = SHIRT;
         shirt();
         region = COLLAR;
         collar();
         region = SHORTS;
-        net(axis(-.225f, .225f, .0115f), axis(.640f, 1.040f, .0120f), axis(-.165f, .175f, .0115f), AthleteModel::shorts, (x, y, z) -> shortsChain(x, y), false);
+        if (!bust) net(axis(-.225f, .225f, .0115f), axis(.640f, 1.040f, .0120f), axis(-.165f, .175f, .0115f), AthleteModel::shorts, (x, y, z) -> shortsChain(x, y), false);
 
-        int[] starts = new int[4], counts = new int[4];
-        counts[0] = indices.size;
-        region = HAIR;
-        for (int style = 1; style <= 3; style++) {
+        Level done = new Level(this, headStart, headCount);
+        float step = HAIR_STEPS[level];
+        for (int style = 1; style < STYLES; style++) {
             int cut = style;
-            starts[style] = indices.size;
-            float step = style == 1 ? .0078f : .0095f;
-            net(axis(-.150f, .150f, step), axis(1.500f, 1.850f, step), axis(-.175f, .145f, step), (x, y, z) -> hair(x, y, z, cut), (x, y, z) -> headChain(y), false);
-            counts[style] = indices.size - starts[style];
+            AthleteModel hair = new AthleteModel(1f, level);
+            hair.region = HAIR;
+            boolean hangs = style == MOP || style == LONG || style == MULLET || style == DREADS;
+            hair.net(hair.axis(-.156f, .156f, step), hair.axis(hangs ? 1.440f : 1.560f, style == AFRO ? 1.856f : 1.826f, step), hair.axis(-.176f, .152f, step),
+                (x, y, z) -> hair(x, y, z, cut), (x, y, z) -> hair.headChain(y), false);
+            done.hair(style, hair);
         }
-        if (vertices.size / FLOATS > 65535) throw new IllegalStateException("Atleta detalhado demais: " + vertices.size / FLOATS);
-        return new Level(vertices, indices, starts, counts);
+        return done;
     }
 
     // ---------------------------------------------------------------- superfície
@@ -178,6 +224,12 @@ final class AthleteModel {
         // encosta o vértice na forma, para o contorno não herdar o degrau da grade
         float off = MathUtils.clamp(shape.at(x, y, z) / Math.max(.4f, slope / (2f * e)), -.004f * scale, .004f * scale);
         x -= nx * off; y -= ny * off; z -= nz * off;
+        // quanto do entorno está aberto: escurece órbitas, narinas, axilas e dobras
+        open = 1f;
+        for (int i = 0; i < OPENING.length; i++) {
+            float far = OPENING[i];
+            open -= .30f * MathUtils.clamp(1f - shape.at(x + nx * far, y + ny * far, z + nz * far) / far, 0f, 1f);
+        }
         binder.bind(x, y, z);
         if (arm) { // do espaço do braço (ao longo, para fora, para a frente) para o corpo
             float along = x, out = y, bx = nx, by = ny;
@@ -193,7 +245,8 @@ final class AthleteModel {
     private int add(float x, float y, float z, float nx, float ny, float nz) {
         int index = vertices.size / FLOATS;
         vertices.addAll(x, y, z, nx, ny, nz, boneA, boneB, weight);
-        vertices.add(region);
+        // a parte inteira diz a região e a fração, a abertura
+        vertices.add(region + .4f * MathUtils.clamp(open, 0f, 1f));
         return index;
     }
 
@@ -413,7 +466,7 @@ final class AthleteModel {
         side = 1;
         // punho reto: o que passou da barra da manga volta para ela
         for (int i = 0; i < vertices.size; i += FLOATS) {
-            if (vertices.get(i + 9) != SHIRT) continue;
+            if ((int) vertices.get(i + 9) != SHIRT) continue;
             float x = vertices.get(i), y = vertices.get(i + 1), over = alongArm(Math.abs(x), y) - CUFF;
             if (over > 0f && onArm(Math.abs(x), y)) { vertices.set(i, x - Math.signum(x) * over * DIAGONAL); vertices.set(i + 1, y + over * SLOPE); }
             float inside = opening(x, vertices.get(i + 2));
@@ -439,7 +492,8 @@ final class AthleteModel {
     }
 
     private void collar() {
-        int around = level == 0 ? 40 : level == 1 ? 22 : 12, tube = level == 0 ? 8 : 5, first = vertices.size / FLOATS;
+        open = .9f;
+        int around = level == LEVELS ? 96 : level == 0 ? 40 : level == 1 ? 22 : 12, tube = level == LEVELS ? 14 : level == 0 ? 8 : 5, first = vertices.size / FLOATS;
         for (int i = 0; i < around; i++) for (int j = 0; j < tube; j++) {
             float a = MathUtils.PI2 * i / around, b = MathUtils.PI2 * j / tube, cx = MathUtils.cos(a), cz = MathUtils.sin(a), out = MathUtils.cos(b), up = MathUtils.sin(b);
             float r = 1f + out * .0055f / .072f, ex = cx * NECK_RX, ez = cz * NECK_RZ;
@@ -456,52 +510,67 @@ final class AthleteModel {
 
     // ---------------------------------------------------------------- cabeça
 
-    static final float EYE_X = .0315f, EYE_Y = 1.6560f, EYE_Z = .0705f, EYE_RADIUS = .0128f;
+    static final float EYE_X = .0315f, EYE_Y = 1.6530f, EYE_Z = .0668f, EYE_RADIUS = .0150f;
 
     private static float skull(float x, float y, float z) {
         float m = Math.abs(x);
-        float d = blob(x, y, z, 0f, 1.684f, -.010f, .0755f, .0900f, .0960f);
-        d = join(d, blob(x, y, z, 0f, 1.624f, .022f, .0595f, .0800f, .0660f), .034f);
-        d = join(d, bone(m, y, z, .0470f, 1.604f, .004f, .0150f, 1.562f, .067f, .0170f, .0165f), .026f);
-        return join(d, blob(x, y, z, 0f, 1.557f, .0735f, .0200f, .0160f, .0165f), .020f);
+        float d = blob(x, y, z, 0f, 1.684f, -.012f, .0750f, .0900f, .0960f);
+        d = join(d, blob(x, y, z, 0f, 1.706f, .038f, .0560f, .0480f, .0440f), .030f); // testa
+        d = join(d, blob(x, y, z, 0f, 1.624f, .020f, .0580f, .0780f, .0640f), .036f);
+        d = join(d, bone(m, y, z, .0465f, 1.604f, .000f, .0135f, 1.5580f, .064f, .0140f, .0155f), .030f); // mandíbula
+        d = join(d, blob(m, y, z, .0310f, 1.6060f, .0470f, .0190f, .0280f, .0210f), .026f); // bochecha
+        return join(d, blob(x, y, z, 0f, 1.5550f, .0725f, .0205f, .0155f, .0170f), .018f);
     }
 
     private static float head(float x, float y, float z) {
         float m = Math.abs(x);
         float d = skull(x, y, z);
-        float neck = bone(x, y, z, 0f, 1.420f, -.014f, 0f, 1.600f, -.012f, .0565f, .0490f);
-        neck = join(neck, bone(m, y, z, .0500f, 1.612f, -.020f, .0130f, 1.455f, .034f, .0125f, .0110f), .022f);
-        neck = join(neck, blob(x, y, z, 0f, 1.522f, .0420f, .0110f, .0150f, .0120f), .018f);
+        float neck = bone(x, y, z, 0f, 1.420f, -.014f, 0f, 1.600f, -.012f, .0565f, .0480f);
+        neck = join(neck, bone(m, y, z, .0500f, 1.612f, -.020f, .0130f, 1.455f, .034f, .0130f, .0115f), .022f);
+        neck = join(neck, blob(x, y, z, 0f, 1.518f, .0420f, .0110f, .0150f, .0120f), .018f);
         neck = join(neck, bone(m, y, z, .022f, 1.492f, -.034f, .090f, 1.425f, -.018f, .028f, .026f), .040f);
-        d = join(d, neck, .022f);
+        d = join(d, neck, .020f);
         if (z > .02f) {
-            d = join(d, blob(m, y, z, .0430f, 1.6330f, .0560f, .0210f, .0150f, .0200f), .022f); // maçã do rosto
-            d = join(d, bone(m, y, z, .0100f, 1.6740f, .0800f, .0430f, 1.6745f, .0610f, .0090f, .0080f), .016f); // arco da sobrancelha
-            d = carve(d, blob(m, y, z, .0300f, EYE_Y - .001f, .0890f, .0185f, .0115f, .0165f), .013f); // órbita
-            // pálpebras em volta do globo, com a fenda aberta
-            float lid = length(m - EYE_X, y - EYE_Y, z - EYE_Z) - EYE_RADIUS - .0022f;
-            lid = carve(lid, blob(m, y, z, EYE_X, EYE_Y - .0004f, .0880f, .0126f, .0043f, .0140f), .0022f);
-            d = join(d, lid, .0060f);
-            d = join(d, bone(x, y, z, 0f, 1.6660f, .0790f, 0f, 1.6300f, .0990f, .0075f, .0092f), .012f); // nariz
-            d = join(d, blob(x, y, z, 0f, 1.6260f, .1010f, .0098f, .0088f, .0095f), .008f);
-            d = join(d, blob(m, y, z, .0112f, 1.6225f, .0900f, .0068f, .0068f, .0095f), .006f);
-            d = carve(d, blob(m, y, z, .0062f, 1.6150f, .0960f, .0034f, .0046f, .0052f), .003f);
-            d = join(d, blob(x, y, z, 0f, 1.5955f, .0790f, .0270f, .0150f, .0140f), .014f); // boca
-            d = join(d, blob(x, y, z, 0f, 1.5995f, .0885f, .0215f, .0050f, .0070f), .006f);
-            d = join(d, blob(x, y, z, 0f, 1.5898f, .0878f, .0190f, .0062f, .0078f), .006f);
-            d = carve(d, bone(m, y, z, 0f, 1.5948f, .0985f, .0215f, 1.5945f, .0890f, .0014f, .0010f), .004f);
-            d = carve(d, blob(x, y, z, 0f, 1.5775f, .0930f, .0140f, .0050f, .0070f), .008f); // sulco do queixo
+            d = join(d, blob(m, y, z, .0450f, 1.6330f, .0510f, .0190f, .0130f, .0190f), .026f); // maçã do rosto
+            d = join(d, bone(m, y, z, .0090f, 1.6725f, .0790f, .0440f, 1.6745f, .0590f, .0085f, .0085f), .018f); // arco da sobrancelha
+            d = carve(d, blob(m, y, z, .0310f, EYE_Y, .0905f, .0200f, .0125f, .0165f), .014f); // órbita
+            d = carve(d, blob(m, y, z, .0150f, 1.6570f, .0890f, .0050f, .0090f, .0070f), .008f); // canto junto ao nariz
+            // pálpebras em volta do globo, com a fenda aberta e o vinco da de cima
+            float lid = length(m - EYE_X, y - EYE_Y, z - EYE_Z) - EYE_RADIUS - .0018f;
+            float tilt = (m - EYE_X) * .06f, corner = Math.abs(m - EYE_X) / .0148f, slit = corner < 1f ? (float) Math.sqrt(1f - corner * corner) : 0f;
+            float gap = Math.max((y - EYE_Y - tilt) - .0049f * slit, -(y - EYE_Y - tilt) - .0049f * slit);
+            gap = Math.max(gap, .076f - z);
+            lid = carve(lid, gap, .0016f);
+            lid = carve(lid, Math.abs(length(m - EYE_X, (y - EYE_Y - tilt + .0030f) * 1.05f, 0f) - .0126f) + Math.max(0f, EYE_Y + .004f - y) - .0003f, .0022f);
+            d = join(d, lid, .0050f);
+            d = join(d, blob(m, y, z, .0320f, 1.6395f, .0705f, .0130f, .0040f, .0070f), .008f); // bolsa embaixo do olho
+            d = join(d, bone(x, y, z, 0f, 1.6640f, .0795f, 0f, 1.6260f, .0975f, .0062f, .0078f), .013f); // nariz
+            d = join(d, blob(x, y, z, 0f, 1.6195f, .1010f, .0092f, .0078f, .0090f), .008f);
+            d = join(d, blob(m, y, z, .0122f, 1.6165f, .0890f, .0062f, .0068f, .0098f), .006f);
+            d = carve(d, blob(m, y, z, .0064f, 1.6088f, .0950f, .0036f, .0036f, .0058f), .003f); // narinas
+            d = join(d, blob(x, y, z, 0f, 1.5890f, .0745f, .0290f, .0200f, .0165f), .014f); // boca
+            d = carve(d, bone(m, y, z, .0190f, 1.6170f, .0890f, .0310f, 1.5900f, .0790f, .0007f, .0006f), .010f); // sulco do nariz à boca
+            d = join(d, blob(m, y, z, .0062f, 1.5936f, .0868f, .0085f, .0042f, .0056f), .005f); // lábio de cima, em arco
+            d = join(d, bone(m, y, z, .0060f, 1.5920f, .0862f, .0222f, 1.5872f, .0782f, .0040f, .0016f), .005f);
+            d = join(d, blob(x, y, z, 0f, 1.5806f, .0858f, .0165f, .0056f, .0070f), .006f); // lábio de baixo
+            d = carve(d, bone(m, y, z, 0f, 1.5872f, .0960f, .0235f, 1.5866f, .0845f, .0010f, .0006f), .0032f);
+            d = carve(d, bone(x, y, z, 0f, 1.6060f, .0945f, 0f, 1.5985f, .0945f, .0012f, .0016f), .005f); // filtro
+            d = carve(d, blob(x, y, z, 0f, 1.5700f, .0905f, .0150f, .0045f, .0070f), .010f); // sulco do queixo
         }
         if (m > .055f && z < .04f) {
-            float ear = blob(m, y - z * .25f, z, .0780f, 1.6500f, -.0140f, .0085f, .0310f, .0175f);
-            ear = carve(ear, blob(m, y - z * .25f, z, .0870f, 1.6530f, -.0090f, .0075f, .0200f, .0095f), .004f);
-            d = join(d, ear, .008f);
+            float ax = m - (y - 1.65f) * .10f, az = z + (y - 1.65f) * .18f;
+            float ear = blob(ax, y - z * .25f, az, .0775f, 1.6470f, -.0130f, .0070f, .0300f, .0175f);
+            ear = carve(ear, blob(ax, y - z * .25f, az, .0850f, 1.6490f, -.0110f, .0062f, .0225f, .0115f), .003f);
+            ear = join(ear, bone(ax, y - z * .25f, az, .0790f, 1.6620f, -.0170f, .0790f, 1.6380f, -.0140f, .0022f, .0026f), .003f);
+            ear = join(ear, blob(ax, y, az, .0745f, 1.6440f, .0010f, .0040f, .0060f, .0040f), .004f);
+            d = join(d, ear, .007f);
         }
         return d;
     }
 
     private void eyeball(int eye) {
-        int rings = level == 0 ? 12 : 6, around = level == 0 ? 16 : 8, first = vertices.size / FLOATS;
+        open = 1f;
+        int rings = level == LEVELS ? 24 : level == 0 ? 12 : 6, around = level == LEVELS ? 36 : level == 0 ? 16 : 8, first = vertices.size / FLOATS;
         chain(1f, CHEST, HEAD_BONE);
         for (int i = 0; i <= rings; i++) for (int j = 0; j < around; j++) {
             float a = MathUtils.PI * i / rings, b = MathUtils.PI2 * j / around, nx = MathUtils.sin(a) * MathUtils.cos(b), ny = MathUtils.sin(a) * MathUtils.sin(b), nz = MathUtils.cos(a);
@@ -524,15 +593,73 @@ final class AthleteModel {
         return MathUtils.lerp(HAIRLINE[i][1], HAIRLINE[i + 1][1], soft(HAIRLINE[i][0], HAIRLINE[i + 1][0], angle));
     }
 
+    private static float bell(float value, float center, float width) { float t = (value - center) / width; return (float) Math.exp(-t * t); }
+
+    /** Coluna de cabelo solto, da altura da orelha até {@code bottom}, aberta na frente do rosto. */
+    private static float falling(float x, float y, float z, float bottom, float face, float width) {
+        float m = Math.abs(x), wave = .0030f * MathUtils.sin(MathUtils.atan2(x, z + .03f) * 13f + y * 14f) + .0010f * MathUtils.sin(MathUtils.atan2(x, z + .03f) * 41f - y * 30f);
+        float column = (length(x / width, 0f, (z + .028f) / .092f) - 1f) * .088f - wave;
+        float front = z - MathUtils.lerp(-.030f, face, soft(.052f, .070f, m));
+        float low = bottom + .006f * MathUtils.sin(x * 130f) - .02f * soft(.03f, -.09f, z) - y;
+        return -join(-column, -Math.max(Math.max(front, low), y - 1.72f), .012f);
+    }
+
     private static float hair(float x, float y, float z, int style) {
-        float line = hairline(x, z), back = soft(.02f, -.06f, z), thick;
-        if (style == 2) line -= .045f * back + .012f * soft(.05f, 0f, z);
-        float tuft = .0022f * MathUtils.sin(x * 190f + 2f * MathUtils.sin(z * 95f)) * MathUtils.sin(z * 170f + 2f * MathUtils.sin(x * 80f + y * 60f));
-        float rise = soft(line - .004f, line + (style == 1 ? .030f : style == 2 ? .024f : .058f), y);
-        if (style == 1) thick = MathUtils.lerp(.0045f, .0125f, soft(1.70f, 1.77f, y));
-        else if (style == 2) thick = MathUtils.lerp(.0230f, .0200f, soft(1.70f, 1.77f, y)) + .004f * back;
-        else { thick = .0430f; tuft = .0036f * MathUtils.sin(x * 150f) * MathUtils.sin(y * 150f) * MathUtils.sin(z * 150f); }
-        float base = join(skull(x, y, z), bone(x, y, z, 0f, 1.500f, -.014f, 0f, 1.600f, -.012f, .0520f, .0490f), .022f);
-        return base - rise * (thick + tuft) + (1f - rise) * .0075f;
+        float m = Math.abs(x), line = hairline(x, z), back = soft(.02f, -.06f, z), front = soft(.00f, .06f, z), angle = Math.abs(MathUtils.atan2(x, z + .010f)) * MathUtils.radiansToDegrees;
+        float top = soft(1.700f, 1.765f, y), turn = MathUtils.atan2(x, z + .01f);
+        float comb = MathUtils.sin(turn * 26f + 2f * MathUtils.sin(turn * 9f + y * 14f)), swept = MathUtils.sin(x * 260f + 2.2f * MathUtils.sin(x * 90f + z * 22f));
+        float lump = MathUtils.sin(x * 190f + 2f * MathUtils.sin(z * 95f)) * MathUtils.sin(z * 170f + 2f * MathUtils.sin(x * 80f + y * 60f));
+        float ball = MathUtils.sin(x * 210f + 2f * MathUtils.sin(y * 120f)) * MathUtils.sin(y * 200f + 2f * MathUtils.sin(z * 130f)) * MathUtils.sin(z * 205f + 2f * MathUtils.sin(x * 110f));
+        float start = .022f, thick, extra = 9f;
+        switch (style) {
+            case BUZZ: thick = .0026f; start = .008f; break;
+            case SHORT: { // risca de lado
+                start = .036f;
+                float parted = bell(x, .036f, .0045f) * top * soft(-.07f, -.02f, z);
+                thick = MathUtils.lerp(.0030f, .0125f, soft(1.700f, 1.752f, y)) + .0040f * top * soft(.03f, -.05f, x) + .0045f * front * top - .0060f * parted + .0011f * swept * top + .0007f * comb;
+                break;
+            }
+            case QUIFF: thick = MathUtils.lerp(.0035f, .0190f, soft(1.712f, 1.752f, y)) + .0125f * front * soft(1.725f, 1.765f, y) + .0024f * swept * top; line -= .002f; break;
+            case SLICK: thick = MathUtils.lerp(.0070f, .0115f, top) + .0013f * swept * top + .0006f * comb; break;
+            case MOP: // cabeleira dos anos 70, por cima das orelhas e da testa
+                line -= .010f * front + .014f * front * MathUtils.sin(x * 38f + .9f) + .052f * bell(angle, 92f, 26f) + .030f * back;
+                thick = MathUtils.lerp(.0210f, .0225f, top) + .0016f * comb + .0010f * swept * top;
+                start = .050f;
+                extra = falling(x, y, z, 1.560f, .006f, .0860f);
+                break;
+            case LONG:
+                line -= .030f * bell(angle, 80f, 20f);
+                thick = MathUtils.lerp(.0170f, .0170f, top) + .0014f * comb - .0060f * bell(x, 0f, .0045f) * top * soft(-.07f, 0f, z);
+                extra = falling(x, y, z, 1.478f, .030f, .0930f);
+                break;
+            case CURLY: thick = MathUtils.lerp(.0170f, .0290f, top) + .0050f * ball + .0022f * lump; line -= .004f + .014f * bell(angle, 92f, 14f); start = .032f; break;
+            case AFRO: thick = .0390f + .0030f * ball + .0014f * lump; start = .060f; break;
+            case MULLET:
+                thick = MathUtils.lerp(.0100f, .0190f, top) + .0012f * comb + .0016f * swept * top + .010f * back;
+                line -= .040f * back;
+                extra = falling(x, y, z, 1.505f, -.030f, .0830f);
+                break;
+            case DREADS: {
+                float cell = turn / .30f, near = (cell - Math.round(cell)) * .30f * .092f, r = length(x / 1f, 0f, (z + .014f) / 1.04f);
+                float rope = length(near, 0f, r - MathUtils.lerp(.0885f, .0950f, soft(1.60f, 1.50f, y))) - .0088f - .0009f * MathUtils.sin(y * 420f + turn * 40f);
+                extra = Math.max(rope, Math.max(Math.max(y - 1.700f, 1.492f + .012f * MathUtils.sin(turn * 31f) - y), (angle < 64f ? .004f : -1f)));
+                thick = .0125f + .0040f * Math.abs(MathUtils.cos(turn * MathUtils.PI / .30f)) + .0008f * ball;
+                break;
+            }
+            case BUN: thick = .0050f + .0004f * swept; extra = blob(x, y, z, 0f, 1.768f, -.082f, .0290f, .0270f, .0290f) - .0016f * lump; break;
+            case CROWN: { // só dos lados e atrás
+                float cut = MathUtils.lerp(1.722f, 1.735f, back);
+                thick = .0070f * soft(cut + .006f, cut - .012f, y) + .0006f * comb - .0060f * soft(cut - .004f, cut + .008f, y);
+                line += .10f * soft(66f, 56f, angle);
+                break;
+            }
+            case CORNROWS: thick = .0010f + .0095f * (float) Math.sqrt(Math.abs(MathUtils.cos((x + z * .10f * Math.signum(x)) * 210f))); start = .006f; break;
+            case RECEDING: thick = MathUtils.lerp(.0055f, .0100f, top) + .0010f * swept * top; line += .024f * bell(angle, 36f, 17f) + .006f * front; break;
+            default: thick = MathUtils.lerp(.0016f, .0100f, soft(1.705f, 1.750f, y)) + .0012f * ball * top; start = .018f; // degradê
+        }
+        float rise = soft(line - .003f, line + start, y);
+        float base = join(skull(x, y, z), bone(x, y, z, 0f, 1.500f, -.014f, 0f, 1.600f, -.012f, .0540f, .0510f), .022f);
+        float d = Math.max(base - rise * thick + (1f - rise) * .0075f, line - .016f - y);
+        return extra > 5f ? d : join(d, extra, .010f);
     }
 }

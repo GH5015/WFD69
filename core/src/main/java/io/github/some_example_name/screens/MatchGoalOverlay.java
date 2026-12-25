@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.actions.TemporalAction;
@@ -18,6 +19,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.MatchEvent;
@@ -143,10 +145,11 @@ final class MatchGoalOverlay {
 
         Image shirt = new Image(shirts[side]);
         shirt.setScaling(Scaling.fit);
+        Actor portrait = scorer == null ? null : new PlayerPortrait(scorer, club).large().bare();
         Table content = new Table();
         content.setBackground(StyleFactory.createSolid(new Color(.035f, .062f, .048f, .97f)));
         content.pad(18f, 90f, 18f, 90f);
-        content.add(shirt).size(330f).padRight(46f);
+        content.add(portrait != null ? portrait : shirt).size(330f).padRight(46f);
         content.add(text).expandX().left();
         content.add(result).width(480f).right();
 

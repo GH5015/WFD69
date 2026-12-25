@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
@@ -574,7 +575,8 @@ public class TradePlayerSearchScreen implements Screen {
     private Table createPlayerIdentity(Player player) {
         Table identity = new Table();
         Table country = ScreenUI.createBadge(game.skin, countryCode(player.getNationality()), StyleFactory.TRACK);
-        identity.add(country).width(42f).height(22f).padRight(7f);
+        identity.add(new PlayerPortrait(player)).size(34f).padRight(6f);
+        identity.add(country).width(38f).height(22f).padRight(6f);
         Label name = value(player.getName(), Color.WHITE, Align.left);
         name.setEllipsis(true);
         identity.add(name).growX().minWidth(0).left();
@@ -946,6 +948,7 @@ public class TradePlayerSearchScreen implements Screen {
         if (selected != null) {
             panel.add(ScreenUI.createBadge(game.skin, selected.getPosition(),
                 StyleFactory.getPositionColor(selected.getPosition()))).width(58f).height(28f).padRight(12f);
+            panel.add(new PlayerPortrait(selected)).size(52f).padRight(12f);
             Label name = value(selected.getName(), StyleFactory.SOFT_YELLOW, Align.left);
             name.setFontScale(ScreenUI.TEXT_HEADING);
             panel.add(name).growX().minWidth(0f);
@@ -1055,6 +1058,7 @@ public class TradePlayerSearchScreen implements Screen {
         for (final Player player : players) {
             Table line = new Table();
             line.setTouchable(com.badlogic.gdx.scenes.scene2d.Touchable.enabled);
+            line.add(new PlayerPortrait(player)).size(42f).padRight(8f);
             line.add(ScreenUI.createBadge(game.skin, player.getPosition(),
                 StyleFactory.getPositionColor(player.getPosition()))).width(52f).height(26f).padRight(9f);
             Table copy = new Table();

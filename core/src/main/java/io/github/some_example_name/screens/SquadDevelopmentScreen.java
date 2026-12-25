@@ -4,7 +4,6 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
@@ -18,19 +17,16 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.Align;
-import com.badlogic.gdx.utils.Scaling;
 
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.DevelopmentFocus;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.StaffRole;
-import io.github.some_example_name.utils.ClubUniformAssets;
 import io.github.some_example_name.utils.PlayerDevelopmentDialog;
-import io.github.some_example_name.utils.PlayerDetailsDialog;
 import io.github.some_example_name.utils.LineChart;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
@@ -65,15 +61,12 @@ public class SquadDevelopmentScreen implements Screen {
     private boolean showingInjuredPlayers;
     private int rosterPage;
     private Player selectedPlayer;
-    private Texture uniformTexture;
-    private Drawable uniformDrawable;
 
     public SquadDevelopmentScreen(Main game, Club club) {
         this.game = game;
         this.club = club;
         this.stage = new Stage(new ResponsiveViewport());
         club.ensureSquadNumbers();
-        loadUniform();
     }
 
     @Override
@@ -234,7 +227,7 @@ public class SquadDevelopmentScreen implements Screen {
         Table row = ScreenUI.createRow(index);
         String injuryType = player.getInjuryType();
         if (injuryType == null || injuryType.trim().isEmpty()) injuryType = "LESÃO";
-        row.add(ScreenUI.createBoldValue(game.skin, ScreenUI.shorten(player.getName(), 28), Color.WHITE, Align.left)).left().width(310f).padLeft(10f);
+        row.add(PlayerPortrait.beside(player, 38f, ScreenUI.createBoldValue(game.skin, player.getName(), Color.WHITE, Align.left))).left().width(310f).padLeft(10f);
         row.add(value(String.valueOf(player.getAge()), Color.WHITE)).width(76f);
         row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).width(78f).height(27f);
         row.add(value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW)).width(75f);
@@ -440,7 +433,7 @@ public class SquadDevelopmentScreen implements Screen {
         }
         int change = recentChange(player);
         row.add(value(String.valueOf(player.getSquadNumber()), StyleFactory.CREME_AGED)).width(38f);
-        row.add(ScreenUI.createBoldValue(game.skin, ScreenUI.shorten(player.getName(), 20), Color.WHITE, Align.left)).left().width(190f).padLeft(7f);
+        row.add(PlayerPortrait.beside(player, 34f, ScreenUI.createBoldValue(game.skin, player.getName(), Color.WHITE, Align.left))).left().width(190f).padLeft(7f);
         row.add(value(String.valueOf(player.getAge()), Color.WHITE)).width(58f);
         row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).width(62f).height(25f);
         row.add(value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW)).width(55f);
@@ -536,18 +529,13 @@ public class SquadDevelopmentScreen implements Screen {
         Table card = new Table();
         card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, StyleFactory.BORDER_STRONG));
         Stack jersey = new Stack();
-        if (uniformDrawable != null) {
-            Image image = new Image(uniformDrawable);
-            image.setScaling(Scaling.fit);
-            jersey.add(image);
-        }
+        jersey.add(new PlayerPortrait(selectedPlayer).large().bare());
         Label number = new Label(String.valueOf(selectedPlayer.getSquadNumber()), game.skin, "font-title");
         number.setFontScale(ScreenUI.TEXT_VALUE);
         number.setColor(Color.WHITE);
         number.setAlignment(Align.center);
-        // Abaixo do patrocinador, para um não cobrir o outro.
         Table chest = new Table();
-        chest.bottom().add(number).padBottom(14f);
+        chest.top().right().add(number).pad(2f, 0f, 0f, 6f);
         jersey.add(chest);
         card.add(jersey).grow().pad(5f);
         return card;
@@ -874,17 +862,6 @@ public class SquadDevelopmentScreen implements Screen {
     }
     private Color statusColor(Player player, int change) { return change < 0 ? ScreenUI.DANGER : player.getOverall() >= 88 ? StyleFactory.SOFT_YELLOW : change > 0 ? ScreenUI.SUCCESS : ScreenUI.MUTED_TEXT; }
 
-    private void loadUniform() {
-        try {
-            String asset = ClubUniformAssets.forClub(club);
-            uniformTexture = ClubUniformAssets.load(asset);
-            uniformDrawable = ClubUniformAssets.drawable(uniformTexture);
-        } catch (RuntimeException ignored) {
-            uniformTexture = null;
-            uniformDrawable = null;
-        }
-    }
-
     @Override public void render(float delta) { Gdx.gl.glClearColor(0.02f, 0.05f, 0.04f, 1f); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT); stage.act(delta); stage.draw(); }
     @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }
     @Override public void pause() { }
@@ -892,6 +869,5 @@ public class SquadDevelopmentScreen implements Screen {
     @Override public void hide() { io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName()); }
     @Override public void dispose() {
         stage.dispose();
-        if (uniformTexture != null) uniformTexture.dispose();
     }
 }

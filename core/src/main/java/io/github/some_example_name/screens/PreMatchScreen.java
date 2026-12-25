@@ -1,6 +1,7 @@
 package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.Input;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.KeyboardShortcuts;
 import io.github.some_example_name.utils.ClubLogoAssets;
@@ -1791,6 +1792,7 @@ public class PreMatchScreen implements Screen {
         TechnicalAttributes skills = player.getTechnicalAttributes();
         Dialog dialog = new GameDialog(player.getName().toUpperCase(), game.skin);
         Table content = dialog.getContentTable();
+        content.add(new PlayerPortrait(player).large()).size(190f).top().pad(12f, 6f, 12f, 8f);
         content.add(GameDialog.facts(game.skin, "Número", "#" + player.getSquadNumber(), "Posição", player.getPosition(),
             "Overall", String.valueOf(player.getOverall()), "Idade", player.getAge() + " anos",
             "Moral", String.valueOf(player.getMorale()), "Condição física", player.getFatigue() + "%"))

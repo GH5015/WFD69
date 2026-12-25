@@ -8,6 +8,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -96,7 +97,7 @@ final class LineupRoster {
         cell(row, 1, ScreenUI.createBadge(skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition())));
         Label name = ScreenUI.createBoldValue(skin, player.getName(), playable ? Color.WHITE : StyleFactory.TEXT_MUTED, Align.left);
         name.setEllipsis(true);
-        cell(row, 2, name);
+        cell(row, 2, PlayerPortrait.beside(player, 38f, name));
         cell(row, 3, value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW));
         if (slot == null) {
             int morale = player.getMorale();

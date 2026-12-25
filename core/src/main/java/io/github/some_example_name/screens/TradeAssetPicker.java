@@ -9,6 +9,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
@@ -102,7 +103,7 @@ final class TradeAssetPicker extends GameDialog {
         Table row = ScreenUI.createRow(index);
         row.add(ScreenUI.createBadge(skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition())))
             .width(58f).height(25f).padLeft(7f);
-        row.add(name).left().expandX().padLeft(8f);
+        row.add(PlayerPortrait.beside(player, 38f, name)).growX().minWidth(0f).padLeft(8f);
         row.add(ScreenUI.createBoldValue(skin, "OVR " + player.getOverall(), StyleFactory.SOFT_YELLOW, Align.center)).width(90f);
         row.add(status).width(112f).center();
         addOnClick(row, () -> side.add(player));
