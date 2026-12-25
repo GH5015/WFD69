@@ -14,10 +14,10 @@ As franquias estreiam nas temporadas abaixo. Sua entrada administrativa acontece
 ## Expansion Draft
 
 - A WFL News anuncia cada expansão uma temporada antes.
-- Na fase WFL Expansion da off-season, o usuário pode alterar os 15 protegidos sugeridos para seu clube. A IA protege os 15 melhores por uma combinação de overall e potencial.
-- Cada clube existente perde no máximo dois jogadores. Atletas sem contrato vigente para a nova temporada não participam.
-- Os novos clubes alternam escolhas em ordem serpentina, até 15 atletas cada. As escolhas consideram posição, qualidade e hard cap; contratos existentes são mantidos.
-- Se não houver atletas elegíveis suficientes, a seleção termina com o elenco disponível, sem criar veteranos artificiais. O mercado existente completa as vagas restantes.
+- Na fase WFL Expansion da off-season, o usuário pode alterar os 15 protegidos sugeridos para seu clube. A IA protege os 15 melhores por uma combinação de overall e potencial. Elencos com menos de 18 atletas protegem menos, para que três fiquem desprotegidos.
+- Cada clube existente perde no máximo três jogadores. Atletas sem contrato vigente para a nova temporada não participam.
+- Os novos clubes alternam escolhas em ordem fixa (A, B, A, B), até 20 atletas cada. As escolhas consideram posição, qualidade e hard cap; contratos existentes são mantidos.
+- Se não houver atletas elegíveis ou espaço no hard cap para completar os 20, a seleção é recusada e nenhuma transferência acontece; veteranos artificiais não são criados. Depois dela, a Free Agency e o Draft normal completam o elenco.
 - As novas franquias recebem uma escolha em cada uma das duas rodadas do Draft normal. As classes históricas são preservadas e complementadas proceduralmente até haver candidatos para todas as escolhas.
 - O calendário e a loteria não avançam enquanto o usuário não concluir a proteção. Para um treinador desempregado, a proteção e a seleção são automáticas.
 - Reabrir a fase não repete seleções, reinicia clubes nem devolve picks já negociadas.

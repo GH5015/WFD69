@@ -557,6 +557,12 @@ tasks.register('matchBroadcastRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.MatchBroadcastRegressionTest'
 }
 
+tasks.register('aiTradeRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.AiTradeRegressionTest'
+}
+
 tasks.register('tradeExecutionRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

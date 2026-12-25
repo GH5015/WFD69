@@ -25,7 +25,8 @@ public final class TradeExecutionService {
         return true;
     }
 
-    private static boolean transfer(League league, TradeOffer offer) {
+    /** Valida, registra no histórico e move os ativos dos dois lados; não mexe em escalações. */
+    static boolean transfer(League league, TradeOffer offer) {
         TradeRulesValidator.ValidationResult validation =
             TradeRulesValidator.validateRules(offer, league);
         if (!validation.isValid) return false;

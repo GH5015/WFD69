@@ -54,8 +54,9 @@ public final class AiTradeService {
                 TradeDecision decision = TradeNegotiator.analyzeProposal(offer, league.getCurrentSeason());
                 if (decision.getStatus() != TradeDecision.Status.ACCEPTED) continue;
 
-                league.recordTrade(TradeRecord.fromOffer(offer, league));
-                executeTrade(offer, league);
+                if (!TradeExecutionService.transfer(league, offer)) continue;
+                ClubNeedEvaluator.refreshTeamPhase(league, buyer, true);
+                ClubNeedEvaluator.refreshTeamPhase(league, seller, true);
                 refreshBestLineup(buyer);
                 refreshBestLineup(seller);
                 return true;
@@ -169,22 +170,6 @@ public final class AiTradeService {
         // Evita que a IA venda sempre sua estrela: considera os três melhores
         // ativos negociáveis da posição e escolhe um deles de modo determinístico.
         return candidates.get(random.nextInt(Math.min(3, candidates.size())));
-    }
-
-    private static void executeTrade(TradeOffer offer, League league) {
-        Club buyer = offer.getUserClub();
-        Club seller = offer.getTargetClub();
-
-        for (Player player : new ArrayList<>(offer.getTargetPlayers())) {
-            player.transferTo(buyer);
-        }
-        for (DraftPick pick : new ArrayList<>(offer.getUserPicks())) {
-            buyer.getDraftPicks().remove(pick);
-            if (!seller.getDraftPicks().contains(pick)) seller.getDraftPicks().add(pick);
-            pick.setCurrentOwner(seller);
-        }
-        ClubNeedEvaluator.refreshTeamPhase(league, buyer, true);
-        ClubNeedEvaluator.refreshTeamPhase(league, seller, true);
     }
 
     private static void refreshBestLineup(Club club) {

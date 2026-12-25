@@ -1,6 +1,6 @@
 # NBA 2K27 (MyNBA e Eras) comparado à WFL
 
-Análise de 25 de dezembro de 2026, sobre a versão 1.9.0 da WFL. Só análise: nenhuma regra foi alterada.
+Análise de 25 de dezembro de 2026, sobre a versão 1.9.0 da WFL. Os defeitos 1 e 4 da lista abaixo foram corrigidos depois da análise.
 
 ## Como a análise foi feita
 
@@ -20,12 +20,12 @@ A WFL já tem o esqueleto da off season do 2K27, e a janela de propostas é o eq
 
 | # | Defeito | Onde | Situação |
 | --- | --- | --- | --- |
-| 1 | **Troca entre clubes da IA só entrega um lado.** Em jogador por jogador, quem compra recebe o atleta e fica com o que prometeu. O histórico registra a troca completa. | `AiTradeService.executeTrade` não percorre `offer.getUserPlayers()` | *Reproduzido*: 8 de 8 trocas numa temporada simulada só do mercado. Exemplo: Venables por Fadel, London foi a 24 jogadores e Baghdad a 22, abaixo do mínimo de 23 |
+| 1 | **Troca entre clubes da IA só entrega um lado.** Em jogador por jogador, quem compra recebe o atleta e fica com o que prometeu. O histórico registra a troca completa. | `AiTradeService.executeTrade` não percorre `offer.getUserPlayers()` | *Reproduzido*: 8 de 8 trocas numa temporada simulada só do mercado. Exemplo: Venables por Fadel, London foi a 24 jogadores e Baghdad a 22, abaixo do mínimo de 23. **Corrigido** |
 | 2 | **Promessa quebrada é esquecida quando o contrato vence.** O jogador traído vira agente livre e negocia com o mesmo clube como se nada houvesse. | `Player.transferTo(null)` apaga a relação, e `FreeAgencyService.scoreOffer` não consulta promessas | *Reproduzido* o esquecimento; a falta de consulta foi lida no código |
 | 3 | O regulamento promete 3 anos ao novato da 2ª rodada, e o jogo assina 2. | `LeagueRulesDialog` e `GameDesign.md`, contra `League.rookieContractYears` | Lido no código |
-| 4 | O documento de expansão fala em 2 perdas por clube e 15 escolhas; o jogo usa 3 e 20. | `docs/WFL_EXPANSION.md`, contra `LeagueExpansionService` | Lido no código |
+| 4 | O documento de expansão fala em 2 perdas por clube e 15 escolhas; o jogo usa 3 e 20. | `docs/WFL_EXPANSION.md`, contra `LeagueExpansionService` | **Corrigido** |
 
-O primeiro desequilibra o mercado em toda carreira. A correção pode reutilizar `TradeExecutionService.transfer`, que já move os dois lados.
+O primeiro desequilibrava o mercado em toda carreira. A IA agora executa as trocas por `TradeExecutionService.transfer`, a mesma rotina das trocas do usuário, e `aiTradeRegression` cobre o caso.
 
 ## Comparação mecânica a mecânica
 
@@ -144,7 +144,7 @@ Uma tela antes de 1º de janeiro: quem mais ganhou e perdeu força, melhor custo
 
 | Etapa | Conteúdo | Tamanho | Testes a rodar |
 | --- | --- | --- | --- |
-| 0 | Quatro defeitos | Pequeno | Novo teste da troca entre clubes da IA; `LockerRoomRegressionTest` |
+| 0 | Defeitos 2 e 3 | Pequeno | `LockerRoomRegressionTest` |
 | 1 | Palavra do treinador e exigências | Médio | Janela de propostas, vestiário e saves antigos |
 | 2 | Rescisão, veto a trocas e balanço da off season | Médio | `leagueEconomyRegression` |
 | 3 | Amizades, traços e duplas | Grande | `matchBalanceRegression` |
