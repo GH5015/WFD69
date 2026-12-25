@@ -49,7 +49,7 @@ public final class StaffMarketLayoutRegression extends ApplicationAdapter {
         if (frames == 10) {
             ScrollPane scroll = stage.getRoot().findActor("staff-market-scroll");
             Table rows = (Table) scroll.getActor();
-            if (rows.getChildren().size != 15 || scroll.getMaxY() <= 0) throw new AssertionError("Market list not scrollable/complete");
+            if (rows.getChildren().size != 20 || scroll.getMaxY() <= 0) throw new AssertionError("Market list not scrollable/complete");
             snapshot("-market");
             Table row = (Table) rows.getChildren().first();
             Actor negotiate = row.getChildren().peek();
@@ -91,7 +91,7 @@ public final class StaffMarketLayoutRegression extends ApplicationAdapter {
         }
         if (frames == 50) {
             snapshot("-scout");
-            System.out.println("Staff UI: 15 scrollable candidates, editable offer, counteroffer, signing and facilities OK.");
+            System.out.println("Staff UI: 20 scrollable candidates, editable offer, counteroffer, signing and facilities OK.");
             Gdx.app.exit();
         }
     }

@@ -8,6 +8,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.Align;
 import io.github.some_example_name.Main;
+import io.github.some_example_name.database.HistoricalStaff;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Money;
 import io.github.some_example_name.model.StaffMember;
@@ -99,6 +100,8 @@ final class StaffContractDialog {
         deal.badge = candidate.getRole().getLabel().toUpperCase();
         deal.portrait = portrait(game, candidate);
         deal.facts.add(new String[] {"Especialidade", candidate.getSpecialty()});
+        HistoricalStaff.Figure figure = HistoricalStaff.find(candidate.getName());
+        if (figure != null) deal.interestNote = figure.story;
         deal.facts.add(new String[] {"Pedida inicial", Money.format(candidate.getAnnualSalary())});
         deal.interest = ScreenUI.createStarRating(star, candidate.getDisplayRating(), 26f);
         deal.interestTitle = "NÍVEL";

@@ -1,5 +1,6 @@
 package io.github.some_example_name;
 
+import io.github.some_example_name.database.HistoricalStaff;
 import io.github.some_example_name.database.StaffDatabase;
 import io.github.some_example_name.model.*;
 import java.util.*;
@@ -7,11 +8,12 @@ import java.util.*;
 public final class StaffMarketRegressionTest {
     public static void main(String[] args) {
         testSalaryScale();
+        testHistoricalStaff();
         League league = new League("WFL", 1990);
         for (int i = 0; i < 30; i++) league.addClub(new Club("Employer " + i, "Brasil", "Ocidental", 80,
             40_000_000, "Arena", "santos.png"));
         Club user = league.getClubs().get(0);
-        require(StaffDatabase.getMarketSize() == 260, "Market expansion missing");
+        require(StaffDatabase.getMarketSize() == 260 + HistoricalStaff.size(), "Market expansion missing");
         // Deliberately occupy 30 distinct candidates in every role, rather than relying on random replacements.
         Set<String> employed = new HashSet<>();
         for (Club club : league.getClubs()) for (StaffRole role : StaffRole.values()) {
@@ -52,8 +54,38 @@ public final class StaffMarketRegressionTest {
         require(user.getFinance().getBalance() == balance, "Salary unexpectedly charged upfront");
         require(!StaffNegotiationService.submit(league, league.getClubs().get(1), candidate, 3_000_000, 3).accepted, "Stale candidate hired twice");
         require(StaffDatabase.getOffseasonCandidates(StaffRole.COACH, 1990, league.getClubs(), user, 100).stream().noneMatch(s -> s.getName().equals(signed.getName())), "Hired professional still on market");
-        System.out.println("Staff market: 260 profiles, 15 available per role after 150 hires, negotiation/counteroffers, validation and actual expenses OK.");
+        System.out.println("Staff market: fictional and historical profiles, 15 available per role after 150 hires, negotiation/counteroffers, validation and actual expenses OK.");
     }
+    /** Figuras reais só na época delas, com todos os níveis à venda e aposentadoria no fim. */
+    private static void testHistoricalStaff() {
+        List<Club> none = Collections.emptyList();
+        for (int year = 1969; year <= 2036; year++) for (StaffRole role : StaffRole.values()) {
+            Set<Float> levels = new HashSet<>();
+            int historical = 0, elite = 0, cheap = 0;
+            for (StaffMember member : StaffDatabase.getOffseasonCandidates(role, year, none, null, 20)) {
+                HistoricalStaff.Figure figure = HistoricalStaff.find(member.getName());
+                levels.add(member.getDisplayRating());
+                if (member.getQuality() < 80) cheap++;
+                if (figure == null) { require(member.getQuality() <= 91, "Fictício acima das lendas: " + member.getName()); continue; }
+                historical++;
+                if (member.getQuality() >= 88) elite++;
+                require(figure.role == role && figure.isActive(year), figure.name + " fora da época em " + year);
+                require(member.getContractEndYear() > year, "Contrato vazio: " + figure.name);
+            }
+            require(historical >= 5 && historical <= 8, role + " com " + historical + " históricos em " + year);
+            require(levels.size() >= 4 && cheap >= 3, role + " sem variedade em " + year + ": " + levels);
+        }
+        HistoricalStaff.Figure ferguson = HistoricalStaff.find("Alex Ferguson");
+        require(ferguson.qualityIn(1974) == 89 && ferguson.qualityIn(1979) == 99, "Estreante já chega no auge");
+
+        Club ajax = new Club("Amsterdã Total", "Holanda", "Ocidental", 85, 40_000_000, "Arena", "ajax.png");
+        StaffMember michels = ajax.getStaffMember(StaffRole.COACH);
+        require("Rinus Michels".equals(michels.getName()) && "Futebol total".equals(michels.getSpecialty()) && "Holanda".equals(michels.getNationality()), "Comissão inicial sem a figura histórica");
+        require(ajax.staffRenewalTerms(StaffRole.COACH, 1980) != null && ajax.staffRenewalTerms(StaffRole.COACH, 1992) == null, "Aposentadoria não respeitada");
+        ajax.hireStaff(new StaffMember(StaffRole.COACH, "Alex Ferguson", 89, 1_000_000, 1977));
+        require(ajax.staffRenewalTerms(StaffRole.COACH, 1977).getQuality() == 95, "Profissional não amadureceu na renovação");
+    }
+
     private static void testSalaryScale() {
         for (StaffRole role : StaffRole.values()) {
             long previous = 0;

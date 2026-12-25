@@ -26,6 +26,7 @@ import io.github.some_example_name.model.DraftScoutManager;
 import io.github.some_example_name.model.StaffMember;
 import io.github.some_example_name.model.StaffRole;
 import io.github.some_example_name.database.StaffDatabase;
+import io.github.some_example_name.database.HistoricalStaff;
 import io.github.some_example_name.utils.ClubColors;
 import io.github.some_example_name.utils.ClubLogoAssets;
 import io.github.some_example_name.world.CampusScene;
@@ -66,12 +67,12 @@ public class StaffScreen implements Screen {
             Table role = new Table();
             role.add(currentPanel(offseason)).grow().uniformX().padRight(9);
             role.add(facilityPanel()).grow().uniformX();
-            page.add(role).growX().height(265).padBottom(9).row();
+            page.add(role).growX().height(300).padBottom(9).row();
             page.add(candidatesPanel(offseason)).grow().minHeight(150).row();
         } else {
             Table campus = new Table(), side = new Table();
             campus.add(view).grow().minWidth(0f).padRight(12f);
-            side.add(currentPanel(offseason)).growX().minWidth(0f).height(255f).padBottom(9f).row();
+            side.add(currentPanel(offseason)).growX().minWidth(0f).height(290f).padBottom(9f).row();
             side.add(facilityPanel()).grow().minWidth(0f);
             campus.add(side).width(500f).growY();
             page.add(campus).grow().row();
@@ -173,7 +174,16 @@ public class StaffScreen implements Screen {
         }
         return row;
     }
-    private Table currentPanel(boolean offseason){StaffMember member=club.getStaffMember(selectedRole);boolean expired=member.getContractEndYear()<=game.league.getCurrentSeason();Table panel=ScreenUI.createPanel();panel.add(ScreenUI.createSectionTitle(game.skin,selectedRole.getLabel().toUpperCase())).left().expandX();panel.add(stars(member.getDisplayRating())).right().row();panel.add(ScreenUI.createBoldValue(game.skin,member.getName()+"  •  "+member.getNationality(),StyleFactory.CREME_AGED,Align.left)).colspan(2).left().padTop(8).row();panel.add(ScreenUI.createSubtitle(game.skin,"Salário")).left().padTop(8);panel.add(ScreenUI.createBoldValue(game.skin,money(member.getAnnualSalary()),StyleFactory.CREME_AGED,Align.right)).right().padTop(8).row();panel.add(ScreenUI.createSubtitle(game.skin,"Contrato")).left().padTop(4);panel.add(ScreenUI.createBoldValue(game.skin,expired?"EXPIRADO":"até "+member.getContractEndYear(),expired?ScreenUI.WARNING:ScreenUI.SUCCESS,Align.right)).right().padTop(4).row();panel.add(ScreenUI.createSubtitle(game.skin,"ESPECIALIDADE")).left().padTop(5);panel.add(ScreenUI.createBoldValue(game.skin,member.getSpecialty(),StyleFactory.CREME_AGED,Align.right)).right().padTop(5).row();panel.add(ScreenUI.createSubtitle(game.skin,"IMPACTO NO SISTEMA")).left().padTop(5);panel.add(ScreenUI.createBoldValue(game.skin,systemImpact(selectedRole,member.getEffectLevel()),ScreenUI.SUCCESS,Align.right)).right().padTop(5).row();Table actions=new Table();TextButton renew=ScreenUI.createPrimaryButton(game.skin,"RENOVAR");renew.setDisabled(!offseason);renew.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){if(offseason){offer(club.staffRenewalTerms(selectedRole,game.league.getCurrentSeason()));}}});actions.add(renew).width(145).height(38).padRight(6);TextButton replace=ScreenUI.createInteractiveButton("SUBSTITUIR",game.skin);replace.setDisabled(!offseason);replace.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){if(offseason){market=true;refresh();}}});replace.setName("staff-replace");if(!market)actions.add(replace).width(145).height(38);panel.add(actions).colspan(2).center().padTop(7);return panel;}
+    private Table currentPanel(boolean offseason){StaffMember member=club.getStaffMember(selectedRole);final StaffMember renewal=club.staffRenewalTerms(selectedRole,game.league.getCurrentSeason());final HistoricalStaff.Figure figure=HistoricalStaff.find(member.getName());boolean expired=member.getContractEndYear()<=game.league.getCurrentSeason();Table panel=ScreenUI.createPanel();panel.add(ScreenUI.createSectionTitle(game.skin,selectedRole.getLabel().toUpperCase())).left().expandX();panel.add(stars(member.getDisplayRating())).right().row();panel.add(ScreenUI.createBoldValue(game.skin,member.getName()+"  •  "+member.getNationality(),StyleFactory.CREME_AGED,Align.left)).colspan(2).left().padTop(8).row();if(figure!=null)panel.add(story(figure)).colspan(2).growX().minWidth(0f).padTop(4f).row();panel.add(ScreenUI.createSubtitle(game.skin,"Salário")).left().padTop(8);panel.add(ScreenUI.createBoldValue(game.skin,money(member.getAnnualSalary()),StyleFactory.CREME_AGED,Align.right)).right().padTop(8).row();panel.add(ScreenUI.createSubtitle(game.skin,"Contrato")).left().padTop(4);panel.add(ScreenUI.createBoldValue(game.skin,expired?"EXPIRADO":"até "+member.getContractEndYear(),expired?ScreenUI.WARNING:ScreenUI.SUCCESS,Align.right)).right().padTop(4).row();panel.add(ScreenUI.createSubtitle(game.skin,"ESPECIALIDADE")).left().padTop(5);panel.add(ScreenUI.createBoldValue(game.skin,member.getSpecialty(),StyleFactory.CREME_AGED,Align.right)).right().padTop(5).row();panel.add(ScreenUI.createSubtitle(game.skin,"IMPACTO NO SISTEMA")).left().padTop(5);panel.add(ScreenUI.createBoldValue(game.skin,systemImpact(selectedRole,member.getEffectLevel()),ScreenUI.SUCCESS,Align.right)).right().padTop(5).row();Table actions=new Table();TextButton renew=ScreenUI.createPrimaryButton(game.skin,renewal==null?"SE APOSENTA":"RENOVAR");renew.setName("staff-renew");renew.setDisabled(!offseason||renewal==null);renew.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){if(offseason&&renewal!=null)offer(renewal);}});actions.add(renew).width(145).height(38).padRight(6);TextButton replace=ScreenUI.createInteractiveButton("SUBSTITUIR",game.skin);replace.setDisabled(!offseason);replace.addListener(new ClickListener(){@Override public void clicked(InputEvent e,float x,float y){if(offseason){market=true;refresh();}}});replace.setName("staff-replace");if(!market)actions.add(replace).width(145).height(38);panel.add(actions).colspan(2).center().padTop(7);return panel;}
+    /** O feito que tornou o profissional conhecido no futebol real. */
+    private Label story(HistoricalStaff.Figure figure) {
+        Label story = ScreenUI.createSubtitle(game.skin, "★ " + figure.story);
+        story.setColor(StyleFactory.SOFT_YELLOW);
+        story.setFontScale(ScreenUI.TEXT_CAPTION);
+        story.setWrap(true);
+        return story;
+    }
+
     /** Estrutura em que o profissional selecionado trabalha e o efeito dos dois juntos. */
     private Table facilityPanel() {
         final ClubFacility facility = ClubFacility.forRole(selectedRole);
@@ -263,11 +273,11 @@ public class StaffScreen implements Screen {
                 refresh();
             }
         };
-        dialog.text(upgrade
-            ? facility.getLabel() + ": nível " + level + " para " + target + "\nObra de " + money(ClubFacility.getUpgradeCost(level)) + ", entregue em "
-                + ClubFacility.getUpgradeDays(level) + " dias.\nDepois da entrega, a manutenção sobe " + money(difference) + " por ano."
-            : facility.getLabel() + ": nível " + level + " para " + target + "\nEconomia de " + money(difference)
-                + " por ano, a partir de agora.\nO dinheiro da obra não volta: para recuperar o nível será preciso construir de novo.");
+        dialog.text(facility.getLabel().toUpperCase() + "\nNível: " + level + " → " + target + (upgrade
+            ? "\nCusto da obra: " + money(ClubFacility.getUpgradeCost(level)) + "\nEntrega: em " + ClubFacility.getUpgradeDays(level) + " dias"
+                + "\nManutenção depois da entrega: + " + money(difference) + " por ano"
+            : "\nEconomia: " + money(difference) + " por ano, a partir de agora"
+                + "\nO dinheiro da obra não volta: para recuperar o nível será preciso construir de novo."));
         dialog.button("CANCELAR", false);
         dialog.button(upgrade ? "INICIAR OBRA" : "REDUZIR", true);
         dialog.show(stage);
@@ -323,7 +333,11 @@ public class StaffScreen implements Screen {
             Table row = ScreenUI.createRow(index++);
             Table person = new Table();
             person.add(ScreenUI.createBoldValue(game.skin, candidate.getName(), StyleFactory.CREME_AGED, Align.left)).growX().left().row();
-            person.add(ScreenUI.createSubtitle(game.skin, candidate.getNationality())).growX().left();
+            HistoricalStaff.Figure figure = HistoricalStaff.find(candidate.getName());
+            Label origin = figure == null ? ScreenUI.createSubtitle(game.skin, candidate.getNationality()) : story(figure);
+            origin.setWrap(false);
+            origin.setEllipsis(true);
+            person.add(origin).growX().minWidth(0f).left();
             marketCell(row, person, 0);
             float gain = candidate.getDisplayRating() - holder.getDisplayRating();
             Table level = new Table();
@@ -365,14 +379,14 @@ public class StaffScreen implements Screen {
         return label;
     }
 
-    /** Colunas proporcionais: as mesmas no cabeçalho e nas linhas, ocupando a largura toda. */
+    /** Colunas proporcionais. A soma fica abaixo de 1: o recuo da primeira não pode alargar a linha. */
     private static com.badlogic.gdx.scenes.scene2d.ui.Cell<?> marketCell(Table row, com.badlogic.gdx.scenes.scene2d.Actor actor, int column) {
-        float[] shares = {.27f, .13f, .21f, .15f, .10f, .12f};
+        float[] shares = {.35f, .11f, .19f, .13f, .08f, .12f};
         com.badlogic.gdx.scenes.scene2d.ui.Cell<?> cell = row.add(actor)
             .width(com.badlogic.gdx.scenes.scene2d.ui.Value.percentWidth(shares[column], row)).padLeft(0).padRight(0);
         return column == 0 ? cell.padLeft(10).padRight(-10) : cell;
     }
-    private List<StaffMember> candidates(StaffRole role){return StaffDatabase.getOffseasonCandidates(role,game.league.getCurrentSeason(),game.league.getClubs(),club,15);}
+    private List<StaffMember> candidates(StaffRole role){return StaffDatabase.getOffseasonCandidates(role,game.league.getCurrentSeason(),game.league.getClubs(),club,20);}
     private void offer(final StaffMember candidate) {
         StaffContractDialog.show(game, club, candidate, starTexture, stage, this::refresh);
     }

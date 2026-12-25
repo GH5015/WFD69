@@ -112,12 +112,7 @@ public class LineupDialog extends GameDialog {
         // ACTION
         // =====================================================
 
-        ImageTextButton continueButton =
-            IconTextButton.create(
-                "CONTINUAR",
-                game.skin,
-                "Icons8/icons8-ok-50.png"
-            );
+        TextButton continueButton = ScreenUI.createPrimaryButton(game.skin, "CONTINUAR");
 
         continueButton
             .getLabel()
@@ -135,52 +130,14 @@ public class LineupDialog extends GameDialog {
 
     private Table createHeader() {
 
-        Table header =
-            ScreenUI.createPanel();
-
-        Table identity =
-            new Table();
-
-        Label title =
-            new Label(
-                "ESCALAÇÃO",
-                game.skin,
-                "font-title"
-            );
-
-        title.setFontScale(ScreenUI.TEXT_HEADING);
-
-        title.setColor(
-            StyleFactory.GOLD
-        );
-
-        identity
-            .add(title)
-            .left()
-            .row();
-
-        Label clubName =
-            ScreenUI.createSubtitle(
-                game.skin,
-                club.getName()
-                    .toUpperCase()
-            );
-
-        identity
-            .add(clubName)
-            .left();
-
-        header
-            .add(identity)
-            .left()
-            .expandX();
-
         String formation =
             club.getFormation() != null
                 ? club
                 .getFormation()
                 .getName()
                 : "N/D";
+
+        Table header = new Table();
 
         header
             .add(
@@ -213,7 +170,7 @@ public class LineupDialog extends GameDialog {
             .width(175f)
             .height(43f);
 
-        return header;
+        return band(game.skin, Tone.INFO, "camisa-de-jogador-50", "ESCALAÇÃO", club.getName(), header);
     }
 
     // =========================================================

@@ -15,8 +15,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Base internacional de profissionais disponíveis no mercado anual da WFL. */
+/**
+ * Mercado anual da comissão técnica: figuras históricas da época, em {@link HistoricalStaff},
+ * ao lado de profissionais fictícios que cobrem todos os níveis e preços.
+ */
 public final class StaffDatabase {
+    /** De cada cinco nomes do mercado, dois são históricos enquanto houver gente livre na época. */
+    private static final int MIX = 5;
+    /** Acima disto, só quem fez história: os fictícios se comprimem até quatro estrelas e meia. */
+    private static final int COMMON_CEILING = 84;
     private static final Map<StaffRole, List<Profile>> MARKET = new EnumMap<>(StaffRole.class);
 
     static {
@@ -142,10 +149,20 @@ public final class StaffDatabase {
         final String seed = year + ":" + (requestingClub != null ? requestingClub.getName() : "WFL");
         profiles.removeIf(profile -> employed.contains(profile.name));
         profiles.sort(Comparator.comparingInt(profile -> stableOrder(profile.name, seed)));
+        List<HistoricalStaff.Figure> figures = HistoricalStaff.active(role, year);
+        figures.removeIf(figure -> employed.contains(figure.name));
+        figures.sort(Comparator.comparingInt(figure -> stableOrder(figure.name, seed)));
 
         List<StaffMember> result = new ArrayList<>();
-        for (Profile profile : profiles) {
-            if (result.size() >= Math.max(1, limit)) break;
+        int common = 0, historical = 0;
+        while (result.size() < Math.max(1, limit) && (common < profiles.size() || historical < figures.size())) {
+            boolean turn = result.size() % MIX == 0 || result.size() % MIX == 3;
+            if (historical < figures.size() && (turn || common >= profiles.size())) {
+                result.add(historical(figures.get(historical++), year));
+                continue;
+            }
+            if (common >= profiles.size()) break;
+            Profile profile = profiles.get(common++);
             int qualityVariation = Math.floorMod((profile.name + year).hashCode(), 5) - 2;
             int quality = Math.max(50, Math.min(99, profile.quality + qualityVariation));
             long salary = salaryFor(quality, role);
@@ -153,6 +170,14 @@ public final class StaffDatabase {
                 profile.nationality, profile.specialty));
         }
         return result;
+    }
+
+    /** Contrato de mercado de uma figura histórica, com a qualidade que ela tem naquele ano. */
+    private static StaffMember historical(HistoricalStaff.Figure figure, int year) {
+        int quality = figure.qualityIn(year);
+        int years = Math.max(1, Math.min(1 + Math.floorMod(figure.name.hashCode() + year, 3), figure.to - year));
+        return new StaffMember(figure.role, figure.name, quality, salaryFor(quality, figure.role), year + years,
+            figure.nationality, figure.specialty);
     }
 
     public static StaffMember getAutomaticReplacement(StaffRole role, String clubName, int year) {
@@ -168,7 +193,7 @@ public final class StaffDatabase {
     }
 
     public static int getMarketSize() {
-        int total = 0;
+        int total = HistoricalStaff.size();
         for (List<Profile> profiles : MARKET.values()) total += profiles.size();
         return total;
     }
@@ -201,7 +226,7 @@ public final class StaffDatabase {
             this.name = name;
             this.nationality = nationality;
             this.specialty = specialty;
-            this.quality = quality;
+            this.quality = quality <= COMMON_CEILING ? quality : COMMON_CEILING + (quality - COMMON_CEILING) / 3;
             this.contractYears = contractYears;
         }
     }

@@ -394,6 +394,12 @@ tasks.register('seasonAwardsRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.model.SeasonAwardsRegressionTest'
 }
 
+tasks.register('bestLineupRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.model.BestLineupRegressionTest'
+}
+
 tasks.register('sceneRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

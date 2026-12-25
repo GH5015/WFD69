@@ -49,6 +49,8 @@ public class TacticsScreen implements Screen {
     private TacticalBoard board;
     private String tab = SQUAD;
     /** Atleta escolhido; se veio do campo, selectedSlot diz de onde. */
+    /** Resumo do último "melhor time"; some na próxima mudança. */
+    private String notice;
     private Player selectedPlayer;
     private Integer selectedSlot;
 
@@ -81,6 +83,7 @@ public class TacticsScreen implements Screen {
         Table body = new Table();
         Table left = new Table();
         left.add(club.getFormation() == null ? createNoFormationPanel() : createPitchPanel()).grow().minSize(0f).padBottom(10f).row();
+        if (notice != null) left.add(createNotice()).growX().height(40f).padBottom(8f).row();
         left.add(createStatusPanel()).growX().height(92f);
         body.add(left).grow().minSize(0f).padRight(10f);
         body.add(createSidePanel()).width(580f).growY().minHeight(0f);
@@ -110,7 +113,9 @@ public class TacticsScreen implements Screen {
         ImageTextButton automatic = headerButton("MELHOR TIME", "Icons8/icons8-ativa-modo-rápido-50.png", () -> {
             if (club.getFormation() == null) club.setFormation(formations.getSelected());
             club.autoSelectXI();
+            describeBestLineup();
         });
+        automatic.setName("tactics-best");
         ImageTextButton clear = headerButton("LIMPAR", "Icons8/icons8-remover-50.png", () -> {
             club.getTacticsMap().clear();
             club.getStartingXI().clear();
@@ -126,8 +131,8 @@ public class TacticsScreen implements Screen {
         button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         button.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
-                action.run();
                 choose(null, null);
+                action.run();
                 refreshUI();
             }
         });
@@ -170,6 +175,7 @@ public class TacticsScreen implements Screen {
     }
 
     private void choose(Integer slot, Player player) {
+        notice = null;
         selectedSlot = slot;
         selectedPlayer = player;
     }
@@ -204,6 +210,39 @@ public class TacticsScreen implements Screen {
     // =========================================================
     // RODAPÉ
     // =========================================================
+
+    /** Explica o que o melhor time levou em conta. */
+    private void describeBestLineup() {
+        if (club.getStartingXI().size() < 11) { notice = "Só há " + club.getStartingXI().size() + " jogadores em condição de jogo."; return; }
+        int condition = 0;
+        for (Player player : club.getStartingXI()) condition += player.getFatigue();
+        StringBuilder text = new StringBuilder("Nível na posição e condição física, média de " + condition / 11 + "%. ");
+        java.util.List<Player> rested = io.github.some_example_name.model.BestLineup.rested(club.getSquad(), club.getFormation());
+        if (rested.isEmpty()) text.append("Ninguém precisou ser poupado.");
+        else {
+            text.append(rested.size() == 1 ? "Poupado: " : "Poupados: ");
+            for (int i = 0; i < Math.min(3, rested.size()); i++)
+                text.append(i == 0 ? "" : ", ").append(rested.get(i).getName()).append(" (").append(rested.get(i).getFatigue()).append("%)");
+            if (rested.size() > 3) text.append(" e mais ").append(rested.size() - 3);
+            text.append(".");
+        }
+        notice = text.toString();
+    }
+
+    private Table createNotice() {
+        Table row = new Table();
+        row.setName("tactics-notice");
+        row.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.DARK_GOLD));
+        row.pad(4f, 14f, 4f, 14f);
+        Label title = ScreenUI.createBoldValue(game.skin, "MELHOR TIME", StyleFactory.SOFT_YELLOW, Align.left);
+        title.setFontScale(ScreenUI.TEXT_CAPTION);
+        row.add(title).padRight(14f);
+        Label text = ScreenUI.createSubtitle(game.skin, notice);
+        text.setColor(StyleFactory.TEXT_PRIMARY);
+        text.setEllipsis(true);
+        row.add(text).growX().minWidth(0f);
+        return row;
+    }
 
     private Table createStatusPanel() {
         Table panel = ScreenUI.createPanel();

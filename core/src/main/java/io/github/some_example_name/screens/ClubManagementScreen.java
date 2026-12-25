@@ -124,7 +124,7 @@ public class ClubManagementScreen implements Screen {
             "LESIONADO".equals(alert.type);
 
         Dialog dialog = new GameDialog(
-            "",
+            injury ? "DIAGNÓSTICO MÉDICO" : "EXPULSÃO CONFIRMADA",
             game.skin
         ) {
             @Override
@@ -149,89 +149,16 @@ public class ClubManagementScreen implements Screen {
         dialog.setMovable(false);
         dialog.setResizable(false);
 
-        Color accent = injury
-            ? ScreenUI.WARNING
-            : ScreenUI.DANGER;
-
-        Table content = dialog.getContentTable();
-        content.clear();
-        content.background(
-            StyleFactory.createDialogBoard()
-        );
-        content.pad(28f, 36f, 24f, 36f);
-
-        Label title = new Label(
-            injury
-                ? "DIAGNÓSTICO MÉDICO"
-                : "EXPULSÃO CONFIRMADA",
-            game.skin,
-            "font-title"
-        );
-        title.setFontScale(ScreenUI.TEXT_TITLE);
-        title.setColor(accent);
-        title.setAlignment(Align.center);
-
-        Label minute = new Label(
-            "OCORRÊNCIA DA PARTIDA • " + alert.minute + "'",
-            game.skin,
-            "font-bold"
-        );
-        minute.setFontScale(ScreenUI.TEXT_BODY);
-        minute.setColor(StyleFactory.SOFT_YELLOW);
-        minute.setAlignment(Align.center);
-
-        String injuredName = injury && alert.getInjuredPlayer() != null
-            ? alert.getInjuredPlayer().getName().toUpperCase()
-            : "JOGADOR DO ELENCO";
-        String diagnosis = injury && alert.hasInjuryDiagnosis()
-            ? injuredName + "\n\nDIAGNÓSTICO: " + alert.getDiagnosedInjury()
-                + "\nPREVISÃO DE RETORNO: " + alert.getDiagnosedDaysOut()
-                + (alert.getDiagnosedDaysOut() == 1 ? " DIA" : " DIAS")
-            : alert.description != null
-                ? alert.description
-                : "Um jogador do seu clube sofreu uma ocorrência grave.";
-
-        Label description = new Label(
-            diagnosis,
-            game.skin
-        );
-        description.setFontScale(ScreenUI.TEXT_VALUE);
-        description.setColor(Color.WHITE);
-        description.setAlignment(Align.center);
-        description.setWrap(true);
-
-        Label nextStep = new Label(
-            injury
-                ? "O laudo foi concluído após a partida. Ajuste a escalação se necessário."
-                : "O jogador cumprirá suspensão; revise sua escalação antes da próxima partida.",
-            game.skin
-        );
-        nextStep.setFontScale(ScreenUI.TEXT_BODY);
-        nextStep.setColor(ScreenUI.MUTED_TEXT);
-        nextStep.setAlignment(Align.center);
-        nextStep.setWrap(true);
-
-        content.add(title)
-            .width(760f)
-            .center()
-            .padBottom(9f)
-            .row();
-
-        content.add(minute)
-            .width(760f)
-            .center()
-            .padBottom(13f)
-            .row();
-
-        content.add(description)
-            .width(730f)
-            .center()
-            .padBottom(13f)
-            .row();
-
-        content.add(nextStep)
-            .width(730f)
-            .center();
+        String text;
+        if (injury && alert.hasInjuryDiagnosis()) {
+            int days = alert.getDiagnosedDaysOut();
+            text = (alert.getInjuredPlayer() == null ? "JOGADOR DO ELENCO" : alert.getInjuredPlayer().getName().toUpperCase())
+                + "\nDiagnóstico: " + alert.getDiagnosedInjury()
+                + "\nPrevisão de retorno: " + days + (days == 1 ? " dia" : " dias");
+        } else text = alert.description == null ? "Um jogador do seu clube sofreu uma ocorrência grave." : alert.description;
+        dialog.text(text + "\nMinuto da ocorrência: " + alert.minute + "'\n"
+            + (injury ? "O laudo foi concluído após a partida. Ajuste a escalação se necessário."
+                : "O jogador cumprirá suspensão; revise sua escalação antes da próxima partida."));
 
         TextButton continueButton = ScreenUI.createInteractiveButton(
             "CONTINUAR NO ELENCO",

@@ -121,6 +121,23 @@ public final class MatchDayRegression extends Main {
             settle(1.2f);
         } else if (current == 18) {
             audit("partida-reta-final");
+            call(getScreen(), "finishMatch", new Class<?>[0]);
+            settle(1.6f);
+        } else if (current == 20) {
+            audit("pos-jogo-resumo");
+            require(actor("match-result-star") != null, "Sem melhor em campo");
+            click((TextButton) actor("match-result-tab-1"));
+            settle(1f);
+        } else if (current == 21) {
+            audit("pos-jogo-notas");
+            click((TextButton) actor("match-result-tab-2"));
+            settle(1f);
+        } else if (current == 22) {
+            audit("pos-jogo-tatica");
+            click((TextButton) actor("match-result-continue"));
+            settle(.6f);
+        } else if (current == 24) {
+            require(getScreen() instanceof io.github.some_example_name.screens.ClubManagementScreen, "O relatório não voltou ao elenco");
             finished = true;
             Gdx.app.exit();
         }

@@ -54,29 +54,6 @@ public final class LeagueRulesDialog {
         root.clear();
         root.pad(16f);
 
-        Table header = new Table();
-        header.background(
-            StyleFactory.createRoundedPanel(
-                StyleFactory.SURFACE,
-                StyleFactory.ACTION
-            )
-        );
-        header.pad(12f, 18f, 12f, 18f);
-
-        Table titleArea = new Table();
-        titleArea.left();
-        Label title = new Label("REGRAS DA WFL", game.skin, "font-title");
-        title.setFontScale(ScreenUI.TEXT_SUBTITLE);
-        title.setColor(StyleFactory.SOFT_YELLOW);
-        titleArea.add(title).left().row();
-        titleArea.add(
-            ScreenUI.createSubtitle(
-                game.skin,
-                "REGULAMENTO DA WORLD FOOTBALL LEAGUE"
-            )
-        ).left().padTop(2f);
-        header.add(titleArea).left().expandX();
-
         Label season = ScreenUI.createBoldValue(
             game.skin,
             "WFL  •  TEMPORADA " + game.league.getCurrentSeason(),
@@ -84,8 +61,8 @@ public final class LeagueRulesDialog {
             Align.right
         );
         season.setFontScale(ScreenUI.TEXT_BODY);
-        header.add(season).right();
-        root.add(header).colspan(2).growX().height(86f).padBottom(10f).row();
+        Table header = GameDialog.band(game.skin, GameDialog.Tone.INFO, "conteúdo-50", "REGRAS DA WFL", "Regulamento da World Football League", season);
+        root.add(header).colspan(2).growX().height(76f).padBottom(10f).row();
 
         final Table content = new Table();
         content.top().left().pad(4f, 10f, 12f, 10f);
