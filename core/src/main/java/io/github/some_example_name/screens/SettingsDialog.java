@@ -45,6 +45,7 @@ final class SettingsDialog extends GameDialog {
     private final Choice vsync;
     private final Choice fps;
     private final Choice animations;
+    private final Choice scenes;
     private final Slider volume;
     private final Slider music;
 
@@ -76,6 +77,8 @@ final class SettingsDialog extends GameDialog {
         fps.select(GameSettings.getFpsLimit());
         animations = new Choice("settings-animations", new int[] {ON, OFF}, "COMPLETAS", "REDUZIDAS");
         animations.select(GameSettings.areAnimationsEnabled() ? ON : OFF);
+        scenes = new Choice("settings-match-scenes", new int[] {ON, OFF}, "LIGADAS", "DESLIGADAS");
+        scenes.select(GameSettings.areMatchScenesEnabled() ? ON : OFF);
         volume = volumeSlider("settings-volume", GameSettings.getVolumePercent());
         music = volumeSlider("settings-music", GameSettings.getMusicVolumePercent());
 
@@ -123,8 +126,9 @@ final class SettingsDialog extends GameDialog {
         addRow(sound, "Volume geral", hint("Todos os sons do jogo"), withPercent(volume));
         addRow(sound, "Música do menu", hint("Relativa ao volume geral"), withPercent(music));
 
-        Table access = section("ACESSIBILIDADE");
+        Table access = section("MOVIMENTO");
         addRow(access, "Animações", hint("Reduzidas mostram tudo já no lugar"), animations);
+        addRow(access, "Cenas 3D da partida", hint("Gols, cobranças, intervalo e fim de jogo"), scenes);
 
         Table right = new Table().top();
         right.add(sound).growX().row();
@@ -220,7 +224,7 @@ final class SettingsDialog extends GameDialog {
     /** Resumo do que está escolhido, para saber se algo mudou. */
     private String state() {
         return displayMode.value() + "|" + resolution.getSelected() + "|" + vsync.value() + "|" + fps.value()
-            + "|" + animations.value() + "|" + value(volume) + "|" + value(music);
+            + "|" + animations.value() + "|" + scenes.value() + "|" + value(volume) + "|" + value(music);
     }
 
     private void restoreDefaults() {
@@ -229,6 +233,7 @@ final class SettingsDialog extends GameDialog {
         vsync.select(ON);
         fps.select(120);
         animations.select(ON);
+        scenes.select(ON);
         volume.setValue(100f);
         music.setValue(50f);
         refresh();
@@ -240,6 +245,7 @@ final class SettingsDialog extends GameDialog {
             window.width, window.height, fps.value(), value(volume), value(music));
         if (applied) {
             GameSettings.setAnimationsEnabled(animations.value() == ON);
+            GameSettings.setMatchScenesEnabled(scenes.value() == ON);
             hide();
             return;
         }

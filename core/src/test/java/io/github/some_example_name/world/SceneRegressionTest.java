@@ -44,7 +44,36 @@ public final class SceneRegressionTest {
             require(size > before, "Nível " + level + " não acrescentou nada");
             before = size;
         }
-        System.out.println("Scenes: seats follow capacity, tiers, previews, works and every facility level OK.");
+        athletes();
+        System.out.println("Scenes: seats follow capacity, tiers, previews, works, facility levels and athletes OK.");
+    }
+
+    /** Em qualquer pose e a qualquer velocidade, o atleta fica inteiro, no chão e com medidas de gente. */
+    private static void athletes() {
+        StadiumScene.Spec spec = new StadiumScene.Spec();
+        StadiumScene normal = new StadiumScene(spec);
+        spec.matchday = true;
+        require(new StadiumScene(spec).hotspot(StadiumScene.PITCH) == null && normal.hotspot(StadiumScene.PITCH) != null, "Dia de jogo não pode ter pontos da maquete");
+        PitchCast cast = new PitchCast();
+        com.badlogic.gdx.graphics.Color white = com.badlogic.gdx.graphics.Color.WHITE;
+        SceneMesh mesh = new SceneMesh();
+        AthleteMesh athletes = new AthleteMesh(mesh);
+        PitchCast.Figure one = cast.figures[9];
+        one.kit = new PitchCast.Kit(white, white, white, white, white, null);
+        one.visible = true;
+        one.number = 10;
+        for (PitchCast.Mood mood : PitchCast.Mood.values()) for (float speed : new float[]{0f, 3f, 8f}) {
+            cast.cut();
+            one.mood = mood;
+            for (int i = 0; i < 90; i++) { one.at(i * speed / 60f, 5f); cast.update(1f / 60f); }
+            mesh.clear();
+            athletes.draw(one, one.x + 3f, one.z);
+            float[] low = {9f, 9f, 9f}, high = {-9f, -9f, -9f};
+            mesh.bounds(one.x, one.z, low, high);
+            require(mesh.vertices() * 23 <= PitchView.MOVING_VERTICES - 12_000, "O elenco inteiro não cabe na malha: " + mesh.vertices());
+            require(low[1] > PitchCast.GROUND - (mood == PitchCast.Mood.KNEEL ? .16f : .12f) && low[1] < PitchCast.GROUND + 1f, mood + " a " + speed + " m/s com o pé em " + low[1]);
+            require(high[1] < 3.6f && high[0] - low[0] < 2.6f && high[2] - low[2] < 2.6f, mood + " fora de proporção");
+        }
     }
 
     private static void require(boolean ok, String message) { if (!ok) throw new AssertionError(message); }

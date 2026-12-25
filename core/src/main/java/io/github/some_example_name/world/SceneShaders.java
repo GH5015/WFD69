@@ -6,9 +6,16 @@ final class SceneShaders {
 
     private static final String VERTEX_COMMON =
         "attribute vec3 a_position;\nattribute vec3 a_normal;\nattribute vec4 a_color;\nattribute vec2 a_uv;\nattribute vec2 a_data;\n"
-        + "uniform mat4 u_view;\nuniform float u_time;\n"
+        + "uniform mat4 u_view;\nuniform float u_time;\nuniform vec3 u_eye;\n"
         + "vec3 place() {\n"
         + "  vec3 p = a_position;\n"
+        // folhas de grama: o mesmo canteiro se repete em volta da câmera e some com a distância
+        + "  if (abs(a_data.x - 15.0) < 0.5) {\n"
+        + "    vec2 root = a_uv + 10.0 * floor((u_eye.xz - a_uv) / 10.0 + 0.5);\n"
+        + "    float grown = 1.0 - smoothstep(2.4, 4.8, length(root - u_eye.xz));\n"
+        + "    grown *= smoothstep(0.35, 0.9, length(root - u_eye.xz)) * step(abs(root.x), 56.0) * step(abs(root.y), 37.0);\n"
+        + "    p = vec3(root.x + a_position.x, 0.10 + a_position.y * grown, root.y + a_position.z);\n"
+        + "  }\n"
         // quem corre: a_uv guarda a fase e o raio do trajeto
         + "  if (abs(a_data.x - 7.0) < 0.5) {\n"
         + "    float a = u_time * (0.55 + 0.25 * fract(a_uv.x * 3.7)) + a_uv.x;\n"
@@ -30,6 +37,7 @@ final class SceneShaders {
         + "uniform mat4 u_light;\nuniform sampler2D u_shadow;\nuniform sampler2D u_crest;\nuniform float u_texel;\n"
         + "uniform vec3 u_eye;\nuniform vec3 u_sun;\nuniform float u_night;\nuniform float u_time;\nuniform float u_fill;\n"
         + "uniform vec3 u_shirt;\nuniform vec3 u_trim;\nuniform float u_flood;\nuniform float u_ghost;\n"
+        + "uniform sampler2D u_cast;\nuniform vec4 u_castArea;\nuniform vec4 u_castWeight;\nuniform float u_party;\n"
         + "uniform vec3 u_markMin;\nuniform vec3 u_markMax;\nuniform float u_mark;\n"
         + "float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }\n"
         + "float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n"
@@ -43,12 +51,28 @@ final class SceneShaders {
         + "  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)\n"
         + "    sum += step(c.z - 0.0012, depthAt(c.xy + vec2(float(i), float(j)) * u_texel));\n"
         + "  return sum / 9.0;\n}\n"
+        // marcações do campo, desenhadas por fórmula para continuarem nítidas rente ao chão
+        + "float stroke(float d, float w, float a) { return 1.0 - smoothstep(w - a, w + a, abs(d)); }\n"
+        + "float paint(vec2 at, float a) {\n"
+        + "  vec2 p = abs(at); float w = 0.065; float r = 0.0;\n"
+        + "  float along = step(p.x, 52.5 + w), across = step(p.y, 34.0 + w);\n"
+        + "  r = max(r, stroke(p.y - 34.0, w, a) * along);\n"
+        + "  r = max(r, (stroke(p.x - 52.5, w, a) + stroke(p.x, w, a)) * across);\n"
+        + "  r = max(r, stroke(length(p) - 9.15, w, a));\n"
+        + "  r = max(r, stroke(p.x - 36.0, w, a) * step(p.y, 20.16 + w));\n"
+        + "  r = max(r, stroke(p.y - 20.16, w, a) * step(36.0, p.x) * along);\n"
+        + "  r = max(r, stroke(p.x - 47.0, w, a) * step(p.y, 9.16 + w));\n"
+        + "  r = max(r, stroke(p.y - 9.16, w, a) * step(47.0, p.x) * along);\n"
+        + "  r = max(r, stroke(length(p - vec2(41.5, 0.0)) - 9.15, w, a) * step(p.x, 36.0));\n"
+        + "  r = max(r, stroke(length(p - vec2(52.5, 34.0)) - 1.0, w, a) * along * across);\n"
+        + "  r = max(r, 1.0 - smoothstep(0.12 - a, 0.12 + a, min(length(p), length(p - vec2(41.5, 0.0)))));\n"
+        + "  return clamp(r, 0.0, 1.0);\n}\n"
         + "void main() {\n"
         + "  float m = floor(v_data.x + 0.5);\n"
         + "  vec3 base = v_color.rgb;\n"
         + "  vec3 view = normalize(u_eye - v_world);\n"
         + "  vec3 n = normalize(v_normal);\n"
-        + "  if (dot(n, view) < 0.0) n = -n;\n"
+        + "  if (dot(n, view) < 0.0 && m != 14.0) n = -n;\n"
         + "  float glow = 0.0;\n"
         + "  float shine = 0.0;\n"
         + "  if (u_ghost > 0.5) {\n"
@@ -62,20 +86,21 @@ final class SceneShaders {
         + "    float r = hash(vec2(cell, v_data.y)); float q = hash(vec2(v_data.y, cell + 17.0));\n"
         + "    float here = step(r, u_fill) * step(0.5, v_color.a);\n"
         + "    if (here > 0.5) {\n"
-        + "      y -= 0.10 * max(0.0, sin(u_time * (3.0 + q * 3.0) + r * 40.0)) * step(0.55, q);\n"
+        + "      y -= (0.10 + 0.12 * u_party) * max(0.0, sin(u_time * (3.0 + q * 3.0 + 4.0 * u_party) + r * 40.0)) * step(0.55 - 0.5 * u_party, q);\n"
         + "      float body = step(abs(x), 0.40) * step(y, 0.66);\n"
         + "      float head = step(length(vec2(x, (y - 0.82) * 1.15)), 0.21);\n"
         + "      if (body + head < 0.5) discard;\n"
         + "      vec3 cloth = r < u_fill * 0.52 ? u_shirt : r < u_fill * 0.74 ? u_trim : q < 0.35 ? vec3(0.90, 0.88, 0.82) : q < 0.6 ? vec3(0.20, 0.24, 0.32) : q < 0.8 ? vec3(0.62, 0.20, 0.17) : vec3(0.35, 0.42, 0.36);\n"
         + "      vec3 skin = mix(vec3(0.93, 0.74, 0.58), vec3(0.40, 0.26, 0.18), q);\n"
         + "      base = head > 0.5 ? skin : cloth * (0.82 + 0.3 * q);\n"
-        + "      glow = u_night * step(0.9992, hash(vec2(cell + floor(u_time * 5.0), v_data.y + 3.0)));\n"
+        + "      glow = u_night * step(0.9992 - 0.004 * u_party, hash(vec2(cell + floor(u_time * 5.0), v_data.y + 3.0)));\n"
         + "      if (glow > 0.5) base = vec3(1.0);\n"
         + "    } else {\n"
         + "      if (y > 0.46 || abs(x) > 0.40) discard;\n"
         + "      base *= 0.86 + 0.2 * r;\n"
         + "    }\n"
         + "    n = vec3(0.0, 1.0, 0.0);\n"
+        + "    if (u_castArea.z > 0.0) base *= mix(0.92, 0.66, u_night);\n" // de dentro do campo, a torcida fica no fundo
         + "  } else if (m == 2.0) {\n" // gramado: faixas do corte e desgaste nas áreas e no meio
         + "    float stripe = step(0.5, fract(v_uv.x * 5.0));\n"
         + "    base *= 0.90 + 0.16 * stripe + 0.10 * (noise(v_world.xz * 2.6) - 0.5);\n"
@@ -123,15 +148,44 @@ final class SceneShaders {
         + "    vec2 q = fract(v_uv * 2.4); if (q.x > 0.16 && q.y > 0.16) discard;\n"
         + "  } else if (m == 12.0) {\n"
         + "    base *= 0.82 + 0.36 * noise(v_world.xz * 1.3 + v_world.y);\n"
+        + "  } else if (m == 13.0 || m == 15.0) {\n" // gramado visto de perto
+        + "    float far = length(u_eye - v_world);\n"
+        + "    vec2 g = v_world.xz;\n"
+        + "    float stripe = step(0.5, fract((g.x + 52.5) / 10.5));\n"
+        + "    float close = 1.0 - smoothstep(3.0, 26.0, far);\n"
+        + "    float grain = noise(g * 3.1) * 0.5 + noise(g * 13.0) * 0.5 * (1.0 - smoothstep(14.0, 60.0, far));\n"
+        + "    float fine = noise(g * 61.0 + noise(g * 17.0) * 3.0);\n"
+        + "    base = mix(base, vec3(dot(base, vec3(0.3, 0.6, 0.1))), 0.16) * vec3(0.94, 0.88, 0.82);\n"
+        + "    base *= 0.86 + 0.15 * stripe + 0.16 * (grain - 0.5) + close * 0.55 * (fine - 0.5);\n"
+        + "    vec2 k = abs(g) / vec2(52.5, 34.0);\n"
+        + "    float spots = max(1.0 - length(k * vec2(2.6, 1.5)), 1.0 - length((k - vec2(0.80, 0.0)) * vec2(4.2, 2.6)));\n"
+        + "    float worn = clamp((max(spots, 0.0) * 1.1 + noise(g * 0.22) * 0.75 + noise(g * 0.9) * 0.35 - 1.05 + v_data.y * 1.25) * 2.4, 0.0, 1.0) * step(0.02, v_data.y);\n"
+        + "    base = mix(base, vec3(0.44, 0.37, 0.21) * (0.85 + 0.3 * fine * close), worn * 0.62);\n"
+        + "    float lime = paint(g, 0.012 + far * 0.0016);\n"
+        + "    base = mix(base, vec3(0.93, 0.95, 0.90) * (0.86 + 0.14 * fine), lime * 0.90);\n"
+        + "    if (m == 15.0) base *= mix(0.72, 1.28, v_color.a);\n"
+        + "    n = vec3(0.0, 1.0, 0.0);\n"
         + "  }\n"
         + "  if (u_mark > 0.0 && all(greaterThan(v_world, u_markMin)) && all(lessThan(v_world, u_markMax)))\n"
         + "    base = mix(base, vec3(1.0, 0.80, 0.30), u_mark);\n"
-        + "  float sun = max(dot(n, u_sun), 0.0) * lit(n);\n"
+        + "  float shade = 0.0;\n" // sombra de quem está em campo, uma para cada foco de luz
+        + "  vec2 q = (v_world.xz - u_castArea.xy) * u_castArea.z;\n"
+        + "  if (u_castArea.z > 0.0 && v_world.y < 0.30 && abs(q.x) < 0.98 && abs(q.y) < 0.98) {\n"
+        + "    vec2 c = q * 0.5 + 0.5; float t = u_castArea.w;\n"
+        + "    vec4 s = texture2D(u_cast, c) * 0.28 + 0.18 * (texture2D(u_cast, c + vec2(t, t)) + texture2D(u_cast, c + vec2(-t, t))\n"
+        + "      + texture2D(u_cast, c + vec2(t, -t)) + texture2D(u_cast, c + vec2(-t, -t)));\n"
+        + "    shade = clamp(dot(s, u_castWeight), 0.0, 1.0);\n"
+        + "  }\n"
+        + "  float sun = max(dot(n, u_sun), 0.0) * lit(n) * (1.0 - shade);\n"
         + "  vec3 sky = mix(vec3(0.50, 0.56, 0.64), vec3(0.13, 0.17, 0.27), u_night);\n"
         + "  vec3 ground = mix(vec3(0.30, 0.29, 0.25), vec3(0.06, 0.07, 0.09), u_night);\n"
         + "  vec3 light = mix(ground, sky, n.y * 0.5 + 0.5) + sun * mix(vec3(0.86, 0.79, 0.64), vec3(0.10, 0.13, 0.22), u_night);\n"
         + "  float near = 1.0 - smoothstep(u_flood * 0.72, u_flood * 1.12, length(v_world.xz * vec2(0.86, 1.0)));\n"
-        + "  light += u_night * near * (m == 9.0 ? 0.20 : 0.34 + 0.52 * max(n.y, 0.0)) * vec3(1.0, 0.98, 0.90);\n"
+        + "  float lamps = 0.34 + 0.52 * max(n.y, 0.0);\n"
+        // corpo e bola ganham volume com um refletor em cada canto
+        + "  if (m == 14.0) lamps = 0.20 + 0.62 * max(dot(n, vec3(0.68, 0.45, 0.58)), 0.0) + 0.30 * max(dot(n, vec3(-0.68, 0.45, 0.58)), 0.0)\n"
+        + "    + 0.46 * max(dot(n, vec3(-0.68, 0.45, -0.58)), 0.0) + 0.24 * max(dot(n, vec3(0.68, 0.45, -0.58)), 0.0);\n"
+        + "  light += u_night * near * (1.0 - shade) * (m == 9.0 ? 0.20 : lamps) * vec3(1.0, 0.98, 0.90);\n"
         + "  light += u_night * 0.10;\n"
         + "  vec3 color = base * mix(light, vec3(1.0), clamp(glow, 0.0, 1.0));\n"
         + "  color += shine * pow(max(dot(reflect(-view, n), u_sun), 0.0), 24.0) * (1.0 - u_night) * 0.5;\n"
@@ -142,7 +196,7 @@ final class SceneShaders {
         + "void main() {\n"
         + "  gl_Position = u_view * vec4(a_position, 1.0);\n"
         + "  v_depth = gl_Position.z * 0.5 + 0.5;\n"
-        + "  v_skip = (abs(a_data.x - 1.0) < 0.5 || abs(a_data.x - 7.0) < 0.5 || abs(a_data.x - 11.0) < 0.5) ? 1.0 : 0.0;\n}\n";
+        + "  v_skip = (abs(a_data.x - 1.0) < 0.5 || abs(a_data.x - 7.0) < 0.5 || abs(a_data.x - 11.0) < 0.5 || abs(a_data.x - 15.0) < 0.5) ? 1.0 : 0.0;\n}\n";
 
     static final String SHADOW_FRAGMENT = PRECISION
         + "varying float v_depth;\nvarying float v_skip;\n"
@@ -162,6 +216,16 @@ final class SceneShaders {
         + "  vec3 night = mix(vec3(0.075, 0.115, 0.130), vec3(0.020, 0.035, 0.060), h);\n"
         + "  vec3 c = mix(day, night, u_night) * (1.0 - 0.32 * dot(v_at, v_at) * 0.5);\n"
         + "  gl_FragColor = vec4(c, 1.0);\n}\n";
+
+    /** Achata os atletas no gramado, na direção oposta ao refletor. */
+    static final String CAST_VERTEX = VERTEX_COMMON
+        + "uniform vec3 u_lamp;\nuniform vec4 u_castArea;\n"
+        + "void main() {\n"
+        + "  vec3 p = a_position; float h = max(p.y - 0.12, 0.0);\n"
+        + "  vec2 g = p.xz + (p.xz - u_lamp.xz) * h / max(1.0, u_lamp.y - h);\n"
+        + "  gl_Position = vec4((g - u_castArea.xy) * u_castArea.z, 0.0, 1.0);\n}\n";
+
+    static final String CAST_FRAGMENT = PRECISION + "void main() { gl_FragColor = vec4(1.0); }\n";
 
     private SceneShaders() { }
 }

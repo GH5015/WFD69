@@ -22,6 +22,7 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 
 - **Liga mundial fechada:** 20 clubes fundadores em 1969 e expansões até 30 em 1990, com duas conferências, playoffs e final.
 - **Partidas ao vivo:** narração, embalo do jogo, chance de vitória ao vivo, ordens do banco, conversa no intervalo, pênaltis e técnicos adversários que mudam de plano em campo.
+- **Câmera dentro do campo:** gols com repetição em câmera lenta, faltas, escanteios, cartões e pênaltis em 3D, além da saída para o intervalo e do apito final no seu estádio. Dá para pular cada cena ou desligar todas nas Configurações.
 - **29 formações** e instruções de ritmo, pressão, passe, amplitude e mentalidade.
 - **Mercado no estilo das ligas americanas:** trocas com clubes que explicam o que querem e perdem a paciência, Free Agency, renovações e salary cap.
 - **Draft e scouting:** classes com jogadores reais de 1970 a 2026, cada um na sua geração. O potencial só aparece com observação.

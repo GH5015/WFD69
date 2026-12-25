@@ -25,6 +25,7 @@ public final class GameSettings {
     private static final String MASTER_VOLUME = "master-volume";
     private static final String MUSIC_VOLUME = "music-volume";
     private static final String ANIMATIONS = "animations";
+    private static final String MATCH_SCENES = "match-scenes";
     private static final String NAVIGATION_OPEN = "navigation-open";
 
     private static final int NO_PREVIEW = -1;
@@ -126,6 +127,17 @@ public final class GameSettings {
         preferences.putBoolean(ANIMATIONS, enabled);
         preferences.flush();
         Motion.setEnabled(enabled);
+    }
+
+    /** Cenas 3D dentro do campo em gols, bolas paradas, intervalo e apito final. */
+    public static boolean areMatchScenesEnabled() {
+        return preferences().getBoolean(MATCH_SCENES, true);
+    }
+
+    public static void setMatchScenesEnabled(boolean enabled) {
+        Preferences preferences = preferences();
+        preferences.putBoolean(MATCH_SCENES, enabled);
+        preferences.flush();
     }
 
     public static boolean isFullscreen() {

@@ -101,6 +101,7 @@ public class MatchScreen implements Screen {
     private MatchControlBar controls;
     private MatchTacticalAssistant assistant;
     private MatchDangerFocus dangerFocus;
+    private MatchCinema cinema;
     private MatchGoalOverlay goalOverlay;
     private ChampionCelebrationOverlay championCelebration;
     private MiniTacticalField tacticalField;
@@ -175,6 +176,9 @@ public class MatchScreen implements Screen {
         root.add(assistant.view());
 
         dangerFocus = new MatchDangerFocus(game.skin, stage, tacticalField, narration.scroll(), colors);
+        cinema = new MatchCinema(game.skin, stage, match, colors, tacticalField.keeperColors(), tacticalField, scoreboard, game.league.getCurrentSeason());
+        cinema.setLiveBottom(14f + 68f + 8f);
+        tacticalField.setAudience(cinema);
         goalOverlay = new MatchGoalOverlay(game.skin, match, colors, stage, this::requestTactics, this::toggleManualPause);
         controls.bindKeys(stage);
         if (playerClub == null) controls.hideShouts();
@@ -245,6 +249,7 @@ public class MatchScreen implements Screen {
         paused = value;
         tacticalField.setAnimationPaused(value);
         goalOverlay.setPaused(value);
+        cinema.setPaused(value);
     }
 
     /** Interrupção da própria partida: intervalo, ocorrência ou tela de táticas. */
@@ -280,6 +285,7 @@ public class MatchScreen implements Screen {
 
     private void syncTacticalFieldSpeed() {
         tacticalField.setAnimationSpeed((dangerFocus.isVisible() ? 0.92f : 1f) * timeScale);
+        cinema.setSpeed(automaticSpeed ? 1f : timeScale);
     }
 
     private void showDanger() {
@@ -554,6 +560,7 @@ public class MatchScreen implements Screen {
     }
 
     private void returnToClock(float interval) {
+        cinema.leave();
         hideDanger();
         dangerFocusAttackingClub = null;
         goalFrozen = false;
@@ -612,7 +619,10 @@ public class MatchScreen implements Screen {
     private void celebrateGoal(MatchEvent event) {
         hideDanger();
         sound.goal(event.isHomeTeam);
-        tacticalField.celebrateGoal(event.isHomeTeam, slotOf(attackingClub(event), event.getGoalScorer()), () -> triggerGoalFreeze(event));
+        int scorer = slotOf(attackingClub(event), event.getGoalScorer());
+        Runnable celebrate = () -> tacticalField.celebrateGoal(event.isHomeTeam, scorer, () -> triggerGoalFreeze(event));
+        String name = event.getGoalScorer() == null ? null : event.getGoalScorer().getName();
+        if (!cinema.goal(event.isHomeTeam, scorer, name, celebrate)) celebrate.run();
     }
 
     private static int slotOf(Club club, Player player) {
@@ -639,6 +649,7 @@ public class MatchScreen implements Screen {
             returnToClock(RESTART_INTERVAL);
         });
         tacticalField.triggerGoalCelebration();
+        cinema.yieldToBanner();
     }
 
     // =========================================================
@@ -662,6 +673,7 @@ public class MatchScreen implements Screen {
         boolean needsTactics = mine && (!injury || substitutionsUsed < MAX_SUBSTITUTIONS);
 
         goalFrozen = false;
+        cinema.leave();
         interrupt("INTERRUPÇÃO", "OCORRÊNCIA", injury ? ScreenUI.WARNING : ScreenUI.DANGER);
         new MatchIncidentDialog(game.skin, match, event, needsTactics,
             this::openTacticsDialog, this::resumeAfterIncident).show(stage);
@@ -684,7 +696,8 @@ public class MatchScreen implements Screen {
         refreshMatchStats();
         interrupt("INTERVALO", "INTERVALO", StyleFactory.SOFT_YELLOW);
         sound.halftime();
-        new MatchHalftimeDialog(game.skin, match, playerClub, colors, this::openTacticsDialog).show(stage);
+        Runnable report = () -> new MatchHalftimeDialog(game.skin, match, playerClub, colors, this::openTacticsDialog).show(stage);
+        if (!cinema.halftime(report)) report.run();
     }
 
     private void simulateRemainingMatch() {
@@ -706,6 +719,7 @@ public class MatchScreen implements Screen {
     private void skipPendingEvent() {
         if (goalFrozen) {
             tacticalField.stopAction();
+            cinema.leave();
             hideDanger();
             goalFrozen = false;
         }
@@ -779,8 +793,11 @@ public class MatchScreen implements Screen {
         game.league.advanceMatch();
 
         boolean saved = autosaveCompletedUserMatch();
-        if (match.isFinalMatch() && match.getWinningClub() == playerClub) showChampionCelebration(saved);
-        else showPostMatchReport(saved);
+        Runnable ending = () -> {
+            if (match.isFinalMatch() && match.getWinningClub() == playerClub) showChampionCelebration(saved);
+            else showPostMatchReport(saved);
+        };
+        if (!cinema.fullTime(ending)) ending.run();
     }
 
     private void showChampionCelebration(boolean saved) {
@@ -940,5 +957,6 @@ public class MatchScreen implements Screen {
         if (tacticalField != null) tacticalField.dispose();
         if (momentum != null) momentum.dispose();
         if (goalOverlay != null) goalOverlay.dispose();
+        if (cinema != null) cinema.dispose();
     }
 }

@@ -70,6 +70,8 @@ public final class MatchDayRegression extends Main {
 
     private void step(int current) throws Exception {
         if (current == 2) {
+            // As cenas 3D têm teste próprio; aqui, até o intervalo, interessa a tela que fica embaixo delas.
+            io.github.some_example_name.utils.GameSettings.setMatchScenesEnabled(false);
             initializeNewCareer();
             selectPlayerClub(league.getClubs().get(0));
             for (Match candidate : league.getSchedule()) {
@@ -105,8 +107,9 @@ public final class MatchDayRegression extends Main {
             settle(3f);
             call(getScreen(), "cancelTimer", new Class<?>[0]);
         } else if (current == 14) {
+            io.github.some_example_name.utils.GameSettings.setMatchScenesEnabled(true);
             call(getScreen(), "showHalftime", new Class<?>[0]);
-            settle(.6f);
+            settle(7f); // a cena no campo vem antes do relatório
         } else if (current == 15) {
             float before = match.getFlow().getMomentum(home());
             Table talk = (Table) actor("match-team-talk");
@@ -130,7 +133,7 @@ public final class MatchDayRegression extends Main {
         } else if (current == 19) {
             audit("partida-reta-final");
             call(getScreen(), "finishMatch", new Class<?>[0]);
-            settle(1.6f);
+            settle(9f);
         } else if (current == 21) {
             audit("pos-jogo-resumo");
             require(actor("match-result-star") != null, "Sem melhor em campo");

@@ -107,6 +107,20 @@ public class MiniTacticalField extends Actor {
     private int fallenSlot = -1, cardSlot = -1, sentOffSlot = -1, sentOffNumber;
     private float sentOffAlpha;
 
+    /** Quem mostra o mesmo lance de dentro do campo; nulo quando só existe este desenho. */
+    interface Audience {
+        void scene(PitchPlay.Cue cue, boolean home, int slot);
+        void announced(String text, Color color);
+    }
+
+    private Audience audience;
+    /** Ritmo do roteiro enquanto a cena 3D está aberta; zero mantém o deste campo. */
+    private float watchedTempo;
+    private boolean held;
+    private final PlayTape tape = new PlayTape();
+    private final boolean[] wall = new boolean[11];
+    private boolean wallHome;
+
     /** A simulação segue com o mandante atacando para a direita; só o desenho troca de lado. */
     private boolean endsChanged;
     private boolean isGoalFrozen = false;
@@ -266,6 +280,7 @@ public class MiniTacticalField extends Actor {
     }
 
     private void snapToTargets() {
+        tape.clear();
         releaseActionLocks();
         for (int i = 0; i < 11; i++) {
             homePlayers[i].set(homeTargets[i]);
@@ -369,6 +384,8 @@ public class MiniTacticalField extends Actor {
 
     /** Interrompe o lance em curso sem avisar ninguém: a partida foi pulada. */
     void stopAction() {
+        held = false;
+        watchedTempo = 0f;
         cancelCurrentActionSequence();
         isGoalFrozen = false;
         applyFormations();
@@ -405,7 +422,28 @@ public class MiniTacticalField extends Actor {
         active.finish();
     }
 
+    // ---- O que a cena dentro do campo enxerga daqui ----
+
+    void setAudience(Audience audience) { this.audience = audience; }
+    /** @param tempo ritmo do roteiro na cena aberta; zero volta ao ritmo do campo tático */
+    void watch(float tempo) { watchedTempo = tempo; }
+    /** Segura os atletas onde estão enquanto a repetição é exibida. */
+    void hold(boolean held) { this.held = held; }
+    PlayTape tape() { return tape; }
+    boolean hasChangedEnds() { return endsChanged; }
+    float ballHeight() { return ballHeight; }
+    float lift(boolean home, int slot) { return lifts[home ? 0 : 1][slot]; }
+    boolean isInWall(boolean home, int slot) { return wall[slot] && home == wallHome; }
+    boolean isFallen(boolean home, int slot) { return slot == fallenSlot && home == fallenHome; }
+    boolean isSentOff(boolean home, int slot) { return slot == sentOffSlot && home == sentOffHome; }
+    int sentOffNumber() { return sentOffNumber; }
+    boolean isCardRed() { return cardRed; }
+    Color[] keeperColors() { return keepers; }
+
     // ---- O que os roteiros enxergam do campo ----
+
+    void cue(PitchPlay.Cue cue, int slot, boolean home) { if (audience != null) audience.scene(cue, home, slot); }
+    void setWall(boolean home, boolean[] men) { wallHome = home; System.arraycopy(men, 0, wall, 0, wall.length); }
 
     Vector2[] team(boolean home) { return home ? homePlayers : awayPlayers; }
     Vector2[] shape(boolean home) { return home ? homeTargets : awayTargets; }
@@ -500,11 +538,12 @@ public class MiniTacticalField extends Actor {
         fallenSlot = -1;
         cardSlot = -1;
         sentOffSlot = -1;
+        java.util.Arrays.fill(wall, false);
     }
 
     @Override
     public void act(float delta) {
-        if (animationPaused) return;
+        if (animationPaused || held) return;
 
         super.act(delta);
         announcementAge += delta;
@@ -525,7 +564,7 @@ public class MiniTacticalField extends Actor {
         if (isGoalFrozen) {
             goalAnimationTimer += delta;
             followBall(delta);
-            if (play != null) actPlay(delta);
+            if (play != null) actPlay(watchedTempo > 0f ? delta * watchedTempo : delta);
             return;
         }
 
@@ -546,9 +585,12 @@ public class MiniTacticalField extends Actor {
         );
 
         if (play != null) {
-            actPlay(delta * animationSpeed * playTempo);
+            float step = watchedTempo > 0f ? delta * watchedTempo : delta * animationSpeed * playTempo;
+            actPlay(step);
+            tape.record(this, step);
             return;
         }
+        tape.record(this, delta * animationSpeed);
 
         float lerpFactor = Math.min(1.0f, delta * 1.8f * animationSpeed);
 
@@ -1623,6 +1665,7 @@ public class MiniTacticalField extends Actor {
 
     /** Frase curta que atravessa o campo: ordem do banco, defesa, chute para fora. */
     void announce(String text, Color color) {
+        if (audience != null) audience.announced(text, color);
         announcement = text;
         announcementColor = color;
         announcementAge = 0f;
@@ -1632,7 +1675,7 @@ public class MiniTacticalField extends Actor {
     /** De -1 (visitante) a 1 (mandante); muda a luz do gramado. */
     void setMomentum(float momentum) { targetMomentum = momentum; }
 
-    private int squadNumberForSlot(Club team, int slot) {
+    int squadNumberForSlot(Club team, int slot) {
         if (team != null && team.getTacticsMap() != null) {
             io.github.some_example_name.model.Player player = team.getTacticsMap().get(slot);
             if (player != null && player.getSquadNumber() >= 1) {

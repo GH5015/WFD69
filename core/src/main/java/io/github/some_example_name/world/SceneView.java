@@ -5,14 +5,9 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
-import com.badlogic.gdx.graphics.OrthographicCamera;
-import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.graphics.VertexAttribute;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
-import com.badlogic.gdx.graphics.glutils.FrameBuffer;
-import com.badlogic.gdx.graphics.glutils.GLFrameBuffer;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.math.Intersector;
 import com.badlogic.gdx.math.MathUtils;
@@ -33,7 +28,6 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
-import com.badlogic.gdx.utils.GdxRuntimeException;
 import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
@@ -48,25 +42,21 @@ import java.util.Map;
 public final class SceneView extends WidgetGroup implements Disposable {
     public interface Picker { void picked(String id); }
 
-    private static final int SHADOW_SIZE = 2048, MAX_WIDTH = 2400;
+    private static final int MAX_WIDTH = 2400;
     private static final float FIELD_OF_VIEW = 30f, DRAG_LIMIT = 6f;
-    private static final Vector3 SUN = new Vector3(-.46f, .74f, .49f).nor();
 
     private final Skin skin;
     private final Table toolbar = new Table();
     private final Map<Scene.Hotspot, Table> tags = new LinkedHashMap<>();
     private final Drawable glow = StyleFactory.createGlow(), frame = StyleFactory.createRoundedPanel(new Color(0f, 0f, 0f, 0f), StyleFactory.BORDER_SOFT);
     private final PerspectiveCamera camera = new PerspectiveCamera(FIELD_OF_VIEW, 1f, 1f);
-    private final OrthographicCamera sun = new OrthographicCamera();
     private final Vector3 focus = new Vector3(), focusTarget = new Vector3(), projected = new Vector3();
     private final Vector2 corner = new Vector2(), opposite = new Vector2();
     private final Color shirt = new Color(Color.WHITE), trim = new Color(Color.GRAY);
 
-    private ShaderProgram shader, shadowShader, skyShader;
-    private Mesh solid, ghost, sky;
-    private FrameBuffer target, shadow;
-    private TextureRegion picture;
-    private Texture crest, blank;
+    private SceneCanvas canvas;
+    private Mesh solid, ghost;
+    private Texture crest;
     private Scene scene;
     private Object signature;
     private Picker picker;
@@ -86,23 +76,8 @@ public final class SceneView extends WidgetGroup implements Disposable {
         toolbar.bottom().left();
         addActor(toolbar);
         try {
-            shader = compile(SceneShaders.VERTEX, SceneShaders.FRAGMENT);
-            shadowShader = compile(SceneShaders.SHADOW_VERTEX, SceneShaders.SHADOW_FRAGMENT);
-            skyShader = compile(SceneShaders.SKY_VERTEX, SceneShaders.SKY_FRAGMENT);
-            shadow = new FrameBuffer(Pixmap.Format.RGBA8888, SHADOW_SIZE, SHADOW_SIZE, true);
-            shadow.getColorBufferTexture().setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-            sky = new Mesh(true, 4, 0, new VertexAttribute(com.badlogic.gdx.graphics.VertexAttributes.Usage.Position, 2, "a_position"));
-            sky.setVertices(new float[]{-1f, -1f, 1f, -1f, 1f, 1f, -1f, 1f});
-            Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
-            blank = new Texture(pixel);
-            pixel.dispose();
+            canvas = new SceneCanvas();
         } catch (RuntimeException problem) { fail(problem); }
-    }
-
-    private static ShaderProgram compile(String vertex, String fragment) {
-        ShaderProgram program = new ShaderProgram(vertex, fragment);
-        if (!program.isCompiled()) throw new GdxRuntimeException(program.getLog());
-        return program;
     }
 
     /** Placa de vídeo sem suporte: o restante da tela continua funcionando. */
@@ -315,60 +290,19 @@ public final class SceneView extends WidgetGroup implements Disposable {
     private void render() {
         localToStageCoordinates(corner.set(0f, 0f));
         localToStageCoordinates(opposite.set(getWidth(), getHeight()));
-        float scale = getStage().getViewport().getScreenWidth() / Math.max(1f, getStage().getWidth())
-            * Gdx.graphics.getBackBufferWidth() / Math.max(1f, Gdx.graphics.getWidth());
+        float scale = SceneCanvas.pixels(getStage());
         int width = Math.round(Math.abs(opposite.x - corner.x) * scale * quality), height = Math.round(Math.abs(opposite.y - corner.y) * scale * quality);
         if (width < 8 || height < 8) return;
         if (width > MAX_WIDTH) { height = Math.round(height * (float) MAX_WIDTH / width); width = MAX_WIDTH; }
-        if (target == null || target.getWidth() != width || target.getHeight() != height) {
-            if (target != null) target.dispose();
-            target = null;
-            GLFrameBuffer.FrameBufferBuilder builder = new GLFrameBuffer.FrameBufferBuilder(width, height);
-            builder.addBasicColorTextureAttachment(Pixmap.Format.RGBA8888);
-            builder.addDepthRenderBuffer(0x81A6 /* GL_DEPTH_COMPONENT24 */);
-            target = builder.build();
-            target.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-            picture = new TextureRegion(target.getColorBufferTexture());
-            picture.flip(false, true);
-        }
-        GL20 gl = Gdx.gl20;
-        gl.glDisable(GL20.GL_SCISSOR_TEST);
-        gl.glDisable(GL20.GL_CULL_FACE);
-        gl.glEnable(GL20.GL_DEPTH_TEST);
-        gl.glDepthFunc(GL20.GL_LEQUAL);
-        gl.glDepthMask(true);
-        gl.glDisable(GL20.GL_BLEND);
-        if (shadowDirty) { drawShadow(gl); shadowDirty = false; }
-
-        target.begin();
-        gl.glClearColor(0f, 0f, 0f, 1f);
-        gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
-        gl.glDepthMask(false);
-        skyShader.bind();
-        skyShader.setUniformf("u_night", nightLevel);
-        sky.render(skyShader, GL20.GL_TRIANGLE_FAN);
-        gl.glDepthMask(true);
-
-        shader.bind();
-        shadow.getColorBufferTexture().bind(1);
-        (crest == null ? blank : crest).bind(0);
-        shader.setUniformi("u_crest", 0);
-        shader.setUniformi("u_shadow", 1);
-        shader.setUniformf("u_texel", 1f / SHADOW_SIZE);
-        shader.setUniformMatrix("u_view", camera.combined);
-        shader.setUniformMatrix("u_light", sun.combined);
-        shader.setUniformf("u_eye", camera.position);
-        shader.setUniformf("u_sun", SUN);
-        shader.setUniformf("u_night", nightLevel);
-        shader.setUniformf("u_time", time);
-        shader.setUniformf("u_fill", fill);
-        shader.setUniformf("u_shirt", shirt.r, shirt.g, shirt.b);
-        shader.setUniformf("u_trim", trim.r, trim.g, trim.b);
-        shader.setUniformf("u_flood", scene.flood);
-        shader.setUniformf("u_ghost", 0f);
-        mark();
+        canvas.resize(width, height);
+        SceneCanvas.solidState();
+        if (shadowDirty) { canvas.drawShadow(solid, scene.radius); shadowDirty = false; }
+        canvas.begin(camera, nightLevel, time, fill, shirt, trim, scene.flood, crest);
+        ShaderProgram shader = canvas.shader;
+        mark(shader);
         solid.render(shader, GL20.GL_TRIANGLES);
         if (ghost != null) {
+            GL20 gl = Gdx.gl20;
             gl.glEnable(GL20.GL_BLEND);
             gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA);
             gl.glDepthMask(false);
@@ -376,12 +310,11 @@ public final class SceneView extends WidgetGroup implements Disposable {
             ghost.render(shader, GL20.GL_TRIANGLES);
             gl.glDepthMask(true);
         }
-        target.end();
-        restore(gl);
+        canvas.end(getStage());
     }
 
     /** O destaque acende só a área sob o cursor; o ponto escolhido já se distingue pelo rótulo. */
-    private void mark() {
+    private void mark(ShaderProgram shader) {
         Scene.Hotspot spot = hovered == null ? null : scene.hotspot(hovered);
         if (spot == null) { shader.setUniformf("u_mark", 0f); return; }
         BoundingBox all = new BoundingBox(spot.areas.first());
@@ -392,34 +325,10 @@ public final class SceneView extends WidgetGroup implements Disposable {
         shader.setUniformf("u_mark", .20f + (Motion.isEnabled() ? .06f * MathUtils.sin(time * 4f) : 0f));
     }
 
-    private void drawShadow(GL20 gl) {
-        float reach = scene.radius * 1.12f;
-        sun.viewportWidth = sun.viewportHeight = reach * 2f;
-        sun.position.set(SUN).scl(400f);
-        sun.direction.set(SUN).scl(-1f);
-        sun.up.set(0f, 1f, 0f);
-        sun.near = 400f - reach * 1.4f;
-        sun.far = 400f + reach * 1.2f;
-        sun.update();
-        shadow.begin();
-        gl.glClearColor(1f, 1f, 1f, 1f);
-        gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
-        shadowShader.bind();
-        shadowShader.setUniformMatrix("u_view", sun.combined);
-        solid.render(shadowShader, GL20.GL_TRIANGLES);
-        shadow.end();
-    }
-
-    private void restore(GL20 gl) {
-        gl.glDisable(GL20.GL_DEPTH_TEST);
-        gl.glDisable(GL20.GL_BLEND);
-        gl.glActiveTexture(GL20.GL_TEXTURE0);
-        getStage().getViewport().apply();
-    }
-
     @Override public void draw(Batch batch, float parentAlpha) {
         validate();
         float alpha = parentAlpha * getColor().a;
+        TextureRegion picture = canvas == null ? null : canvas.picture();
         if (picture != null && !broken) {
             batch.setColor(1f, 1f, 1f, alpha);
             batch.disableBlending();
@@ -598,16 +507,8 @@ public final class SceneView extends WidgetGroup implements Disposable {
 
     @Override public void dispose() {
         disposeMeshes();
-        if (sky != null) sky.dispose();
-        if (shader != null) shader.dispose();
-        if (shadowShader != null) shadowShader.dispose();
-        if (skyShader != null) skyShader.dispose();
-        if (target != null) target.dispose();
-        if (shadow != null) shadow.dispose();
-        if (blank != null) blank.dispose();
-        solid = ghost = sky = null;
-        target = shadow = null;
-        picture = null;
+        if (canvas != null) canvas.dispose();
+        canvas = null;
         broken = true;
     }
 }
