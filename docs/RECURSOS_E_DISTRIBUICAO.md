@@ -13,6 +13,7 @@ Inventário técnico inicial, 11/09/2026. Este documento registra evidências pr
 | Fundo da tela inicial | assets/menu.jpg | Arte original, desenhada por código em tools/fundo_menu, com as fontes Barlow. |
 | Introdução | assets/0829_intro.webm | Confirmar procedência da imagem, vídeo e trilha. Áudio e decodificação não foram validados nesta rodada de testes ocultos. |
 | Efeitos e música | assets/audio | Sintetizados pelo próprio projeto em tools/gerar_audio.py, sem gravações, samples ou melodias de terceiros. |
+| Movimentos dos atletas | assets/jogadores/movimentos.bin | Convertidos por tools/movimentos da CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu), de uso livre, inclusive em produtos comerciais; a base em si não pode ser revendida. Manter o agradecimento de assets/CREDITOS.txt. |
 | Bibliotecas Java/nativas | build.gradle, core/build.gradle, lwjgl3/build.gradle | Inventariar dependências transitivas e reunir avisos/licenças na distribuição. O JAR agregado usa exclusão de entradas duplicadas; isso não substitui um pacote de avisos completo. |
 | Nomes e conteúdo histórico | core/database | Confirmar a política de uso do conteúdo e dos elementos de identidade antes de uma publicação comercial. Não houve revisão de permissões. |
 

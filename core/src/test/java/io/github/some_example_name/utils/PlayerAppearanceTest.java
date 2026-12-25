@@ -8,6 +8,7 @@ import io.github.some_example_name.database.GameDatabase;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.utils.PlayerAppearance.Trait;
+import io.github.some_example_name.world.AthleteFace;
 import io.github.some_example_name.world.PitchCast;
 
 import java.io.File;
@@ -24,6 +25,7 @@ public final class PlayerAppearanceTest {
         everyone();
         codes();
         invented();
+        faces();
         System.out.println("Appearance: table, draft classes, codes and invented players OK.");
     }
 
@@ -75,6 +77,31 @@ public final class PlayerAppearanceTest {
             kinds.add(look.code().substring(0, 6));
         }
         require(kinds.size() > 150, "Pouca variedade: " + kinds.size());
+    }
+
+    /** Cada modelo do editor existe no rosto 3D, muda alguma coisa e não dobra a pele. */
+    private static void faces() {
+        Trait[] traits = Trait.values();
+        int first = Trait.EYE_MODEL.ordinal();
+        require(traits.length - first == AthleteFace.groups(), "Editor e rosto 3D com grupos diferentes");
+        PlayerAppearance look = PlayerAppearance.original("Fulano", "Itália");
+        for (int g = 0; g < AthleteFace.groups(); g++) {
+            Trait trait = traits[first + g];
+            require(trait.count() == AthleteFace.models(g), "Modelos sem nome ou sem forma em " + trait);
+            Set<String> shapes = new HashSet<>();
+            for (int i = 0; i < trait.count(); i++) {
+                PitchCast.Figure figure = new PitchCast.Figure();
+                look.with(trait, i).apply(figure, 25);
+                for (float value : figure.morph) require(Math.abs(value) <= .60f, "Rosto deformado: " + trait.option(i));
+                shapes.add(java.util.Arrays.toString(figure.morph) + java.util.Arrays.toString(figure.brow));
+            }
+            require(shapes.size() == trait.count(), "Modelos repetidos em " + trait);
+        }
+        // ajuste salvo antes dos modelos existirem continua valendo
+        PlayerAppearance old = look.with("3102011234012");
+        require(old.code().startsWith("3102011234012") && old.code().substring(13).equals(look.code().substring(13)), "Código antigo não vale mais");
+        PlayerAppearance other = look.shuffled(7);
+        require(!other.equals(look) && other.code().substring(0, 6).equals(look.code().substring(0, 6)), "O sorteio mexeu em pele ou cabelo");
     }
 
     private static void require(boolean ok, String message) { if (!ok) throw new AssertionError(message); }

@@ -96,6 +96,12 @@ public final class PortraitRegression extends Main {
                 click(named("CUT+"));
                 click(named("BEARD-"));
                 click(named("SKIN+"));
+                for (String[] pick : new String[][]{{"aba-olhos", "EYE_MODEL+", "olhos"}, {"aba-nariz", "NOSE_MODEL+", "nariz"}, {"aba-rosto", "JAW_MODEL+", "rosto"}}) {
+                    PlayerAppearance until = editor.getLook();
+                    click(named(pick[0]));
+                    click(named(pick[1]));
+                    require(!editor.getLook().equals(until), "A aba " + pick[2] + " não mudou o rosto");
+                }
                 require(!editor.getLook().equals(before), "As setas não mudaram a ficha");
                 require(PlayerAppearance.of(star).equals(before), "O editor gravou antes de confirmar");
                 step++;

@@ -219,6 +219,8 @@ public final class MatchDayRegression extends Main {
 
     private void openMatch() throws Exception {
         call(getScreen(), "cancelTimer", new Class<?>[0]);
+        // Um lance que já tinha começado terminaria por cima do que o roteiro vai forçar.
+        call(field("tacticalField"), "stopAction", new Class<?>[0]);
         for (Actor child : stage().getRoot().getChildren().toArray()) if (child instanceof Dialog) ((Dialog) child).hide(null);
     }
 

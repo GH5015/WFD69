@@ -477,6 +477,48 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         figure.mood = field.isFallen(home, slot) ? Mood.FALLEN : field.isInWall(home, slot) ? Mood.WALL : keeper ? Mood.KEEPER : Mood.PLAY;
     }
 
+    /** Segundos de cena que o corpo precisa para armar um chute. */
+    private static final float WIND_UP = .55f;
+
+    /** Ao vivo o roteiro já sabe quem bate e quando; o atleta começa a armar a perna antes. */
+    private void expectLiveStrike() {
+        float rate = LIVE_TEMPO * tempo;
+        PitchPlay.Strike strike = field.nextStrike(WIND_UP * rate);
+        if (strike == null) return;
+        place(strike.aimX, strike.aimY, point);
+        cast.team(strike.home, strike.slot).expectStrike(strike.in / rate, cast.ball, point.x, point.z, strike.hard);
+    }
+
+    /** Na repetição a fita conta o que vem: a próxima arrancada da bola é uma batida de quem está mais perto. */
+    private void expectTapeStrike(float rate) {
+        PlayTape tape = field.tape();
+        float before = -1f, step = .025f;
+        for (float ahead = 0f; ahead <= WIND_UP * rate; ahead += step) {
+            if (tapeTime + ahead + step > tapeEnd || !tape.read(tapeTime + ahead, frame)) return;
+            place(frame[PlayTape.BALL], frame[PlayTape.BALL + 1], from);
+            float height = FOOT + Math.max(0f, frame[PlayTape.BALL + 2]) * .94f;
+            tape.read(tapeTime + ahead + step, frame);
+            place(frame[PlayTape.BALL], frame[PlayTape.BALL + 1], point);
+            float speed = point.dst(from) / step * rate;
+            if (before >= 0f && speed > 7f && before < speed * .5f && height < 1f) {
+                Figure striker = null;
+                float nearest = 2.6f * 2.6f;
+                for (int slot = 0; slot < 22; slot++) {
+                    int at = slot * PlayTape.STRIDE;
+                    Figure figure = cast.figures[slot];
+                    place(frame[at], frame[at + 1], heading);
+                    float distance = heading.dst2(from);
+                    if (figure.visible && figure.mood == Mood.PLAY && distance < nearest) { nearest = distance; striker = figure; }
+                }
+                from.y = height;
+                if (striker != null) striker.expectStrike(ahead / rate, from, point.x, point.z, speed > 13f);
+                return;
+            }
+            before = speed;
+        }
+    }
+    private final Vector3 from = new Vector3();
+
     /** Veste o atleta que ocupa a posição; vaga vazia é gente a menos em campo. */
     private Figure person(boolean home, int slot) {
         Figure figure = cast.team(home, slot);
@@ -569,6 +611,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
             default: break;
         }
         copyField();
+        if (shot == Shot.CORNER || shot == Shot.FREE_KICK || shot == Shot.PENALTY) expectLiveStrike();
         cast.referee().visible = false;
         if (!struck && cast.getBallSpeed() > 6f && time > .12f) struck = true;
         if (struck) sinceStrike += step;
@@ -697,7 +740,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         tapeTime += step * rate;
         float goal = attack(), over = (tapeTime - tapeEnd) / rate;
         cast.referee().visible = false;
-        if (over <= 0f) copyTape();
+        if (over <= 0f) { copyTape(); expectTapeStrike(rate); }
         else {
             if (over - step <= 0f) {
                 spot.set(cast.ball);

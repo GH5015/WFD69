@@ -100,6 +100,7 @@ public final class SetPieceRegression extends Main {
         } else if (current == 7) {
             restarts();
             engineShots();
+            wideShots();
             pauseHoldsThePlay();
         } else if (current == 8) {
             redCard();
@@ -118,6 +119,13 @@ public final class SetPieceRegression extends Main {
         Track track = play(event, round == 0 && home ? "escanteio" : null, 1.6f, 2.7f, 3.3f, 3.9f);
         require(!track.goal, "Escanteio sem gol terminou na rede");
         require(track.nearFlag, "A cobrança não saiu da bandeirinha");
+        for (SetPiece.Finish finish : SetPiece.Finish.values()) {
+            boolean goal = finish == SetPiece.Finish.GOAL;
+            event = new MatchEvent(20, "Cabeçada", goal ? "GOL" : "ESCANTEIO", home)
+                .withSetPiece(piece(SetPiece.Kind.CORNER, home, 10, 3).withFinish(finish, 9, "Cabeçada"));
+            track = play(event, round == 0 && home ? "cabecada-" + finish.name().toLowerCase() : null, 3.3f, 3.6f, 3.9f);
+            require(track.goal == goal, "Cabeçada: a imagem não mostra " + finish);
+        }
     }
 
     private void freeKick(boolean home, boolean goal, int round) throws Exception {
@@ -180,7 +188,9 @@ public final class SetPieceRegression extends Main {
                 method.setAccessible(true);
                 method.invoke(field, event, null, (Runnable) () -> track.done++);
                 run(track, null);
-                require(track.goal == "GOL".equals(event.type), "Finalização: " + event.getPossessionSequence().getOutcome() + " gol=" + track.goal);
+                // Um gol no escanteio que veio da defesa aparece só na cobrança seguinte.
+                boolean scored = "GOL".equals(event.type) && event.getSetPiece() == null;
+                require(track.goal == scored, "Finalização: " + event.getPossessionSequence().getOutcome() + " gol=" + track.goal);
             }
             for (Map.Entry<Club, Map<Integer, Player>> lineup : lineups.entrySet()) {
                 for (Player player : lineup.getKey().getSquad()) {
@@ -201,6 +211,27 @@ public final class SetPieceRegression extends Main {
         call(getScreen(), "cancelTimer");
         require(!(Boolean) get(field, "isGoalFrozen"), "O jogo não voltou depois do gol");
         calm("A saída depois do gol não terminou");
+    }
+
+    /** Chute para fora passa por fora da trave de qualquer ângulo, por mais que a bola faça curva. */
+    private void wideShots() throws Exception {
+        Class<?> cue = Class.forName("io.github.some_example_name.model.PossessionSequence$VisualCue");
+        Method shoot = field.getClass().getDeclaredMethod("startShot", int.class, cue, String.class, boolean.class, Runnable.class);
+        shoot.setAccessible(true);
+        Method carrier = field.getClass().getDeclaredMethod("setCarrier", boolean.class, int.class);
+        carrier.setAccessible(true);
+        for (int round = 0; round < 60; round++) {
+            boolean home = round % 2 == 0;
+            float x = .76f + round % 5 * .035f, y = .20f + round % 7 * .10f;
+            ((Vector2[]) get(field, home ? "homePlayers" : "awayPlayers"))[9].set(home ? x : 1f - x, y);
+            carrier.invoke(field, home, 9);
+            ((Vector2) get(field, "ballPos")).set(home ? x : 1f - x, y);
+            Track track = new Track();
+            shoot.invoke(field, 9, io.github.some_example_name.model.PossessionSequence.VisualCue.PLACED_SHOT,
+                "finalização para fora", false, (Runnable) () -> track.done++);
+            run(track, null);
+            require(!track.goal, "Chute para fora entrou no gol, batido de " + x + " x " + y);
+        }
     }
 
     private void pauseHoldsThePlay() throws Exception {

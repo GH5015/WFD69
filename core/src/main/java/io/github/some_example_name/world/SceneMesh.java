@@ -13,7 +13,7 @@ import com.badlogic.gdx.utils.FloatArray;
  */
 final class SceneMesh {
     static final int PLAIN = 0, CROWD = 1, GRASS = 2, FACADE = 3, LIGHT = 4, WINDOWS = 5, GROUND = 6, MOVING = 7,
-        CREST = 8, ROOF = 9, WATER = 10, NET = 11, FOLIAGE = 12, TURF = 13, CLOTH = 14, BLADES = 15, BALL = 16;
+        CREST = 8, ROOF = 9, WATER = 10, NET = 11, FOLIAGE = 12, TURF = 13, CLOTH = 14, BALL = 16;
     private static final int FLOATS = 11;
 
     private final FloatArray data = new FloatArray(1 << 16);

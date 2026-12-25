@@ -5,6 +5,7 @@ import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Color;
 import io.github.some_example_name.model.Player;
+import io.github.some_example_name.world.AthleteFace;
 import io.github.some_example_name.world.PitchCast;
 
 import java.util.Arrays;
@@ -25,7 +26,7 @@ public final class PlayerAppearance {
     /** Da pele mais clara à mais escura. */
     public static final Color[] SKINS = colors("F0D2BE", "E6C0A4", "D8AC8C", "C49576", "AB7E60", "90664C", "7A5038", "65422E", "533424", "42291C");
     public static final Color[] HAIRS = colors("12100E", "241A15", "45301F", "6B4A2F", "9A7A4E", "C6A978", "83401F", "8A8884", "D2CFC9");
-    public static final Color[] EYES = colors("4A2A14", "6E4522", "666A42", "5A7488", "7F8E94");
+    public static final Color[] EYES = colors("4A2A14", "6E4522", "666A42", "5A7488", "7F8E94", "9A6A28", "4F7F78", "34506E", "86A6BC", "24140C");
 
     /** O que o editor deixa mudar, na ordem do código da ficha. */
     public enum Trait {
@@ -34,15 +35,30 @@ public final class PlayerAppearance {
             "Dreads", "Coque", "Só nas laterais", "Tranças", "Com entradas", "Degradê"),
         HAIR("Cor do cabelo", "Preto", "Castanho-escuro", "Castanho", "Castanho-claro", "Louro-escuro", "Louro", "Ruivo", "Grisalho", "Branco"),
         BEARD("Barba", "Sem barba", "Por fazer", "Bigode", "Cavanhaque", "Cheia", "Comprida", "Costeletas"),
-        EYES("Olhos", "Castanho-escuros", "Castanhos", "Verdes", "Azuis", "Cinzentos"),
+        EYES("Cor dos olhos", "Castanho-escuros", "Castanhos", "Verdes", "Azuis", "Cinzentos", "Âmbar", "Verde-azulados", "Azul-escuros", "Azul-claros", "Quase pretos"),
         CURL("Fio", "Liso", "Crespo"),
-        WIDTH("Rosto", "Muito fino", "Fino", "Médio", "Largo", "Muito largo"),
-        JAW("Mandíbula", "Muito fina", "Fina", "Média", "Marcada", "Muito marcada"),
-        CHIN("Queixo", "Muito curto", "Curto", "Médio", "Longo", "Muito longo"),
-        NOSE("Nariz", "Muito fino", "Fino", "Médio", "Largo", "Muito largo"),
+        WIDTH("Largura do rosto", "Muito fino", "Fino", "Médio", "Largo", "Muito largo"),
+        JAW("Largura da mandíbula", "Muito fina", "Fina", "Média", "Marcada", "Muito marcada"),
+        CHIN("Altura do queixo", "Muito curto", "Curto", "Médio", "Longo", "Muito longo"),
+        NOSE("Largura do nariz", "Muito fino", "Fino", "Médio", "Largo", "Muito largo"),
         TIP("Ponta do nariz", "Muito curta", "Curta", "Média", "Longa", "Muito longa"),
-        LIPS("Lábios", "Muito finos", "Finos", "Médios", "Grossos", "Muito grossos"),
-        LIDS("Abertura dos olhos", "Muito fechados", "Fechados", "Média", "Abertos", "Muito abertos");
+        LIPS("Volume dos lábios", "Muito finos", "Finos", "Médios", "Grossos", "Muito grossos"),
+        LIDS("Abertura dos olhos", "Muito fechados", "Fechados", "Média", "Abertos", "Muito abertos"),
+        // modelos de cada parte, na ordem de AthleteFace
+        EYE_MODEL("Modelo dos olhos", "Amendoados", "Redondos", "Puxados", "Com prega", "Caídos", "Felinos", "Fundos", "Saltados", "Pálpebra pesada",
+            "Juntos", "Afastados", "Grandes", "Pequenos", "Semicerrados", "Com olheiras", "Alongados"),
+        BROW_MODEL("Sobrancelhas", "Naturais", "Finas", "Grossas", "Arqueadas", "Retas", "Franzidas", "Caídas", "Baixas", "Altas", "Monocelha", "Curtas", "Marcadas"),
+        NOSE_MODEL("Modelo do nariz", "Reto", "Aquilino", "Romano", "Arrebitado", "De batata", "Achatado", "Asas largas", "Afilado", "Comprido", "Curto",
+            "Ponta caída", "Proeminente", "Côncavo", "De boxeador", "Largo e forte", "Pequeno", "Largo e curto", "Pontudo"),
+        MOUTH_MODEL("Modelo da boca", "Natural", "Larga", "Pequena", "Carnuda", "Fina", "Lábio de baixo cheio", "Lábio de cima cheio", "Coração",
+            "Cantos para cima", "Cantos para baixo", "Larga e carnuda", "Larga e fina", "Projetada", "Recolhida", "Lábio de baixo à frente", "Lábio de cima à frente"),
+        JAW_MODEL("Mandíbula", "Oval", "Quadrada", "Em V", "Redonda", "Angulosa", "Comprida", "Curta", "Pesada", "Projetada", "Recuada", "De boxeador", "Estreita"),
+        MAXILLA("Maxilar", "Médio", "Avançado", "Recuado", "Largo", "Estreito", "Longo", "Curto", "Saliente"),
+        CHEEKS("Bochechas", "Naturais", "Fundas", "Cheias", "Maçãs altas", "Maçãs largas", "Planas", "Ossudas", "Bochechudas", "Caídas", "Maçãs baixas",
+            "Salientes", "Magras"),
+        CHIN_MODEL("Queixo", "Arredondado", "Quadrado", "Pontudo", "Proeminente", "Discreto", "Marcado", "Largo", "Comprido", "Duplo", "Em bola"),
+        FOREHEAD("Testa", "Média", "Saliente", "Inclinada", "Larga", "Estreita", "Arcada forte", "Lisa", "Alta"),
+        EARS("Orelhas", "Médias", "Pequenas", "Grandes", "De abano", "Coladas", "Altas", "Baixas", "Grandes e abertas");
 
         public final String label;
         private final String[] options;
@@ -51,7 +67,7 @@ public final class PlayerAppearance {
         public String option(int value) { return options[value]; }
     }
 
-    private static final int FACE = Trait.WIDTH.ordinal();
+    private static final int FACE = Trait.WIDTH.ordinal(), MODELS = Trait.EYE_MODEL.ordinal();
 
     private static final Set<String> AFRICA = set("nigéria", "camarões", "gana", "senegal", "costa do marfim", "angola", "moçambique", "mali",
         "guiné", "togo", "benim", "burkina faso", "congo", "rd congo", "zaire", "zâmbia", "libéria", "serra leoa", "gabão", "gâmbia", "jamaica",
@@ -143,6 +159,16 @@ public final class PlayerAppearance {
         return new PlayerAppearance(copy, seed);
     }
 
+    /** Outro rosto para a mesma pessoa: pele, cabelo, barba e cor dos olhos ficam. */
+    public PlayerAppearance shuffled(int turn) {
+        int[] copy = values.clone();
+        for (int i = FACE; i < copy.length; i++) {
+            int count = Trait.values()[i].count();
+            copy[i] = i < MODELS ? 1 + (int) (roll(turn, 6 + i) * 2.99f) : roll(turn, 80 + i) < .25f ? 0 : (int) (roll(turn, 60 + i) * (count - .01f));
+        }
+        return new PlayerAppearance(copy, seed);
+    }
+
     public String code() {
         StringBuilder code = new StringBuilder();
         for (int value : values) code.append(Character.forDigit(value, 36));
@@ -168,6 +194,13 @@ public final class PlayerAppearance {
         figure.age = Math.max(0f, Math.min(1f, (age - 19) / 21f));
         figure.freckles = color == 6 ? .85f : tone == 0 && seed / 11 % 5 == 0 ? .45f : 0f;
         for (int i = 0; i < figure.face.length; i++) figure.face[i] = (values[FACE + i] - 2) * .5f + (roll(seed, 20 + i) - .5f) * .30f;
+        int[] picks = new int[AthleteFace.groups()];
+        float[] force = new float[picks.length];
+        for (int i = 0; i < picks.length; i++) {
+            picks[i] = values[MODELS + i];
+            force[i] = .80f + .30f * roll(seed, 40 + i);
+        }
+        AthleteFace.build(picks, force, figure.morph, figure.brow);
     }
 
     /** O jogador em campo, com a altura dele; vaga sem nome recebe alguém qualquer, sempre o mesmo. */
@@ -203,7 +236,14 @@ public final class PlayerAppearance {
         values[Trait.BEARD.ordinal()] = beards[(int) (roll(seed, 4) * (beards.length - .01f))];
         values[Trait.EYES.ordinal()] = black ? 0 : NORTH.contains(country) ? 1 + (int) (roll(seed, 5) * 2.99f) : (int) (roll(seed, 5) * 1.99f);
         values[Trait.CURL.ordinal()] = dark || cut == 7 ? 1 : 0;
-        for (int i = FACE; i < values.length; i++) values[i] = 1 + (int) (roll(seed, 6 + i) * 2.99f);
+        for (int i = FACE; i < MODELS; i++) values[i] = 1 + (int) (roll(seed, 6 + i) * 2.99f);
+        for (int i = MODELS; i < values.length; i++) values[i] = roll(seed, 80 + i) < .45f ? 0 : (int) (roll(seed, 60 + i) * (Trait.values()[i].count() - .01f));
+        // o conjunto lembra a origem, sem virar regra: dois em cada três seguem os modelos mais comuns
+        int[][] common = EAST.contains(country) ? new int[][]{{2, 3, 3, 13}, {0, 5, 12, 15, 16}, {0, 2, 4, 7}}
+            : dark ? new int[][]{{0, 1, 7, 8, 11}, {5, 6, 14, 16, 4}, {3, 10, 5, 12, 6}} : null;
+        Trait[] marked = {Trait.EYE_MODEL, Trait.NOSE_MODEL, Trait.MOUTH_MODEL};
+        for (int i = 0; common != null && i < marked.length; i++)
+            if (roll(seed, 110 + i) < .67f) values[marked[i].ordinal()] = common[i][(int) (roll(seed, 115 + i) * (common[i].length - .01f))];
         return new PlayerAppearance(values, seed);
     }
 

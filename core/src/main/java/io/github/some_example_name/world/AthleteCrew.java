@@ -124,7 +124,7 @@ final class AthleteCrew implements Disposable {
         SceneCanvas.unit(body, "u_near", SceneCanvas.NEAR);
         SceneCanvas.unit(body, "u_digits", SceneCanvas.DIGITS);
         SceneCanvas.unit(body, "u_kitArt", SceneCanvas.KIT);
-        for (String other : new String[]{"u_shadow", "u_crest", "u_cast", "u_mirror"}) SceneCanvas.unit(body, other, SceneCanvas.DIGITS);
+        for (String other : new String[]{"u_shadow", "u_crest", "u_cast"}) SceneCanvas.unit(body, other, SceneCanvas.DIGITS);
         SceneCanvas.set(body, "u_nearSize", reach);
         SceneCanvas.set(body, "u_eye", eye.x, eye.y, eye.z);
         SceneCanvas.set(body, "u_key", key.x, key.y, key.z);
@@ -134,7 +134,7 @@ final class AthleteCrew implements Disposable {
         draw(body, one, 0, layers);
     }
 
-    void draw(SceneCanvas canvas, boolean mirrored) {
+    void draw(SceneCanvas canvas) {
         canvas.texture(digits, SceneCanvas.DIGITS);
         canvas.use(body);
         SceneCanvas.unit(body, "u_digits", SceneCanvas.DIGITS);
@@ -145,7 +145,7 @@ final class AthleteCrew implements Disposable {
             Texture print = print(one.who.kit.print);
             canvas.texture(print, SceneCanvas.KIT);
             dress(one.who, print != null);
-            draw(body, one, mirrored ? 2 : one.distance < 6.5f ? 0 : one.distance < 18f ? 1 : 2, mirrored || one.distance > 6.5f ? 0 : one.distance > 3f ? 5 : 10);
+            draw(body, one, one.distance < 6.5f ? 0 : one.distance < 18f ? 1 : 2, one.distance > 6.5f ? 0 : one.distance > 3f ? 5 : 10);
         }
     }
 
@@ -158,6 +158,7 @@ final class AthleteCrew implements Disposable {
         SceneCanvas.set(body, "u_shirtNumber", who.number > 0 && who.number < 100 ? who.number : 0f);
         color("u_iris", who.eyes);
         SceneCanvas.set(body, "u_face", who.beard, who.hairStyle == AthleteModel.BALD ? .10f : who.hairStyle == AthleteModel.BUZZ ? .80f : 1f, trait(who, 6) * 20f, studio() ? 0f : trait(who, 7) * .8f);
+        SceneCanvas.set(body, "u_brow", who.brow);
         SceneCanvas.set(body, "u_look", fibre(who), who.age, who.freckles, who.hairStyle);
     }
 
@@ -200,6 +201,7 @@ final class AthleteCrew implements Disposable {
         program.setUniform4fv("u_bones[0]", one.rig.palette, 0, one.rig.palette.length);
         program.setUniformf("u_build", face[0] * .070f, face[1] * .120f, face[4] * .0060f, (trait(who, 4) - .4f) * .009f);
         program.setUniformf("u_shape", face[3] * .24f, face[5] * .34f, face[2], 1f + face[6] * .22f);
+        program.setUniform4fv("u_morph[0]", who.morph, 0, who.morph.length);
         program.setUniformf("u_gloved", who.kit.gloves == null ? 0f : 1f);
         program.setUniformf("u_fur", 0f, 0f, 0f, 0f);
         level = Math.min(level, levels.length - 1);

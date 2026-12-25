@@ -3,7 +3,9 @@ package io.github.some_example_name.engine;
 import io.github.some_example_name.database.GameDatabase;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Match;
+import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.Player;
+import io.github.some_example_name.model.SetPiece;
 
 import java.util.Date;
 
@@ -33,6 +35,15 @@ public final class MatchBalanceRegressionTest {
         require(conversion > .80d && conversion < 1.25d, "Gols não acompanham o xG: " + conversion);
         require(neutral.goalsWithoutShot == 0, "Time marcou mais gols do que chutes no alvo");
 
+        require(neutral.corners > 3000 && neutral.cornerShots > neutral.corners * .28d && neutral.cornerShots < neutral.corners * .50d,
+            "Escanteios que viram finalização: " + neutral.cornerShots + " de " + neutral.corners);
+        require(neutral.cornerGoals > neutral.corners * .022d && neutral.cornerGoals < neutral.corners * .065d,
+            "Gols de escanteio: " + neutral.cornerGoals + " de " + neutral.corners);
+
+        Series knockout = play(NEUTRAL, BASELINE_MATCHES, "QUARTAS");
+        double caution = knockout.goals / neutral.goals;
+        require(caution > .55d && caution < .92d, "Mata-mata sem cautela na medida: " + caution);
+
         // Ritmo, mentalidade, passe, amplitude e pressão; um extremo por vez.
         for (int slider = 0; slider < NEUTRAL.length; slider++) {
             for (float value : new float[] {0f, 100f}) {
@@ -43,7 +54,7 @@ public final class MatchBalanceRegressionTest {
                     + " domina um elenco igual: " + points + " pontos por jogo");
             }
         }
-        System.out.println("Match balance: possession, home edge, xG and tactical extremes OK.");
+        System.out.println("Match balance: possession, home edge, xG, corners, knockouts and tactical extremes OK.");
     }
 
     private static void possessionIsProportional() {
@@ -65,7 +76,9 @@ public final class MatchBalanceRegressionTest {
         require(MatchEngine.goalProbabilityOnTarget(.85d, 1.12d) < 1d, "Chute virou gol automático");
     }
 
-    private static Series play(float[] tactics, int matches) {
+    private static Series play(float[] tactics, int matches) { return play(tactics, matches, "REGULAR"); }
+
+    private static Series play(float[] tactics, int matches, String stage) {
         Club tested = club(new GameDatabase());
         Club rival = club(new GameDatabase());
         apply(tested, tactics);
@@ -77,7 +90,21 @@ public final class MatchBalanceRegressionTest {
             boolean atHome = index % 2 == 0;
             Match match = atHome ? new Match(tested, rival) : new Match(rival, tested);
             match.setDate(new Date(0L));
-            new MatchEngine().simulate(match);
+            match.setStage(stage);
+            new MatchEngine() {
+                @Override public MatchEvent simulateMinute(Match played, int minute) {
+                    MatchEvent event = super.simulateMinute(played, minute);
+                    SetPiece piece = event == null ? null : event.getSetPiece();
+                    if (piece != null && piece.getKind() == SetPiece.Kind.CORNER) {
+                        series.corners++;
+                        if (piece.getFinish() != null) series.cornerShots++;
+                        if (piece.getFinish() == SetPiece.Finish.GOAL) series.cornerGoals++;
+                        require((piece.getFinish() == SetPiece.Finish.GOAL) == "GOL".equals(event.type),
+                            "Escanteio e placar discordam: " + event.description);
+                    }
+                    return event;
+                }
+            }.simulate(match);
             series.add(match, atHome);
         }
         return series;
@@ -108,7 +135,7 @@ public final class MatchBalanceRegressionTest {
     }
 
     private static final class Series {
-        int homeWins, awayWins, points, matches, goalsWithoutShot;
+        int homeWins, awayWins, points, matches, goalsWithoutShot, corners, cornerShots, cornerGoals;
         double goals, xg;
 
         void add(Match match, boolean testedAtHome) {

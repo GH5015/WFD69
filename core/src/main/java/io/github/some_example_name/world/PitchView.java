@@ -52,7 +52,7 @@ public final class PitchView extends Actor implements Disposable {
     private SceneCanvas canvas;
     private ShaderProgram castShader;
     private AthleteCrew crew;
-    private FrameBuffer castTarget, boards, digits, nearTarget, mirrorTarget;
+    private FrameBuffer castTarget, boards, digits, nearTarget;
     private Mesh solid, actors;
     private boolean broken, shadowReady, drawn;
     private float time, party, quality = 1.5f;
@@ -138,7 +138,7 @@ public final class PitchView extends Actor implements Disposable {
         for (PitchCast.Figure figure : cast.figures) {
             if (!figure.visible) continue;
             float away = distance(figure);
-            boolean seen = away < 3f || camera.frustum.sphereInFrustum(projected.set(figure.x, 1f + figure.lift, figure.z), 1.7f);
+            boolean seen = away < 3f || camera.frustum.sphereInFrustum(projected.set(figure.motion.x(figure), 1f + figure.motion.air, figure.motion.z(figure)), 1.7f);
             // fora do quadro, mas a sombra ainda pode entrar nele
             if (seen || away < 8f) crew.add(figure, away, seen);
         }
@@ -170,37 +170,17 @@ public final class PitchView extends Actor implements Disposable {
         canvas.near = nearTarget.getColorBufferTexture();
         canvas.party = party;
         canvas.reach = quality > .8f ? .85f : 0f;
-        canvas.wet = night ? .85f : .55f;
         canvas.ball.set(cast.ball);
         canvas.ballSpin = cast.ballSpin * MathUtils.degreesToRadians;
-        // reflexo só vale a pena com a câmera baixa e uma placa que dê conta
-        boolean reflective = quality > 1.1f && camera.position.y < 14f;
-        canvas.mirror = null;
-        if (reflective) {
-            int w = Math.max(8, width / 2), h = Math.max(8, height / 2);
-            if (mirrorTarget == null || mirrorTarget.getWidth() != w || mirrorTarget.getHeight() != h) {
-                if (mirrorTarget != null) mirrorTarget.dispose();
-                mirrorTarget = new FrameBuffer(Pixmap.Format.RGBA8888, w, h, true);
-                mirrorTarget.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-            }
-            canvas.beginMirror(mirrorTarget, PitchCast.GROUND);
-            paint(true);
-            mirrorTarget.end();
-            canvas.mirror = mirrorTarget.getColorBufferTexture();
-        }
         canvas.begin();
-        paint(false);
+        solid.render(canvas.shader, GL20.GL_TRIANGLES);
+        actors.render(canvas.shader, GL20.GL_TRIANGLES);
+        crew.draw(canvas);
         canvas.end(getStage());
     }
 
-    private void paint(boolean mirrored) {
-        solid.render(canvas.shader, GL20.GL_TRIANGLES);
-        actors.render(canvas.shader, GL20.GL_TRIANGLES);
-        crew.draw(canvas, mirrored);
-    }
-
     private float distance(PitchCast.Figure figure) {
-        float dx = figure.x - camera.position.x, dy = camera.position.y - 1.2f - figure.lift, dz = figure.z - camera.position.z;
+        float dx = figure.motion.x(figure) - camera.position.x, dy = camera.position.y - 1.2f - figure.motion.air, dz = figure.motion.z(figure) - camera.position.z;
         return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
@@ -418,13 +398,12 @@ public final class PitchView extends Actor implements Disposable {
         if (boards != null) boards.dispose();
         if (digits != null) digits.dispose();
         if (nearTarget != null) nearTarget.dispose();
-        if (mirrorTarget != null) mirrorTarget.dispose();
         if (solid != null) solid.dispose();
         if (actors != null) actors.dispose();
         canvas = null;
         castShader = null;
         crew = null;
-        castTarget = boards = digits = nearTarget = mirrorTarget = null;
+        castTarget = boards = digits = nearTarget = null;
         solid = actors = null;
         broken = true;
     }

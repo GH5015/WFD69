@@ -448,12 +448,6 @@ public final class StadiumScene extends Scene {
         for (int s = -1; s <= 1; s += 2) mesh.paint(s < 0 ? spec.shirt : spec.trim).box(s * 3.0f, .06f, -40.6f, .5f, 3.1f, 3.4f);
         mesh.paint(spec.shirt).box(0f, 3.0f, -40.6f, 6.5f, .7f, 3.4f);
         mesh.paint(SceneParts.LAMP, SceneMesh.LIGHT, 0f).box(0f, 2.78f, -40.8f, 4.6f, .08f, .3f);
-        // gramado alto o bastante para aparecer perto da câmera
-        for (int i = 0; i < 20000; i++) {
-            float x = (SceneParts.random(i * 3 + 1) - .5f) * 10f, z = (SceneParts.random(i * 3 + 2) - .5f) * 10f;
-            float angle = SceneParts.random(i * 3 + 3) * MathUtils.PI2, tall = .026f + SceneParts.random(i + 71) * .034f;
-            blade(mesh, x, z, MathUtils.cos(angle), MathUtils.sin(angle), tall, .82f + SceneParts.random(i + 913) * .40f);
-        }
     }
 
     /** Anúncio lido de dentro do campo, da esquerda (0) para a direita (1). */
@@ -463,15 +457,6 @@ public final class StadiumScene extends Scene {
         mesh.paint(Color.WHITE, SceneMesh.CREST, glow).quad(x0, .10f, z0, x1, .10f, z1, x1, 1.12f, z1, x0, 1.12f, z0, -1f, bottom, 1f, top);
         float ox = Math.signum(x0) * (z0 == z1 ? 0f : .12f), oz = Math.signum(z0) * (z0 == z1 ? .12f : 0f);
         mesh.paint(SceneParts.DARK_CONCRETE).box((x0 + x1) / 2f + ox, .06f, (z0 + z1) / 2f + oz, Math.abs(x1 - x0) + .16f, 1.08f, Math.abs(z1 - z0) + .16f);
-    }
-
-    private static void blade(SceneMesh mesh, float x, float z, float cos, float sin, float tall, float tone) {
-        Color root = SceneParts.GRASS.cpy().mul(tone, tone, tone * .9f, 1f), tip = root.cpy();
-        root.a = 0f;
-        float half = .0045f, bend = tall * .45f;
-        mesh.paint(root, SceneMesh.BLADES, 0f).vertex(-cos * half, 0f, -sin * half, 0f, 1f, 0f, x, z);
-        mesh.vertex(cos * half, 0f, sin * half, 0f, 1f, 0f, x, z);
-        mesh.paint(tip, SceneMesh.BLADES, 0f).vertex(-sin * bend, tall, cos * bend, 0f, 1f, 0f, x, z);
     }
 
     private void surroundings(float reach) {

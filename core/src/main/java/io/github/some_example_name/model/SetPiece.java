@@ -16,12 +16,19 @@ public final class SetPiece implements Serializable {
         public boolean isDangerous() { return this == CORNER || this == FREE_KICK; }
     }
 
+    /** Como terminou a finalização nascida da cobrança. */
+    public enum Finish { GOAL, SAVE, WIDE }
+
     private final Kind kind;
     private final boolean homeTaking;
     private final int takerSlot;
     private final String takerName;
     private final int rivalSlot;
     private final int rivalNumber;
+    /** Só escanteios que viram finalização; nulo nos demais e em saves antigos. */
+    private Finish finish;
+    private int finisherSlot;
+    private String finishText;
 
     /**
      * @param homeTaking se a cobrança é do mandante
@@ -37,6 +44,14 @@ public final class SetPiece implements Serializable {
         this.rivalNumber = rival == null ? 0 : rival.getSquadNumber();
     }
 
+    public SetPiece withFinish(Finish result, int slot, String text) {
+        finish = result; finisherSlot = slot; finishText = text;
+        return this;
+    }
+
+    public Finish getFinish() { return finish; }
+    public int getFinisherSlot() { return finish == null ? -1 : finisherSlot; }
+    public String getFinishText() { return finishText; }
     public Kind getKind() { return kind; }
     public boolean isHomeTaking() { return homeTaking; }
     public int getTakerSlot() { return takerSlot; }
