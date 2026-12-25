@@ -287,7 +287,7 @@ final class SceneShaders {
         + "      if (u_printed > 0.5) {\n"
         + "        vec2 at = vec2(clamp(p.x * 900.0, -146.0, 146.0), 680.0 - (p.y - 0.85) * 1000.0);\n"
         + "        if (p.z < 0.0 && at.y < 433.0) at.y = 433.0 + 137.0 - abs(mod(433.0 - at.y, 274.0) - 137.0);\n"
-        + "        float top = 88.0 + max(0.0, abs(at.x) - 60.0) * 0.45; at.y += (abs(p.z) - 0.06) * 620.0 * smoothstep(1.33, 1.42, p.y) * (p.z < 0.0 ? 1.0 : smoothstep(0.070, 0.105, side)); at.y = min(top + abs(at.y - top), 666.0);\n"
+        + "        float top = 88.0 + max(0.0, abs(at.x) - 60.0) * 0.45; at.y += (abs(p.z) - 0.06) * 620.0 * smoothstep(1.33, 1.42, p.y) * (p.z < 0.0 ? 1.0 : smoothstep(0.095, 0.130, side)); at.y = min(top + (p.z > 0.0 && side < 0.105 ? max(at.y - top, 0.0) : abs(at.y - top)), 666.0);\n"
         + "        vec2 s = vec2(196.0 + along * 235.0 + out_ * 420.0, 150.0 + along * 830.0 - out_ * 180.0); s.x *= sign(p.x);\n"
         + "        vec4 art = texture2D(u_kitArt, (mix(at, s, step(0.5, sleeve)) + vec2(320.0, 0.0)) / vec2(640.0, 700.0));\n"
         + "        base = mix(base, art.rgb, smoothstep(0.75, 0.95, art.a));\n"
