@@ -1,13 +1,16 @@
 package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.Interpolation;
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.Container;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
@@ -19,13 +22,22 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
-import com.badlogic.gdx.utils.Timer;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.FinalHostCityCatalog;
+import io.github.some_example_name.model.FinalHostCityCatalog.Candidate;
+import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.ClubCrest;
+import io.github.some_example_name.utils.ConfettiBurst;
+import io.github.some_example_name.utils.GameAudio;
+import io.github.some_example_name.utils.KeyboardShortcuts;
+import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
+import io.github.some_example_name.utils.StageLights;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.world.StadiumBackdrop;
+import io.github.some_example_name.world.StadiumScene;
 
 import java.text.NumberFormat;
 import java.util.ArrayList;
@@ -34,21 +46,30 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Cerimônia da escolha da cidade-sede, realizada imediatamente após o Draft. */
+/**
+ * Cerimônia da escolha da cidade-sede, logo após o Draft: as seis candidatas sobem ao palco, saem uma a
+ * uma até sobrarem duas e a câmera voa para o estádio da vencedora.
+ */
 public class FinalHostDrawScreen implements Screen {
+    private static final Locale BRAZIL = new Locale("pt", "BR");
+    /** Tempo de cada saída e o suspense final, com as duas últimas em cena. */
+    private static final float FIRST_EXIT = 1.5f, EXIT_EVERY = 1.25f, LAST_PAUSE = 2.6f;
+
     private final Main game;
     private final Club club;
     private final Stage stage;
     private final Map<String, Texture> cityTextures = new LinkedHashMap<>();
     private final List<Table> cityCards = new ArrayList<>();
-    private final List<FinalHostCityCatalog.Candidate> candidates;
+    private final List<Candidate> candidates;
     private final Texture bowlTexture;
-    private Timer.Task drawTask;
-    private TextButton drawButton;
-    private Label drawStatus;
-    private int activeCandidate = -1;
-    private int drawTicks;
+    private final StadiumBackdrop backdrop = new StadiumBackdrop();
+    private final List<Integer> exits = new ArrayList<>();
+    private StageLights lights;
+    private Label drawTitle, drawStatus;
+    private Actor blackout;
     private boolean drawing;
+    private int spotlight = -1, gone;
+    private float time, nextSpot, nextExit;
 
     public FinalHostDrawScreen(Main game, Club club) {
         this.game = game;
@@ -56,10 +77,7 @@ public class FinalHostDrawScreen implements Screen {
         this.stage = new Stage(new ResponsiveViewport());
         this.bowlTexture = loadTexture("final-host/draw-bowl.png");
         this.candidates = FinalHostCityCatalog.candidates(game.league);
-        for (FinalHostCityCatalog.Candidate candidate : candidates) {
-            if (!cityTextures.containsKey(candidate.imagePath))
-                cityTextures.put(candidate.imagePath, loadTexture(candidate.imagePath));
-        }
+        for (Candidate candidate : candidates) texture(candidate.imagePath);
     }
 
     @Override public void show() {
@@ -67,295 +85,373 @@ public class FinalHostDrawScreen implements Screen {
         refresh();
     }
 
+    private boolean complete() { return !drawing && game.league.getFinalHostCity() != null; }
+
     private void refresh() {
         stage.clear();
         cityCards.clear();
+        boolean complete = complete();
         Stack root = new Stack();
         root.setFillParent(true);
         stage.addActor(root);
-        root.add(new Image(game.background));
-
+        if (complete) root.add(hostStadium());
+        else root.add(ceremonyHall());
+        lights = new StageLights();
+        if (!complete) root.add(lights);
         Table page = ScreenUI.createPage(true);
         page.setFillParent(true);
-        page.add(createHeader()).growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
-        page.add(createPhaseRail()).growX().height(62f).padBottom(10f).row();
-        Table main = new Table();
-        main.add(createHero()).width(840f).growY().padRight(12f);
-        main.add(createCandidatePanel()).grow().minWidth(0f);
-        page.add(main).grow().minHeight(0f).padBottom(10f).row();
-        page.add(createInformationRow()).growX().height(134f).padBottom(10f).row();
-        page.add(createFooter()).growX().height(76f);
+        page.add(ScreenUI.createHeader(game.skin, "SORTEIO DA CIDADE DA FINAL", "WFL  •  TEMPORADA " + (game.league.getCurrentSeason() + 1)))
+            .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(12f).row();
+        if (complete) page.add(createResult()).grow().minHeight(0f);
+        else page.add(createCeremony()).grow().minHeight(0f);
         root.add(page);
         NavigationDrawer.attach(stage, game, club, "OFF SEASON");
     }
 
-    private Table createHeader() {
-        return ScreenUI.createHeader(game.skin, "SORTEIO DA CIDADE DA FINAL",
-            "WFL  •  TEMPORADA " + (game.league.getCurrentSeason() + 1));
-    }
+    // ---------------------------------------------------------------- cerimônia
 
-    private Table createPhaseRail() {
-        Table rail = new Table();
-        rail.background(StyleFactory.createRoundedPanel(Color.valueOf("0B1B15F2"), StyleFactory.TRACK));
-        boolean complete = game.league.getFinalHostCity() != null;
-        addPhase(rail, "1", "CIDADES CANDIDATAS", !drawing && !complete, true);
-        addRailLine(rail, drawing || complete);
-        addPhase(rail, "2", "SORTEIO", drawing, drawing || complete);
-        addRailLine(rail, complete);
-        addPhase(rail, "3", "RESULTADO", complete, complete);
-        return rail;
-    }
-
-    private void addPhase(Table rail, String number, String text, boolean active, boolean reached) {
-        Label badge = new Label(number, game.skin, "font-bold");
-        badge.setAlignment(Align.center);
-        badge.setFontScale(ScreenUI.TEXT_BODY);
-        badge.setColor(active ? StyleFactory.SURFACE_DEEP : StyleFactory.CREME_AGED);
-        Table circle = new Table();
-        circle.background(StyleFactory.createBadge(active ? StyleFactory.SOFT_YELLOW : StyleFactory.BORDER_SOFT));
-        circle.add(badge).size(30f);
-        Label label = ScreenUI.createBoldValue(game.skin, text,
-            active ? StyleFactory.SOFT_YELLOW : reached ? StyleFactory.CREME_AGED : StyleFactory.TEXT_MUTED, Align.left);
-        label.setFontScale(ScreenUI.TEXT_CAPTION);
-        rail.add(circle).size(38f).padRight(9f);
-        rail.add(label).width(215f).left();
-    }
-
-    private void addRailLine(Table rail, boolean reached) {
-        Image line = new Image(StyleFactory.createSolid(reached ? StyleFactory.DARK_GOLD : StyleFactory.TRACK));
-        rail.add(line).growX().height(2f).padLeft(8f).padRight(8f);
-    }
-
-    private Stack createHero() {
-        Stack hero = new Stack();
-        hero.setName("final-host-hero");
+    /** O salão do sorteio, escurecido por cima para as cidades ganharem a luz. */
+    private Stack ceremonyHall() {
         Image artwork = new Image(new TextureRegionDrawable(bowlTexture));
         artwork.setScaling(Scaling.fill);
-        Container<Image> framed = new Container<>(artwork).fill();
-        framed.setClip(true);
-        hero.add(framed);
-        Table overlay = new Table();
-        overlay.top().left();
-        overlay.pad(28f);
-        boolean complete = game.league.getFinalHostCity() != null;
-        Label slogan = new Label(complete ? "A GRANDE FINAL\nJÁ TEM O SEU PALCO."
-            : "UM SÓ JOGO.\nUM MUNDO ASSISTINDO.", game.skin, "font-bold");
-        slogan.setColor(StyleFactory.SOFT_YELLOW);
-        slogan.setFontScale(ScreenUI.TEXT_VALUE);
-        slogan.setAlignment(Align.left);
-        overlay.add(slogan).left().row();
-        drawStatus = new Label(heroStatusText(), game.skin, "font-title");
-        drawStatus.setColor(complete ? Color.WHITE : StyleFactory.CREME_AGED);
-        drawStatus.setFontScale(complete ? ScreenUI.TEXT_SUBTITLE : ScreenUI.TEXT_VALUE);
-        drawStatus.setAlignment(Align.center);
-        drawStatus.setWrap(true);
-        overlay.add().expandY().row();
-        overlay.add(drawStatus).width(660f).height(112f).center().padBottom(32f);
-        hero.add(overlay);
-        return hero;
+        Stack hall = new Stack();
+        hall.add(artwork);
+        Color shade = new Color(StyleFactory.BACKDROP_EDGE);
+        shade.a = .62f;
+        hall.add(new Image(StyleFactory.createSolid(shade)));
+        blackout = new Image(StyleFactory.createSolid(new Color(0f, 0f, 0f, .55f)));
+        blackout.getColor().a = 0f;
+        hall.add(blackout);
+        return hall;
     }
 
-    private String heroStatusText() {
-        FinalHostCityCatalog.Candidate winner = game.league.getFinalHostCandidate();
-        if (winner != null) return "FINAL EM " + winner.displayName;
-        if (game.league.getFinalHostCity() != null) {
-            return "FINAL EM " + FinalHostCityCatalog.displayName(game.league.getFinalHostCity());
-        }
-        return drawing && activeCandidate >= 0
-            ? candidates.get(activeCandidate).displayName : candidates.size() + " CIDADES. UMA ESCOLHA.";
-    }
+    private Table createCeremony() {
+        Table content = new Table();
+        content.setName("final-host-hero");
+        drawTitle = new Label("UM SÓ JOGO. UM MUNDO ASSISTINDO.", game.skin, "font-title");
+        drawTitle.setFontScale(1.15f);
+        drawTitle.setColor(Color.WHITE);
+        drawTitle.setAlignment(Align.center);
+        content.add(drawTitle).growX().minWidth(0f).padTop(8f).row();
+        drawStatus = text(candidates.size() + " cidades querem receber a grande final de " + (game.league.getCurrentSeason() + 1) + ".",
+            ScreenUI.TEXT_HEADING, StyleFactory.SOFT_YELLOW, Align.center);
+        content.add(drawStatus).growX().minWidth(0f).padBottom(14f).row();
 
-    private Table createCandidatePanel() {
-        Table panel = ScreenUI.createPanel();
-        panel.top();
-        panel.pad(15f);
-        Label title = ScreenUI.createSectionTitle(game.skin, "CIDADES CANDIDATAS");
-        title.setFontScale(ScreenUI.TEXT_HEADING);
-        panel.add(title).colspan(3).growX().left().height(42f).padBottom(7f).row();
+        Table grid = new Table();
         for (int index = 0; index < candidates.size(); index++) {
-            panel.add(createCityCard(candidates.get(index), index)).grow().minWidth(0f).uniformX().uniformY()
-                .padRight(index % 3 == 2 ? 0f : 9f).padBottom(index < 3 ? 9f : 0f);
-            if (index % 3 == 2) panel.row();
+            Table card = createCityCard(candidates.get(index), index);
+            if (!drawing) Motion.reveal(card, .15f + index * .12f);
+            grid.add(card).grow().uniform().minWidth(0f).minHeight(0f).pad(8f);
+            if (index % 3 == 2) grid.row();
         }
-        return panel;
+        content.add(grid).grow().minHeight(0f).row();
+
+        TextButton draw = ScreenUI.createPrimaryButton(game.skin, "REALIZAR SORTEIO");
+        draw.setName("final-host-draw-button");
+        draw.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
+        draw.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) {
+                if (drawing) finishDraw();
+                else {
+                    startDraw();
+                    if (drawing) draw.setText("PULAR PARA O RESULTADO");
+                }
+            }
+        });
+        KeyboardShortcuts.bind(stage, Input.Keys.SPACE, draw);
+        content.add(draw).width(520f).height(60f).padTop(12f).row();
+        Label rules = ScreenUI.createSubtitle(game.skin,
+            "As candidatas são as cidades de clubes com os estádios mais preparados: capacidade, conservação e reputação.");
+        rules.setColor(StyleFactory.CREME_AGED);
+        content.add(rules).padTop(8f);
+        return content;
     }
 
-    private Table createCityCard(FinalHostCityCatalog.Candidate candidate, int index) {
-        boolean winner = candidate.name.equalsIgnoreCase(game.league.getFinalHostCity());
-        boolean active = drawing && index == activeCandidate;
+    /** Cartão-postal da cidade: a foto inteira, com o nome e o estádio em uma tarja. */
+    private Table createCityCard(Candidate candidate, int index) {
         Table card = new Table();
         card.setName("final-host-city-" + index);
-        card.top();
-        card.background(cityCardBackground(winner, active));
+        card.setTransform(true);
+        card.background(cardBackground(false));
         card.pad(5f);
-        Image city = new Image(new TextureRegionDrawable(cityTextures.get(candidate.imagePath)));
-        city.setScaling(Scaling.fit);
-        card.add(city).growX().height(132f).row();
-        Label name = new Label(candidate.displayName, game.skin, "font-bold");
-        name.setColor(winner || active ? StyleFactory.SOFT_YELLOW : Color.WHITE);
-        name.setFontScale(ScreenUI.TEXT_CAPTION);
-        name.setAlignment(Align.center);
-        card.add(name).growX().height(27f).padTop(3f).row();
-        Label country = ScreenUI.createSubtitle(game.skin,
-            candidate.country.toUpperCase(Locale.ROOT) + "  •  " + ScreenUI.shorten(candidate.clubName, 18).toUpperCase(Locale.ROOT));
-        country.setFontScale(ScreenUI.TEXT_CAPTION);
-        country.setAlignment(Align.center);
-        card.add(country).growX().height(20f).row();
-        Label code = new Label(candidate.countryCode, game.skin, "font-bold");
-        code.setFontScale(ScreenUI.TEXT_CAPTION);
-        code.setColor(StyleFactory.CREME_AGED);
-        code.setAlignment(Align.center);
-        Table badge = new Table();
-        badge.background(StyleFactory.createBadge(StyleFactory.SURFACE_ACTIVE));
-        badge.add(code).pad(2f, 8f, 2f, 8f);
-        card.add(badge).height(22f).padTop(2f).padBottom(2f);
+        Stack postcard = new Stack();
+        Image city = new Image(new TextureRegionDrawable(texture(candidate.imagePath)));
+        city.setScaling(Scaling.fill);
+        Container<Image> framed = new Container<>(city).fill();
+        framed.setClip(true);
+        framed.minSize(0f);
+        postcard.add(framed);
+
+        Table over = new Table();
+        over.bottom();
+        Table strip = new Table();
+        strip.background(StyleFactory.createSolid(new Color(.02f, .045f, .035f, .88f)));
+        strip.pad(8f, 14f, 8f, 14f);
+        Club owner = owner(candidate);
+        if (owner != null) strip.add(new ClubCrest(owner)).size(70f).padRight(14f);
+        Table copy = new Table();
+        copy.left();
+        copy.add(ExpansionStage.title(game.skin, candidate.displayName, ScreenUI.TEXT_HEADING, Color.WHITE)).growX().minWidth(0f).row();
+        copy.add(text(candidate.country, ScreenUI.TEXT_BODY, StyleFactory.SOFT_YELLOW, Align.left)).growX().minWidth(0f).row();
+        copy.add(text(candidate.venue + "  •  " + number(candidate.capacity), ScreenUI.TEXT_CAPTION, StyleFactory.CREME_AGED, Align.left)).growX().minWidth(0f).padTop(3f);
+        strip.add(copy).growX().minWidth(0f);
+        over.add(strip).growX();
+        postcard.add(over);
+        card.add(postcard).grow().minHeight(0f).minWidth(0f);
         cityCards.add(card);
         return card;
     }
 
-    private com.badlogic.gdx.scenes.scene2d.utils.Drawable cityCardBackground(boolean winner, boolean active) {
-        return StyleFactory.createRoundedPanel(
-            winner ? StyleFactory.SURFACE_ACTIVE : active ? StyleFactory.SELECTED : StyleFactory.SURFACE,
-            winner || active ? StyleFactory.GOLD : StyleFactory.BORDER_SOFT);
-    }
-
-    private Table createInformationRow() {
-        Table row = new Table();
-        row.add(informationPanel("●", "SOBRE O SORTEIO",
-            "As candidatas vêm das cidades dos clubes ativos. Capacidade, condição do estádio e reputação definem as seis sedes mais preparadas."))
-            .grow().uniformX().padRight(10f);
-        row.add(informationPanel("✓", "CRITÉRIOS DAS SEDES",
-            "Estádio para 70.000+ pessoas\nInfraestrutura internacional\nHistórico de grandes eventos\nSegurança e logística"))
-            .grow().uniformX().padRight(10f);
-        FinalHostCityCatalog.Candidate winner = game.league.getFinalHostCandidate();
-        String finalInfo = winner == null && game.league.getFinalHostCity() == null
-            ? "Jogo único\n20 de dezembro de " + (game.league.getCurrentSeason() + 1) + "\nSede definida por sorteio"
-            : winner == null
-                ? FinalHostCityCatalog.displayName(game.league.getFinalHostCity()) + "\nSede preservada de uma carreira anterior\n20 de dezembro de " + (game.league.getCurrentSeason() + 1)
-                : winner.venue + "\n" + formatCapacity(winner.capacity) + " lugares\n20 de dezembro de " + (game.league.getCurrentSeason() + 1);
-        row.add(informationPanel("★", "A GRANDE FINAL", finalInfo)).grow().uniformX();
-        return row;
-    }
-
-    private Table informationPanel(String icon, String title, String body) {
-        Table panel = ScreenUI.createPanel();
-        panel.pad(12f, 18f, 12f, 18f);
-        Label iconLabel = new Label(icon, game.skin, "font-bold");
-        iconLabel.setColor(StyleFactory.SOFT_YELLOW);
-        iconLabel.setFontScale(ScreenUI.TEXT_VALUE);
-        panel.add(iconLabel).width(42f).top().padRight(8f);
-        Table copy = new Table();
-        copy.left().top();
-        Label heading = ScreenUI.createSectionTitle(game.skin, title);
-        heading.setFontScale(ScreenUI.TEXT_BODY);
-        copy.add(heading).growX().left().padBottom(5f).row();
-        Label description = ScreenUI.createSubtitle(game.skin, body);
-        description.setColor(StyleFactory.CREME_AGED);
-        description.setFontScale(ScreenUI.TEXT_CAPTION);
-        description.setWrap(true);
-        description.setAlignment(Align.topLeft);
-        copy.add(description).grow();
-        panel.add(copy).grow();
-        return panel;
-    }
-
-    private Table createFooter() {
-        Table footer = new Table();
-        drawButton = ScreenUI.createPrimaryButton(game.skin,
-            game.league.getFinalHostCity() == null ? "REALIZAR SORTEIO" : "CONTINUAR NA OFF SEASON");
-        drawButton.setName("final-host-draw-button");
-        drawButton.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
-        drawButton.setDisabled(drawing);
-        drawButton.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                if (drawing) return;
-                if (game.league.getFinalHostCity() == null) startDraw();
-                else game.setScreen(new OffSeasonScreen(game, club));
-            }
-        });
-        footer.add(drawButton).width(620f).height(60f).center().row();
-        Label motto = ScreenUI.createSubtitle(game.skin, "QUE O FUTEBOL ESCOLHA O SEU PALCO");
-        motto.setFontScale(ScreenUI.TEXT_CAPTION);
-        motto.setColor(StyleFactory.SOFT_YELLOW);
-        footer.add(motto).center().padTop(2f);
-        return footer;
+    private static com.badlogic.gdx.scenes.scene2d.utils.Drawable cardBackground(boolean lit) {
+        return StyleFactory.createRoundedPanel(lit ? StyleFactory.GOLD : StyleFactory.SURFACE_DEEP, lit ? StyleFactory.SOFT_YELLOW : StyleFactory.BORDER_STRONG);
     }
 
     private void startDraw() {
         if (drawing || game.league.getFinalHostCity() != null) return;
+        // O resultado é definido e salvo antes do suspense: fechar o jogo no meio não muda a cidade.
         drawing = true;
-        drawTicks = 0;
-        drawButton.setDisabled(true);
-        drawButton.setText("SORTEANDO...");
-        drawTask = new Timer.Task() {
-            @Override public void run() {
-                activeCandidate = (activeCandidate + 1 + drawTicks % 3) % cityCards.size();
-                drawTicks++;
-                updateDrawVisuals();
-                if (drawTicks >= 24) finishDraw();
-            }
-        };
-        Timer.schedule(drawTask, .08f, .085f);
+        game.league.drawFinalHostCity();
+        game.requestAutosave();
+        int winner = winnerIndex();
+        if (!Motion.isEnabled() || winner < 0) { finishDraw(); return; }
+        exits.clear();
+        for (int index = 0; index < cityCards.size(); index++) if (index != winner) exits.add(index);
+        // A ordem de saída vem da temporada, então nunca denuncia a vencedora pela posição.
+        java.util.Collections.shuffle(exits, new java.util.Random(game.league.getCurrentSeason() * 31L + 7L));
+        gone = 0;
+        time = nextSpot = 0f;
+        nextExit = FIRST_EXIT;
+        blackout.addAction(Actions.fadeIn(.8f));
+        for (Table card : cityCards) Motion.finish(card);
+        Motion.play(game, GameAudio.Cue.CHANCE);
+        say("A BOLA ESTÁ GIRANDO", "Seis cidades. Uma escolha.");
     }
 
-    private void updateDrawVisuals() {
-        for (int index = 0; index < cityCards.size(); index++) {
-            Table card = cityCards.get(index);
-            card.setBackground(cityCardBackground(false, index == activeCandidate));
-            card.clearActions();
-            if (index == activeCandidate) {
-                card.setTransform(true);
-                card.setOrigin(Align.center);
-                card.setScale(.985f);
-                card.addAction(Actions.sequence(
-                    Actions.scaleTo(1.025f, 1.025f, .05f, Interpolation.sineOut),
-                    Actions.scaleTo(1f, 1f, .07f, Interpolation.sine)));
-            }
+    private int winnerIndex() {
+        for (int index = 0; index < candidates.size(); index++)
+            if (candidates.get(index).name.equalsIgnoreCase(game.league.getFinalHostCity())) return index;
+        return -1;
+    }
+
+    private void say(String title, String status) {
+        drawTitle.setText(title);
+        drawStatus.setText(status);
+        for (Label label : new Label[]{drawTitle, drawStatus}) {
+            label.clearActions();
+            label.getColor().a = 0f;
+            label.addAction(Actions.fadeIn(.25f));
         }
-        if (drawStatus != null && activeCandidate >= 0) {
-            drawStatus.setText(candidates.get(activeCandidate).displayName);
-            drawStatus.clearActions();
-            drawStatus.getColor().a = .35f;
-            drawStatus.addAction(Actions.fadeIn(.06f));
+    }
+
+    /** O refletor passeia entre as que restam, cada vez mais devagar, e uma cidade sai de cena por vez. */
+    private void advanceDraw(float delta) {
+        time += Math.min(delta, .1f);
+        int left = cityCards.size() - gone;
+        if (time >= nextSpot) {
+            light(nextStanding(spotlight));
+            nextSpot = time + (left == 2 ? .16f + .22f * Math.max(0f, 1f - (nextExit - time) / LAST_PAUSE) : .11f);
         }
+        if (time < nextExit) return;
+        if (left <= 2) { finishDraw(); return; }
+        dismiss(exits.get(gone++));
+        left--;
+        nextExit = time + (left == 2 ? LAST_PAUSE : EXIT_EVERY);
+        if (left > 2) say("RESTAM " + left + " CIDADES", candidates.get(exits.get(gone - 1)).displayName + " está fora.");
+        else {
+            StringBuilder last = new StringBuilder();
+            for (int index = 0; index < candidates.size(); index++)
+                if (!isOut(index)) last.append(last.length() == 0 ? "" : " OU ").append(candidates.get(index).displayName);
+            say(last + "?", "Falta um nome para a grande final.");
+            Motion.play(game, GameAudio.Cue.CHANCE);
+        }
+    }
+
+    private boolean isOut(int index) { return exits.subList(0, gone).contains(index); }
+
+    private int nextStanding(int from) {
+        int index = from;
+        do index = (index + 1) % cityCards.size(); while (isOut(index));
+        return index;
+    }
+
+    private void light(int index) {
+        spotlight = index;
+        for (int card = 0; card < cityCards.size(); card++) if (!isOut(card)) cityCards.get(card).setBackground(cardBackground(card == index));
+        Table card = cityCards.get(index);
+        com.badlogic.gdx.math.Vector2 center = card.localToStageCoordinates(new com.badlogic.gdx.math.Vector2(card.getWidth() / 2f, card.getHeight() / 2f));
+        lights.aim(center.x / Math.max(1f, stage.getWidth()), center.y / Math.max(1f, stage.getHeight()));
+    }
+
+    private void dismiss(int index) {
+        Table card = cityCards.get(index);
+        card.setOrigin(Align.center);
+        card.setBackground(cardBackground(false));
+        card.clearActions();
+        card.addAction(Actions.parallel(Actions.alpha(.13f, .45f), Actions.scaleTo(.90f, .90f, .45f, Interpolation.pow2In)));
+        Motion.play(game, GameAudio.Cue.STAMP);
+        if (spotlight == index) light(nextStanding(index));
     }
 
     private void finishDraw() {
-        if (!drawing && game.league.getFinalHostCity() != null) return;
-        if (drawTask != null) {
-            drawTask.cancel();
-            drawTask = null;
-        }
+        if (complete()) return;
         game.league.drawFinalHostCity();
         game.requestAutosave();
+        boolean ceremony = drawing;
         drawing = false;
-        activeCandidate = -1;
         refresh();
+        if (ceremony) celebrate();
     }
 
-    private String formatCapacity(int capacity) {
-        return NumberFormat.getIntegerInstance(new Locale("pt", "BR")).format(capacity);
+    // ---------------------------------------------------------------- resultado
+
+    /** O estádio do clube da cidade, à noite; sem ele, a foto da cidade ocupa o fundo. */
+    private Actor hostStadium() {
+        Candidate winner = game.league.getFinalHostCandidate();
+        Club owner = owner(winner);
+        if (owner == null || backdrop.isBroken()) {
+            Image picture = new Image(new TextureRegionDrawable(winner == null ? bowlTexture : texture(winner.imagePath)));
+            picture.setScaling(Scaling.fill);
+            Color shade = new Color(StyleFactory.BACKDROP_EDGE);
+            shade.a = .45f;
+            Stack framed = new Stack();
+            framed.add(picture);
+            framed.add(new Image(StyleFactory.createSolid(shade)));
+            return framed;
+        }
+        backdrop.stadium(StadiumScene.Spec.of(owner, game.league.getCurrentSeason() + 1), 1f, true)
+            .dim(.06f, .92f).shadeLeft(.60f).pace(.7f, 2.4f)
+            .shot(-70f, 58f, 1.25f, .12f, .02f).cut().shot(24f, 40f, .92f, .10f, .07f);
+        return backdrop;
     }
 
-    private Texture loadTexture(String path) {
+    private Table createResult() {
+        Candidate winner = game.league.getFinalHostCandidate();
+        Club owner = owner(winner);
+        int season = game.league.getCurrentSeason() + 1;
+        Color accent = owner == null ? StyleFactory.GOLD : ClubColors.of(owner).accent;
+        Table content = new Table();
+        content.setName("final-host-hero");
+        content.pad(10f, 20f, 0f, 10f);
+
+        Table copy = new Table();
+        copy.left();
+        Table chip = new Table();
+        chip.background(StyleFactory.createRoundedPanel(new Color(.02f, .05f, .04f, .86f), StyleFactory.GOLD));
+        chip.add(text("★  A GRANDE FINAL DE " + season + " SERÁ EM", ScreenUI.TEXT_VALUE, StyleFactory.SOFT_YELLOW, Align.left)).pad(6f, 16f, 6f, 16f);
+        copy.add(chip).left().row();
+        Label city = new Label(winner == null ? FinalHostCityCatalog.displayName(game.league.getFinalHostCity()) : winner.displayName, game.skin, "font-title");
+        city.setName("final-host-winner");
+        city.setFontScale(2.1f);
+        city.setColor(Color.WHITE);
+        city.setWrap(true);
+        copy.add(city).growX().minWidth(0f).padTop(4f).row();
+        copy.add(text(winner == null ? "Sede preservada de uma carreira anterior" : winner.country.toUpperCase(BRAZIL), ScreenUI.TEXT_SUBTITLE, StyleFactory.CREME_AGED, Align.left)).growX().minWidth(0f);
+        content.add(copy).growX().minWidth(0f).top().expandY().padTop(40f);
+        if (owner != null) content.add(new ClubCrest(owner).glow(new Color(accent.r, accent.g, accent.b, .45f))).size(330f).top().padTop(30f).padRight(30f);
+        content.row();
+
+        Table facts = new Table();
+        if (winner != null) {
+            Image picture = new Image(new TextureRegionDrawable(texture(winner.imagePath)));
+            picture.setScaling(Scaling.fill);
+            Container<Image> framed = new Container<>(picture).fill();
+            framed.setClip(true);
+            framed.minSize(0f);
+            Table postcard = new Table();
+            postcard.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP, StyleFactory.GOLD));
+            postcard.pad(5f);
+            postcard.add(framed).grow();
+            facts.add(postcard).width(330f).height(190f).padRight(14f);
+            facts.add(fact("PALCO", winner.venue, owner == null ? "" : "Casa do " + owner.getName())).grow().uniformX().minWidth(0f).height(190f).padRight(14f);
+            facts.add(fact("CAPACIDADE", number(winner.capacity), "lugares para ver o campeão")).grow().uniformX().minWidth(0f).height(190f).padRight(14f);
+        }
+        facts.add(fact("DATA", "20 DE DEZEMBRO", "Jogo único, em " + season)).grow().uniformX().minWidth(0f).height(190f);
+        content.add(facts).colspan(2).growX().padBottom(16f).row();
+
+        TextButton leave = ScreenUI.createPrimaryButton(game.skin, "CONTINUAR NA OFF SEASON");
+        leave.setName("final-host-draw-button");
+        leave.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
+        leave.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { game.setScreen(new OffSeasonScreen(game, club)); }
+        });
+        content.add(leave).colspan(2).width(520f).height(60f).padBottom(6f);
+        return content;
+    }
+
+    private Table fact(String title, String value, String detail) {
+        Table card = new Table();
+        card.background(StyleFactory.createRoundedPanel(new Color(.04f, .08f, .06f, .88f), StyleFactory.BORDER_STRONG));
+        card.pad(12f, 20f, 12f, 20f);
+        card.add(text(title, ScreenUI.TEXT_BODY, StyleFactory.SOFT_YELLOW, Align.left)).growX().minWidth(0f).row();
+        Label main = new Label(value, game.skin, "font-title");
+        main.setFontScale(value.length() > 16 ? ScreenUI.TEXT_VALUE : ScreenUI.TEXT_SUBTITLE);
+        main.setColor(Color.WHITE);
+        main.setWrap(true);
+        card.add(main).growX().minWidth(0f).padTop(4f).padBottom(4f).row();
+        card.add(text(detail, ScreenUI.TEXT_BODY, StyleFactory.CREME_AGED, Align.left)).growX().minWidth(0f);
+        return card;
+    }
+
+    /** Um clarão, a cidade carimbada na tela e papel picado nas cores do estádio. */
+    private void celebrate() {
+        if (!Motion.isEnabled()) return;
+        Actor city = stage.getRoot().findActor("final-host-winner");
+        Motion.reveal(city, .35f);
+        Motion.play(game, GameAudio.Cue.GOAL);
+        Image flash = new Image(StyleFactory.createSolid(Color.WHITE));
+        flash.setFillParent(true);
+        flash.setTouchable(Touchable.disabled);
+        flash.getColor().a = .75f;
+        flash.addAction(Actions.sequence(Actions.fadeOut(.7f, Interpolation.pow2Out), Actions.removeActor()));
+        stage.addActor(flash);
+        Club owner = owner(game.league.getFinalHostCandidate());
+        Color first = owner == null ? StyleFactory.GOLD : ClubColors.of(owner).accent;
+        ConfettiBurst confetti = new ConfettiBurst(130, stage.getWidth() * .78f, StyleFactory.GOLD, first, Color.WHITE);
+        confetti.setPosition(stage.getWidth() * .19f, stage.getHeight() * .18f);
+        confetti.setTouchable(Touchable.disabled);
+        stage.addActor(confetti);
+    }
+
+    // ---------------------------------------------------------------- apoio
+
+    private Club owner(Candidate candidate) {
+        if (candidate == null) return null;
+        for (Club other : game.league.getClubs()) if (other.getName().equalsIgnoreCase(candidate.clubName)) return other;
+        return null;
+    }
+
+    private Label text(String value, float scale, Color color, int align) { return ExpansionStage.text(game.skin, value, scale, color, align); }
+
+    private static String number(int value) { return NumberFormat.getIntegerInstance(BRAZIL).format(value); }
+
+    private Texture texture(String path) {
+        Texture texture = cityTextures.get(path);
+        if (texture == null) cityTextures.put(path, texture = loadTexture(path));
+        return texture;
+    }
+
+    private static Texture loadTexture(String path) {
         Texture texture = new Texture(Gdx.files.internal(path));
         texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         return texture;
     }
 
     @Override public void render(float delta) {
+        if (drawing) advanceDraw(delta);
         Gdx.gl.glClearColor(0f, 0f, 0f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         stage.act(delta);
         stage.draw();
     }
+
     @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }
     @Override public void pause() { }
     @Override public void resume() { }
-    @Override public void hide() { if (drawTask != null) drawTask.cancel(); }
+    @Override public void hide() { }
+
     @Override public void dispose() {
-        if (drawTask != null) drawTask.cancel();
         stage.dispose();
+        backdrop.dispose();
         bowlTexture.dispose();
         for (Texture texture : cityTextures.values()) texture.dispose();
     }

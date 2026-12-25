@@ -11,33 +11,63 @@ public class SmartTradeEvaluator {
      * Calcula o valor real percebido por um clube específico ao receber um jogador.
      */
     public static long getPerceivedPlayerValue(Club receivingClub, Player player) {
-        long baseTradeValue = TradeValueCalculator.calculateMarketPoints(player);
-        return getPerceivedPlayerValue(receivingClub, player, baseTradeValue, -1);
+        return perceived(receivingClub, player, -1);
     }
 
     public static long getPerceivedPlayerValue(Club receivingClub, Player player, int currentSeasonYear) {
-        return TradeValueCache.value(receivingClub, player, currentSeasonYear, () -> getPerceivedPlayerValue(
-            receivingClub, player, TradeValueCalculator.calculateMarketPoints(player, currentSeasonYear), currentSeasonYear));
+        return TradeValueCache.value(receivingClub, player, currentSeasonYear,
+            () -> perceived(receivingClub, player, currentSeasonYear));
     }
 
-    private static long getPerceivedPlayerValue(Club receivingClub, Player player, long baseTradeValue, int currentSeasonYear) {
-        Map<String, Integer> positionNeeds = ClubNeedEvaluator.calculatePositionNeeds(receivingClub);
-        ClubNeedEvaluator.TeamPhase phase = ClubNeedEvaluator.getTeamPhase(receivingClub);
+    /** A mesma conta de {@link #getPerceivedPlayerValue}, aberta em parcelas para a tela. */
+    public static TradeValueBreakdown explain(Club receivingClub, Player player, int currentSeasonYear) {
+        return TradeValueBreakdown.of(receivingClub, player, currentSeasonYear,
+            TradeValueCalculator.factors(player, currentSeasonYear), clubFactors(receivingClub, player));
+    }
 
-        boolean currentClubIsEvaluatingItsOwnPlayer = player.getCurrentClub() == receivingClub;
-        int needStars = currentClubIsEvaluatingItsOwnPlayer
-            ? ClubNeedEvaluator.calculateNeedAfterRemoving(receivingClub, player)
-            : positionNeeds.getOrDefault(player.getPosition(), 3);
+    private static long perceived(Club receivingClub, Player player, int currentSeasonYear) {
+        return Math.round(TradeValueCalculator.product(TradeValueCalculator.factors(player, currentSeasonYear))
+            * TradeValueCalculator.product(clubFactors(receivingClub, player)));
+    }
 
-        // 1. Multiplicador de Carência de Posição
-        double needMultiplier = 1.0;
-        switch (needStars) {
-            case 5: needMultiplier = currentClubIsEvaluatingItsOwnPlayer ? 1.28 : 1.30; break;
-            case 4: needMultiplier = currentClubIsEvaluatingItsOwnPlayer ? 1.16 : 1.15; break;
-            case 3: needMultiplier = currentClubIsEvaluatingItsOwnPlayer ? 1.05 : 1.00; break;
-            case 2: needMultiplier = currentClubIsEvaluatingItsOwnPlayer ? 1.00 : 0.82; break;
-            case 1: needMultiplier = currentClubIsEvaluatingItsOwnPlayer ? 0.95 : 0.65; break;
+    /** Encaixe, projeto, peso no elenco atual e raridade, nesta ordem. */
+    private static double[] clubFactors(Club receivingClub, Player player) {
+        boolean own = player.getCurrentClub() == receivingClub;
+        return new double[]{
+            own ? retentionNeed(receivingClub, player) : arrivalNeed(receivingClub, player),
+            phaseMultiplier(receivingClub, player),
+            own ? TradeRosterImpactEvaluator.getRetentionPremium(receivingClub, player) : 1d,
+            player.getOverall() >= 92 ? 1.12d : 1d
+        };
+    }
+
+    private static double retentionNeed(Club club, Player player) {
+        switch (ClubNeedEvaluator.calculateNeedAfterRemoving(club, player)) {
+            case 5: return 1.28d;
+            case 4: return 1.16d;
+            case 3: return 1.05d;
+            case 2: return 1d;
+            default: return 0.95d;
         }
+    }
+
+    /** A carência da posição diz se o clube procura; o ganho sobre o titular diz quanto isso muda o time. */
+    private static double arrivalNeed(Club club, Player player) {
+        Map<String, Integer> needs = ClubNeedEvaluator.calculatePositionNeeds(club);
+        int stars = needs.getOrDefault(player.getPosition(), 3);
+        if (player.getSecondaryPosition() != null) {
+            // A segunda posição ajuda, mas vale menos que a de origem.
+            stars = Math.max(stars, needs.getOrDefault(player.getSecondaryPosition().name(), 1) - 1);
+        }
+        double scarcity = stars >= 5 ? 1.24d : stars == 4 ? 1.13d : stars == 3 ? 1.03d : stars == 2 ? 0.90d : 0.78d;
+        int best = TradeRosterImpactEvaluator.getExpectedReplacementOverall(club, player);
+        // Quem chega para compor elenco perde pouco: quase toda troca real passa por reservas.
+        double upgrade = best <= 0 ? 10d : player.getOverall() - best;
+        return scarcity * (1d + Math.max(-0.08d, Math.min(0.14d, upgrade * 0.016d)));
+    }
+
+    private static double phaseMultiplier(Club receivingClub, Player player) {
+        ClubNeedEvaluator.TeamPhase phase = ClubNeedEvaluator.getTeamPhase(receivingClub);
 
         // 2. Multiplicador do Momento da Franquia
         double phaseMultiplier = 1.0;
@@ -72,32 +102,7 @@ public class SmartTradeEvaluator {
             phaseMultiplier *= 1.10;
         }
 
-        // 4. Fator Custo Salarial (Calculado diretamente a partir do elenco)
-        if (receivingClub.getSquad() != null && !receivingClub.getSquad().isEmpty()) {
-            double avgSalary = receivingClub.getSquad().stream()
-                .mapToLong(Player::getAnnualSalary)
-                .average()
-                .orElse(0.0);
-
-            if (avgSalary > 0 && player.getAnnualSalary() > (avgSalary * 1.8)) {
-                phaseMultiplier *= 0.90;
-            }
-        }
-
-        if (currentSeasonYear >= 0) {
-            int remaining = player.getRemainingContractYears(currentSeasonYear);
-            if (remaining == 0) phaseMultiplier *= 0.85;
-            else if (remaining == 1) phaseMultiplier *= 0.92;
-            else if (remaining >= 4) phaseMultiplier *= 1.04;
-        }
-
-        if (currentClubIsEvaluatingItsOwnPlayer) {
-            phaseMultiplier *= TradeRosterImpactEvaluator.getRetentionPremium(receivingClub, player);
-        }
-
-        if (player.getOverall() >= 92) phaseMultiplier *= 1.12d;
-
-        return Math.round(baseTradeValue * needMultiplier * phaseMultiplier);
+        return phaseMultiplier;
     }
 
     /**

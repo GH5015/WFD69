@@ -161,7 +161,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
     }
 
     /** Fim de semana à tarde; no meio da semana, sob os refletores. */
-    private static boolean isNight(Match match) {
+    static boolean isNight(Match match) {
         if (match.isFinalMatch()) return true;
         if (match.getDate() == null) return false;
         Calendar calendar = Calendar.getInstance();

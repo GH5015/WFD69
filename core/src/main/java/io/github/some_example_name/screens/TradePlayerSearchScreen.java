@@ -33,12 +33,15 @@ import io.github.some_example_name.model.DraftPickEvaluator;
 import io.github.some_example_name.model.DraftOrderService;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.SeasonCalendar;
+import io.github.some_example_name.model.PlayerPotentialDisplay;
 import io.github.some_example_name.model.SmartTradeEvaluator;
+import io.github.some_example_name.model.TradeValueBreakdown;
 import io.github.some_example_name.model.TradeFinderService;
 import io.github.some_example_name.model.TradeMarketSearchEvaluator;
 import io.github.some_example_name.model.TradeOffer;
 import io.github.some_example_name.model.TradeRosterImpactEvaluator;
-import io.github.some_example_name.utils.ClubLogoAssets;
+import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.ClubCrest;
 import io.github.some_example_name.utils.PlayerDetailsDialog;
 import io.github.some_example_name.utils.InfoTooltips;
 import io.github.some_example_name.utils.ResponsiveViewport;
@@ -59,7 +62,6 @@ public class TradePlayerSearchScreen implements Screen {
     private final Main game;
     private final Club userClub;
     private final Stage stage;
-    private final Map<String, Texture> crests = new HashMap<>();
 
     private String query = "";
     private String positionFilter = "TODOS";
@@ -148,7 +150,7 @@ public class TradePlayerSearchScreen implements Screen {
         Table body = new Table();
         body.add("JOGADORES".equals(assetType) ? createResultsPanel(players) : createPickResultsPanel(picks))
             .grow().minHeight(0f).padRight(8f);
-        body.add(createSelectedPanel()).width(444f).growY().minHeight(0f);
+        body.add(createSelectedPanel()).width(470f).growY().minHeight(0f);
         page.add(body).grow().minHeight(0f).padBottom(7f).row();
 
         if (packageSize() > 0) page.add(createPackageBar()).growX().height(94f).padBottom(7f).row();
@@ -444,7 +446,7 @@ public class TradePlayerSearchScreen implements Screen {
     }
 
     private double shownPotential(Player player) {
-        return TableSort.shownRating(io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(player, userClub));
+        return TableSort.shownRating(PlayerPotentialDisplay.forViewer(player, userClub));
     }
 
     private static String clubName(Club club) { return club == null ? "" : club.getName(); }
@@ -496,16 +498,16 @@ public class TradePlayerSearchScreen implements Screen {
         list.top();
         Table header = ScreenUI.createTableHeaderRow();
         addHeader(playerSort, header, "POS", 60f, Align.center);
-        addHeader(playerSort, header, "JOGADOR", 196f, Align.left);
-        addHeader(playerSort, header, "CLUBE", 155f, Align.left);
-        addHeader(playerSort, header, "ID", 44f, Align.center);
-        addHeader(playerSort, header, "OVR", 55f, Align.center);
-        addHeader(playerSort, header, "POT", 55f, Align.center);
-        addHeader(playerSort, header, "SALÁRIO", 130f, Align.center);
-        addHeader(playerSort, header, "CONTR.", 74f, Align.center);
+        addHeader(playerSort, header, "JOGADOR", 200f, Align.left);
+        addHeader(playerSort, header, "CLUBE", 172f, Align.left);
+        addHeader(playerSort, header, "ID", 40f, Align.center);
+        addHeader(playerSort, header, "OVR", 52f, Align.center);
+        addHeader(playerSort, header, "POT", 52f, Align.center);
+        addHeader(playerSort, header, "SALÁRIO", 86f, Align.center);
+        addHeader(playerSort, header, "CONTR.", 72f, Align.center);
         addHeader(playerSort, header, "ENC", 60f, Align.center, fitTooltip(null));
-        addHeader(playerSort, header, "MERCADO", 120f, Align.center, availabilityTooltip(null));
-        addHeader(playerSort, header, "VAL", 70f, Align.center, valueTooltip(null));
+        addHeader(playerSort, header, "MERCADO", 116f, Align.center, availabilityTooltip(null));
+        addHeader(playerSort, header, "VAL", 76f, Align.center, valueTooltip(null));
         addHeader(playerSort, header, "", 48f, Align.center);
         list.add(header).growX().height(38f).row();
 
@@ -519,7 +521,7 @@ public class TradePlayerSearchScreen implements Screen {
         } else {
             int index = 0;
             for (final Player player : players) {
-                list.add(createPlayerRow(player, index++)).growX().height(45f).padBottom(2f).row();
+                list.add(createPlayerRow(player, index++)).growX().height(64f).padBottom(3f).row();
             }
         }
 
@@ -545,22 +547,29 @@ public class TradePlayerSearchScreen implements Screen {
             game.skin,
             player.getPosition(),
             StyleFactory.getPositionColor(player.getPosition())
-        )).width(60f).height(26f);
-        row.add(createPlayerIdentity(player)).width(196f).padLeft(7f);
-        row.add(value(ScreenUI.shorten(player.getCurrentClub().getName(), 22), ScreenUI.MUTED_TEXT, Align.left)).width(155f).padLeft(5f);
-        row.add(value(String.valueOf(player.getAge()), ScreenUI.MUTED_TEXT, Align.center)).width(44f);
-        row.add(value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.center)).width(55f);
-        row.add(value(io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(player, userClub), ScreenUI.SUCCESS, Align.center)).width(55f);
-        row.add(value(formatMoney(player.getAnnualSalary()), Color.WHITE, Align.center)).width(130f);
-        row.add(value(contractText(player), contractColor(player), Align.center)).width(74f);
+        )).width(56f).height(28f).padLeft(4f);
+        row.add(createPlayerIdentity(player)).width(200f).padLeft(8f);
+        row.add(createClubIdentity(player.getCurrentClub())).width(172f).padLeft(6f);
+        row.add(value(String.valueOf(player.getAge()), ScreenUI.MUTED_TEXT, Align.center)).width(40f);
+        Label overall = value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.center);
+        overall.setFontScale(ScreenUI.TEXT_HEADING);
+        row.add(overall).width(52f);
+        row.add(value(PlayerPotentialDisplay.forViewer(player, userClub), ScreenUI.SUCCESS, Align.center)).width(52f);
+        row.add(value(formatMoney(player.getAnnualSalary()).replace("WFL$ ", ""), Color.WHITE, Align.center)).width(86f);
+        row.add(value(contractText(player), contractColor(player), Align.center)).width(72f);
         int fit = fitScore(player);
-        row.add(InfoTooltips.attach(value(String.valueOf(fit), scoreColor(fit), Align.center),
+        row.add(InfoTooltips.attach(meter(fit, 100, String.valueOf(fit), scoreColor(fit), 46f),
             game.skin, "ENCAIXE ESPORTIVO", fit + " / 100", fitFactors())).width(60f);
-        String market = marketLabel(player);
-        row.add(InfoTooltips.attach(value(market, marketColor(player), Align.center),
-            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(120f);
-        row.add(InfoTooltips.attach(value(String.valueOf(perceivedValue(player)), StyleFactory.SOFT_YELLOW, Align.center),
-            game.skin, "VALOR PARA SEU CLUBE", String.valueOf(perceivedValue(player)), valueFactors())).width(70f);
+        Table market = ScreenUI.createBadge(game.skin, marketLabel(player), marketColor(player));
+        Table marketCell = new Table();
+        marketCell.add(market).width(108f).height(26f);
+        row.add(InfoTooltips.attach(marketCell,
+            game.skin, "ABERTURA DO VENDEDOR", availabilityScore(player) + " / 100", availabilityFactors())).width(116f);
+        long worth = perceivedValue(player);
+        // Escala da nota de troca: um craque enche a barra sem achatar todos os outros.
+        int filled = (int) Math.round(100d * (1d - Math.exp(-worth / 380d)));
+        row.add(InfoTooltips.attach(meter(filled, 100, String.valueOf(worth), StyleFactory.SOFT_YELLOW, 60f),
+            game.skin, "VALOR PARA SEU CLUBE", String.valueOf(worth), valueFactors())).width(76f);
 
         row.add(packageToggle(player)).width(42f).height(30f).padRight(3f);
         row.addListener(new ClickListener() {
@@ -574,13 +583,38 @@ public class TradePlayerSearchScreen implements Screen {
 
     private Table createPlayerIdentity(Player player) {
         Table identity = new Table();
-        Table country = ScreenUI.createBadge(game.skin, countryCode(player.getNationality()), StyleFactory.TRACK);
-        identity.add(new PlayerPortrait(player)).size(34f).padRight(6f);
-        identity.add(country).width(38f).height(22f).padRight(6f);
-        Label name = value(player.getName(), Color.WHITE, Align.left);
-        name.setEllipsis(true);
-        identity.add(name).growX().minWidth(0).left();
+        identity.add(new PlayerPortrait(player)).size(54f).padRight(9f);
+        Table copy = new Table();
+        copy.add(value(player.getName(), Color.WHITE, Align.left)).growX().minWidth(0f).row();
+        Label country = ScreenUI.createSubtitle(game.skin, player.getNationality());
+        country.setEllipsis(true);
+        copy.add(country).growX().minWidth(0f).padTop(1f);
+        identity.add(copy).growX().minWidth(0f);
         return identity;
+    }
+
+    private Table createClubIdentity(Club club) {
+        Table identity = new Table();
+        identity.add(new ClubCrest(club)).size(42f).padRight(8f);
+        // Em até duas linhas, para o nome aparecer inteiro.
+        Label name = ScreenUI.createSubtitle(game.skin, club.getName());
+        name.setColor(StyleFactory.CREME_AGED);
+        name.setWrap(true);
+        identity.add(name).growX().minWidth(0f);
+        return identity;
+    }
+
+    /** Número com uma barra embaixo, para comparar as linhas de relance. */
+    private Table meter(int amount, int total, String text, Color color, float width) {
+        Table box = new Table();
+        box.add(value(text, color, Align.center)).growX().minWidth(0f).row();
+        Table track = new Table();
+        track.background(StyleFactory.createSolid(StyleFactory.TRACK));
+        float filled = width * Math.max(0, Math.min(total, amount)) / total;
+        track.left();
+        if (filled >= 1f) track.add(new Image(StyleFactory.createSolid(color))).width(filled).height(4f);
+        box.add(track).width(width).height(4f).padTop(3f);
+        return box;
     }
 
     private Table createPickResultsPanel(List<DraftPick> picks) {
@@ -612,7 +646,7 @@ public class TradePlayerSearchScreen implements Screen {
         } else {
             int index = 0;
             for (final DraftPick pick : picks) {
-                list.add(createPickRow(pick, index++)).growX().height(48f).row();
+                list.add(createPickRow(pick, index++)).growX().height(60f).padBottom(3f).row();
             }
         }
 
@@ -637,10 +671,8 @@ public class TradePlayerSearchScreen implements Screen {
         Club original = pick.getOriginalOwner();
         row.add(value(pick.getRound() + "ª", StyleFactory.SOFT_YELLOW, Align.center)).width(90f);
         row.add(value(String.valueOf(pick.getYear()), Color.WHITE, Align.center)).width(80f);
-        row.add(value(owner != null ? ScreenUI.shorten(owner.getName(), 24) : "—", Color.WHITE, Align.left))
-            .width(230f).padLeft(7f);
-        row.add(value(original != null ? ScreenUI.shorten(original.getName(), 23) : "—", ScreenUI.MUTED_TEXT, Align.left))
-            .width(220f).padLeft(5f);
+        row.add(owner != null ? createClubIdentity(owner) : value("—", Color.WHITE, Align.left)).width(230f).padLeft(7f);
+        row.add(original != null ? createClubIdentity(original) : value("—", Color.WHITE, Align.left)).width(220f).padLeft(5f);
         row.add(value("#" + pick.getProjectedOverallPosition(), ScreenUI.SUCCESS, Align.center)).width(105f);
         row.add(value(Math.round(pick.getProjectedPositionConfidence() * 100d) + "%", ScreenUI.MUTED_TEXT, Align.center)).width(95f);
         row.add(value(String.valueOf(perceivedPickValue(pick)), StyleFactory.SOFT_YELLOW, Align.center)).width(95f);
@@ -679,89 +711,45 @@ public class TradePlayerSearchScreen implements Screen {
             return panel;
         }
 
-        Table playerOverview = new Table();
-        Table identity = new Table();
-        identity.top().left();
-        Label playerName = ScreenUI.createBoldValue(
-            game.skin,
-            selected.getName().toUpperCase(),
-            StyleFactory.YELLOW_TITLE,
-            Align.left
-        );
-        playerName.setFontScale(ScreenUI.TEXT_VALUE);
-        playerName.setEllipsis(true);
-        identity.add(playerName).growX().left().row();
+        panel.clearChildren();
+        panel.pad(0f, 0f, 9f, 0f);
+        panel.add(createSelectedHero()).growX().height(196f).row();
 
-        Table nationality = new Table();
-        nationality.add(ScreenUI.createBadge(
-            game.skin,
-            countryCode(selected.getNationality()),
-            StyleFactory.TRACK
-        )).width(48f).height(23f).padRight(7f);
-        nationality.add(ScreenUI.createSubtitle(
-            game.skin,
-            selected.getPosition() + " • " + selected.getAge() + " anos • " + selected.getNationality()
-        )).left().growX();
-        identity.add(nationality).growX().left().padTop(4f).padBottom(10f).row();
-
-        Table ratings = new Table();
-        ratings.add(ScreenUI.createStatusBox(game.skin, "OVR", String.valueOf(selected.getOverall()), StyleFactory.SOFT_YELLOW))
-            .growX().uniformX().height(68f).padRight(7f);
-        ratings.add(ScreenUI.createStatusBox(game.skin, "POTENCIAL", io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(selected, userClub), ScreenUI.SUCCESS))
-            .growX().uniformX().height(68f);
-        identity.add(ratings).growX();
-        playerOverview.add(identity).growX().minWidth(0f);
-        panel.add(playerOverview).growX().padBottom(8f).row();
-
+        Table scrolled = new Table();
+        scrolled.top().pad(9f, 10f, 4f, 8f);
+        scrolled.add(createValueBreakdown()).growX().padBottom(9f).row();
         Table information = ScreenUI.createSubtlePanel();
-        information.pad(8f, 10f, 8f, 10f);
-        addInfo(information, "CLUBE", selected.getCurrentClub().getName(), Color.WHITE);
-        addInfo(information, "FASE DO CLUBE", phaseLabel(selected.getCurrentClub()), StyleFactory.SOFT_YELLOW);
+        information.pad(8f, 10f, 4f, 10f);
         addInfo(information, "SALÁRIO", formatMoney(selected.getAnnualSalary()) + "/ano", Color.WHITE);
         addInfo(information, "CONTRATO", contractText(selected), contractColor(selected));
-        addInfo(information, "NECESSIDADE NO SEU CLUBE", needStars(selected), ScreenUI.SUCCESS);
+        addInfo(information, "FASE DO CLUBE", phaseLabel(selected.getCurrentClub()), StyleFactory.SOFT_YELLOW);
+        addInfo(information, "CARÊNCIA NA POSIÇÃO", needStars(selected), ScreenUI.SUCCESS);
         addInfo(information, "ENCAIXE ESPORTIVO", fitScore(selected) + "/100", scoreColor(fitScore(selected)), fitTooltip(selected));
         addInfo(information, "ABERTURA DO VENDEDOR", availabilityScore(selected) + "/100", marketColor(selected), availabilityTooltip(selected));
-        addInfo(information, "VALOR PARA SEU CLUBE", String.valueOf(perceivedValue(selected)), StyleFactory.SOFT_YELLOW, valueTooltip(selected));
-        panel.add(information).growX().padBottom(7f).row();
+        scrolled.add(information).growX();
+        ScrollPane scroll = new ScrollPane(scrolled, game.skin);
+        scroll.setName("trade-selected-details");
+        scroll.setFadeScrollBars(false);
+        scroll.setScrollingDisabled(true, false);
+        panel.add(scroll).grow().minHeight(0f).row();
 
-        boolean untouchable = TradeRosterImpactEvaluator.isUntouchable(
-            selected.getCurrentClub(), selected
-        );
-        String status = availabilityText(selected, untouchable);
-        Color statusColor = canNegotiate(selected) ? (untouchable ? StyleFactory.GOLD : ScreenUI.SUCCESS) : ScreenUI.DANGER;
-        Table market = ScreenUI.createSubtlePanel();
-        market.add(ScreenUI.createSubtitle(game.skin, "MERCADO")).left().expandX();
-        market.add(ScreenUI.createBoldValue(game.skin, status, statusColor, Align.right)).right();
-        market.pad(8f, 10f, 8f, 10f);
-        panel.add(market).growX().padBottom(7f).row();
-
-        TextButton profile = ScreenUI.createPrimaryButton(game.skin, "VER PERFIL COMPLETO");
-        profile.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        profile.addListener(new ClickListener() {
-            @Override public void clicked(InputEvent event, float x, float y) {
-                showPlayerDetails(selected);
-            }
-        });
-        panel.add(profile).growX().height(39f).padBottom(5f).row();
-
-        TextButton finder = ScreenUI.createInteractiveButton(
-            canSearchTrade(selected) ? packageSize() > 0 ? "↔  BUSCAR SÓ COM ESTE" : "↔  BUSCAR TROCAS POSSÍVEIS" : "BUSCA DE TROCAS INDISPONÍVEL",
-            game.skin
-        );
-        finder.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
+        Table actions = new Table();
+        actions.pad(6f, 12f, 0f, 12f);
+        TextButton finder = ScreenUI.createPrimaryButton(game.skin,
+            canSearchTrade(selected) ? packageSize() > 0 ? "↔  BUSCAR SÓ COM ESTE" : "↔  BUSCAR TROCAS POSSÍVEIS" : "BUSCA DE TROCAS INDISPONÍVEL");
+        finder.getLabel().setFontScale(ScreenUI.TEXT_BODY);
         finder.setDisabled(!canSearchTrade(selected));
         finder.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 if (canSearchTrade(selected)) showTradeFinderResults();
             }
         });
-        panel.add(finder).growX().height(39f).padBottom(5f).row();
+        actions.add(finder).growX().height(46f).padBottom(5f).row();
+        addPackageAction(actions, selected);
 
-        addPackageAction(panel, selected);
-
+        Table more = new Table();
         if (selected.getCurrentClub() != userClub) {
-            TextButton negotiate = ScreenUI.createInteractiveButton("MONTAR PROPOSTA MANUAL", game.skin);
+            TextButton negotiate = ScreenUI.createSecondaryButton(game.skin, "PROPOSTA MANUAL");
             negotiate.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
             negotiate.setDisabled(!canNegotiate(selected));
             negotiate.addListener(new ClickListener() {
@@ -775,7 +763,107 @@ public class TradePlayerSearchScreen implements Screen {
                     ));
                 }
             });
-            panel.add(negotiate).growX().height(39f);
+            more.add(negotiate).growX().uniformX().height(39f).padRight(5f);
+        }
+        TextButton profile = ScreenUI.createSecondaryButton(game.skin, "PERFIL COMPLETO");
+        profile.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
+        profile.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) {
+                showPlayerDetails(selected);
+            }
+        });
+        more.add(profile).growX().uniformX().height(39f);
+        actions.add(more).growX();
+        panel.add(actions).growX();
+        return panel;
+    }
+
+    /** Foto grande sobre as cores do clube, com o escudo ao fundo. */
+    private Table createSelectedHero() {
+        Club club = selected.getCurrentClub();
+        Color shade = new Color(ClubColors.of(club).shirt).lerp(StyleFactory.SURFACE_DEEP, .62f);
+        Stack hero = new Stack();
+        hero.add(new Image(StyleFactory.createRoundedPanel(shade, StyleFactory.BORDER_SUBTLE)));
+        hero.add(new ClubCrest(club).watermark(.26f));
+        Table front = new Table();
+        front.pad(10f, 10f, 0f, 12f);
+        front.add(new PlayerPortrait(selected).large().bare()).size(184f).bottom().padRight(8f);
+        Table copy = new Table();
+        copy.top().left();
+        Label name = ScreenUI.createSectionTitle(game.skin, selected.getName().toUpperCase(Locale.ROOT));
+        name.setFontScale(ScreenUI.TEXT_HEADING);
+        name.setWrap(true);
+        copy.add(name).growX().minWidth(0f).left().row();
+        Label about = ScreenUI.createSubtitle(game.skin, selected.getAge() + " anos • " + selected.getNationality());
+        about.setColor(StyleFactory.CREME_AGED);
+        about.setEllipsis(true);
+        copy.add(about).growX().minWidth(0f).padTop(2f).row();
+        Label team = value(club.getName(), Color.WHITE, Align.left);
+        copy.add(team).growX().minWidth(0f).padTop(1f).row();
+        Table numbers = new Table();
+        numbers.add(ScreenUI.createBadge(game.skin, selected.getPosition(),
+            StyleFactory.getPositionColor(selected.getPosition()))).width(58f).height(30f).padRight(12f);
+        addHeroNumber(numbers, "OVR", String.valueOf(selected.getOverall()), StyleFactory.SOFT_YELLOW);
+        addHeroNumber(numbers, "POT", PlayerPotentialDisplay.forViewer(selected, userClub), ScreenUI.SUCCESS);
+        copy.add(numbers).expandY().bottom().left().padBottom(4f).row();
+        boolean untouchable = TradeRosterImpactEvaluator.isUntouchable(club, selected);
+        Label status = value(availabilityText(selected, untouchable),
+            club == userClub || canNegotiate(selected) ? untouchable ? StyleFactory.GOLD : ScreenUI.SUCCESS : ScreenUI.DANGER, Align.left);
+        status.setFontScale(ScreenUI.TEXT_CAPTION);
+        copy.add(status).growX().minWidth(0f).padBottom(10f);
+        front.add(copy).grow().minWidth(0f);
+        hero.add(front);
+        Table holder = new Table();
+        holder.add(hero).grow();
+        return holder;
+    }
+
+    private void addHeroNumber(Table row, String title, String amount, Color color) {
+        Table box = new Table();
+        box.add(ScreenUI.createSubtitle(game.skin, title)).left().row();
+        Label label = ScreenUI.createBoldValue(game.skin, amount, color, Align.left);
+        label.setFontScale(ScreenUI.TEXT_SUBTITLE);
+        box.add(label).left();
+        row.add(box).padRight(18f);
+    }
+
+    /** De onde sai o valor: cada parcela soma ou tira pontos, e a conta fecha no total. */
+    private Table createValueBreakdown() {
+        TradeValueBreakdown breakdown = SmartTradeEvaluator.explain(userClub, selected, game.league.getCurrentSeason());
+        Table panel = ScreenUI.createSubtlePanel();
+        panel.setName("trade-value-breakdown");
+        panel.pad(8f, 10f, 8f, 10f);
+        Table heading = new Table();
+        Table titles = new Table();
+        titles.add(ScreenUI.createSectionTitle(game.skin, "POR QUE VALE ISSO")).left().row();
+        titles.add(ScreenUI.createSubtitle(game.skin, "Pontos de troca para o seu clube")).left();
+        heading.add(titles).left().expandX();
+        Label total = ScreenUI.createSectionTitle(game.skin, String.valueOf(breakdown.getTotal()));
+        total.setFontScale(1.15f);
+        heading.add(total).right();
+        InfoTooltips.attach(heading, game.skin, valueTooltip(selected), null);
+        panel.add(heading).growX().padBottom(5f).row();
+        long biggest = 1L;
+        List<TradeValueBreakdown.Part> parts = breakdown.getParts();
+        for (int index = 1; index < parts.size(); index++) biggest = Math.max(biggest, Math.abs(parts.get(index).getPoints()));
+        for (int index = 0; index < parts.size(); index++) {
+            TradeValueBreakdown.Part part = parts.get(index);
+            boolean base = index == 0, plus = part.getPoints() >= 0L;
+            Color color = base ? StyleFactory.SOFT_YELLOW : plus ? ScreenUI.SUCCESS : ScreenUI.DANGER;
+            Table row = new Table();
+            Label label = ScreenUI.createSubtitle(game.skin, part.getLabel());
+            label.setColor(Color.WHITE);
+            row.add(label).width(112f).left();
+            Label detail = ScreenUI.createSubtitle(game.skin, part.getDetail());
+            detail.setEllipsis(true);
+            row.add(detail).growX().minWidth(0f).left();
+            Table track = new Table();
+            track.left();
+            float width = base ? 62f : Math.max(3f, 62f * Math.abs(part.getPoints()) / biggest);
+            track.add(new Image(StyleFactory.createSolid(color))).width(width).height(7f);
+            row.add(track).width(62f).padLeft(6f);
+            row.add(ScreenUI.createBoldValue(game.skin, (base ? "" : plus ? "+" : "") + part.getPoints(), color, Align.right)).width(62f);
+            panel.add(row).growX().height(25f).row();
         }
         return panel;
     }
@@ -948,12 +1036,12 @@ public class TradePlayerSearchScreen implements Screen {
         if (selected != null) {
             panel.add(ScreenUI.createBadge(game.skin, selected.getPosition(),
                 StyleFactory.getPositionColor(selected.getPosition()))).width(58f).height(28f).padRight(12f);
-            panel.add(new PlayerPortrait(selected)).size(52f).padRight(12f);
+            panel.add(new PlayerPortrait(selected)).size(76f).padRight(14f);
             Label name = value(selected.getName(), StyleFactory.SOFT_YELLOW, Align.left);
             name.setFontScale(ScreenUI.TEXT_HEADING);
             panel.add(name).growX().minWidth(0f);
             addFact(panel, "OVR", String.valueOf(selected.getOverall()));
-            addFact(panel, "POT", io.github.some_example_name.model.PlayerPotentialDisplay.forViewer(selected, userClub));
+            addFact(panel, "POT", PlayerPotentialDisplay.forViewer(selected, userClub));
             addFact(panel, "IDADE", String.valueOf(selected.getAge()));
             addFact(panel, "SALÁRIO", formatMoney(selected.getAnnualSalary()) + "/ano");
             addFact(panel, "CONTRATO", contractText(selected));
@@ -1004,8 +1092,7 @@ public class TradePlayerSearchScreen implements Screen {
 
         Table club = new Table();
         club.left();
-        Image crest = crest(result.getPartner());
-        if (crest != null) club.add(crest).size(72f).padRight(6f);
+        club.add(new ClubCrest(result.getPartner())).size(88f).padRight(14f);
         Table clubCopy = new Table();
         clubCopy.add(value(result.getPartner().getName(), StyleFactory.SOFT_YELLOW, Align.left)).growX().minWidth(0f).row();
         clubCopy.add(ScreenUI.createSubtitle(game.skin, phaseLabel(result.getPartner()))).left().padTop(3f);
@@ -1013,12 +1100,12 @@ public class TradePlayerSearchScreen implements Screen {
         finderCell(card, 0, club);
 
         int score = (int) Math.round(result.getScore());
-        Label compatibility = ScreenUI.createBoldValue(game.skin, score + "%", scoreColor(score), Align.center);
-        compatibility.setFontScale(ScreenUI.TEXT_HEADING);
+        Table compatibility = meter(score, 100, score + "%", scoreColor(score), 84f);
+        ((Label) compatibility.getChildren().first()).setFontScale(ScreenUI.TEXT_HEADING);
         finderCell(card, 1, compatibility);
 
-        finderCell(card, 2, createOfferAssets(offer.getUserPlayers(), offer.getUserPicks(), result.getUserValueSent()));
-        finderCell(card, 3, createOfferAssets(offer.getTargetPlayers(), offer.getTargetPicks(), result.getUserValueReceived()));
+        finderCell(card, 2, createOfferAssets(userClub, offer.getUserPlayers(), offer.getUserPicks(), result.getUserValueSent()));
+        finderCell(card, 3, createOfferAssets(result.getPartner(), offer.getTargetPlayers(), offer.getTargetPicks(), result.getUserValueReceived()));
 
         String balance = result.getBalanceLabel();
         Color balanceColor = "VANTAJOSA".equals(balance) ? ScreenUI.SUCCESS
@@ -1050,15 +1137,17 @@ public class TradePlayerSearchScreen implements Screen {
         return card;
     }
 
-    private Table createOfferAssets(List<Player> players, List<DraftPick> picks, long total) {
+    private Table createOfferAssets(Club from, List<Player> players, List<DraftPick> picks, long total) {
         Table box = new Table();
-        box.background(StyleFactory.createBadge(StyleFactory.SURFACE_DEEP));
+        // O contorno leva a cor de quem cede, para os dois lados não se confundirem.
+        box.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_DEEP,
+            new Color(ClubColors.of(from).accent).lerp(StyleFactory.BORDER_SUBTLE, .45f)));
         box.pad(8f, 10f, 8f, 10f);
         box.left();
         for (final Player player : players) {
             Table line = new Table();
             line.setTouchable(com.badlogic.gdx.scenes.scene2d.Touchable.enabled);
-            line.add(new PlayerPortrait(player)).size(42f).padRight(8f);
+            line.add(new PlayerPortrait(player)).size(60f).padRight(10f);
             line.add(ScreenUI.createBadge(game.skin, player.getPosition(),
                 StyleFactory.getPositionColor(player.getPosition()))).width(52f).height(26f).padRight(9f);
             Table copy = new Table();
@@ -1090,16 +1179,6 @@ public class TradePlayerSearchScreen implements Screen {
         }
         box.add(ScreenUI.createSubtitle(game.skin, "Valor " + total)).expandY().bottom().right();
         return box;
-    }
-
-    private Image crest(Club club) {
-        String path = club.getLogoPath();
-        if (path == null || !Gdx.files.internal(path).exists()) return null;
-        Texture texture = crests.get(path);
-        if (texture == null) crests.put(path, texture = ClubLogoAssets.load(path));
-        Image image = new Image(new TextureRegionDrawable(texture));
-        image.setScaling(com.badlogic.gdx.utils.Scaling.fit);
-        return image;
     }
 
     private String pickLabel(DraftPick pick) {
@@ -1376,9 +1455,9 @@ public class TradePlayerSearchScreen implements Screen {
 
     private String valueTooltip(Player player) {
         return "VALOR PARA SEU CLUBE" + (player == null ? "" : "\n" + perceivedValue(player) + " pontos")
-            + "\n\nConsidera:\n• OVR, potencial, idade e posição"
-            + "\n• duração do contrato e salário"
-            + "\n• carência do elenco e fase do clube"
+            + "\n\nConsidera:\n• o futebol que ele ainda deve entregar, ano a ano"
+            + "\n• contrato, salário contra o mercado, lesão e fase"
+            + "\n• quanto melhora a posição e o projeto do clube"
             + "\n\nPontuação de troca, não preço em WFL$.";
     }
 
@@ -1393,8 +1472,8 @@ public class TradePlayerSearchScreen implements Screen {
     }
 
     private String[] valueFactors() {
-        return new String[]{"OVR, potencial, idade e posição", "duração do contrato e salário",
-            "carência do elenco e fase do clube", "pontuação de troca, não preço em WFL$"};
+        return new String[]{"o que ele ainda deve entregar, ano a ano", "contrato, salário contra o mercado e lesão",
+            "quanto melhora a posição e o projeto", "pontuação de troca, não preço em WFL$"};
     }
 
     private String normalize(String value) {
@@ -1464,7 +1543,5 @@ public class TradePlayerSearchScreen implements Screen {
     @Override
     public void dispose() {
         stage.dispose();
-        for (Texture texture : crests.values()) texture.dispose();
-        crests.clear();
     }
 }

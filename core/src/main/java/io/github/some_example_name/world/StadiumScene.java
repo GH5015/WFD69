@@ -21,6 +21,19 @@ public final class StadiumScene extends Scene {
         public boolean matchday;
         public Color shirt = Color.WHITE, trim = Color.DARK_GRAY;
 
+        /** O estádio de um clube como ele está hoje. */
+        public static Spec of(io.github.some_example_name.model.Club club, int season) {
+            io.github.some_example_name.utils.ClubColors colors = io.github.some_example_name.utils.ClubColors.of(club);
+            Spec spec = new Spec();
+            spec.capacity = club.getStadiumCapacity();
+            spec.condition = club.getStadiumCondition();
+            spec.season = season;
+            spec.seed = Math.abs(club.getName().hashCode() % 97);
+            spec.shirt = colors.shirt;
+            spec.trim = colors.trim;
+            return spec;
+        }
+
         String signature() { return capacity + "/" + projectCapacity + "/" + condition + "/" + season + "/" + Math.round(progress * 50f) + "/" + seed + "/" + matchday; }
         @Override public boolean equals(Object other) { return other instanceof Spec && signature().equals(((Spec) other).signature()); }
         @Override public int hashCode() { return signature().hashCode(); }
