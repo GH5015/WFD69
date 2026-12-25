@@ -31,8 +31,24 @@ TRECHOS = [
     ("festa", "143_05", 100, 270, "volta"),
     ("sentado", "140_08", 200, 330, "volta"),
     ("levantar", "140_08", 340, 690, "gesto"),
+    ("recuar", "113_01", 120, 720, "ciclo"),
+    ("mortal", "87_04", 78, 212, "gesto"),
+    ("estrela", "90_02", 300, 560, "gesto"),
+    ("danca", "143_34", 100, 590, "volta"),
+    ("acenar", "143_25", 385, 540, "volta"),
+    ("arremesso", "143_22", 740, 930, "gesto"),
+    ("frear", "143_02", 56, 190, "gesto"),
+    ("erguer", "140_01", 290, 640, "gesto"),
+    ("alongar", "143_30", 30, 340, "gesto"),
+    ("chapa", "10_05", 225, 390, "gesto"),
+    ("bomba", "10_06", 320, 490, "gesto"),
+    ("peito", "10_01", 512, 690, "gesto"),
 ]
-CHUTE = {"chute", "batida", "passe"}
+CHUTE = {"chute", "batida", "passe", "chapa", "bomba", "peito"}
+# quem anda de costas olha para o lado contrário do caminho
+DE_COSTAS = {"recuar"}
+# o corpo sai do chão ou deita: a altura do quadril fica como foi captada
+SOLTO = {"sentado", "levantar", "erguer", "mortal", "estrela"}
 OSSOS = [("Hips", None), ("Spine1", None), ("Head", None),
          ("LeftArm", "LeftForeArm"), ("LeftForeArm", "LeftHand"), ("RightArm", "RightForeArm"), ("RightForeArm", "RightHand"),
          ("LeftUpLeg", "LeftLeg"), ("LeftLeg", "LeftFoot"), ("LeftFoot", None),
@@ -172,7 +188,7 @@ def gera(pasta, nome, arquivo, inicio, fim, tipo):
     # lado x cima: quem tem a esquerda em +x olha para +z
     velocidade = np.gradient(ancas, c.dt, axis=0)
     if tipo == "ciclo":
-        rumo = alisa(velocidade[:, [0, 2]], 40)
+        rumo = alisa(velocidade[:, [0, 2]], 40) * (-1 if nome in DE_COSTAS else 1)
     elif nome in CHUTE:
         pe = c.P["RightFoot"]
         rapido = np.linalg.norm(np.gradient(pe, c.dt, axis=0), axis=1)
@@ -230,7 +246,7 @@ def gera(pasta, nome, arquivo, inicio, fim, tipo):
     baixo = solas(m, alto).min(1)
     alto = alto - (np.percentile(baixo, 25) if nome not in ("salto", "festa") else np.percentile(baixo, 40))
     baixo = solas(m, alto).min(1)
-    alto = np.maximum(alto, alto - baixo) if nome not in ("sentado", "levantar") else alto
+    alto = np.maximum(alto, alto - baixo) if nome not in SOLTO else alto
     baixo = solas(m, alto)
     print("%-9s %-7s %4d quadros  %.2f m/s  quadril %.2f a %.2f  pé esq %.2f a %.2f" % (nome, arquivo, len(saida), ritmo, alto.min(), alto.max(), baixo[:, 0].min(), baixo[:, 0].max()))
     return nome, tipo != "gesto", ritmo, continua(saida), alto

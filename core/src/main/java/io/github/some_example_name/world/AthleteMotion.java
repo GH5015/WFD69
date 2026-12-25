@@ -12,10 +12,10 @@ import io.github.some_example_name.world.PitchCast.Mood;
  * onde cada um está e o que acontece com a bola já vêm decididos.
  */
 final class AthleteMotion {
-    private enum Act { MOVE, KICK, AIR, SET, DIVE, DOWN, GET_UP, KNEEL, SLIDE, WALL, JUBILEE, SORROW, CARD, WHISTLE, CLAP, HUG, SIT, SIGNAL, COACH, CROUCH, GUARD }
+    private enum Act { MOVE, KICK, AIR, SET, DIVE, DOWN, GET_UP, KNEEL, SLIDE, WALL, JUBILEE, SORROW, CARD, WHISTLE, CLAP, HUG, SIT, SIGNAL, COACH, CROUCH, GUARD, TACKLE, THROW, SPREAD, FLIP }
 
     /** Segundos do começo de cada trecho até o pé encontrar a bola. */
-    private static final float SHOT_HIT = .642f, STRIKE_HIT = .717f, PASS_HIT = .758f;
+    private static final float SHOT_HIT = .642f, STRIKE_HIT = .717f, PASS_HIT = .758f, TAP_HIT = .633f, BLAST_HIT = .758f, DRIVE_HIT = .725f;
     /** Quanto antes da batida o corpo começa a armar a perna. */
     private static final float WIND_UP = .40f, FOLLOW = .58f;
     private static final float SOLE = .034f;
@@ -69,7 +69,8 @@ final class AthleteMotion {
     boolean isKicking() { return kick < FOLLOW; }
     boolean hasStruck() { return kick >= 0f && kick < FOLLOW; }
     /** Deitado, ajoelhado ou no meio de um voo ninguém gira para olhar a bola. */
-    boolean holdsDirection() { return act == Act.DIVE || act == Act.DOWN || act == Act.GET_UP || act == Act.KNEEL || act == Act.SLIDE; }
+    boolean holdsDirection() { return act == Act.DIVE || act == Act.DOWN || act == Act.GET_UP || act == Act.KNEEL || act == Act.SLIDE || act == Act.TACKLE || act == Act.FLIP; }
+    boolean isSaving() { return act == Act.DIVE || act == Act.SPREAD || act == Act.GET_UP; }
 
     void struck(Figure who, float ballSpeed) {
         struckSpeed = ballSpeed;
@@ -80,6 +81,7 @@ final class AthleteMotion {
 
     private void begin(Figure who, boolean hard) {
         powerful = hard;
+        strikes++;
         float cos = MathUtils.cosDeg(who.yaw), sin = MathUtils.sinDeg(who.yaw), dx = who.strikeAt.x - who.x, dz = who.strikeAt.z - who.z;
         float across = dx * cos - dz * sin;
         boolean prefersLeft = SceneParts.random(who.look * 5 + 11) < .24f;
@@ -108,7 +110,7 @@ final class AthleteMotion {
             time = 0f;
             compose(who, cast, delta, far);
             if (abrupt) residueAge = residueSpan = 1f;
-            else carry(before == Act.KICK || next == Act.KICK ? .20f : next == Act.DIVE ? .16f : next == Act.AIR || next == Act.SET ? .22f : next == Act.GET_UP ? .55f : .38f);
+            else carry(before == Act.KICK || next == Act.KICK ? .20f : next == Act.DIVE || next == Act.SPREAD || next == Act.TACKLE ? .16f : next == Act.AIR || next == Act.SET ? .22f : next == Act.GET_UP ? .55f : .38f);
         } else compose(who, cast, delta, far);
         lastMood = who.mood;
 
@@ -125,7 +127,7 @@ final class AthleteMotion {
         }
         aim(who, cast, delta, far, first);
         if (act == Act.KICK) boot(who);
-        if (act == Act.SET || act == Act.DIVE || act == Act.AIR) gloves(who, cast, far);
+        if (act == Act.SET || act == Act.DIVE || act == Act.AIR || act == Act.THROW) gloves(who, cast, far);
         stand(who, delta);
         lastAir = air;
     }
@@ -212,11 +214,15 @@ final class AthleteMotion {
                 return who.speed < 2.5f && MotionClips.get() != null ? Act.GET_UP : Act.SET;
             }
             if (who.lift > .05f) return Math.abs(side) > .6f ? Act.DIVE : Act.AIR;
+            if (act == Act.SPREAD && time < .55f) return Act.SPREAD;
+            if (cast.getBallSpeed() > 9f && far < 2.3f && cast.ball.y < .62f && act == Act.SET) return Act.SPREAD;
             if (act == Act.GET_UP && time < 1.05f && who.speed < 2.5f) return Act.GET_UP;
             return who.speed > 5f || far > 45f ? Act.MOVE : Act.SET;
         }
         if (who.mood == Mood.FALLEN) return Act.DOWN;
-        if ((act == Act.DOWN || act == Act.GET_UP && time < 1.6f) && who.speed < 1.6f && who.mood != Mood.KNEEL && MotionClips.get() != null) return Act.GET_UP;
+        if (who.mood == Mood.TACKLE) return Act.TACKLE;
+        if (who.mood == Mood.THROW) return Act.THROW;
+        if ((act == Act.DOWN || act == Act.TACKLE || act == Act.GET_UP && time < 1.6f) && who.speed < 1.6f && who.mood != Mood.KNEEL && MotionClips.get() != null) return Act.GET_UP;
         switch (who.mood) {
             case WALL: return Act.WALL;
             case KNEEL: return who.speed < 1f ? Act.KNEEL : Act.SORROW;
@@ -231,9 +237,13 @@ final class AthleteMotion {
             case SHOOT_PHOTO: return Act.CROUCH;
             case GUARD: return Act.GUARD;
             case FLY: case CELEBRATE:
+                if (act == Act.FLIP && time < tumble(who).length - .05f) return Act.FLIP;
+                // de vez em quando alguém dá um mortal ou uma estrela antes do abraço
+                if (who.mood == Mood.FLY) tumbles = fancy(who) && MotionClips.get() != null;
+                else if (tumbles && act == Act.JUBILEE && who.speed < 1.3f) { tumbles = false; return Act.FLIP; }
                 if (act == Act.SLIDE && time < 2.6f && who.speed < 7f) return Act.SLIDE;
                 // o autor do gol, correndo, freia de joelhos no gramado
-                if (style(who, 3, 4) == 0 && act == Act.JUBILEE && lastMood == Mood.FLY && who.speed < 4.6f && who.speed > 2f && leanZ < 0f && time > .5f) return Act.SLIDE;
+                if ((who.party == KNEES || who.party < 0 && festive(who, 3, 8) == 0) && act == Act.JUBILEE && lastMood == Mood.FLY && who.speed < 4.6f && who.speed > 2f && leanZ < 0f && time > .5f) return Act.SLIDE;
                 return Act.JUBILEE;
             default: return who.lift > .06f || act == Act.AIR && landed < .30f && who.speed < 5f ? Act.AIR : Act.MOVE;
         }
@@ -241,6 +251,17 @@ final class AthleteMotion {
 
     /** Jeito próprio de cada um, sempre o mesmo. */
     private static int style(Figure who, int which, int options) { return (int) (SceneParts.random(who.look * 17 + which * 31 + 5) * options) % options; }
+
+    /** Comemoração de joelhos na grama. */
+    static final int KNEES = 20;
+    /** Mortal ou estrela ao chegar. */
+    static final int ACROBAT = 21;
+    private boolean tumbles;
+
+    /** Festa muda também de gol para gol. */
+    private static int festive(Figure who, int which, int options) { return (int) (SceneParts.random(who.look * 17 + which * 31 + who.flair * 53 + 5) * options) % options; }
+    private static boolean fancy(Figure who) { return who.party == ACROBAT || who.party < 0 && festive(who, 13, 5) == 0; }
+    private static MotionClips.Clip tumble(Figure who) { return festive(who, 14, 2) == 0 ? MotionClips.get().flip : MotionClips.get().cartwheel; }
 
     private void compose(Figure who, PitchCast cast, float delta, float far) {
         float t = cast.clock + who.seed;
@@ -263,7 +284,8 @@ final class AthleteMotion {
                 }
                 break;
             case GET_UP:
-                clips.rise.read(who.mood == Mood.KEEPER ? 1.35f + time * 1.35f : time * 1.75f, raw);
+                if (who.mood == Mood.KEEPER && strikes + who.look % 2 == 0 || style(who, 15, 3) == 0) clips.push.read(who.mood == Mood.KEEPER ? .75f + time * 1.7f : .3f + time * 1.6f, raw);
+                else clips.rise.read(who.mood == Mood.KEEPER ? 1.35f + time * 1.35f : time * 1.75f, raw);
                 break;
             case KNEEL: kneel(who, t); break;
             case SIT: sit(who, cast, t); break;
@@ -276,6 +298,10 @@ final class AthleteMotion {
                 raw.reach(1, .04f, p.y - .02f, .15f, .44f, 1.04f, .02f, .9f).reach(-1, -.04f, p.y - .01f, .17f, -.44f, 1.04f, .02f, .9f);
                 break;
             case SLIDE: slide(t); break;
+            case TACKLE: tackle(who, t); break;
+            case THROW: hurl(who, cast, clips, t); break;
+            case SPREAD: spread(who, cast); break;
+            case FLIP: tumble(who).read(time, raw); air = 0f; break;
             case WALL: wall(who, t); break;
             case JUBILEE: jubilee(who, clips, delta, t); break;
             case SORROW: sorrow(who, clips, delta, t); break;
@@ -300,19 +326,19 @@ final class AthleteMotion {
                 raw.rotate(0f, 0f, 1f, high ? -9f : 9f, AthletePose.HEAD, AthletePose.HEAD);
                 break;
             }
-            default: walkOrIdle(who, clips, delta, t); alert(who, far, delta, t); call(who, far, t); break;
+            default: walkOrIdle(who, clips, delta, t); brake(who, clips); alert(who, far, delta, t); dribble(who, cast, far, t); call(who, clips, far, t); break;
         }
     }
 
     /** Longe da bola e parado: pede o passe, aponta a marcação, bate palma para o time ou descansa as mãos na cintura. */
-    private void call(Figure who, float far, float t) {
-        if (who.mood != Mood.PLAY || who.gaze != null || who.pace > 1f || far < 9f || kick < 1f) return;
+    private void call(Figure who, MotionClips clips, float far, float t) {
+        if (who.mood != Mood.PLAY && who.mood != Mood.KEEPER || who.gaze != null || who.pace > 1f || far < 9f || kick < 1f) return;
         float at = t / 2.6f + who.look * .61f, inside = at - MathUtils.floor(at);
         int turn = MathUtils.floor(at) * 5 + who.look;
-        if (Math.floorMod(turn, 17) > 3) return; // um gesto de vez em quando, nunca o time inteiro junto
+        if (Math.floorMod(turn, 31) > 7) return; // um gesto de vez em quando, nunca o time inteiro junto
         float share = MathUtils.clamp(Math.min(inside, 1f - inside) * 6f, 0f, 1f) * (1f - who.pace);
         share = share * share * (3f - 2f * share);
-        switch (Math.floorMod(turn, 17)) {
+        switch (Math.floorMod(turn, 31)) {
             case 0: // braço para o alto
                 other.set(raw).arm(1, 162f + 9f * MathUtils.sin(t * 7f), 14f, 14f);
                 raw.blend(other, share, AthletePose.ARM_L, AthletePose.FOREARM_L);
@@ -325,6 +351,26 @@ final class AthleteMotion {
                 float apart = .03f + .13f * Math.abs(MathUtils.sin(t * 6.2f));
                 raw.chest(0f, 1.24f, .34f, p);
                 raw.reach(1, p.x + apart, p.y, p.z, .42f, .85f, .12f, share).reach(-1, p.x - apart, p.y + .03f, p.z, -.42f, .85f, .12f, share);
+                break;
+            }
+            case 3: // espreguiça os braços
+                if (clips != null) { clips.stretch.read(inside * 2.55f, other); raw.blend(other, share, AthletePose.CHEST, AthletePose.FOREARM_R); }
+                break;
+            case 4: // puxa o meião
+                other.set(raw).stand(58f, 74f, 72f, 20f, 40f, 6f, 40f);
+                other.knee(1, p);
+                other.reach(1, p.x + .06f, p.y - .10f, p.z + .02f, 1f).reach(-1, p.x - .06f, p.y - .10f, p.z + .02f, 1f);
+                raw.blend(other, share);
+                ground();
+                break;
+            case 5: // enxuga o rosto com o braço
+                raw.head(.02f, 1.70f, .11f, p);
+                raw.reach(-1, p.x + .04f * MathUtils.sin(t * 4f), p.y, p.z, -.45f, 1.45f, .22f, share);
+                raw.rotate(1f, 0f, 0f, 10f * share, AthletePose.HEAD, AthletePose.HEAD);
+                break;
+            case 6: { // pede calma ao time, palmas para baixo
+                float press = .05f * MathUtils.sin(t * 6f);
+                raw.reach(1, .27f, 1.08f + press, .40f, .55f, 1.04f, .05f, share).reach(-1, -.27f, 1.08f + press, .40f, -.55f, 1.04f, .05f, share);
                 break;
             }
             default:
@@ -348,6 +394,7 @@ final class AthleteMotion {
         if (clips == null) { march(speed, delta, t); return; }
         clips.idle.read(t, raw);
         if (speed < .05f) return;
+        if (backwards && speed < 4.6f) { retreat(clips, speed, delta); return; }
         float jog = clips.jog.speed, run = clips.run.speed;
         float amble = MathUtils.clamp((speed - slow.speed * 1.25f) / (jog - slow.speed * 1.25f), 0f, 1f), haste = MathUtils.clamp((speed - jog) / (run - jog), 0f, 1f);
         float sprint = MathUtils.clamp((speed - run) / 4.2f, 0f, 1f);
@@ -378,6 +425,55 @@ final class AthleteMotion {
         raw.rotate(0f, 1f, 0f, legs * .15f, AthletePose.CHEST, AthletePose.CHEST);
     }
 
+    /** De costas: passos curtos e rápidos na ponta dos pés, tronco à frente e olhos no jogo. */
+    private void retreat(MotionClips clips, float speed, float delta) {
+        float haste = MathUtils.clamp((speed - .9f) / 2.8f, 0f, 1f), cycle = clips.back.cycle() * (1f + .95f * haste);
+        phase += speed * delta / cycle;
+        phase -= MathUtils.floor(phase);
+        clips.back.read(phase * clips.back.length, other);
+        for (int side = 1; side >= -1 && haste > 0f; side -= 2) {
+            int thigh = side > 0 ? AthletePose.THIGH_L : AthletePose.THIGH_R, arm = side > 0 ? AthletePose.ARM_L : AthletePose.ARM_R;
+            other.rotate(1f, 0f, 0f, -(pitch(other.turn[thigh]) * .70f + 12f) * haste, thigh, thigh);
+            other.rotate(1f, 0f, 0f, 16f * haste, thigh + 1, thigh + 1);
+            other.rotate(1f, 0f, 0f, -46f * haste, arm + 1, arm + 1);
+        }
+        other.rotate(1f, 0f, 0f, 5f + 9f * haste, AthletePose.CHEST, AthletePose.CHEST);
+        float start = MathUtils.clamp(speed / .55f, 0f, 1f);
+        raw.blend(other, start * start * (3f - 2f * start));
+        ground();
+        raw.rotate(0f, 1f, 0f, legs * .8f, AthletePose.THIGH_L, AthletePose.FOOT_R);
+        raw.rotate(0f, 1f, 0f, legs * .4f, AthletePose.PELVIS, AthletePose.PELVIS);
+    }
+
+    /** Freada: o corpo senta para trás e as pernas seguram o chão. */
+    private void brake(Figure who, MotionClips clips) {
+        if (clips == null || leanZ > -3.5f || who.pace < 1.2f || backwards || who.mood != Mood.PLAY) return;
+        clips.brake.read(.30f + .10f * MathUtils.sin(phase * MathUtils.PI2), other);
+        raw.blend(other, MathUtils.clamp((-leanZ - 3.5f) / 5f, 0f, 1f) * .42f);
+        ground();
+    }
+
+    /** Com a bola no pé: corpo baixo, braços abertos para proteger e, devagar, a ginga por cima dela. */
+    private void dribble(Figure who, PitchCast cast, float far, float t) {
+        boolean mine = who.mood == Mood.PLAY && who.gaze == null && far < 1.5f && cast.ball.y < .55f && kick > .6f && !backwards;
+        ball = MathUtils.lerp(ball, mine ? 1f : 0f, .12f);
+        if (ball < .02f) return;
+        raw.rotate(1f, 0f, 0f, 7f * ball, AthletePose.CHEST, AthletePose.CHEST);
+        raw.rotate(0f, 0f, 1f, 17f * ball, AthletePose.ARM_L, AthletePose.FOREARM_L);
+        raw.rotate(0f, 0f, 1f, -17f * ball, AthletePose.ARM_R, AthletePose.FOREARM_R);
+        raw.hipY -= .035f * ball;
+        float slow = 1f - MathUtils.clamp((who.pace - 1.4f) / 1.2f, 0f, 1f), at = t / 1.25f + who.look * .37f, inside = at - MathUtils.floor(at);
+        if (slow <= 0f || Math.floorMod(MathUtils.floor(at) + who.look, 3) == 0) return;
+        // o pé passa por fora da bola e o ombro mente para o outro lado
+        int side = MathUtils.floor(at) % 2 == 0 ? 1 : -1;
+        float share = MathUtils.sin(MathUtils.clamp(inside * 1.6f, 0f, 1f) * MathUtils.PI) * slow * ball, turn = inside * 1.6f * MathUtils.PI;
+        raw.rotate(0f, 0f, 1f, -side * 9f * share, AthletePose.CHEST, AthletePose.FOREARM_R);
+        raw.rotate(0f, 1f, 0f, side * 14f * share, AthletePose.CHEST, AthletePose.FOREARM_R);
+        raw.ankle(side, p);
+        raw.step(side, p.x - side * .20f * MathUtils.cos(turn) * share, p.y + .13f * share, p.z + .30f * share, 1f);
+    }
+    private float ball;
+
     /** Ângulo do osso para a frente, em graus. */
     private float pitch(Quaternion bone) {
         bone.transform(w.set(0f, -1f, 0f));
@@ -398,6 +494,14 @@ final class AthleteMotion {
     /** Com a bola por perto ninguém espera de braços caídos: joelhos dobrados, na ponta dos pés. */
     private void alert(Figure who, float far, float delta, float t) {
         boolean wanted = who.mood == Mood.PLAY && who.gaze == null && far > 1.4f && far < 17f && who.pace < 1f;
+        if (who.mood == Mood.PLAY && who.gaze == null && who.pace >= 1f && who.pace < 3.2f && far > 1.5f && far < 6f) {
+            // marcando de perto: quadril baixo e braços abertos, sem dar o bote
+            float close = MathUtils.clamp((6f - far) / 2f, 0f, 1f) * MathUtils.clamp((3.2f - who.pace) / .8f, 0f, 1f);
+            raw.rotate(1f, 0f, 0f, 9f * close, AthletePose.CHEST, AthletePose.CHEST);
+            raw.rotate(0f, 0f, 1f, 20f * close, AthletePose.ARM_L, AthletePose.FOREARM_L);
+            raw.rotate(0f, 0f, 1f, -20f * close, AthletePose.ARM_R, AthletePose.FOREARM_R);
+            raw.hipY -= .055f * close;
+        }
         ready = MathUtils.lerp(ready, wanted ? MathUtils.clamp((17f - far) / 6f, 0f, 1f) : 0f, Math.min(1f, delta * 3f));
         if (ready < .02f) return;
         float bounce = MathUtils.sin(t * 3.1f + who.look), sway = MathUtils.sin(t * 1.3f);
@@ -421,10 +525,10 @@ final class AthleteMotion {
             raw.stand(k < .05f ? -9f : 8f, 8f, 18f, leg, k < 0f ? 70f * MathUtils.clamp(-k / .16f, .2f, 1f) : 10f, 6f, 16f);
             raw.arm(1, 58f, 56f, 18f).arm(-1, -44f, 48f, 16f);
         } else {
-            boolean first = style(who, 1, 2) == 0;
-            MotionClips.Clip clip = !powerful ? clips.pass : first ? clips.shot : clips.strike;
-            float hit = !powerful ? PASS_HIT : first ? SHOT_HIT : STRIKE_HIT;
-            clip.read(hit + kick, raw);
+            // cada um tem o seu jeito de bater, e nem toda batida dele sai igual
+            int way = Math.floorMod(who.look + strikes * 3, powerful ? 4 : 3);
+            if (!powerful) (way == 0 ? clips.tap : clips.pass).read((way == 0 ? TAP_HIT : PASS_HIT) + kick, raw);
+            else (way == 0 ? clips.shot : way == 1 ? clips.strike : way == 2 ? clips.blast : clips.drive).read((way == 0 ? SHOT_HIT : way == 1 ? STRIKE_HIT : way == 2 ? BLAST_HIT : DRIVE_HIT) + kick, raw);
         }
         if (leftFooted) raw.mirror();
         // chute forte leva o corpo por cima da bola e a perna sobe mais depois da batida
@@ -433,6 +537,13 @@ final class AthleteMotion {
             int thigh = leftFooted ? AthletePose.THIGH_L : AthletePose.THIGH_R;
             raw.rotate(1f, 0f, 0f, -22f * follow, thigh, thigh + 2);
             raw.rotate(1f, 0f, 0f, 8f * follow, AthletePose.CHEST, AthletePose.CHEST);
+        }
+        if (who.strikeAt.y > .48f) {
+            // de voleio: o tronco deita para o lado de fora e a perna gira na altura da bola
+            float over = MathUtils.clamp((who.strikeAt.y - .48f) / .6f, 0f, 1f) * (1f - MathUtils.clamp(Math.abs(kick) / .42f, 0f, 1f)) * (leftFooted ? 1f : -1f);
+            int thigh = leftFooted ? AthletePose.THIGH_L : AthletePose.THIGH_R;
+            raw.rotate(0f, 0f, 1f, 30f * over, AthletePose.CHEST, AthletePose.FOREARM_R);
+            raw.rotate(0f, 0f, 1f, 40f * over, thigh, thigh + 2);
         }
         if (Math.abs(who.strikeAt.x - who.x) < 2.4f && Math.abs(who.strikeAt.z - who.z) < 2.4f) {
             // o corpo chega ao lado da bola na hora certa, mesmo que a marca do roteiro fique um passo atrás
@@ -504,12 +615,67 @@ final class AthleteMotion {
         float forward = who.pace - Math.abs(side);
         if (forward > .6f) {
             stride(who, MotionClips.get(), delta, t, MotionClips.get() == null ? null : MotionClips.get().walk);
+            // andando ou recuando, as mãos seguem prontas
+            other.set(raw).arm(1, 34f + bounce * 3f, 24f, 66f).arm(-1, 34f - bounce * 3f, 24f, 66f);
+            float hands = .7f * (1f - MathUtils.clamp((who.pace - 3.5f) / 2f, 0f, 1f));
+            raw.blend(other, hands, AthletePose.ARM_L, AthletePose.FOREARM_R);
         }
     }
+
+    /** Defesa com o pé: a perna do lado da bola abre rente ao chão e as mãos fecham o corpo. */
+    private void spread(Figure who, PitchCast cast) {
+        if (time == 0f) { local(who, cast.ball.x, cast.ball.y, cast.ball.z, p); way = p.x < 0f ? -1f : 1f; }
+        float open = MathUtils.clamp(time / .14f, 0f, 1f) * (1f - MathUtils.clamp((time - .36f) / .19f, 0f, 1f));
+        open = open * open * (3f - 2f * open);
+        raw.stand(27f, 40f, 60f, 40f, 60f, 13f, 4f);
+        raw.arm(1, 30f, 27f + 34f * open, 62f - 40f * open).arm(-1, 30f, 27f + 34f * open, 62f - 40f * open);
+        raw.hipY = MathUtils.lerp(.80f, .56f, open);
+        raw.hipX = way * .10f * open;
+        int out = way > 0f ? 1 : -1;
+        raw.step(out, out * MathUtils.lerp(.23f, .92f, open), AthleteRig.ANKLE + .02f, .10f * open, 1f).step(-out, -out * .22f, AthleteRig.ANKLE, -.04f, 1f);
+        raw.rotate(0f, 0f, 1f, -out * 12f * open, AthletePose.CHEST, AthletePose.FOREARM_R);
+    }
+
+    /** Carrinho: uma perna esticada na bola, a outra dobrada por baixo e a mão apoiada na grama. */
+    private void tackle(Figure who, float t) {
+        float down = MathUtils.clamp(time / .24f, 0f, 1f);
+        down = down * down * (3f - 2f * down);
+        boolean left = style(who, 16, 2) == 0;
+        raw.stand(MathUtils.lerp(16f, -44f, down), left ? MathUtils.lerp(40f, 84f, down) : MathUtils.lerp(62f, 122f, down), left ? MathUtils.lerp(60f, 9f, down) : MathUtils.lerp(100f, 90f, down),
+            left ? MathUtils.lerp(62f, 122f, down) : MathUtils.lerp(40f, 84f, down), left ? MathUtils.lerp(100f, 90f, down) : MathUtils.lerp(60f, 9f, down), 10f, 14f);
+        raw.arm(left ? 1 : -1, 46f, 58f, 24f).arm(left ? -1 : 1, -58f, 26f, 8f);
+        raw.rotate(0f, 0f, 1f, (left ? -1f : 1f) * 14f * down, AthletePose.CHEST, AthletePose.FOREARM_R);
+        raw.hipY = MathUtils.lerp(.78f, .155f, down);
+        raw.hipY += Math.max(0f, .02f - Math.min(raw.sole(1), raw.sole(-1))); // nenhum pé entra no chão
+        air = 0f;
+    }
+
+    /** Lateral com as duas mãos por trás da cabeça; o goleiro solta com uma só, por cima do ombro. */
+    private void hurl(Figure who, PitchCast cast, MotionClips clips, float t) {
+        still(clips, t);
+        float dx = cast.ball.x - x(who), dz = cast.ball.z - z(who);
+        boolean gone = dx * dx + dz * dz > .9f * .9f;
+        if (!gone) released = 0f; else released += Math.min(.05f, time - before);
+        before = time;
+        float draw = MathUtils.clamp(time / .30f, 0f, 1f), whip = MathUtils.clamp(released / .16f, 0f, 1f), rest = MathUtils.clamp((released - .30f) / .5f, 0f, 1f);
+        if (who.guards != 0f && clips != null) {
+            clips.hurl.read(gone ? .76f + released : .60f * draw, other);
+            raw.blend(other, 1f - rest);
+            return;
+        }
+        other.stand(MathUtils.lerp(-13f * draw, 24f, whip), 14f, 16f, -12f, 12f, 5f, MathUtils.lerp(-6f, 6f, whip));
+        other.head(0f, 1.80f, MathUtils.lerp(-.16f, .34f, whip), p);
+        float high = MathUtils.lerp(p.y + .06f, 1.42f, whip);
+        other.reach(1, .13f, high, p.z, .52f, 1.72f, .10f, 1f).reach(-1, -.13f, high, p.z, -.52f, 1.72f, .10f, 1f);
+        raw.blend(other, draw * (1f - rest));
+    }
+    private float released, before;
 
     private void dive(Figure who, float delta) {
         // o passo de ajuste antes do voo pode ser para o outro lado: o rumo só se firma quando o corpo já partiu
         if (time == 0f || time < .22f && side * way < -.3f) way = side < 0f ? -1f : 1f;
+        // bola rasteira: ele cai quase colado ao chão; no ângulo, voa mais em pé e com a mão de cima
+        if (time == 0f) tall = aloft; else if (time < .26f) tall = MathUtils.lerp(tall, aloft, Math.min(1f, delta * 14f));
         tilt = time == 0f ? 0f : MathUtils.lerp(tilt, way, 1f - (float) Math.exp(-delta * 16f));
         float up = MathUtils.clamp(time / .24f, 0f, 1f), down = MathUtils.clamp(landed / .14f, 0f, 1f);
         up = up * up * (3f - 2f * up);
@@ -518,19 +684,21 @@ final class AthleteMotion {
         float low = MathUtils.lerp(46f, 4f, up), lowKnee = MathUtils.lerp(78f, 8f, up), high = MathUtils.lerp(40f, 52f, up), highKnee = MathUtils.lerp(56f, 74f, up);
         raw.stand(MathUtils.lerp(20f, 2f, up), left ? low : high, left ? lowKnee : highKnee, left ? high : low, left ? highKnee : lowKnee, MathUtils.lerp(10f, 0f, down), -8f);
         raw.arm(1, MathUtils.lerp(60f, 166f, up), left ? 4f : 10f, 14f).arm(-1, MathUtils.lerp(60f, 166f, up), left ? 10f : 4f, 14f);
-        float roll = tilt * MathUtils.lerp(24f, 80f, up) + way * 7f * down;
+        float roll = tilt * MathUtils.lerp(24f, MathUtils.lerp(86f, 66f, tall), up) + way * (7f + 14f * tall) * down;
         float stood = raw.hipY;
         raw.rotate(0f, 0f, 1f, -roll, 0, AthletePose.PARTS - 1);
         raw.rotate(0f, 1f, 0f, tilt * 10f * up, AthletePose.CHEST, AthletePose.FOREARM_R);
         raw.hipX = tilt * .22f * up;
-        raw.hipY = MathUtils.lerp(stood * .92f, .165f, up);
+        raw.hipY = MathUtils.lerp(stood * .92f, .165f + .10f * tall * (1f - down), up);
         air = who.lift * MathUtils.lerp(.35f, 1f, up);
     }
-    private float way = 1f, tilt;
+    private float way = 1f, tilt, tall, aloft;
+    private int strikes;
 
     /** As mãos procuram a bola enquanto ela passa perto. */
     private void gloves(Figure who, PitchCast cast, float far) {
-        if (who.mood != Mood.KEEPER || far > 3f) return;
+        aloft = MathUtils.clamp((cast.ball.y - .45f) / 1.5f, 0f, 1f);
+        if (who.mood != Mood.KEEPER && who.mood != Mood.THROW || far > 3f) return;
         local(who, cast.ball.x, cast.ball.y - 0f, cast.ball.z, p);
         body.chest(0f, 1.34f, .05f, v);
         float gap = p.dst(v);
@@ -541,6 +709,7 @@ final class AthleteMotion {
         // as palmas ficam atrás da bola, uma de cada lado
         boolean lying = act == Act.DIVE;
         float ax = lying ? 0f : .115f, ay = lying ? .105f : 0f;
+        if (lying && tall > .72f && style(who, 17, 3) > 0) { body.reach(way > 0f ? -1 : 1, p.x, p.y - .06f, p.z - .05f, share); return; }
         body.reach(1, p.x + ax, p.y + ay * -way, p.z - .05f, share).reach(-1, p.x - ax, p.y - ay * -way, p.z - .05f, share);
     }
 
@@ -549,7 +718,8 @@ final class AthleteMotion {
     // =========================================================
 
     private void jubilee(Figure who, MotionClips clips, float delta, float t) {
-        int style = style(who, 3, 4), wave = style(who, 4, 5);
+        int style = who.run >= 0 ? who.run : festive(who, 3, 8), wave = who.party >= 0 && who.party < 12 ? who.party : festive(who, 4, 12);
+        if (who.party >= 0) t -= who.seed; // ensaiado: todos no mesmo tempo
         boolean flying = who.mood == Mood.FLY;
         if (who.pace > 1.6f || flying) {
             stride(who, clips, delta, t, clips == null ? null : clips.strut);
@@ -559,11 +729,25 @@ final class AthleteMotion {
                 raw.rotate(0f, 0f, 1f, bank, AthletePose.CHEST, AthletePose.FOREARM_R);
             } else if (flying && style == 2) { // dedo para o alto, correndo
                 raw.arm(-1, 168f, 12f, 6f);
+            } else if (flying && style == 3) { // dedo na boca, pedindo silêncio
+                raw.head(0f, 1.52f, .17f, p);
+                raw.reach(-1, p.x - .01f, p.y, p.z, -.46f, 1.22f, .18f, 1f);
+                raw.arm(1, 30f, 46f, 30f);
+            } else if (flying && style == 4) { // beija o escudo e mostra para a torcida
+                float kiss = MathUtils.clamp(MathUtils.sin(t * 2.2f) * 3f + .5f, 0f, 1f);
+                raw.chest(.06f, 1.30f, .15f, p);
+                raw.head(0f, 1.51f, .17f, v);
+                p.lerp(v, kiss);
+                raw.reach(1, p.x, p.y, p.z, .50f, 1.14f, .16f, 1f);
+                raw.arm(-1, 150f, 24f, 22f);
+            } else if (flying && style == 5) cradle(t);
+            else if (flying && style == 6) { // gira o braço como um moinho
+                raw.arm(-1, t * 620f % 360f, 14f, 8f).arm(1, 40f, 50f, 30f);
             } else if (flying) { // braços abertos para a torcida
                 float pump = MathUtils.sin(t * 5f) * 7f;
                 raw.arm(1, 52f + pump, 58f, 18f).arm(-1, 52f + pump, 58f, 18f);
                 raw.rotate(1f, 0f, 0f, -7f, AthletePose.CHEST, AthletePose.HEAD);
-            } else if (wave < 3) raw.arm(1, 158f + 10f * MathUtils.sin(t * 9f), 22f, 16f).arm(-1, 158f - 10f * MathUtils.sin(t * 9f), 22f, 16f);
+            } else if (wave % 5 < 3) raw.arm(1, 158f + 10f * MathUtils.sin(t * 9f), 22f, 16f).arm(-1, 158f - 10f * MathUtils.sin(t * 9f), 22f, 16f);
             else raw.arm(-1, 150f + 12f * MathUtils.sin(t * 8f), 12f, 40f);
             return;
         }
@@ -578,6 +762,33 @@ final class AthleteMotion {
             ground();
             return;
         }
+        if (wave == 5 && clips != null) { clips.dance.read(t, raw); return; }
+        if (wave == 6 && clips != null) { clips.wave.read(t, raw); return; }
+        if (wave == 7) { still(clips, t); cradle(t); return; }
+        if (wave == 8) { // coração com as mãos
+            still(clips, t);
+            raw.chest(0f, 1.42f, .36f, p);
+            raw.reach(1, p.x + .045f, p.y, p.z, .52f, 1.12f, .20f, 1f).reach(-1, p.x - .045f, p.y, p.z, -.52f, 1.12f, .20f, 1f);
+            return;
+        }
+        if (wave == 9) { // continência
+            still(clips, t);
+            raw.head(-.12f, 1.70f, .06f, p);
+            raw.reach(-1, p.x - .02f, p.y, p.z, -.56f, 1.46f, .10f, 1f);
+            return;
+        }
+        if (wave == 10) { // parado, braços cruzados e queixo erguido
+            still(clips, t);
+            fold(1f);
+            raw.rotate(1f, 0f, 0f, -10f, AthletePose.HEAD, AthletePose.HEAD);
+            return;
+        }
+        if (wave == 11) { // os dois dedos para o céu
+            still(clips, t);
+            raw.arm(1, 166f, 16f, 6f).arm(-1, 166f, 16f, 6f);
+            raw.rotate(1f, 0f, 0f, -26f, AthletePose.HEAD, AthletePose.HEAD);
+            return;
+        }
         float hop = t * (5.4f + (who.look % 3) * .5f), up = Math.max(0f, MathUtils.sin(hop)), dip = Math.max(0f, -MathUtils.sin(hop));
         raw.stand(3f + dip * 14f - up * 5f, 8f + dip * 24f + up * 6f, 14f + dip * 44f + up * 34f, 6f + dip * 24f, 12f + dip * 44f + up * 20f, 7f, -8f);
         if (wave == 1) raw.arm(1, 150f + up * 22f, 26f, 30f - up * 22f).arm(-1, 150f + up * 22f, 26f, 30f - up * 22f);
@@ -585,6 +796,14 @@ final class AthleteMotion {
         else if (wave == 3) raw.arm(1, 70f, 60f, 22f).arm(-1, 160f + up * 12f, 16f, 12f);
         else raw.arm(1, 88f + up * 24f, 34f, 74f).arm(-1, 88f + up * 24f, 34f, 74f);
         air = up * (.17f + .02f * (who.look % 5));
+    }
+
+    /** Embala um bebê nos braços, de um lado para o outro. */
+    private void cradle(float t) {
+        float sway = .13f * MathUtils.sin(t * 4.2f);
+        raw.chest(0f, 1.14f, .34f, p);
+        raw.reach(1, p.x + sway - .10f, p.y - .02f, p.z, .50f, .98f, .08f, 1f).reach(-1, p.x + sway + .10f, p.y + .03f, p.z + .03f, -.50f, .98f, .08f, 1f);
+        raw.rotate(0f, 0f, 1f, -sway * 60f, AthletePose.CHEST, AthletePose.FOREARM_R);
     }
 
     private void slide(float t) {
@@ -626,7 +845,7 @@ final class AthleteMotion {
 
     private void sorrow(Figure who, MotionClips clips, float delta, float t) {
         stride(who, clips, delta, t, clips == null ? null : clips.trudge);
-        int style = style(who, 8, 4);
+        int style = style(who, 8, 7);
         float still = 1f - MathUtils.clamp((who.pace - .1f) / .7f, 0f, 1f), breath = MathUtils.sin(t * 1.9f);
         if (still > 0f && style == 1) { // mãos na cabeça
             raw.head(0f, 1.74f, 0f, p);
@@ -643,8 +862,16 @@ final class AthleteMotion {
                 other.reach(side, side * .165f, p.y + .13f, .02f, side * .50f, 1.12f, -.16f, 1f);
             }
             raw.blend(other, still);
+        } else if (still > 0f && style == 4) { // de cócoras, olhando para o chão
+            other.stand(38f + breath * 2f, 96f, 128f, 88f, 122f, 13f, 34f);
+            other.knee(1, p); other.knee(-1, v);
+            other.reach(1, p.x - .05f, p.y + .06f, p.z + .10f, 1f).reach(-1, v.x + .05f, v.y + .06f, v.z + .10f, 1f);
+            raw.blend(other, still);
+        } else if (still > 0f && style == 5) { // esconde o rosto na camisa
+            raw.head(0f, 1.60f, .13f, p);
+            raw.reach(1, p.x + .05f, p.y, p.z, .40f, 1.22f, .20f, still).reach(-1, p.x - .05f, p.y, p.z, -.40f, 1.22f, .20f, still);
         }
-        raw.rotate(1f, 0f, 0f, style == 1 ? 4f : 17f, AthletePose.HEAD, AthletePose.HEAD);
+        raw.rotate(1f, 0f, 0f, style == 1 ? 4f : style == 6 ? -24f * still + 10f * (1f - still) : 17f, AthletePose.HEAD, AthletePose.HEAD);
         raw.rotate(1f, 0f, 0f, 4f + breath, AthletePose.CHEST, AthletePose.CHEST);
         if (still > 0f && who.lift < .01f) ground();
     }
@@ -680,7 +907,7 @@ final class AthleteMotion {
         float share = MathUtils.clamp(Math.min(inside, 1f - inside) * 7f, 0f, 1f) * (1f - MathUtils.clamp((who.pace - .3f) / .8f, 0f, 1f));
         share = share * share * (3f - 2f * share);
         if (share <= 0f) return;
-        switch (Math.floorMod(MathUtils.floor(at) * 7 + who.look, 5)) {
+        switch (Math.floorMod(MathUtils.floor(at) * 7 + who.look, 8)) {
             case 0: fold(share); break;
             case 1: // mãos em concha para gritar
                 raw.head(0f, 1.58f, .12f, p);
@@ -695,6 +922,20 @@ final class AthleteMotion {
                 raw.reach(1, .26f, 1.10f + press, .42f, .55f, 1.06f, .05f, share).reach(-1, -.26f, 1.10f + press, .42f, -.55f, 1.06f, .05f, share);
                 break;
             }
+            case 4: // olha o relógio
+                raw.chest(0f, 1.24f, .30f, p);
+                raw.reach(1, p.x - .02f, p.y, p.z, .50f, 1.05f, .16f, share);
+                raw.rotate(1f, 0f, 0f, 14f * share, AthletePose.HEAD, AthletePose.HEAD);
+                break;
+            case 5: // manda o time subir
+                raw.shoulder(1, v);
+                raw.reach(1, v.x + .10f, v.y + .10f + .26f * Math.abs(MathUtils.sin(t * 4.5f)), v.z + .36f, .6f, 1.1f, 0f, share);
+                break;
+            case 6: // braços abertos, sem acreditar
+                other.set(raw).arm(1, 44f, 54f, 30f).arm(-1, 44f, 54f, 30f);
+                raw.blend(other, share, AthletePose.ARM_L, AthletePose.FOREARM_R);
+                raw.rotate(1f, 0f, 0f, -8f * share, AthletePose.HEAD, AthletePose.HEAD);
+                break;
             default: // mãos na cintura
                 for (int side = 1; side >= -1; side -= 2) {
                     raw.hip(side, p);
@@ -749,7 +990,7 @@ final class AthleteMotion {
     // =========================================================
 
     private void aim(Figure who, PitchCast cast, float delta, float far, boolean first) {
-        boolean lying = act == Act.DOWN || act == Act.GET_UP || act == Act.KNEEL || act == Act.DIVE || act == Act.CROUCH;
+        boolean lying = act == Act.DOWN || act == Act.GET_UP || act == Act.KNEEL || act == Act.DIVE || act == Act.CROUCH || act == Act.TACKLE || act == Act.FLIP;
         if (!lying) {
             float share = act == Act.KICK ? .5f : 1f, run = who.pace < .4f && act != Act.JUBILEE ? .4f : 1f;
             body.tilt(1f, 0f, leanZ * share * run).tilt(0f, 1f, -leanX * share * run);
@@ -781,7 +1022,7 @@ final class AthleteMotion {
     /** O pé que toca o chão fica onde pisou; o joelho absorve a diferença. */
     private void stand(Figure who, float delta) {
         if (act == Act.SIT) return;
-        boolean planted = air < .03f && act != Act.CROUCH && act != Act.DOWN && act != Act.GET_UP && act != Act.DIVE && act != Act.KNEEL && act != Act.SLIDE;
+        boolean planted = air < .03f && act != Act.CROUCH && act != Act.DOWN && act != Act.GET_UP && act != Act.DIVE && act != Act.KNEEL && act != Act.SLIDE && act != Act.TACKLE && act != Act.FLIP;
         if (!planted) { locked[0] = locked[1] = false; slipX[0] = slipX[1] = slipZ[0] = slipZ[1] = 0f; if (act == Act.GET_UP) lift(); return; }
         float cos = MathUtils.cosDeg(who.yaw), sin = MathUtils.sinDeg(who.yaw), size = who.height, x = x(who), z = z(who);
         float fade = (float) Math.exp(-delta * 13f), leash = who.pace > 4f ? .34f : .26f;

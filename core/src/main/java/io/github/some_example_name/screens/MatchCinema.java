@@ -250,7 +250,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         insideBox = false;
         party = 0f;
         cast.cut();
-        for (Figure figure : cast.figures) { figure.gaze = null; figure.card = null; figure.mood = Mood.PLAY; }
+        for (Figure figure : cast.figures) { figure.gaze = null; figure.card = null; figure.mood = Mood.PLAY; figure.guards = 0f; figure.run = figure.party = -1; }
         Stage stage = getStage();
         setBounds(0f, bottom, stage.getWidth(), stage.getHeight() - bottom);
         arrange();
@@ -493,6 +493,11 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         figure.lift = lift * (slot == 0 ? .42f : .50f);
         boolean keeper = slot == 0;
         figure.mood = field.isFallen(home, slot) ? Mood.FALLEN : field.isInWall(home, slot) ? Mood.WALL : keeper ? Mood.KEEPER : Mood.PLAY;
+        figure.guards = keeper ? field.guardedEnd(home) : 0f;
+        figure.flair = match.getHomeGoals() * 3 + match.getAwayGoals() * 5;
+        figure.run = figure.party = -1;
+        Mood posed = shot == Shot.REPLAY ? null : field.posed(home, slot);
+        if (posed != null) figure.mood = posed;
     }
 
     /** Segundos de cena que o corpo precisa para armar um chute. */
@@ -900,7 +905,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         if (leaving) wantedLook.lerp(point.set(offender.x, 1.35f, offender.z), .45f);
     }
 
-    /** Alterna: atrás do cobrador e atrás da rede. */
+    /** Alterna: atrás do cobrador e, de dentro da área, ao lado dele; o goleiro aparece sempre de frente. */
     private void directPenalty(float step) {
         float goal = attack();
         follow(goal * 42.5f, goal * 11.5f, step);
@@ -909,9 +914,9 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
             wantedLook.set(goal * 51f, 1.15f, struck ? cast.ball.z * .5f : 0f);
             wantedZoom = struck ? 26f : 33f;
         } else {
-            wantedEye.set(goal * 57.2f, 1.75f, -3.4f * goal);
-            wantedLook.set(goal * (struck ? 49f : 44f), 1.05f, struck ? cast.ball.z * .6f : 0f);
-            wantedZoom = 42f;
+            wantedEye.set(goal * (37.6f + Math.min(2.4f, time * .55f)), 1.55f, -8.8f * goal);
+            wantedLook.set(goal * (struck ? 50.5f : 47f), 1.05f, struck ? cast.ball.z * .6f : 0f);
+            wantedZoom = struck ? 34f : 42f;
         }
         cast.team(takingHome, 0).mood = Mood.PLAY;
         party = struck ? .7f : .1f;
@@ -949,17 +954,17 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         if (cut) replaySide = side;
         float after = Math.max(0f, over);
         switch (angle) {
-            case 1: // através da rede, com o goleiro de costas
-                wantedEye.set(goal * (PitchCast.HALF_LENGTH + 4.4f), 1.75f, -replaySide * 2.7f);
+            case 1: // da entrada da área, por onde o goleiro vê a bola chegar
+                wantedEye.set(goal * (38.5f + Math.min(2f, time * .35f)), 1.9f, -replaySide * 7.4f);
                 break;
             case 2: // do alto, atrás de quem ataca, descendo devagar
                 wantedEye.set(goal * 23f, 7.8f - Math.min(2.4f, time * .7f), -replaySide * 14f);
                 break;
             case 3: // carrinho na lateral, correndo junto com a bola
-                wantedEye.set(MathUtils.clamp(cast.ball.x - goal * 5f, -50f, 50f), 1.35f, MathUtils.clamp(cast.ball.z + replaySide * 12f, -36.5f, 36.5f));
+                wantedEye.set(MathUtils.clamp(cast.ball.x - goal * 5f, -45f, 45f), 1.35f, MathUtils.clamp(cast.ball.z + replaySide * 12f, -36.5f, 36.5f));
                 break;
             default:
-                wantedEye.set(goal * (PitchCast.HALF_LENGTH + .9f), 1.0f + after * .25f, replaySide * 6.9f);
+                wantedEye.set(goal * (PitchCast.HALF_LENGTH - 7f), 1.0f + after * .25f, replaySide * 8.6f);
                 break;
         }
         wantedLook.set(cast.ball.x * .8f + goal * 50f * .2f, Math.max(.95f, cast.ball.y * .8f + .15f), cast.ball.z * .85f);
@@ -984,7 +989,10 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         for (int side = 0; side < 2; side++) for (int slot = 0; slot < 11; slot++) {
             Figure figure = cast.team(side == 0, slot);
             boolean scoring = side == 0 == takingHome;
-            figure.mood = !scoring ? Mood.DEJECTED : slot == 0 ? Mood.PLAY : slot == taker && figure.getSpeed() > 2f ? Mood.FLY : Mood.CELEBRATE;
+            figure.mood = !scoring ? Mood.DEJECTED : slot == 0 ? Mood.PLAY : slot == taker && figure.getSpeed() > 2f ? Mood.FLY : field.cheerMood(slot);
+            if (!scoring || slot == 0) continue;
+            figure.run = field.cheerRun(slot);
+            figure.party = field.cheerParty(slot);
         }
         party = 1f;
         Figure scorer = cast.team(takingHome, taker);

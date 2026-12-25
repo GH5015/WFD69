@@ -41,7 +41,7 @@ final class PitchMen implements Disposable {
     private final float[] lineAt = {.75f, .25f};
     private final float[][] before = new float[2][22];
     private boolean dressed, turned;
-    private int turn;
+    private int turn, goals, lastParty;
     /** Metros por segundo do mais rápido e o quanto o relógio dos corpos corre além do jogo. */
     private float fastest, hurry = 1f;
 
@@ -87,6 +87,8 @@ final class PitchMen implements Disposable {
         place(field.ball().x, field.ball().y);
         cast.ball.set(point.x, height, point.z);
         int scorer = field.scorer(), party = field.party();
+        if (party != 0 && lastParty == 0) goals++;
+        lastParty = party;
         for (int side = 0; side < 2; side++) for (int slot = 0; slot < 11; slot++) {
             boolean home = side == 0, happy = party == (home ? 1 : -1);
             Figure figure = cast.team(home, slot);
@@ -97,9 +99,15 @@ final class PitchMen implements Disposable {
             figure.visible = field.isAvailable(home, slot) || field.isSentOff(home, slot) && field.sentOffAlpha() > .4f;
             figure.mood = field.isFallen(home, slot) ? Mood.FALLEN : field.isInWall(home, slot) ? Mood.WALL
                 : party != 0 && !happy ? (slot % 3 == 0 ? Mood.PLAY : Mood.DEJECTED)
-                : happy ? (slot == scorer ? Mood.FLY : Mood.CELEBRATE)
+                : happy ? (slot == scorer && figure.getSpeed() > 1.6f ? Mood.FLY : field.cheerMood(slot))
                 : field.isSentOff(home, slot) ? Mood.DEJECTED : slot == 0 ? Mood.KEEPER : Mood.PLAY;
             figure.gaze = null;
+            figure.guards = slot == 0 ? field.guardedEnd(home) : 0f;
+            figure.flair = goals;
+            figure.run = happy ? field.cheerRun(slot) : -1;
+            figure.party = happy ? field.cheerParty(slot) : -1;
+            Mood posed = field.posed(home, slot);
+            if (posed != null) figure.mood = posed;
         }
         officials(delta);
         // o campo é curto para tanta correria: quando alguém dispara, as pernas aceleram em vez de o corpo deitar

@@ -14,7 +14,7 @@ public final class PitchCast {
     public static final float GROUND = .10f;
     public static final float HALF_LENGTH = 52.5f, HALF_WIDTH = 34f, GOAL_HALF = 3.66f, GOAL_HEIGHT = 2.44f, BALL = .11f;
 
-    public enum Mood { PLAY, KEEPER, WALL, CELEBRATE, FLY, DEJECTED, KNEEL, FALLEN, CARD, WHISTLE, CLAP, HUG, SIT, SIGNAL, COACH, SHOOT_PHOTO, GUARD }
+    public enum Mood { PLAY, KEEPER, WALL, CELEBRATE, FLY, DEJECTED, KNEEL, FALLEN, CARD, WHISTLE, CLAP, HUG, SIT, SIGNAL, COACH, SHOOT_PHOTO, GUARD, TACKLE, THROW }
 
     /** O que a pessoa veste: uniforme de jogo, agasalho ou terno. */
     public enum Dress { MATCH, TRACKSUIT, SUIT }
@@ -58,6 +58,12 @@ public final class PitchCast {
         public int look;
         public float height = 1f;
         public Mood mood = Mood.PLAY;
+        /** Lado do gol que ele defende, -1 ou 1; zero para quem não é goleiro. O goleiro nunca dá as costas ao campo. */
+        public float guards;
+        /** Muda a cada gol, para a mesma pessoa não comemorar sempre igual. */
+        public int flair;
+        /** Comemoração combinada pelo roteiro: como corre e o que faz ao parar; -1 deixa cada um com a sua. */
+        public int run = -1, party = -1;
         /** Para onde olha parado; nulo acompanha a bola. */
         public Vector3 gaze;
 
@@ -157,7 +163,7 @@ public final class PitchCast {
             float nearest = 2.4f * 2.4f;
             for (Figure figure : figures) {
                 float dx = figure.x - lastBall.x, dz = figure.z - lastBall.z, d = dx * dx + dz * dz;
-                if (figure.visible && figure != referee() && figure.mood != Mood.FALLEN && !(figure.mood == Mood.KEEPER && figure.lift > .05f) && d < nearest) { nearest = d; striker = figure; }
+                if (figure.visible && figure != referee() && figure.mood != Mood.FALLEN && figure.mood != Mood.THROW && !blocks(figure, before) && d < nearest) { nearest = d; striker = figure; }
             }
         }
         if (striker != null) {
@@ -170,6 +176,15 @@ public final class PitchCast {
         lastBall.set(ball);
         fresh = false;
     }
+
+    /** Bola que bate no goleiro e volta, ou que passa por ele, não é chute dele. */
+    private boolean blocks(Figure who, float before) {
+        if (who.mood != Mood.KEEPER || who.strikeIn < 1f) return false;
+        return who.lift > .05f || before > 3f || who.motion.isSaving() || (ball.x - lastBall.x) * who.guards > 0f;
+    }
+
+    /** Quanto o goleiro pode se virar para os lados: menos ainda com a bola vindo. */
+    private float swivel() { return ballSpeed > 9f ? 34f : 50f; }
 
     /** Dois corpos não ocupam o mesmo lugar: quem se encosta cede meio passo para cada lado. */
     private static void apart(Figure one, Figure two) {
@@ -184,7 +199,7 @@ public final class PitchCast {
     }
 
     private static boolean solid(Figure who) {
-        return who.visible && who.lift < .05f && who.mood != Mood.WALL && who.mood != Mood.FALLEN && who.mood != Mood.KEEPER && who.strikeIn > .9f && !who.motion.isKicking();
+        return who.visible && who.lift < .05f && who.mood != Mood.WALL && who.mood != Mood.FALLEN && who.mood != Mood.KEEPER && who.mood != Mood.TACKLE && who.mood != Mood.THROW && who.strikeIn > .9f && !who.motion.isKicking();
     }
 
     private void move(Figure who, float delta) {
@@ -211,6 +226,12 @@ public final class PitchCast {
         }
         if ((first || !who.motion.holdsDirection()) && lookX * lookX + lookZ * lookZ > .02f) {
             float wanted = MathUtils.atan2(lookX, lookZ) * MathUtils.radiansToDegrees;
+            if (who.guards != 0f && (keeper || who.mood == Mood.PLAY || who.mood == Mood.DEJECTED || who.mood == Mood.THROW)) {
+                // de frente para o campo sempre: para trás ele recua sem se virar, e a bola na rede ele só acompanha com a cabeça
+                float field = who.guards > 0f ? -90f : 90f, off = ((wanted - field) % 360f + 540f) % 360f - 180f, most = kicking ? 78f : swivel();
+                boolean beaten = (ball.x - who.x) * who.guards > .4f;
+                wanted = field + (Math.abs(off) > 125f || beaten && !kicking ? MathUtils.clamp(off, -most, most) * .35f : MathUtils.clamp(off, -most, most));
+            }
             float turn = ((wanted - who.yaw) % 360f + 540f) % 360f - 180f;
             float rate = kicking ? 11f : running ? 8f : 4.5f;
             who.yaw += first ? turn : MathUtils.clamp(turn * Math.min(1f, delta * rate), -640f * delta, 640f * delta);

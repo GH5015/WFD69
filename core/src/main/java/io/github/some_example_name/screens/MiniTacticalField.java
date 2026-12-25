@@ -20,6 +20,7 @@ import io.github.some_example_name.model.SetPiece;
 import io.github.some_example_name.utils.ClubColors;
 import io.github.some_example_name.utils.Motion;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.world.PitchCast;
 
 import java.util.List;
 
@@ -473,6 +474,29 @@ public class MiniTacticalField extends Actor {
     float lift(boolean home, int slot) { return lifts[home ? 0 : 1][slot]; }
     boolean isInWall(boolean home, int slot) { return wall[slot] && home == wallHome; }
     boolean isFallen(boolean home, int slot) { return slot == fallenSlot && home == fallenHome; }
+    /** Fim do campo que o goleiro deste time defende no sentido da tela: -1 à esquerda, 1 à direita. */
+    float guardedEnd(boolean home) { return home == endsChanged ? 1f : -1f; }
+
+    // ---- gestos que duram pouco: carrinho, arremesso, tombo ----
+    private final PitchCast.Mood[][] poses = new PitchCast.Mood[2][11];
+    private final float[][] poseLeft = new float[2][11];
+    void pose(boolean home, int slot, PitchCast.Mood mood, float seconds) {
+        poses[home ? 0 : 1][validSlot(slot)] = mood;
+        poseLeft[home ? 0 : 1][validSlot(slot)] = seconds;
+    }
+    PitchCast.Mood posed(boolean home, int slot) { return poseLeft[home ? 0 : 1][slot] > 0f ? poses[home ? 0 : 1][slot] : null; }
+    private void agePoses(float step) { for (float[] team : poseLeft) for (int i = 0; i < team.length; i++) team[i] = Math.max(0f, team[i] - step); }
+
+    // ---- comemoração combinada: como correm e o que fazem ao parar ----
+    private int cheerRun = -1, cheerParty = -1, mateRun = -1, mateParty = -1;
+    private PitchCast.Mood mateMood = PitchCast.Mood.CELEBRATE;
+    void cheer(int run, int party, int matesRun, int matesParty, PitchCast.Mood matesMood) {
+        cheerRun = run; cheerParty = party; mateRun = matesRun; mateParty = matesParty; mateMood = matesMood;
+    }
+    int cheerRun(int slot) { return slot == scorerSlot ? cheerRun : mateRun; }
+    int cheerParty(int slot) { return slot == scorerSlot ? cheerParty : mateParty; }
+    PitchCast.Mood cheerMood(int slot) { return slot == scorerSlot ? PitchCast.Mood.CELEBRATE : mateMood; }
+
     boolean isSentOff(boolean home, int slot) { return slot == sentOffSlot && home == sentOffHome; }
     int sentOffNumber() { return sentOffNumber; }
     boolean isCardRed() { return cardRed; }
@@ -577,6 +601,7 @@ public class MiniTacticalField extends Actor {
         cardSlot = -1;
         sentOffSlot = -1;
         java.util.Arrays.fill(wall, false);
+        for (float[] team : poseLeft) java.util.Arrays.fill(team, 0f);
     }
 
     @Override
@@ -625,6 +650,7 @@ public class MiniTacticalField extends Actor {
         if (play != null) {
             float step = watchedTempo > 0f ? delta * watchedTempo : delta * animationSpeed * playTempo;
             for (int i = 0; i < 11; i++) { homeSpeed[i].set(homePlayers[i]); awaySpeed[i].set(awayPlayers[i]); }
+            agePoses(step);
             actPlay(step);
             // sai do roteiro com o embalo que tinha, sem parar de repente
             for (int i = 0; i < 11; i++) {
@@ -637,6 +663,8 @@ public class MiniTacticalField extends Actor {
         tape.record(this, delta * animationSpeed);
 
         float step = Math.min(delta * animationSpeed, .25f);
+        agePoses(step);
+        skill = Math.max(0f, skill - step);
         freedom = MathUtils.lerp(freedom, eventSequenceRunning ? 0f : 1f, Math.min(1f, step * 1.6f));
         moveTeam(true, step);
         moveTeam(false, step);
@@ -741,7 +769,11 @@ public class MiniTacticalField extends Actor {
                     x = MathUtils.lerp(x, carrier.x - way * .085f, .42f);
                     y = MathUtils.lerp(y, MathUtils.lerp(carrier.y, .5f, .35f), .42f);
                 } else if (attacking) {
-                    if (i == currentCarrierIndex) x += way * .045f * freedom;
+                    if (i == currentCarrierIndex) {
+                        x += way * .045f * freedom;
+                        // o corpo vai para um lado e, na caneta e no corte, sai pelo outro
+                        if (skill > 0f) y += skillSide * (skillKind == 1 ? .055f : skillKind == 3 ? -.050f : .020f) * MathUtils.sin((1f - skill / SKILL) * MathUtils.PI);
+                    }
                     else x += dash(home, i, way) * freedom;
                     if (i >= 8) y += (.5f - y) * .22f * freedom * Math.abs(dash(home, i, way)) / .06f;
                 }
@@ -768,6 +800,18 @@ public class MiniTacticalField extends Actor {
         at.set(to.x + (dx + tx) * fade, to.y + (dy + ty) * fade);
     }
 
+    private static final float SKILL = .62f;
+    private float skill, skillSide = 1f;
+    private int skillKind;
+
+    /** Ginga em cima do marcador; é só jeito de mostrar, quem ganha o duelo já veio decidido. */
+    private void dribble() {
+        if (!Motion.isEnabled()) return;
+        skill = SKILL;
+        skillKind = MathUtils.random(3);
+        skillSide = MathUtils.randomSign();
+    }
+
     /** Bola um palmo à frente de quem conduz, um toque de cada vez. */
     private void ballAtFeet(Vector2 carrier) {
         Vector2 speed = (isHomeBallPossession ? homeSpeed : awaySpeed)[currentCarrierIndex];
@@ -777,6 +821,15 @@ public class MiniTacticalField extends Actor {
         float length = Math.max(.1f, (float) Math.sqrt(nx * nx + ny * ny));
         float touch = .021f + .016f * ahead * Math.abs(MathUtils.sin(organicTimer * 5.2f));
         wish.set(carrier.x + nx / length * touch / wide, carrier.y + ny / length * touch);
+        if (skill <= 0f) return;
+        // o drible: pedalada, corte, puxada com a sola ou caneta
+        float in = 1f - skill / SKILL, arc = MathUtils.sin(in * MathUtils.PI), way = isHomeBallPossession ? 1f : -1f;
+        switch (skillKind) {
+            case 0: wish.y += skillSide * .016f * MathUtils.sin(in * MathUtils.PI2 * 1.5f); break;
+            case 1: wish.y += skillSide * .040f * arc; break;
+            case 2: wish.set(carrier.x - way * .020f * arc / wide * 2f, carrier.y + skillSide * .032f * arc); break;
+            default: wish.x += way * .060f * arc / wide; break;
+        }
     }
 
     public void setHomePossessionPercent(float percent) {
@@ -840,13 +893,17 @@ public class MiniTacticalField extends Actor {
         }
 
         final int winner = tacklerIndex;
+        // às vezes o bote é um carrinho, e às vezes quem perde a bola vai ao chão
+        final boolean slide = Motion.isEnabled() && minDistance < .10f && MathUtils.randomBoolean(.45f);
+        if (slide) pose(!isHomeBallPossession, winner, PitchCast.Mood.TACKLE, .60f);
+        if (slide && MathUtils.randomBoolean(.5f)) pose(isHomeBallPossession, currentCarrierIndex, PitchCast.Mood.FALLEN, .75f);
         impact(carrierPos.x, carrierPos.y, StyleFactory.WARNING);
         switchPossession();
         currentCarrierIndex = winner;
 
         // Fila do próprio campo, e não um relógio à parte: respeita a pausa e o próximo lance.
         final int sequenceId = actionSequenceId;
-        addAction(Actions.sequence(Actions.delay(0.25f), Actions.run(() -> {
+        addAction(Actions.sequence(Actions.delay(slide ? .80f : .25f), Actions.run(() -> {
             if (sequenceId != actionSequenceId || play != null || ballState != BallState.CARRIED) return;
             int receiver = MathUtils.random(1, 6);
             startPass(winner, receiver == winner ? winner % 10 + 1 : receiver, 1.1f);
@@ -924,6 +981,7 @@ public class MiniTacticalField extends Actor {
 
         passStartPos.set(team[fromIndex]);
         lockActionPlayer(isHomeBallPossession, fromIndex, passStartPos);
+        skill = 0f;
         passTargetPos.set(team[toIndex]);
         configureTrajectory(passCurveForCue(visualCue));
         passHeight = passHeightForCue(visualCue);
@@ -1334,6 +1392,7 @@ public class MiniTacticalField extends Actor {
                 : step.getToSector().getLane() == FieldSector.Lane.LEFT ? .34f : .66f;
             targets[slot].y = MathUtils.lerp(targets[slot].y, inside, .34f);
         }
+        if (step.getOpponentSlot() >= 0 && !secondBall) dribble();
         scheduleSequenceBeat(sequenceId, overlap ? .58f : secondBall ? .66f : .48f, onComplete);
     }
 
