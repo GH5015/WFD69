@@ -241,6 +241,8 @@ final class PitchPlay {
         final boolean stopped = ending == Ending.SAVE || ending == Ending.CORNER || ending == Ending.BLOCK;
         final float goalX = stopped ? .968f : ending == Ending.WIDE && over ? 1.036f : 1.016f;
         final int marker = play.nearestOf(!home, now.x, now.y);
+        // Para fora, a curva abre para longe do gol; a sorteada podia trazer a bola de volta para dentro da trave.
+        final float curl = ending == Ending.WIDE && !over ? home ? side : -side : MathUtils.randomSign();
 
         if (closing) {
             // Livre da marcação, ele entra na pequena área antes de bater; o goleiro sai para fechar.
@@ -266,7 +268,7 @@ final class PitchPlay {
         float distance = field.distance(startX, startY, 1f, .5f);
         float pace = placed ? .80f : cue == PossessionSequence.VisualCue.FIRST_TIME_SHOT ? .60f : .56f;
         play.then(pace * MathUtils.clamp(distance / .55f, .75f, 1.25f), () -> {
-            field.fly(play.x(goalX), goalY, (placed ? .085f : .022f) * MathUtils.randomSign(), over ? 1.2f : placed ? 1.1f : .4f,
+            field.fly(play.x(goalX), goalY, (placed ? .085f : .022f) * curl, over ? 1.2f : placed ? 1.1f : .4f,
                 over ? 3.4f : .6f, true);
             float dive = stopped ? goalY : ending == Ending.GOAL ? goalY - side * .046f : .5f + (goalY - .5f) * .62f;
             play.keeper(.970f, dive, .50f);

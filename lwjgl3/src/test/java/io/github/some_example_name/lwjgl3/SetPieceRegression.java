@@ -100,6 +100,7 @@ public final class SetPieceRegression extends Main {
         } else if (current == 7) {
             restarts();
             engineShots();
+            wideShots();
             pauseHoldsThePlay();
         } else if (current == 8) {
             redCard();
@@ -210,6 +211,27 @@ public final class SetPieceRegression extends Main {
         call(getScreen(), "cancelTimer");
         require(!(Boolean) get(field, "isGoalFrozen"), "O jogo não voltou depois do gol");
         calm("A saída depois do gol não terminou");
+    }
+
+    /** Chute para fora passa por fora da trave de qualquer ângulo, por mais que a bola faça curva. */
+    private void wideShots() throws Exception {
+        Class<?> cue = Class.forName("io.github.some_example_name.model.PossessionSequence$VisualCue");
+        Method shoot = field.getClass().getDeclaredMethod("startShot", int.class, cue, String.class, boolean.class, Runnable.class);
+        shoot.setAccessible(true);
+        Method carrier = field.getClass().getDeclaredMethod("setCarrier", boolean.class, int.class);
+        carrier.setAccessible(true);
+        for (int round = 0; round < 60; round++) {
+            boolean home = round % 2 == 0;
+            float x = .76f + round % 5 * .035f, y = .20f + round % 7 * .10f;
+            ((Vector2[]) get(field, home ? "homePlayers" : "awayPlayers"))[9].set(home ? x : 1f - x, y);
+            carrier.invoke(field, home, 9);
+            ((Vector2) get(field, "ballPos")).set(home ? x : 1f - x, y);
+            Track track = new Track();
+            shoot.invoke(field, 9, io.github.some_example_name.model.PossessionSequence.VisualCue.PLACED_SHOT,
+                "finalização para fora", false, (Runnable) () -> track.done++);
+            run(track, null);
+            require(!track.goal, "Chute para fora entrou no gol, batido de " + x + " x " + y);
+        }
     }
 
     private void pauseHoldsThePlay() throws Exception {
