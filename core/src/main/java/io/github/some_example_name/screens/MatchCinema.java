@@ -424,7 +424,8 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
 
     private String result() {
         return match.getHomeTeam().getName().toUpperCase(Locale.ROOT) + "  " + match.getHomeGoals() + " - " + match.getAwayGoals()
-            + "  " + match.getAwayTeam().getName().toUpperCase(Locale.ROOT);
+            + "  " + match.getAwayTeam().getName().toUpperCase(Locale.ROOT)
+            + (match.hasPenaltyShootout() ? "  •  PÊNALTIS " + match.getHomePenaltyGoals() + " - " + match.getAwayPenaltyGoals() : "");
     }
 
     private static String name(Club club, int slot) {
