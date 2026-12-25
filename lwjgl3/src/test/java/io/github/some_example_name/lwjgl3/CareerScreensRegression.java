@@ -688,6 +688,11 @@ public final class CareerScreensRegression extends Main {
     private void settle(float seconds) { for (float time = 0f; time < seconds; time += .05f) stage().act(.05f); }
 
     private void audit(String name) {
+        if (name.equals("resumo-rodada")) {
+            Group results = stage().getRoot().findActor("round-results");
+            require(results != null && results.getChildren().size > 0, "O resumo veio sem resultados");
+            for (Actor row : results.getChildren()) require(row.getColor().a > .99f, "Um resultado da rodada ficou invisível");
+        }
         for (String issue : LayoutAudit.inspect(stage())) issues.add(name + ": " + issue);
         overflow(name, stage().getRoot());
         boolean dialog = false;

@@ -121,6 +121,8 @@ public final class Motion {
             if (!started) {
                 started = true;
                 if (screenAge >= OPENING_WINDOW) return true;
+                // Outra entrada já cuida deste ator: guardar a transparência dela o deixaria invisível.
+                if (actor.getActions().size > 1) return true;
                 delay = Math.min(ROW_DELAY_LIMIT, openingSlot++ * ROW_STEP);
                 alpha = actor.getColor().a;
                 actor.getColor().a = 0f;

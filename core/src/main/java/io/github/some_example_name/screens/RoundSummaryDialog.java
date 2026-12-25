@@ -50,7 +50,7 @@ import java.util.Set;
  */
 public final class RoundSummaryDialog extends GameDialog {
     private static final Locale PT_BR = new Locale("pt", "BR");
-    private static final float WIDTH = 1600f, HERO = 196f, BODY = 486f, NEXT = 92f;
+    private static final float WIDTH = 1600f, HERO = 214f, BODY = 500f, NEXT = 92f;
     private static final float TABLE_WIDTH = 500f, HIGHLIGHTS_WIDTH = 430f, ROW = 40f;
     /** Diferença de força a partir da qual a vitória do mais fraco é uma zebra. */
     private static final double UPSET_GAP = 2d;
@@ -201,8 +201,8 @@ public final class RoundSummaryDialog extends GameDialog {
             : story.getTone() == RoundStory.Tone.GOOD ? ScreenUI.SUCCESS : story.getTone() == RoundStory.Tone.BAD ? ScreenUI.DANGER : ScreenUI.WARNING;
         Table center = new Table();
         center.background(StyleFactory.createRoundedPanel(new Color(StyleFactory.SURFACE).lerp(tone, .15f), tone));
-        center.pad(6f, 18f, 10f, 18f);
-        center.add(label(own.getHomeGoals() + " - " + own.getAwayGoals(), "font-title", 1.15f, Color.WHITE, Align.center)).row();
+        center.pad(4f, 18f, 6f, 18f);
+        center.add(label(own.getHomeGoals() + " - " + own.getAwayGoals(), "font-title", 1f, Color.WHITE, Align.center)).row();
         Label headline = label(story == null ? "Rodada concluída." : story.getHeadline(), "font-bold", ScreenUI.TEXT_VALUE, tone, Align.center);
         headline.setWrap(true);
         Motion.reveal(headline, .35f);
@@ -240,6 +240,7 @@ public final class RoundSummaryDialog extends GameDialog {
         Table panel = panel("RESULTADOS", matches.size() + (matches.size() == 1 ? " jogo" : " jogos"));
         Table list = new Table();
         list.top();
+        list.setName("round-results");
         int index = 0;
         for (Match match : matches) {
             Table row = match == own ? highlighted() : ScreenUI.createRow(index);
@@ -380,10 +381,10 @@ public final class RoundSummaryDialog extends GameDialog {
     private Table card(String title, Color color, Club club, String main, String detail) {
         Table card = new Table();
         card.background(StyleFactory.createRoundedPanel(new Color(StyleFactory.SURFACE).lerp(color, .10f), new Color(StyleFactory.BORDER_SOFT).lerp(color, .5f)));
-        card.pad(10f, 16f, 10f, 16f);
+        card.pad(6f, 16f, 6f, 16f);
         Table texts = new Table();
         texts.add(label(title, "font-bold", ScreenUI.TEXT_CAPTION, color, Align.left)).growX().row();
-        Label name = label(main, "font-title", ScreenUI.TEXT_VALUE, Color.WHITE, Align.left);
+        Label name = label(main, "font-bold", ScreenUI.TEXT_VALUE, Color.WHITE, Align.left);
         name.setWrap(true);
         texts.add(name).growX().minWidth(0f).padTop(5f).row();
         Label info = label(detail, "default", ScreenUI.TEXT_CAPTION, StyleFactory.TEXT_SECONDARY, Align.left);
