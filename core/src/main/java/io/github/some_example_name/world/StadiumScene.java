@@ -19,12 +19,15 @@ public final class StadiumScene extends Scene {
         public float progress = -1f;
         /** Dia de jogo visto de dentro: sem entorno nem gente fixa, com placas, túnel e gramado de perto. */
         public boolean matchday;
+        /** Clube dono da casa: dele sai a cidade em volta. */
+        public String club = "";
         public Color shirt = Color.WHITE, trim = Color.DARK_GRAY;
 
         /** O estádio de um clube como ele está hoje. */
         public static Spec of(io.github.some_example_name.model.Club club, int season) {
             io.github.some_example_name.utils.ClubColors colors = io.github.some_example_name.utils.ClubColors.of(club);
             Spec spec = new Spec();
+            spec.club = club.getName();
             spec.capacity = club.getStadiumCapacity();
             spec.condition = club.getStadiumCondition();
             spec.season = season;
@@ -34,7 +37,12 @@ public final class StadiumScene extends Scene {
             return spec;
         }
 
-        String signature() { return capacity + "/" + projectCapacity + "/" + condition + "/" + season + "/" + Math.round(progress * 50f) + "/" + seed + "/" + matchday; }
+        /** Cidade sem inverno: ninguém joga de manga comprida em janeiro. */
+        public static boolean isWarm(String club, int seed) {
+            SceneSurroundings.Style style = SceneSurroundings.Place.of(club, seed).style;
+            return style == SceneSurroundings.Style.TROPICAL || style == SceneSurroundings.Style.DESERT;
+        }
+        String signature() { return capacity + "/" + projectCapacity + "/" + condition + "/" + season + "/" + Math.round(progress * 50f) + "/" + seed + "/" + matchday + "/" + club; }
         @Override public boolean equals(Object other) { return other instanceof Spec && signature().equals(((Spec) other).signature()); }
         @Override public int hashCode() { return signature().hashCode(); }
     }
@@ -79,16 +87,23 @@ public final class StadiumScene extends Scene {
         insideDistance = 62f;
         insidePitch = 9f;
         nearest = 40f;
-        if (spec.matchday) matchField();
-        else {
+        if (spec.matchday) {
+            matchField();
+            float wall = top;
+            for (int sector = 0; sector < SECTORS; sector++) wall = Math.min(wall, height(built, sector));
+            SceneSurroundings.skyline(this, spec.club, spec.seed, spec.season, HALF_X + reach + 26f, wall);
+        } else {
             SceneParts.base(solid, radius);
             surroundings(reach);
             field();
         }
         for (int sector = 0; sector < SECTORS; sector++) stand(sector);
         lights();
+        scoreboard();
         cranes();
-        if (!spec.matchday) hotspots(reach, top);
+        if (spec.matchday) return;
+        hotspots(reach, top);
+        SceneSurroundings.city(this, spec.club, spec.seed, spec.season, radius);
     }
 
     // ---------------------------------------------------------------- capacidade
@@ -193,6 +208,20 @@ public final class StadiumScene extends Scene {
         }
     }
 
+    /** Blocos de cadeiras do setor; entre eles sobem as escadas, sempre na mesma direção. */
+    private static int blocks(int sector) { return sector < RIGHT ? 6 : sector < CORNER ? 4 : 3; }
+    private static final float AISLE = .62f, CHAIR = .60f;
+
+    /** Um trecho do setor, entre {@code from} e {@code to} (0 a 1), com a textura contada em cadeiras. */
+    private void part(SceneMesh mesh, int sector, float from, float to, float d0, float y0, float d1, float y1, float u0, float u1) {
+        int steps = sector < CORNER ? 1 : 3;
+        for (int i = 0; i < steps; i++) {
+            float s = MathUtils.lerp(from, to, i / (float) steps), t = MathUtils.lerp(from, to, (i + 1f) / steps);
+            place(sector, s, d0, a, y0); place(sector, t, d0, b, y0); place(sector, t, d1, c, y1); place(sector, s, d1, e, y1);
+            mesh.quad(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, e.x, e.y, e.z, MathUtils.lerp(u0, u1, i / (float) steps), 0f, MathUtils.lerp(u0, u1, (i + 1f) / steps), 1f);
+        }
+    }
+
     /** Fecha a lateral do setor entre duas distâncias e duas alturas. */
     private void side(SceneMesh mesh, int sector, float s, float d0, float d1, float y0, float y0b, float y1, float y1b) {
         place(sector, s, d0, a, y0); place(sector, s, d1, b, y0b); place(sector, s, d1, c, y1b); place(sector, s, d0, e, y1);
@@ -211,14 +240,19 @@ public final class StadiumScene extends Scene {
             int rows = built[sector][tier];
             if (rows == 0) continue;
             steps(mesh, sector, tier, 0, rows, seats, second, true, closed);
+            gangways(mesh, sector, tier, rows);
             if (tier == 0) {
                 mesh.paint(SceneParts.WHITE);
                 strip(mesh, sector, START[0], 0f, START[0], BASE[0] + .9f, 1f, 0f, 1f);
+                front(mesh, sector);
             } else {
                 // parapeito com as cores do clube e laje por baixo
                 float lip = BASE[tier] - 1.5f;
                 mesh.paint(tier == 1 ? spec.shirt : spec.trim, spec.season >= 2000 ? SceneMesh.LIGHT : SceneMesh.PLAIN, 0f);
                 strip(mesh, sector, START[tier] - .1f, lip, START[tier] - .1f, BASE[tier] + .9f, 1f, 0f, 1f);
+                mesh.paint(tier == 1 ? spec.trim : spec.shirt, SceneMesh.PLAIN, 0f);
+                strip(mesh, sector, START[tier] - .16f, lip + .20f, START[tier] - .16f, lip + .62f, 1f, 0f, 1f);
+                if (spec.matchday) banners(mesh, sector, START[tier] - .24f, BASE[tier] + .75f);
                 mesh.paint(SceneParts.DARK_CONCRETE);
                 strip(mesh, sector, START[tier], lip, edge(tier, rows), rowHeight(tier, rows) - 2.2f, 1f, 0f, 1f);
             }
@@ -226,6 +260,85 @@ public final class StadiumScene extends Scene {
         back(mesh, sector, top);
         roof(mesh, sector, top);
         project(sector);
+    }
+
+    /** Faixas da torcida penduradas no parapeito: listradas, em dois panos ou lisas, nunca duas iguais lado a lado. */
+    private void banners(SceneMesh mesh, int sector, float out, float top) {
+        int spots = Math.max(3, Math.round(along(sector, out) / 8.5f));
+        for (int i = 0; i < spots; i++) {
+            float luck = SceneParts.random(spec.seed * 31 + sector * 57 + i * 7);
+            if (luck < .30f) continue;
+            float half = (.24f + .16f * SceneParts.random(i * 13 + sector + spec.seed)) / spots, middle = (i + .5f) / spots, tall = 1.3f + .7f * SceneParts.random(i * 5 + spec.seed);
+            int kind = (i + sector) % 3, parts = kind == 0 ? 5 : kind == 1 ? 2 : 1;
+            for (int k = 0; k < parts; k++) {
+                place(sector, middle - half + 2f * half * k / parts, out, a, top);
+                place(sector, middle - half + 2f * half * (k + 1f) / parts, out, b, top);
+                mesh.paint((k + i) % 2 == 0 ? spec.trim : spec.shirt, SceneMesh.CLOTH, 0f);
+                mesh.quad(a.x, top - tall, a.z, b.x, top - tall, b.z, b.x, top, b.z, a.x, top, a.z, 0f, 0f, 1f, 1f);
+            }
+        }
+    }
+
+    private static final Color STAIR = Color.valueOf("D3CEBF"), RAIL = Color.valueOf("C9CED0"), DARK = Color.valueOf("14181A");
+
+    /** Corrimões das escadas e as bocas por onde o público entra na arquibancada. */
+    private void gangways(SceneMesh mesh, int sector, int tier, int rows) {
+        int blocks = blocks(sector);
+        for (int block = 0; block < blocks; block++) {
+            if (block > 0) {
+                float s = block / (float) blocks;
+                mesh.paint(RAIL);
+                for (int row = 2; row + 5 < rows; row += 7) {
+                    place(sector, s, START[tier] + row * DEPTH[tier], a, rowHeight(tier, row) + 1f);
+                    place(sector, s, START[tier] + (row + 5) * DEPTH[tier], b, rowHeight(tier, row + 5) + 1f);
+                    mesh.beam(a.x, a.y, a.z, b.x, b.y, b.z, .07f).beam(a.x, a.y - 1f, a.z, a.x, a.y, a.z, .07f).beam(b.x, b.y - 1f, b.z, b.x, b.y, b.z, .07f);
+                }
+            }
+            int row = tier == 0 ? 13 : 7;
+            if (rows < row + 7 || (block + sector) % 2 != 0) continue;
+            float s = (block + .5f) / blocks, d = START[tier] + row * DEPTH[tier], y = rowHeight(tier, row);
+            place(sector, s, d + 1.3f, a, y); place(sector, s, d, b, y);
+            float yaw = MathUtils.atan2(b.x - a.x, b.z - a.z) * MathUtils.radiansToDegrees;
+            mesh.at(a.x, a.y, a.z, yaw).paint(SceneParts.CONCRETE).box(0f, -1f, 0f, 3.6f, 3.7f, 2.6f);
+            mesh.paint(DARK).box(0f, 0f, 1.31f, 2.5f, 2.2f, .06f);
+            mesh.paint(spec.trim).box(0f, 2.28f, 1.34f, 2.7f, .34f, .08f);
+            mesh.paint(RAIL).box(-1.75f, 2.7f, 0f, .06f, .9f, 2.6f).box(1.75f, 2.7f, 0f, .06f, .9f, 2.6f);
+            mesh.home();
+        }
+    }
+
+    /** Beira do campo: alambrado até os anos 1980, guarda-corpo depois, e as faixas penduradas pela torcida. */
+    private void front(SceneMesh mesh, int sector) {
+        float d = START[0] - .25f;
+        if (spec.season < 1990) {
+            mesh.paint(SceneParts.STEEL, SceneMesh.NET, 1f);
+            strip(mesh, sector, d, BASE[0] - .2f, d, BASE[0] + 2.5f, 1f, 0f, 2.7f);
+            mesh.paint(SceneParts.STEEL);
+            int posts = Math.round(along(sector, d) / 4f);
+            for (int i = 0; i <= posts; i++) { place(sector, i / (float) posts, d, a, 0f); mesh.box(a.x, 0f, a.z, .09f, BASE[0] + 2.6f, .09f); }
+        } else {
+            mesh.paint(RAIL);
+            strip(mesh, sector, START[0] - .02f, BASE[0] + 1.25f, START[0] - .02f, BASE[0] + 1.33f, 1f, 0f, 1f);
+        }
+        int cloths = sector < CORNER ? 7 : 3;
+        for (int i = 0; i < cloths; i++) {
+            int one = i * 7 + sector * 31 + spec.seed;
+            if (SceneParts.random(one) < .30f) continue;
+            float s = (i + .5f) / cloths, wide = (2.4f + SceneParts.random(one + 1) * 4f) / along(sector, d), tall = .75f + .25f * SceneParts.random(one + 4);
+            boolean flip = SceneParts.random(one + 2) > .5f;
+            mesh.paint(flip ? spec.shirt : spec.trim, SceneMesh.CLOTH, 0f);
+            place(sector, s - wide / 2f, d - .06f, a, 0f); place(sector, s + wide / 2f, d - .06f, b, 0f);
+            hang(mesh, .95f, .95f - tall, 0f, 1f);
+            mesh.paint(flip ? spec.trim : spec.shirt, SceneMesh.CLOTH, 0f);
+            place(sector, s - wide / 2f, d - .08f, a, 0f); place(sector, s + wide / 2f, d - .08f, b, 0f);
+            hang(mesh, .95f - tall * .36f, .95f - tall * .64f, .06f, .94f);
+        }
+    }
+
+    /** Pano esticado entre os pontos {@code a} e {@code b}. */
+    private void hang(SceneMesh mesh, float top, float bottom, float from, float to) {
+        float x0 = MathUtils.lerp(a.x, b.x, from), z0 = MathUtils.lerp(a.z, b.z, from), x1 = MathUtils.lerp(a.x, b.x, to), z1 = MathUtils.lerp(a.z, b.z, to), y = BASE[0] - .1f;
+        mesh.quad(x0, y + bottom, z0, x1, y + bottom, z1, x1, y + top, z1, x0, y + top, z0, 0f, 0f, 1f, 1f);
     }
 
     private Color seatColor(boolean second) {
@@ -245,7 +358,25 @@ public final class StadiumScene extends Scene {
             strip(mesh, sector, d + DEPTH[tier], y, d + DEPTH[tier], up, 1f, 0f, 1f);
             if (finished) {
                 mesh.paint(striped ? other : empty, SceneMesh.CROWD, row + tier * 40 + sector * 131);
-                strip(mesh, sector, d + .5f, y, d + .5f, y + 1.35f, .62f, 0f, 1f);
+                float length = along(sector, d), margin = AISLE / length;
+                int blocks = blocks(sector);
+                for (int block = 0; block < blocks; block++) {
+                    float s = block / (float) blocks + margin, t = (block + 1f) / blocks - margin;
+                    part(mesh, sector, s, t, d + .5f, y, d + .5f, y + 1.35f, block * 200f, block * 200f + Math.max(1, Math.round((t - s) * length / CHAIR)));
+                }
+                if (spec.matchday && (sector == 2 || sector == 3) && !closed && row % 5 == 3 && row < 26) for (int block = 0; block < blocks; block++) {
+                    int one = sector * 97 + tier * 41 + row * 13 + block * 7;
+                    if (SceneParts.random(one) > .42f) continue;
+                    place(sector, (block + .2f + .6f * SceneParts.random(one + 1)) / blocks, d + .5f, a, y);
+                    poles.add(new Vector3(a));
+                }
+                // meio degrau das escadas, mais claro que o cimento
+                mesh.paint(STAIR);
+                for (int block = 0; block <= blocks; block++) {
+                    float s = Math.max(0f, block / (float) blocks - margin), t = Math.min(1f, block / (float) blocks + margin), half = y + (up - y) / 2f;
+                    part(mesh, sector, s, t, d + DEPTH[tier] * .5f, y, d + DEPTH[tier] * .5f, half, 0f, 1f);
+                    part(mesh, sector, s, t, d + DEPTH[tier] * .5f, half, d + DEPTH[tier], half, 0f, 1f);
+                }
             }
             mesh.paint(SceneParts.CONCRETE);
             float floor = tier == 0 ? 0f : BASE[tier] - 1.5f + (rowHeight(tier, row) - BASE[tier]) * .96f;
@@ -265,10 +396,12 @@ public final class StadiumScene extends Scene {
         }
         mesh.paint(SceneParts.DARK_CONCRETE);
         strip(mesh, sector, last, crest, out, crest, 1f, 0f, 1f);
-        int style = spec.season < 1985 ? 0 : spec.season < 2005 ? 1 : 2;
-        Color wall = style == 2 ? SceneParts.WHITE : spec.seed % 3 == 0 ? Color.valueOf("B9A58A") : spec.seed % 3 == 1 ? Color.valueOf("CFC9BA") : Color.valueOf("B57A5C");
+        int style = facade();
+        Color wall = style == 2 || style == 5 ? SceneParts.WHITE : style == 3 ? Color.valueOf("96523C") : style == 4 ? Color.valueOf("BDB8AC")
+            : spec.seed % 3 == 0 ? Color.valueOf("B9A58A") : spec.seed % 3 == 1 ? Color.valueOf("CFC9BA") : Color.valueOf("B57A5C");
         mesh.paint(wall, SceneMesh.FACADE, style);
         strip(mesh, sector, out, 0f, out, peak, 1f, 0f, peak);
+        if (!spec.matchday) outside(mesh, sector, out, peak, style, wall);
         mesh.paint(spec.shirt);
         strip(mesh, sector, out + .15f, peak - 1.4f, out + .15f, peak + .5f, 1f, 0f, 1f);
         // laterais atrás da arquibancada
@@ -283,6 +416,48 @@ public final class StadiumScene extends Scene {
             }
         }
     }
+
+    /** 0 arcos, 1 vidro, 2 malha de losangos, 3 tijolo com pilastras, 4 concreto aparente, 5 almofadas translúcidas. */
+    private int facade() {
+        int one = spec.seed % 3;
+        if (spec.season < 1985) return one == 0 ? 4 : one == 1 ? 0 : 3;
+        if (spec.season < 2005) return one == 0 ? 4 : one == 1 ? 1 : 3;
+        return one == 0 ? 5 : one == 1 ? 2 : 1;
+    }
+
+    /** Pilares, portões e torres de rampa que quebram a parede lisa. */
+    private void outside(SceneMesh mesh, int sector, float out, float peak, int style, Color wall) {
+        int bays = Math.max(2, Math.round(along(sector, out) / (style == 4 ? 6f : 12f)));
+        if (style != 2 && style != 5) for (int i = 0; i <= bays; i++) {
+            place(sector, i / (float) bays, out + .5f, a, 0f); place(sector, i / (float) bays, out + 3f, b, 0f);
+            mesh.at(a.x, 0f, a.z, MathUtils.atan2(b.x - a.x, b.z - a.z) * MathUtils.radiansToDegrees).paint(wall.cpy().mul(1.08f, 1.08f, 1.08f, 1f));
+            if (style == 4) mesh.quad(-.3f, 0f, 2.6f, .3f, 0f, 2.6f, .3f, peak, .1f, -.3f, peak, .1f, 0f, 0f, 1f, 1f)
+                .quad(.3f, 0f, 2.6f, .3f, 0f, -.4f, .3f, peak, -.4f, .3f, peak, .1f, 0f, 0f, 1f, 1f).quad(-.3f, 0f, -.4f, -.3f, 0f, 2.6f, -.3f, peak, .1f, -.3f, peak, -.4f, 0f, 0f, 1f, 1f);
+            else mesh.box(0f, 0f, 0f, .9f, peak - 1.2f, 1f);
+        }
+        mesh.home();
+        // portões numerados com marquise e catracas
+        int gates = sector < CORNER ? 4 : 2;
+        for (int i = 0; i < gates; i++) {
+            place(sector, (i + .5f) / gates, out + .1f, a, 0f); place(sector, (i + .5f) / gates, out + 3f, b, 0f);
+            mesh.at(a.x, 0f, a.z, MathUtils.atan2(b.x - a.x, b.z - a.z) * MathUtils.radiansToDegrees);
+            mesh.paint(DARK).box(0f, 0f, .5f, 6.4f, 3.4f, 1f).paint(spec.shirt).box(0f, 3.5f, 1.7f, 8f, .5f, 3.4f).paint(spec.trim).box(0f, 4f, 3.2f, 8f, 1.1f, .3f);
+            mesh.paint(SceneParts.LAMP, SceneMesh.LIGHT, 0f).box(0f, 3.38f, 1.6f, 6f, .1f, .4f);
+            mesh.paint(SceneParts.STEEL);
+            for (int k = -2; k <= 2; k++) mesh.box(k * 1.5f, 0f, 1.4f, .16f, 1.1f, 1.6f);
+        }
+        mesh.home();
+        if (ramps() && sector >= CORNER) {
+            place(sector, .5f, out + 3.4f, a, 0f);
+            mesh.paint(style == 3 ? wall : SceneParts.CONCRETE).cone(a.x, 0f, a.z, 6.4f, 6.4f, peak + 1.6f, 20);
+            mesh.paint(DARK);
+            for (float y = 3.4f; y + 1.6f < peak; y += 4.2f) mesh.cone(a.x, y, a.z, 6.46f, 6.46f, 1.5f, 20);
+            mesh.paint(spec.shirt).cone(a.x, peak + 1.6f, a.z, 6.7f, 6.7f, 1f, 20);
+        }
+    }
+
+    /** Torres redondas de acesso nos cantos dos estádios grandes de algumas cidades. */
+    private boolean ramps() { return spec.capacity >= 45_000 && spec.seed % 4 < 2 && spec.season >= 1966; }
 
     /** Cobertura: primeiro a tribuna principal; as outras acompanham o tamanho e a época. */
     private boolean covered(int[][] rows, int sector) {
@@ -299,6 +474,10 @@ public final class StadiumScene extends Scene {
         float out = outer(built, sector), back = height(built, sector) + 6.5f;
         float inner = Math.max(START[top] + 2f, edge(top, built[sector][top]) - (top == 0 ? 17f : 21f)), front = back + 2.6f;
         boolean modern = spec.season >= 2000;
+        int style = canopy(sector);
+        if (style == 1) { pediment(mesh, sector, inner, out, back); return; }
+        if (style == 3) { membrane(mesh, sector, inner, out, back); return; }
+        if (style == 2) arch(mesh, sector, inner, out, front, modern);
         mesh.paint(modern ? Color.valueOf("E9EEF0") : spec.season >= 1985 ? Color.valueOf("D5D9D8") : Color.valueOf("9DA29C"), SceneMesh.ROOF, modern ? 1f : 0f);
         strip(mesh, sector, inner, front, out + 1.5f, back, 1f, 0f, 1f);
         strip(mesh, sector, inner, front - .8f, out + 1.5f, back - .8f, 1f, 0f, 1f);
@@ -319,6 +498,115 @@ public final class StadiumScene extends Scene {
                 lamps.add(new Vector3(a.x, a.y + .6f, a.z));
             }
         }
+    }
+
+    /** 0 balanço com mastros, 1 duas águas com frontão, 2 grande arco de aço, 3 lona tensionada. */
+    private int canopy(int sector) {
+        int one = spec.seed % 5;
+        if (spec.season < 1978) return sector < CORNER && one % 2 == 0 ? 1 : 0;
+        if (spec.season >= 1998 && one > 2) return 3;
+        return sector < RIGHT && one % 2 == 1 ? 2 : 0;
+    }
+
+    /** Tribuna antiga: telhado inclinado sobre colunas e um frontão com o escudo no meio. */
+    private void pediment(SceneMesh mesh, int sector, float inner, float out, float back) {
+        float ridge = MathUtils.lerp(inner, out, .52f), top = back + 5f, eaves = back - .6f, length = along(sector, out);
+        Color tile = Color.valueOf(spec.seed % 2 == 0 ? "6E3B30" : "56615F");
+        mesh.paint(tile, SceneMesh.ROOF, 0f);
+        strip(mesh, sector, inner, eaves, ridge, top, 1f, 0f, 1f);
+        strip(mesh, sector, ridge, top, out + 1.5f, eaves, 1f, 0f, 1f);
+        mesh.paint(SceneParts.DARK_CONCRETE);
+        strip(mesh, sector, inner, eaves - .35f, out + 1.5f, eaves - .35f, 1f, 0f, 1f);
+        mesh.paint(spec.shirt); strip(mesh, sector, inner - .06f, eaves - 1.2f, inner - .06f, eaves + .1f, 1f, 0f, 1f);
+        mesh.paint(spec.trim); strip(mesh, sector, inner - .10f, eaves - .75f, inner - .10f, eaves - .45f, 1f, 0f, 1f);
+        for (int s = 0; s < 2; s++) { mesh.paint(tile); side(mesh, sector, s, inner, ridge, eaves - .3f, eaves - .3f, eaves, top); side(mesh, sector, s, ridge, out + 1.5f, eaves - .3f, eaves - .3f, top, eaves); }
+        int posts = Math.max(3, Math.round(length / 9f));
+        for (int i = 0; i <= posts; i++) {
+            place(sector, i / (float) posts, inner + 1.2f, a, 0f);
+            int tier = highest(built, sector), row = Math.max(0, Math.round((inner + 1.2f - START[tier]) / DEPTH[tier]));
+            float foot = rowHeight(tier, row);
+            mesh.paint(SceneParts.WHITE).box(a.x, foot, a.z, .30f, eaves - foot, .30f);
+        }
+        place(sector, .5f, inner - .15f, a, 0f); place(sector, .5f, out, b, 0f);
+        mesh.at(a.x, 0f, a.z, MathUtils.atan2(a.x - b.x, a.z - b.z) * MathUtils.radiansToDegrees);
+        mesh.paint(SceneParts.WHITE).quad(-7.5f, eaves - .2f, 0f, 7.5f, eaves - .2f, 0f, 0f, top + 1.6f, 0f, 0f, top + 1.6f, 0f, 0f, 0f, 1f, 1f);
+        mesh.paint(tile).quad(-8f, eaves - .3f, .3f, 0f, top + 2f, .3f, 0f, top + 1.2f, -9f, -8f, eaves, -9f, 0f, 0f, 1f, 1f).quad(0f, top + 2f, .3f, 8f, eaves - .3f, .3f, 8f, eaves, -9f, 0f, top + 1.2f, -9f, 0f, 0f, 1f, 1f);
+        mesh.paint(spec.shirt).cone(0f, eaves + 1.9f, .02f, .1f, .1f, .1f, 4);
+        if (!spec.matchday) mesh.paint(Color.WHITE, SceneMesh.CREST, .3f).quad(-1.9f, eaves + .3f, .12f, 1.9f, eaves + .3f, .12f, 1.9f, eaves + 4.1f, .12f, -1.9f, eaves + 4.1f, .12f, -1f, -1f, 1f, 1f);
+        mesh.paint(SceneParts.WHITE).box(0f, top + 1.6f, 0f, .16f, 6f, .16f).paint(spec.shirt).quad(.1f, top + 5.4f, 0f, 3.4f, top + 5.2f, .4f, 3.4f, top + 7.2f, .4f, .1f, top + 7.4f, 0f, 0f, 0f, 1f, 1f);
+        mesh.home();
+    }
+
+    /** Lona presa a mastros: cada vão sobe até uma ponta. */
+    private void membrane(SceneMesh mesh, int sector, float inner, float out, float back) {
+        int bays = Math.max(2, Math.round(along(sector, out) / 15f)), folds = 4;
+        float front = back + 1.6f;
+        for (int bay = 0; bay < bays; bay++) for (int i = 0; i < folds; i++) {
+            float s = (bay + i / (float) folds) / bays, t = (bay + (i + 1f) / folds) / bays;
+            float up = 4.6f * (float) Math.pow(1f - Math.abs(i / (float) folds * 2f - 1f), 1.5f), next = 4.6f * (float) Math.pow(1f - Math.abs((i + 1f) / folds * 2f - 1f), 1.5f);
+            mesh.paint(Color.valueOf("F1F1EC"), SceneMesh.ROOF, 1f);
+            float middle = MathUtils.lerp(inner, out, .55f);
+            place(sector, s, inner, a, front + up * .25f); place(sector, t, inner, b, front + next * .25f); place(sector, t, middle, c, front + next); place(sector, s, middle, e, front + up);
+            mesh.quad(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, e.x, e.y, e.z, 1f, 0f, 1f, 1f);
+            place(sector, s, out + 2f, a, back - .6f + up * .2f); place(sector, t, out + 2f, b, back - .6f + next * .2f);
+            mesh.quad(e.x, e.y, e.z, c.x, c.y, c.z, b.x, b.y, b.z, a.x, a.y, a.z, 1f, 0f, 1f, 1f);
+        }
+        mesh.paint(spec.trim, SceneMesh.LIGHT, 0f);
+        strip(mesh, sector, inner - .05f, front - .7f, inner - .05f, front + .2f, 1f, 0f, 1f);
+        for (int bay = 0; bay <= bays; bay++) {
+            float s = bay / (float) bays;
+            place(sector, s, out + .5f, a, 0f); place(sector, s, MathUtils.lerp(inner, out, .5f), b, back + 11f); place(sector, s, inner + .5f, c, front);
+            mesh.paint(SceneParts.WHITE).beam(a.x, height(built, sector) - 2f, a.z, b.x, b.y, b.z, .55f).beam(b.x, b.y, b.z, c.x, c.y, c.z, .16f);
+            if (bay == bays) break;
+            place(sector, s + .5f / bays, inner + .5f, a, front + .2f);
+            mesh.paint(SceneParts.LAMP, SceneMesh.LIGHT, 0f).box(a.x, a.y, a.z, 1.8f, .6f, 1.8f);
+            lamps.add(new Vector3(a.x, a.y + .4f, a.z));
+        }
+    }
+
+    /** Arco de treliça que segura a cobertura de ponta a ponta. */
+    private void arch(SceneMesh mesh, int sector, float inner, float out, float front, boolean modern) {
+        int steps = 18;
+        float d = MathUtils.lerp(inner, out, .22f), rise = 15f;
+        mesh.paint(modern ? SceneParts.WHITE : spec.shirt);
+        for (int i = 0; i < steps; i++) {
+            float s = i / (float) steps, t = (i + 1f) / steps;
+            float y0 = front - 1f + rise * (1f - (2f * s - 1f) * (2f * s - 1f)), y1 = front - 1f + rise * (1f - (2f * t - 1f) * (2f * t - 1f));
+            place(sector, s, d, a, y0); place(sector, t, d, b, y1); place(sector, s, d + 2.2f, c, y0); place(sector, t, d + 2.2f, e, y1);
+            mesh.beam(a.x, a.y, a.z, b.x, b.y, b.z, .55f).beam(c.x, c.y, c.z, e.x, e.y, e.z, .55f).beam(a.x, a.y, a.z, e.x, e.y, e.z, .26f);
+            mesh.beam(a.x, a.y + 1.8f, a.z, b.x, b.y + 1.8f, b.z, .4f).beam(a.x, a.y, a.z, b.x, b.y + 1.8f, b.z, .22f);
+            if (i > 0 && i % 2 == 0) mesh.beam(a.x, a.y, a.z, a.x, front, a.z, .14f);
+        }
+    }
+
+    /** Placar atrás de um dos gols: tábua pintada, depois lâmpadas, por fim um telão. */
+    private void scoreboard() {
+        int sector = spec.seed % 2 == 0 ? RIGHT : LEFT, top = highest(built, sector);
+        if (top < 0 || works[sector]) return;
+        boolean roofed = covered(built, sector);
+        float out = outer(built, sector), base = roofed ? height(built, sector) + 3.6f : height(built, sector) + 1.2f;
+        float d = roofed ? Math.max(START[top] + 2f, edge(top, built[sector][top]) - (top == 0 ? 17f : 21f)) - .8f : out - 1.6f;
+        float wide = roofed ? 13f : 17f, tall = roofed ? 4.6f : 7.4f;
+        place(sector, .5f, d, a, 0f);
+        SceneMesh mesh = solid.at(a.x, base, a.z, sector == RIGHT ? -90f : 90f);
+        mesh.paint(SceneParts.STEEL);
+        if (!roofed) for (int s = -1; s <= 1; s += 2) mesh.box(s * wide * .32f, -4f, -.5f, .6f, tall + 4f, .6f);
+        mesh.paint(spec.season < 1980 ? Color.valueOf("1F3329") : DARK).box(0f, 0f, 0f, wide, tall, .7f);
+        mesh.paint(spec.season < 1980 ? SceneParts.WHITE : spec.shirt).box(0f, tall, 0f, wide + .4f, .5f, .9f).box(0f, -.3f, 0f, wide + .4f, .3f, .9f);
+        if (spec.season >= 1995) {
+            mesh.paint(spec.shirt, SceneMesh.LIGHT, 0f).box(0f, .3f, .38f, wide - .6f, tall - .6f, .05f);
+            mesh.paint(Color.WHITE, SceneMesh.CREST, 1f);
+            if (spec.matchday) mesh.quad(-wide * .46f, tall * .16f, .43f, wide * .46f, tall * .16f, .43f, wide * .46f, tall * .84f, .43f, -wide * .46f, tall * .84f, .43f, -1f, .75f, 1f, .5f);
+            else mesh.quad(-tall * .4f, tall * .1f, .43f, tall * .4f, tall * .1f, .43f, tall * .4f, tall * .9f, .43f, -tall * .4f, tall * .9f, .43f, -1f, -1f, 1f, 1f);
+        } else {
+            // anúncio pintado e o relógio
+            mesh.paint(Color.WHITE, SceneMesh.CREST, spec.season < 1980 ? 0f : .7f);
+            if (spec.matchday) mesh.quad(-wide * .47f, tall * .28f, .38f, wide * .17f, tall * .28f, .38f, wide * .17f, tall * .74f, .38f, -wide * .47f, tall * .74f, .38f, -1f, .75f, 1f, .5f);
+            else mesh.quad(-wide * .15f - tall * .4f, tall * .1f, .38f, -wide * .15f + tall * .4f, tall * .1f, .38f, -wide * .15f + tall * .4f, tall * .9f, .38f, -wide * .15f - tall * .4f, tall * .9f, .38f, -1f, -1f, 1f, 1f);
+            mesh.paint(SceneParts.WHITE).box(wide * .33f, tall * .2f, .38f, tall * .6f, tall * .6f, .05f);
+            mesh.paint(DARK).box(wide * .33f, tall * .5f, .43f, tall * .03f, tall * .24f, .04f).box(wide * .33f + tall * .09f, tall * .49f, .43f, tall * .18f, tall * .03f, .04f);
+        }
+        mesh.home();
     }
 
     // ---------------------------------------------------------------- obra e projeto
@@ -379,7 +667,7 @@ public final class StadiumScene extends Scene {
     private void lights() {
         for (int corner = CORNER; corner < SECTORS; corner++) {
             if (covered(built, corner) && spec.season >= 1985) continue;
-            float out = Math.max(outer(built, corner), 30f) + 5f;
+            float out = Math.max(outer(built, corner), 30f) + (ramps() && highest(built, corner) >= 0 ? 15f : 5f);
             place(corner, .5f, out, a, 0f);
             SceneParts.floodlight(this, a.x, a.z, Math.max(38f, height(built, corner) + 20f), 9.5f, 0f, 0f);
         }
@@ -410,9 +698,24 @@ public final class StadiumScene extends Scene {
             SceneParts.person(mesh, -team[i][0] + 3f, .1f, team[i][1] + 2.5f, rival, Color.valueOf("23262B"), i * 1.1f + 2f, i == 0 ? .8f : 3.4f);
         }
         SceneParts.person(mesh, 4f, .1f, -6f, Color.valueOf("1B1B1D"), Color.valueOf("1B1B1D"), 4.4f, 5f);
+        sideline(mesh);
         mesh.paint(Color.WHITE, SceneMesh.MOVING, 0f);
         mesh.quad(-.4f, .2f, .4f, .4f, .2f, .4f, .4f, 1f, .4f, -.4f, 1f, .4f, 1.7f, 4f, 1.7f, 4f);
         mesh.quad(-.4f, 1f, .4f, .4f, 1f, .4f, .4f, 1f, -.4f, -.4f, 1f, -.4f, 1.7f, 4f, 1.7f, 4f);
+    }
+
+    /** Quem trabalha em volta do campo: bandeirinhas, técnicos, fotógrafos, gandulas e fiscais. */
+    private void sideline(SceneMesh mesh) {
+        Color black = Color.valueOf("1B1B1D"), vest = Color.valueOf("D9E04A");
+        SceneParts.person(mesh, -22f, .1f, 35.4f, black, black, 1.2f, 0f); SceneParts.person(mesh, 25f, .1f, -35.4f, black, black, 2.6f, 0f);
+        for (int s = -1; s <= 1; s += 2) {
+            SceneParts.person(mesh, s * 11f, .1f, -37f, SLACKS, SLACKS, 3.1f + s, 0f);
+            for (int i = 0; i < 4; i++) {
+                SceneParts.person(mesh, s * 56.6f, .1f, -13f + i * 8.6f + s, i % 2 == 0 ? vest : SLACKS, SLACKS, i * 1.9f + s, 0f);
+                SceneParts.person(mesh, s * (17f + i * 9f), .1f, 40.9f, vest, SLACKS, i * 2.3f + s, 0f);
+            }
+            for (int i = 0; i < 7; i++) SceneParts.person(mesh, s * 14f - 4f + i * 1.3f, -.1f, -39f, i % 2 == 0 ? spec.trim : spec.shirt, SLACKS, i * .9f + s, 0f);
+        }
     }
 
     /** Placas numeradas de baixo para cima na textura de anúncios. */
@@ -437,7 +740,7 @@ public final class StadiumScene extends Scene {
             // bancos de reservas cobertos
             mesh.paint(spec.shirt).box(s * 14f, .06f, -40.6f, 10f, 2.2f, .2f).box(s * 14f, 2.2f, -39.9f, 10.2f, .14f, 1.8f);
             for (int e = -1; e <= 1; e += 2) mesh.box(s * 14f + e * 5f, .06f, -39.9f, .14f, 2.2f, 1.6f);
-            for (int i = 0; i < 9; i++) mesh.paint(spec.trim).box(s * 14f - 4.2f + i * 1.05f, .5f, -40.1f, .7f, .5f, .6f);
+            for (int i = 0; i < 9; i++) mesh.paint(spec.trim).box(s * 14f - 4.2f + i * 1.05f, .44f, -40.05f, .62f, .10f, .56f).box(s * 14f - 4.2f + i * 1.05f, .54f, -40.36f, .62f, .62f, .10f).paint(SceneParts.STEEL).box(s * 14f - 4.2f + i * 1.05f, .06f, -40.1f, .08f, .38f, .30f);
             for (int t = -1; t <= 1; t += 2) {
                 mesh.paint(SceneParts.WHITE).box(s * 52.5f, .06f, t * 34f, .035f, 1.6f, .035f);
                 mesh.paint(Color.valueOf("E2502B")).quad(s * 52.5f, 1.40f, t * 34f, s * 52.16f, 1.38f, t * 34.08f, s * 52.16f, 1.62f, t * 34.08f, s * 52.5f, 1.64f, t * 34f, 0f, 0f, 1f, 1f);
@@ -479,13 +782,74 @@ public final class StadiumScene extends Scene {
         parking(mesh, x + 39f, z * .15f);
         SceneParts.bus(mesh, -x - 8f, 8f, 90f, spec.shirt, spec.trim);
         SceneParts.bus(mesh, -x - 8f, -10f, 90f, SceneParts.WHITE, spec.trim);
-        for (int i = 0; i < 230; i++) {
-            float angle = SceneParts.random(i) * 360f, r = radius * (.62f + .35f * (float) Math.sqrt(SceneParts.random(i + 400)));
-            float tx = MathUtils.cosDeg(angle) * r, tz = MathUtils.sinDeg(angle) * r;
-            if (distance(tx, tz) < reach + 26f || tz > 0f && Math.abs(tx) < 40f || tx > 0f && Math.abs(tz - z * .15f) < 34f && tx < x + 56f) continue;
-            SceneParts.tree(mesh, tx, tz, i);
+        links(mesh, reach);
+        precinct(mesh, reach, x, z);
+    }
+
+    /** Ruas que ligam o anel do estádio à avenida: pela praça, pelo estacionamento e pelos fundos. */
+    private void links(SceneMesh mesh, float reach) {
+        float road = reach + 19f;
+        mesh.home().paint(SceneParts.ASPHALT, SceneMesh.GROUND, 0f);
+        for (int s = -1; s <= 1; s += 2) {
+            float from = HALF_Z + road, to = (float) Math.sqrt(radius * radius - 46f * 46f) + 4f;
+            mesh.plate(s * 46f, .055f, (from + to) / 2f, 8f, to - from);
+            from = HALF_X + road; to = radius + 4f;
+            mesh.plate(s * (from + to) / 2f, .055f, -26f, to - from, 8f);
+        }
+        float back = HALF_Z + road, end = radius + 4f;
+        mesh.plate(0f, .055f, -(back + end) / 2f, 8f, end - back);
+        mesh.paint(SceneParts.PAVING, SceneMesh.GROUND, 0f).plate(0f, .045f, (HALF_Z + reach + 28f + radius) / 2f, 26f, radius - HALF_Z - reach - 28f);
+    }
+
+    private boolean blocked(float reach, float x, float z, float tx, float tz) {
+        return distance(tx, tz) < reach + 26f || tx * tx + tz * tz > (radius - 3f) * (radius - 3f) || tz > 0f && Math.abs(tx) < 40f && tz < z + 34f || tz > 0f && Math.abs(tx) < 15f
+            || tx > 0f && Math.abs(tz - z * .15f) < 34f && tx < x + 56f || Math.abs(Math.abs(tx) - 46f) < 7f && tz > 0f || Math.abs(tz + 26f) < 7f || Math.abs(tx) < 7f && tz < 0f;
+    }
+
+    /** Entorno imediato, conforme a cidade: parque arborizado, esplanada calçada ou grandes estacionamentos. */
+    private void precinct(SceneMesh mesh, float reach, float x, float z) {
+        SceneSurroundings.Style style = SceneSurroundings.Place.of(spec.club, spec.seed).style;
+        int kind = spec.seed / 2 % 3;
+        float inside = radius * .60f;
+        if (kind == 0) {
+            mesh.home().paint(SceneParts.PAVING, SceneMesh.GROUND, 0f); // caminhos do parque
+            SceneParts.ring(mesh, 0f, 0f, radius * .90f, 100f, 340f, .035f, 2.4f, 60);
+            for (int i = 0; i < 9; i++) {
+                float angle = 128f + i * 36f, c = MathUtils.cosDeg(angle), s = MathUtils.sinDeg(angle), from = radius * .80f;
+                if (distance(c * from, s * from) < reach + 22f) from = radius * .88f;
+                mesh.at(c * (from + radius) / 2f, 0f, s * (from + radius) / 2f, -angle).plate(0f, .04f, 0f, radius - from, 2.2f);
+            }
+            mesh.home();
+            for (int i = 0; i < 230; i++) {
+                float angle = SceneParts.random(i) * 360f, r = inside + (radius - inside) * .97f * (float) Math.sqrt(SceneParts.random(i + 400));
+                float tx = MathUtils.cosDeg(angle) * r, tz = MathUtils.sinDeg(angle) * r;
+                if (!blocked(reach, x, z, tx, tz) && Math.abs(r - radius * .90f) > 2.6f) SceneParts.tree(mesh, tx, tz, i, style);
+            }
+            return;
+        }
+        Color floor = kind == 1 ? SceneParts.PAVING : SceneParts.ASPHALT;
+        mesh.home().paint(floor, SceneMesh.GROUND, 0f);
+        SceneParts.band(mesh, radius * .5f, radius - 2f, .012f, 96);
+        float gap = kind == 1 ? 10.5f : 17f;
+        int half = (int) (radius / gap) + 1;
+        for (int i = -half; i <= half; i++) for (int j = -half; j <= half; j++) {
+            float tx = i * gap + (kind == 1 ? (j & 1) * gap / 2f : 0f), tz = j * gap;
+            if (blocked(reach, x, z, tx, tz) || blocked(reach, x, z, tx + 5f, tz + 3f)) continue;
+            int one = i * 31 + j * 17 + 600;
+            if (kind == 1) { // canteiros quadrados com árvores, bancos e gente a caminho do jogo
+                if (SceneParts.random(one) > .72f) { SceneParts.person(mesh, tx, .05f, tz, one % 3 == 0 ? spec.trim : one % 3 == 1 ? spec.shirt : SceneParts.WHITE, SLACKS, one * .3f, 0f); continue; }
+                mesh.home().paint(SceneParts.CONCRETE).box(tx, 0f, tz, 3.2f, .42f, 3.2f).paint(SceneParts.LAWN, SceneMesh.GROUND, 0f).plate(tx, .44f, tz, 2.7f, 2.7f);
+                SceneParts.plant(mesh, tx, .2f, tz, .62f + SceneParts.random(one + 1) * .25f, one, SceneParts.species(style, one / 9), 1);
+            } else { // fileiras de vagas
+                mesh.home().paint(SceneParts.LINE);
+                for (int k = 0; k < 6; k++) mesh.plate(tx - 7f + k * 2.8f, .03f, tz, .14f, 5f);
+                for (int k = 0; k < 5; k++) if (SceneParts.random(one * 5 + k) < .62f) SceneParts.car(mesh, tx - 5.6f + k * 2.8f, tz, k % 2 == 0 ? 90f : 270f, one * 3 + k, .03f);
+                if ((i + j) % 3 == 0) SceneParts.plant(mesh, tx + 8.4f, 0f, tz, .7f, one, SceneParts.species(style, one / 9), 1);
+            }
         }
     }
+
+    private static final Color SLACKS = Color.valueOf("2B3442");
 
     /** Distância do ponto até o retângulo central, a mesma medida usada pelas arquibancadas. */
     private static float distance(float x, float z) {
@@ -555,6 +919,7 @@ public final class StadiumScene extends Scene {
 
     @Override float heightAt(float x, float z) {
         float d = distance(x, z);
+        if (x * x + z * z > radius * radius) return SceneSurroundings.CLEARANCE;
         if (d > standReach + 3f) return 14f;
         if (d < START[0]) return 2f;
         // dentro da arquibancada a câmera acompanha a inclinação; sob os anéis superiores ela passa por cima

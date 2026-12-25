@@ -12,7 +12,7 @@ import io.github.some_example_name.world.PitchCast.Mood;
  * onde cada um está e o que acontece com a bola já vêm decididos.
  */
 final class AthleteMotion {
-    private enum Act { MOVE, KICK, AIR, SET, DIVE, DOWN, GET_UP, KNEEL, SLIDE, WALL, JUBILEE, SORROW, CARD, WHISTLE, CLAP, HUG }
+    private enum Act { MOVE, KICK, AIR, SET, DIVE, DOWN, GET_UP, KNEEL, SLIDE, WALL, JUBILEE, SORROW, CARD, WHISTLE, CLAP, HUG, SIT, SIGNAL, COACH, CROUCH, GUARD }
 
     /** Segundos do começo de cada trecho até o pé encontrar a bola. */
     private static final float SHOT_HIT = .642f, STRIKE_HIT = .717f, PASS_HIT = .758f;
@@ -62,6 +62,10 @@ final class AthleteMotion {
         lastMood = null;
     }
 
+    /** Relógio do próprio corpo, para o tecido não tremer igual em todos. */
+    float beat() { return clock; }
+    private float clock;
+
     boolean isKicking() { return kick < FOLLOW; }
     boolean hasStruck() { return kick >= 0f && kick < FOLLOW; }
     /** Deitado, ajoelhado ou no meio de um voo ninguém gira para olhar a bola. */
@@ -92,6 +96,7 @@ final class AthleteMotion {
         float ballX = cast.ball.x - x(who), ballZ = cast.ball.z - z(who), far = (float) Math.sqrt(ballX * ballX + ballZ * ballZ);
         track(who, delta, first);
         time += delta;
+        clock += delta;
         landed += delta;
         if (kick < 5f) kick += delta;
         Act next = choose(who, cast, far);
@@ -220,6 +225,11 @@ final class AthleteMotion {
             case WHISTLE: return Act.WHISTLE;
             case CLAP: return Act.CLAP;
             case HUG: return Act.HUG;
+            case SIT: return Act.SIT;
+            case SIGNAL: return who.speed > 1.2f ? Act.MOVE : Act.SIGNAL;
+            case COACH: return Act.COACH;
+            case SHOOT_PHOTO: return Act.CROUCH;
+            case GUARD: return Act.GUARD;
             case FLY: case CELEBRATE:
                 if (act == Act.SLIDE && time < 2.6f && who.speed < 7f) return Act.SLIDE;
                 // o autor do gol, correndo, freia de joelhos no gramado
@@ -256,6 +266,15 @@ final class AthleteMotion {
                 clips.rise.read(who.mood == Mood.KEEPER ? 1.35f + time * 1.35f : time * 1.75f, raw);
                 break;
             case KNEEL: kneel(who, t); break;
+            case SIT: sit(who, cast, t); break;
+            case SIGNAL: still(clips, t); raw.arm(-1, 174f, 6f, 4f); break;
+            case COACH: instruct(who, cast, clips, delta, t); break;
+            case CROUCH: crouch(who, t); break;
+            case GUARD:
+                still(clips, t);
+                raw.hip(1, p);
+                raw.reach(1, .04f, p.y - .02f, .15f, .44f, 1.04f, .02f, .9f).reach(-1, -.04f, p.y - .01f, .17f, -.44f, 1.04f, .02f, .9f);
+                break;
             case SLIDE: slide(t); break;
             case WALL: wall(who, t); break;
             case JUBILEE: jubilee(who, clips, delta, t); break;
@@ -281,7 +300,39 @@ final class AthleteMotion {
                 raw.rotate(0f, 0f, 1f, high ? -9f : 9f, AthletePose.HEAD, AthletePose.HEAD);
                 break;
             }
-            default: walkOrIdle(who, clips, delta, t); alert(who, far, delta, t); break;
+            default: walkOrIdle(who, clips, delta, t); alert(who, far, delta, t); call(who, far, t); break;
+        }
+    }
+
+    /** Longe da bola e parado: pede o passe, aponta a marcação, bate palma para o time ou descansa as mãos na cintura. */
+    private void call(Figure who, float far, float t) {
+        if (who.mood != Mood.PLAY || who.gaze != null || who.pace > 1f || far < 9f || kick < 1f) return;
+        float at = t / 2.6f + who.look * .61f, inside = at - MathUtils.floor(at);
+        int turn = MathUtils.floor(at) * 5 + who.look;
+        if (Math.floorMod(turn, 17) > 3) return; // um gesto de vez em quando, nunca o time inteiro junto
+        float share = MathUtils.clamp(Math.min(inside, 1f - inside) * 6f, 0f, 1f) * (1f - who.pace);
+        share = share * share * (3f - 2f * share);
+        switch (Math.floorMod(turn, 17)) {
+            case 0: // braço para o alto
+                other.set(raw).arm(1, 162f + 9f * MathUtils.sin(t * 7f), 14f, 14f);
+                raw.blend(other, share, AthletePose.ARM_L, AthletePose.FOREARM_L);
+                break;
+            case 1:
+                raw.shoulder(-1, v);
+                raw.reach(-1, v.x - .24f, v.y - .04f + .04f * MathUtils.sin(t * 6f), v.z + .48f, -.6f, 1.1f, 0f, share);
+                break;
+            case 2: {
+                float apart = .03f + .13f * Math.abs(MathUtils.sin(t * 6.2f));
+                raw.chest(0f, 1.24f, .34f, p);
+                raw.reach(1, p.x + apart, p.y, p.z, .42f, .85f, .12f, share).reach(-1, p.x - apart, p.y + .03f, p.z, -.42f, .85f, .12f, share);
+                break;
+            }
+            default:
+                for (int side = 1; side >= -1; side -= 2) {
+                    raw.hip(side, p);
+                    raw.reach(side, side * .170f, p.y + .13f, .02f, side * .50f, 1.12f, -.16f, share);
+                }
+                break;
         }
     }
 
@@ -598,6 +649,69 @@ final class AthleteMotion {
         if (still > 0f && who.lift < .01f) ground();
     }
 
+    // ---- quem está em volta do campo ----
+
+    /** Altura do assento do banco de reservas acima da sola. */
+    static final float SEAT = .47f;
+
+    /** Reserva no banco: recostado, de braços cruzados ou com os cotovelos nos joelhos, e o corpo acompanha o lance. */
+    private void sit(Figure who, PitchCast cast, float t) {
+        int style = style(who, 9, 4);
+        float breath = MathUtils.sin(t * 1.7f), tap = style == 3 ? Math.max(0f, MathUtils.sin(t * 9f)) * 5f : 0f;
+        raw.stand(style == 0 ? 38f + breath : style == 3 ? 30f + breath : -8f + breath, 84f, 92f, 86f, 78f + tap, style == 2 ? 13f : 7f, 0f);
+        raw.hipY = SEAT + .09f;
+        raw.knee(1, p); raw.knee(-1, v);
+        if (style == 0 || style == 3) { // debruçado, mãos juntas à frente
+            raw.reach(1, .03f, p.y + .10f, p.z + .04f, .34f, p.y + .05f, p.z - .10f, 1f).reach(-1, -.03f, p.y + .11f, p.z + .06f, -.34f, p.y + .05f, p.z - .10f, 1f);
+        } else if (style == 1) fold(1f);
+        else raw.reach(1, p.x, p.y + .09f, p.z - .08f, .42f, .80f, .10f, 1f).reach(-1, v.x, v.y + .09f, v.z - .08f, -.42f, .80f, .10f, 1f);
+    }
+
+    /** Braços cruzados no peito. */
+    private void fold(float share) {
+        raw.chest(0f, 1.20f, .19f, p);
+        raw.reach(1, p.x - .13f, p.y + .02f, p.z + .02f, .40f, p.y - .08f, .06f, share).reach(-1, p.x + .13f, p.y - .01f, p.z + .055f, -.40f, p.y - .10f, .06f, share);
+    }
+
+    /** Técnico na área técnica: a cada poucos segundos muda de gesto, sempre passando pela postura de espera. */
+    private void instruct(Figure who, PitchCast cast, MotionClips clips, float delta, float t) {
+        walkOrIdle(who, clips, delta, t);
+        float span = 3.4f, at = t / span + who.look * .37f, inside = at - MathUtils.floor(at);
+        float share = MathUtils.clamp(Math.min(inside, 1f - inside) * 7f, 0f, 1f) * (1f - MathUtils.clamp((who.pace - .3f) / .8f, 0f, 1f));
+        share = share * share * (3f - 2f * share);
+        if (share <= 0f) return;
+        switch (Math.floorMod(MathUtils.floor(at) * 7 + who.look, 5)) {
+            case 0: fold(share); break;
+            case 1: // mãos em concha para gritar
+                raw.head(0f, 1.58f, .12f, p);
+                raw.reach(1, p.x + .06f, p.y, p.z + .02f, .42f, 1.30f, .16f, share).reach(-1, p.x - .06f, p.y, p.z + .02f, -.42f, 1.30f, .16f, share);
+                break;
+            case 2: // aponta onde quer o time
+                raw.shoulder(-1, v);
+                raw.reach(-1, v.x - .22f, v.y + .06f + .05f * MathUtils.sin(t * 7f), v.z + .50f, -.6f, 1.2f, 0f, share);
+                break;
+            case 3: { // pede calma, com as palmas para baixo
+                float press = .05f * MathUtils.sin(t * 6f);
+                raw.reach(1, .26f, 1.10f + press, .42f, .55f, 1.06f, .05f, share).reach(-1, -.26f, 1.10f + press, .42f, -.55f, 1.06f, .05f, share);
+                break;
+            }
+            default: // mãos na cintura
+                for (int side = 1; side >= -1; side -= 2) {
+                    raw.hip(side, p);
+                    raw.reach(side, side * .175f, p.y + .12f, .03f, side * .52f, 1.12f, -.14f, share);
+                }
+                break;
+        }
+    }
+
+    /** Fotógrafo com um joelho no chão e a câmera no rosto. */
+    private void crouch(Figure who, float t) {
+        float breath = MathUtils.sin(t * 1.6f + who.look);
+        raw.stand(9f + breath, 86f, 94f, -6f, 92f, 7f, 4f);
+        raw.head(0f, 1.63f, .17f, p);
+        raw.reach(1, p.x + .045f, p.y - .03f, p.z + .07f, .30f, .92f, .22f, 1f).reach(-1, p.x - .055f, p.y - .01f, p.z, -.36f, .98f, .10f, 1f);
+    }
+
     /** Leva a mão ao bolso do peito e ergue o cartão. */
     private void card(MotionClips clips, float t) {
         still(clips, t);
@@ -635,7 +749,7 @@ final class AthleteMotion {
     // =========================================================
 
     private void aim(Figure who, PitchCast cast, float delta, float far, boolean first) {
-        boolean lying = act == Act.DOWN || act == Act.GET_UP || act == Act.KNEEL || act == Act.DIVE;
+        boolean lying = act == Act.DOWN || act == Act.GET_UP || act == Act.KNEEL || act == Act.DIVE || act == Act.CROUCH;
         if (!lying) {
             float share = act == Act.KICK ? .5f : 1f, run = who.pace < .4f && act != Act.JUBILEE ? .4f : 1f;
             body.tilt(1f, 0f, leanZ * share * run).tilt(0f, 1f, -leanX * share * run);
@@ -657,7 +771,7 @@ final class AthleteMotion {
         if (busy) return;
         boolean kicking = act == Act.KICK;
         float torso = kicking || act == Act.WALL ? 0f : lookYaw * .22f;
-        body.rotate(0f, 1f, 0f, torso, AthletePose.CHEST, act == Act.CARD ? AthletePose.CHEST : AthletePose.FOREARM_R);
+        body.rotate(0f, 1f, 0f, torso, AthletePose.CHEST, act == Act.CARD || act == Act.SIT ? AthletePose.CHEST : AthletePose.FOREARM_R);
         // os olhos completam o que o pescoço não gira
         q.set(Vector3.Y, lookYaw * .92f).mul(residueLook.set(Vector3.X, lookPitch * .78f));
         AthletePose.mix(body.turn[AthletePose.HEAD], q, kicking ? .6f : .82f);
@@ -666,7 +780,8 @@ final class AthleteMotion {
 
     /** O pé que toca o chão fica onde pisou; o joelho absorve a diferença. */
     private void stand(Figure who, float delta) {
-        boolean planted = air < .03f && act != Act.DOWN && act != Act.GET_UP && act != Act.DIVE && act != Act.KNEEL && act != Act.SLIDE;
+        if (act == Act.SIT) return;
+        boolean planted = air < .03f && act != Act.CROUCH && act != Act.DOWN && act != Act.GET_UP && act != Act.DIVE && act != Act.KNEEL && act != Act.SLIDE;
         if (!planted) { locked[0] = locked[1] = false; slipX[0] = slipX[1] = slipZ[0] = slipZ[1] = 0f; if (act == Act.GET_UP) lift(); return; }
         float cos = MathUtils.cosDeg(who.yaw), sin = MathUtils.sinDeg(who.yaw), size = who.height, x = x(who), z = z(who);
         float fade = (float) Math.exp(-delta * 13f), leash = who.pace > 4f ? .34f : .26f;

@@ -88,6 +88,7 @@ public final class MatchCinemaRegression extends Main {
             call(getScreen(), "cancelTimer");
         } else if (current == 5) {
             settle(4f);
+            tacticalAthletes();
             corner();
         } else if (current == 6) {
             freeKick(true, "falta-gol");
@@ -107,6 +108,24 @@ public final class MatchCinemaRegression extends Main {
             finished = true;
             Gdx.app.exit();
         }
+    }
+
+    /** O campo tático usa os mesmos atletas; quem prefere os números continua com as fichas. */
+    private void tacticalAthletes() throws Exception {
+        Object men = invoke(cinema, "men");
+        // Os corpos são esculpidos em segundo plano, no relógio de verdade; até lá valem as fichas.
+        Object view = get(cinema, "view");
+        for (int wait = 0; wait < 600 && get(view, "crew") == null; wait++) { Thread.sleep(100); stage().act(0f); }
+        require(get(view, "crew") != null, "Os corpos dos atletas não ficaram prontos em um minuto");
+        shoot("campo-1", .3f);
+        require((Boolean) invoke(men, "isReady"), "Os atletas em miniatura não apareceram no campo tático");
+        shoot("campo-2", .9f);
+        shoot("campo-3", .4f);
+        GameSettings.setPitchAthletesEnabled(false);
+        require(!(Boolean) invoke(men, "isReady"), "O campo ignorou a escolha pelas fichas");
+        shoot("campo-fichas", .1f);
+        GameSettings.setPitchAthletesEnabled(true);
+        require((Boolean) invoke(men, "isReady"), "Os atletas não voltaram ao campo");
     }
 
     private void corner() throws Exception {
@@ -198,6 +217,7 @@ public final class MatchCinemaRegression extends Main {
         shoot("gol-2", 1.2f);
         shoot("gol-3", 1.0f);
         shoot("gol-4", .6f);
+        shoot("gol-4b", 1.5f);
         require(ball.equals(get(field, "ballPos")), "O campo tático andou durante a repetição");
         require("1 - 0".equals(((com.badlogic.gdx.scenes.scene2d.ui.Label) get(cinema, "scoreText")).getText().toString())
             || !((com.badlogic.gdx.scenes.scene2d.ui.Label) get(cinema, "scoreText")).getText().toString().startsWith("2"), "O placar adiantou o gol");

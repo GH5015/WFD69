@@ -160,8 +160,8 @@ public final class StadiumBackdrop extends Widget implements Disposable {
         side.set(camera.direction).crs(camera.up).nor();
         camera.position.mulAdd(side, -shift * tall * camera.viewportWidth / camera.viewportHeight);
         camera.position.y -= lift * tall;
-        camera.near = MathUtils.clamp(distance - scene.radius * 1.9f, 1.5f, 200f);
-        camera.far = distance + scene.radius * 2.8f + 80f;
+        camera.near = MathUtils.clamp(Math.min(distance - scene.radius * 1.9f, (camera.position.y - SceneSurroundings.CLEARANCE) * .9f), 1.5f, 200f);
+        camera.far = SceneSurroundings.FAR;
         camera.update();
     }
 
@@ -175,7 +175,8 @@ public final class StadiumBackdrop extends Widget implements Disposable {
         if (width > MAX_WIDTH) { height = Math.round(height * (float) MAX_WIDTH / width); width = MAX_WIDTH; }
         canvas.resize(width, height);
         SceneCanvas.solidState();
-        if (shadowDirty) { canvas.drawShadow(mesh, scene.radius); shadowDirty = false; }
+        if (shadowDirty) { canvas.drawShadow(mesh, scene.radius); canvas.drawSurroundings(mesh, SceneCanvas.CITY_SHADOW); shadowDirty = false; }
+        canvas.hazeStart = scene.homeDistance * reach + scene.radius * .9f;
         canvas.reach = quality >= 1f ? 3.2f : 0f;
         canvas.frame(camera, night ? 1f : 0f, time, fill, shirt, trim, scene.flood, null);
         canvas.begin();

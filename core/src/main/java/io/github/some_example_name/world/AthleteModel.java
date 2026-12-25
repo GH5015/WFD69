@@ -284,10 +284,9 @@ final class AthleteModel {
     private void headChain(float y) { chain(ramp(1.455f, 1.545f, y), CHEST, HEAD_BONE); }
 
     private void torsoChain(float x, float y) {
-        if (y < .955f) { // a barra acompanha um pouco a coxa que sobe
-            int first = x > 0f ? LEG_LEFT : LEG_RIGHT;
-            chain(.75f * ramp(.955f, .850f, y) * ramp(.01f, .08f, Math.abs(x)), PELVIS, first);
-        } else chain(ramp(.985f, 1.235f, y), PELVIS, CHEST);
+        // a barra segue os mesmos ossos do calção: na coxa que sobe, um tecido não atravessa o outro
+        if (y < .990f) shortsChain(x, y);
+        else chain(ramp(.990f, 1.235f, y), PELVIS, CHEST);
     }
 
     // ---------------------------------------------------------------- formas básicas

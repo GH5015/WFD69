@@ -26,11 +26,16 @@ final class SceneCanvas implements Disposable {
     static final Vector3 SUN = new Vector3(-.46f, .74f, .49f).nor();
     private static final int SHADOW_SIZE = 2048;
     /** Unidades de textura de cada programa de materiais. */
-    static final int CREST = 0, SHADOW = 1, CAST = 2, NEAR = 3, KIT = 4, DIGITS = 5;
+    static final int CREST = 0, SHADOW = 1, CAST = 2, NEAR = 3, KIT = 4, DIGITS = 5, WIDE = 6;
+    /** Alcance da visão no ar do entorno, em metros, e o raio em que a cidade faz sombra. */
+    static final float HAZE = 1050f, CITY_SHADOW = 720f;
 
     final ShaderProgram shader;
     private final ShaderProgram shadowShader, skyShader, closedShader, finishShader;
     private final FrameBuffer shadow;
+    /** Sombra larga e menos nítida, só para a cidade em volta da maquete. */
+    private FrameBuffer town;
+    private final OrthographicCamera high = new OrthographicCamera();
     private final OrthographicCamera sun = new OrthographicCamera();
     private final Mesh sky;
     private final Texture blank;
@@ -50,6 +55,8 @@ final class SceneCanvas implements Disposable {
     float reach = 2.4f;
     /** Cena vista de dentro do campo: céu preso ao mundo, sombras dos atletas e gramado molhado. */
     boolean inside;
+    /** Distância em que o ar começa a apagar o entorno; zero quando a cena não tem horizonte. */
+    float hazeStart;
     float party, nearSize, castX, castZ, castReach, castWeight, castWeights, ballSpin;
     final Matrix4 nearLight = new Matrix4();
     final Vector3 ball = new Vector3();
@@ -165,11 +172,48 @@ final class SceneCanvas implements Disposable {
         this.trim.set(trim);
     }
 
+    /** Quadro sem céu, sombra nem estádio em volta, num alvo que já está aberto. */
+    void plain(OrthographicCamera from, float night, float time, Texture white) {
+        this.night = night; this.time = time; this.fill = 1f; this.flood = 200f;
+        view.set(from.combined);
+        // a luz é calculada como se a câmera estivesse perto: sem ar no meio do caminho
+        eye.set(from.position).mulAdd(from.direction, 34f);
+        castWeight = castWeights = hazeStart = 0f;
+        castReach = 1f;
+        nearSize = 1f;
+        texture(white, NEAR);
+        texture(null, CAST);
+        texture(white, SHADOW);
+        texture(null, CREST);
+        texture(white, WIDE);
+        use(shader);
+    }
+
     /** Abre o quadro: céu pronto e o programa dos materiais ligado. */
     void begin() {
         view.set(camera.combined);
         eye.set(camera.position);
         open(target);
+    }
+
+    /** Sombra do entorno; quem não a pede fica só com a da maquete. */
+    void drawSurroundings(Mesh solid, float radius) {
+        if (town == null) {
+            town = new FrameBuffer(Pixmap.Format.RGBA8888, SHADOW_SIZE, SHADOW_SIZE, true);
+            town.getColorBufferTexture().setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        }
+        high.viewportWidth = high.viewportHeight = radius * 2f;
+        high.position.set(SUN).scl(1400f);
+        high.direction.set(SUN).scl(-1f);
+        high.up.set(0f, 1f, 0f);
+        high.near = 1400f - radius * 1.3f;
+        high.far = 1400f + radius * 1.1f;
+        high.update();
+        town.begin();
+        Gdx.gl20.glClearColor(1f, 1f, 1f, 1f);
+        Gdx.gl20.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
+        solid(solid, high.combined);
+        town.end();
     }
 
     private void open(FrameBuffer into) {
@@ -188,7 +232,7 @@ final class SceneCanvas implements Disposable {
         skyShader.setUniformf("u_sun", SUN);
         skyShader.setUniformf("u_night", night);
         skyShader.setUniformf("u_time", time);
-        skyShader.setUniformf("u_dome", inside ? 1f : 0f);
+        skyShader.setUniformf("u_dome", inside || hazeStart > 0f ? 1f : 0f);
         sky.render(skyShader, GL20.GL_TRIANGLE_FAN);
         gl.glDepthMask(true);
 
@@ -196,6 +240,7 @@ final class SceneCanvas implements Disposable {
         texture(cast, CAST);
         texture(shadow.getColorBufferTexture(), SHADOW);
         texture(crest, CREST);
+        texture(town == null ? null : town.getColorBufferTexture(), WIDE);
         use(shader);
     }
 
@@ -212,7 +257,9 @@ final class SceneCanvas implements Disposable {
         program.setUniformMatrix(program.fetchUniformLocation("u_light", false), sun.combined);
         program.setUniformMatrix(program.fetchUniformLocation("u_nearLight", false), nearLight);
         unit(program, "u_crest", CREST); unit(program, "u_shadow", SHADOW); unit(program, "u_cast", CAST);
-        unit(program, "u_near", NEAR);
+        unit(program, "u_near", NEAR); unit(program, "u_wide", WIDE);
+        program.setUniformMatrix(program.fetchUniformLocation("u_wideLight", false), high.combined);
+        set(program, "u_haze", hazeStart, hazeStart > 0f ? 1f / HAZE : 0f, town == null ? 0f : 1f);
         set(program, "u_castArea", castX, castZ, inside ? 1f / castReach : 0f, 0f);
         set(program, "u_castWeight", castWeight, castWeights, castWeights, castWeights);
         set(program, "u_party", party);
@@ -307,6 +354,7 @@ final class SceneCanvas implements Disposable {
         closedShader.dispose();
         finishShader.dispose();
         shadow.dispose();
+        if (town != null) town.dispose();
         sky.dispose();
         blank.dispose();
         release();

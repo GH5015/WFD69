@@ -280,8 +280,9 @@ public final class SceneView extends WidgetGroup implements Disposable {
         float aspect = camera.viewportWidth / camera.viewportHeight;
         camera.fieldOfView = aspect >= 1.6f ? FIELD_OF_VIEW
             : 2f * MathUtils.atan2(MathUtils.sinDeg(FIELD_OF_VIEW / 2f) / MathUtils.cosDeg(FIELD_OF_VIEW / 2f) * 1.6f / aspect, 1f) * MathUtils.radiansToDegrees;
-        camera.near = MathUtils.clamp(distance - scene.radius * 1.6f, 2f, 200f);
-        camera.far = distance + scene.radius * 2.4f + 60f;
+        // o entorno chega ao horizonte; de perto do chão, os prédios da frente não podem ser cortados
+        camera.near = MathUtils.clamp(Math.min(distance - scene.radius * 1.6f, (camera.position.y - SceneSurroundings.CLEARANCE) * .9f), 2f, 200f);
+        camera.far = SceneSurroundings.FAR;
         camera.update();
     }
 
@@ -296,7 +297,8 @@ public final class SceneView extends WidgetGroup implements Disposable {
         if (width > MAX_WIDTH) { height = Math.round(height * (float) MAX_WIDTH / width); width = MAX_WIDTH; }
         canvas.resize(width, height);
         SceneCanvas.solidState();
-        if (shadowDirty) { canvas.drawShadow(solid, scene.radius); shadowDirty = false; }
+        if (shadowDirty) { canvas.drawShadow(solid, scene.radius); canvas.drawSurroundings(solid, SceneCanvas.CITY_SHADOW); shadowDirty = false; }
+        canvas.hazeStart = distance + scene.radius * .9f;
         canvas.reach = quality > 1.1f ? 3.2f : 0f;
         canvas.frame(camera, nightLevel, time, fill, shirt, trim, scene.flood, crest);
         canvas.begin();

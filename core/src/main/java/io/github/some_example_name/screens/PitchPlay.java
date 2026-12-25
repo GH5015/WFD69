@@ -130,7 +130,7 @@ final class PitchPlay {
         final float in, aimX, aimY;
         final boolean home, hard;
         final int slot;
-        private Strike(float in, boolean home, int slot, boolean hard, float aimX, float aimY) {
+        Strike(float in, boolean home, int slot, boolean hard, float aimX, float aimY) {
             this.in = in; this.home = home; this.slot = slot; this.hard = hard; this.aimX = aimX; this.aimY = aimY;
         }
     }

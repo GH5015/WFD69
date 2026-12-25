@@ -15,11 +15,13 @@ public final class CampusScene extends Scene {
         public final float[] progress = {-1f, -1f, -1f};
         /** Estrutura cujo próximo nível aparece em luz dourada; -1 para nenhuma. */
         public int preview = -1;
-        public int seed;
+        public int seed, season = 1969;
+        /** Clube dono do centro: dele saem a paisagem e a cidade ao longe. */
+        public String club = "";
         public Color shirt = Color.WHITE, trim = Color.DARK_GRAY;
 
         String signature() {
-            StringBuilder text = new StringBuilder().append(preview).append('/').append(seed);
+            StringBuilder text = new StringBuilder().append(preview).append('/').append(seed).append('/').append(season).append('/').append(club);
             for (int i = 0; i < 3; i++) text.append('/').append(levels[i]).append(':').append(Math.round(progress[i] * 50f));
             return text.toString();
         }
@@ -51,6 +53,7 @@ public final class CampusScene extends Scene {
         scouting();
         structures = solid.vertices();
         trees();
+        SceneSurroundings.country(this, spec.club, spec.seed, spec.season, radius);
     }
 
     /** Malha em que a peça do nível entra: pronta, em projeto ou nenhuma. */
@@ -262,6 +265,7 @@ public final class CampusScene extends Scene {
 
     /** Alturas aproximadas dos prédios, para a câmera não entrar neles. */
     @Override float heightAt(float x, float z) {
+        if (x * x + z * z > radius * radius) return SceneSurroundings.CLEARANCE;
         if (x > 48f && z < -24f && z > -64f) return 48f;
         if (x > 56f && z > 0f && z < 48f) return 30f;
         if (x > -30f && x < 40f && z < 8f && z > -86f) return 26f;

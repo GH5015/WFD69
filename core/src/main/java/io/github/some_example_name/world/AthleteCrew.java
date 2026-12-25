@@ -33,7 +33,7 @@ final class AthleteCrew implements Disposable {
     private final ObjectMap<String, Texture> prints = new ObjectMap<>();
     private final Texture digits;
     private int count;
-    private final Vector3 hand = new Vector3(), up = new Vector3(), front = new Vector3(), aside = new Vector3();
+    private final Vector3 drift = new Vector3(), hand = new Vector3(), up = new Vector3(), front = new Vector3(), aside = new Vector3();
 
     AthleteCrew(Texture digits) { this(digits, SceneShaders.BODY_FRAGMENT, AthleteModel.levels()); }
 
@@ -75,10 +75,12 @@ final class AthleteCrew implements Disposable {
         one.rig.pose(who);
     }
 
-    /** Cartão do árbitro: fica preso à mão, onde quer que ela esteja. */
-    void cards(SceneMesh mesh) {
+    /** Cartão do árbitro, bandeira do assistente e câmera do fotógrafo: ficam presos à mão, onde quer que ela esteja. */
+    void props(SceneMesh mesh, float time) {
         for (int i = 0; i < count; i++) {
             Cast one = pool.get(i);
+            if (one.who.flag != null) flag(mesh, one, time);
+            if (one.who.mood == PitchCast.Mood.SHOOT_PHOTO) camera(mesh, one);
             if (one.who.card == null) continue;
             int bone = AthleteRig.ARM_RIGHT + 3;
             one.rig.place(bone, -(AthleteRig.SHOULDER_X + .455f), AthleteRig.SHOULDER_Y - .455f, .030f, hand);
@@ -92,6 +94,42 @@ final class AthleteCrew implements Disposable {
         }
     }
 
+    /** Bandeira quadriculada na mão direita, na linha do antebraço; o pano ondula e fica para trás de quem corre. */
+    private void flag(SceneMesh mesh, Cast one, float time) {
+        int bone = AthleteRig.ARM_RIGHT + 3;
+        one.rig.place(bone, -(AthleteRig.SHOULDER_X + .440f), AthleteRig.SHOULDER_Y - .440f, .012f, hand);
+        one.rig.aim(bone, -.7071f, -.7071f, 0f, up);
+        aside.set(-one.who.moveX, 0f, -one.who.moveZ).scl(.22f).add(up.y > .3f ? .35f : .12f, up.y > .3f ? -.45f : -1f, .1f);
+        aside.mulAdd(up, -aside.dot(up)).nor();
+        front.set(up).crs(aside).nor();
+        mesh.home().paint(com.badlogic.gdx.graphics.Color.valueOf("D8CDB4"), SceneMesh.PLAIN, 0f);
+        mesh.beam(hand.x - up.x * .06f, hand.y - up.y * .06f, hand.z - up.z * .06f, hand.x + up.x * .56f, hand.y + up.y * .56f, hand.z + up.z * .56f, .018f);
+        int across = 5;
+        for (int row = 0; row < 2; row++) for (int s = 0; s < across; s++) {
+            mesh.paint((row + s * 2 / across) % 2 == 0 ? one.who.flag : FLAG_RED, SceneMesh.CLOTH, 0f);
+            float a = s / (float) across, b = (s + 1f) / across, low = .20f + row * .17f, high = low + .17f;
+            corner(low, a, time, one.who.seed, c0); corner(low, b, time, one.who.seed, c1); corner(high, b, time, one.who.seed, c2); corner(high, a, time, one.who.seed, c3);
+            mesh.quad(c0.x, c0.y, c0.z, c1.x, c1.y, c1.z, c2.x, c2.y, c2.z, c3.x, c3.y, c3.z, a, row * .5f, b, row * .5f + .5f);
+        }
+    }
+
+    private static final Color FLAG_RED = Color.valueOf("D8342B"), BODY = Color.valueOf("1C1D20");
+    private final Vector3 c0 = new Vector3(), c1 = new Vector3(), c2 = new Vector3(), c3 = new Vector3();
+
+    private void corner(float along, float out, float time, float seed, Vector3 into) {
+        float wave = out * .055f * (float) Math.sin(time * 9f + seed - out * 5.5f + along * 3f), sag = out * out * .05f;
+        into.set(hand).mulAdd(up, along - sag).mulAdd(aside, out * .40f).mulAdd(front, wave);
+    }
+
+    private void camera(SceneMesh mesh, Cast one) {
+        one.rig.place(AthleteRig.HEAD_BONE, 0f, 1.640f, .175f, hand);
+        one.rig.aim(AthleteRig.HEAD_BONE, 0f, 0f, 1f, front);
+        mesh.home().paint(BODY, SceneMesh.PLAIN, 0f);
+        mesh.beam(hand.x - front.x * .05f, hand.y - front.y * .05f, hand.z - front.z * .05f, hand.x + front.x * .05f, hand.y + front.y * .05f, hand.z + front.z * .05f, .13f);
+        mesh.beam(hand.x, hand.y, hand.z, hand.x + front.x * .30f, hand.y + front.y * .30f, hand.z + front.z * .30f, .085f);
+        mesh.paint(SceneParts.WHITE).beam(hand.x + front.x * .30f, hand.y + front.y * .30f, hand.z + front.z * .30f, hand.x + front.x * .36f, hand.y + front.y * .36f, hand.z + front.z * .36f, .10f);
+    }
+
     /** Onde um ponto da cabeça do primeiro atleta ficou. */
     void focus(float x, float y, float z, Vector3 out) { pool.first().rig.place(AthleteRig.HEAD_BONE, x, y, z, out); }
 
@@ -100,7 +138,10 @@ final class AthleteCrew implements Disposable {
         flat.bind();
         flat.setUniformf("u_castArea", x, z, 1f / reach, 0f);
         flat.setUniformf("u_lamp", lamp);
-        for (int i = 0; i < count; i++) draw(flat, pool.get(i), pool.get(i).distance < 7f ? 1 : 2, 0);
+        for (int i = 0; i < count; i++) {
+            PitchCast.Figure who = pool.get(i).who;
+            if (Math.abs(who.x - x) < reach + 6f && Math.abs(who.z - z) < reach + 6f) draw(flat, pool.get(i), pool.get(i).distance < 7f ? 1 : 2, 0);
+        }
     }
 
     /** Profundidade vista pelo foco principal, para os corpos fazerem sombra em si mesmos. */
@@ -157,6 +198,9 @@ final class AthleteCrew implements Disposable {
         SceneCanvas.set(body, "u_printed", printed ? 1f : 0f);
         SceneCanvas.set(body, "u_shirtNumber", who.number > 0 && who.number < 100 ? who.number : 0f);
         color("u_iris", who.eyes);
+        color("u_boot", who.boots);
+        Color band = who.armband == null ? kit.shirt : who.armband;
+        SceneCanvas.set(body, "u_band", band.r, band.g, band.b, who.armband == null ? 0f : 1f);
         SceneCanvas.set(body, "u_face", who.beard, who.hairStyle == AthleteModel.BALD ? .10f : who.hairStyle == AthleteModel.BUZZ ? .80f : 1f, trait(who, 6) * 20f, studio() ? 0f : trait(who, 7) * .8f);
         SceneCanvas.set(body, "u_brow", who.brow);
         SceneCanvas.set(body, "u_look", fibre(who), who.age, who.freckles, who.hairStyle);
@@ -203,6 +247,14 @@ final class AthleteCrew implements Disposable {
         program.setUniformf("u_shape", face[3] * .24f, face[5] * .34f, face[2], 1f + face[6] * .22f);
         program.setUniform4fv("u_morph[0]", who.morph, 0, who.morph.length);
         program.setUniformf("u_gloved", who.kit.gloves == null ? 0f : 1f);
+        PitchCast.Dress dress = who.kit.dress;
+        boolean covered = dress != PitchCast.Dress.MATCH;
+        program.setUniformf("u_wear", covered ? 1f : 0f, dress == PitchCast.Dress.SUIT ? 2f : covered ? 1f : 0f, covered || who.longSleeves || who.kit.gloves != null ? 1f : 0f, covered ? 1f : .455f - .25f * who.socksDown);
+        // o tecido sente o vento no mundo; o corpo em repouso precisa dele no próprio espaço
+        drift.set(who.sway).add(0f, -.024f, 0f);
+        one.rig.back(AthleteRig.CHEST, drift);
+        drift.y += .024f;
+        program.setUniformf("u_drift", drift.x, drift.y, drift.z, who.seed + who.motion.beat());
         program.setUniformf("u_fur", 0f, 0f, 0f, 0f);
         level = Math.min(level, levels.length - 1);
         AthleteModel.Level shape = levels[level];

@@ -131,6 +131,8 @@ public class StaffScreen implements Screen {
         spec.shirt = colors.shirt;
         spec.trim = colors.trim;
         spec.seed = Math.abs(club.getName().hashCode() % 97);
+        spec.club = club.getName();
+        spec.season = game.league.getCurrentSeason();
         for (ClubFacility facility : ClubFacility.values()) {
             int level = facilities.getLevel(facility);
             spec.levels[facility.ordinal()] = level;

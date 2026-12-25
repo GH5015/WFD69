@@ -26,6 +26,7 @@ public final class GameSettings {
     private static final String MUSIC_VOLUME = "music-volume";
     private static final String ANIMATIONS = "animations";
     private static final String MATCH_SCENES = "match-scenes";
+    private static final String PITCH_ATHLETES = "pitch-athletes";
     private static final String NAVIGATION_OPEN = "navigation-open";
 
     private static final int NO_PREVIEW = -1;
@@ -137,6 +138,17 @@ public final class GameSettings {
     public static void setMatchScenesEnabled(boolean enabled) {
         Preferences preferences = preferences();
         preferences.putBoolean(MATCH_SCENES, enabled);
+        preferences.flush();
+    }
+
+    /** Campo tático com os atletas de corpo inteiro; desligado, só as fichas numeradas. */
+    public static boolean arePitchAthletesEnabled() {
+        return preferences().getBoolean(PITCH_ATHLETES, true);
+    }
+
+    public static void setPitchAthletesEnabled(boolean enabled) {
+        Preferences preferences = preferences();
+        preferences.putBoolean(PITCH_ATHLETES, enabled);
         preferences.flush();
     }
 
