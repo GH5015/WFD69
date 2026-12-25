@@ -161,7 +161,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
     }
 
     /** Fim de semana à tarde; no meio da semana, sob os refletores. */
-    private static boolean isNight(Match match) {
+    static boolean isNight(Match match) {
         if (match.isFinalMatch()) return true;
         if (match.getDate() == null) return false;
         Calendar calendar = Calendar.getInstance();
@@ -424,7 +424,8 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
 
     private String result() {
         return match.getHomeTeam().getName().toUpperCase(Locale.ROOT) + "  " + match.getHomeGoals() + " - " + match.getAwayGoals()
-            + "  " + match.getAwayTeam().getName().toUpperCase(Locale.ROOT);
+            + "  " + match.getAwayTeam().getName().toUpperCase(Locale.ROOT)
+            + (match.hasPenaltyShootout() ? "  •  PÊNALTIS " + match.getHomePenaltyGoals() + " - " + match.getAwayPenaltyGoals() : "");
     }
 
     private static String name(Club club, int slot) {

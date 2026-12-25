@@ -29,7 +29,7 @@ import java.util.List;
 final class TradeAssetPicker extends GameDialog {
     private final Skin skin;
     private final TradeSide side;
-    private final int season;
+    private final int season, contractSeason;
     private final Runnable onChange;
 
     TradeAssetPicker(Main game, TradeSide side, Runnable onChange) {
@@ -37,6 +37,7 @@ final class TradeAssetPicker extends GameDialog {
         this.skin = game.skin;
         this.side = side;
         this.season = game.league.getCurrentSeason();
+        this.contractSeason = game.league.getContractSeason();
         this.onChange = onChange;
         setModal(true);
         setMovable(false);
@@ -92,12 +93,12 @@ final class TradeAssetPicker extends GameDialog {
         name.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 event.stop();
-                new PlayerDetailsDialog(skin, player, season).show(getStage());
+                new PlayerDetailsDialog(skin, player, season, contractSeason).show(getStage());
             }
         });
         boolean untouchable = TradeRosterImpactEvaluator.isUntouchable(player.getCurrentClub(), player);
         Label status = ScreenUI.createSubtitle(skin,
-            untouchable ? "INTOCÁVEL" : "Contr. " + TradeText.remainingContract(player, season));
+            untouchable ? "INTOCÁVEL" : "Contr. " + TradeText.remainingContract(player, contractSeason));
         status.setColor(untouchable ? StyleFactory.GOLD : ScreenUI.MUTED_TEXT);
 
         Table row = ScreenUI.createRow(index);

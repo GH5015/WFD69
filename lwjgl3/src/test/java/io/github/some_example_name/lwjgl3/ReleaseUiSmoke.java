@@ -110,8 +110,7 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
             add("penaltis", this::penaltyShootoutScreen);
             add("campeao", this::championFinalScreen);
             add("historia-temporadas", () -> historyScreen("SEASONS"));
-            add("historia-carreiras", () -> historyScreen("CAREERS"));
-            add("historia-hall", () -> historyScreen("HALL"));
+            add("historia-lendas", () -> historyScreen("LEGENDS"));
             add("historia-recordes", () -> historyScreen("RECORDS"));
             if (tradeOnly) {
                 game.selectPlayerClub(game.league.getClubs().get(0));
@@ -531,6 +530,8 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
             if (frames == 5) { SaveSlotDialog.showLoad(game, stage, null); stage.act(.3f); }
             if (frames == 9) { click(stage, stage.getRoot().findActor("delete-save-slot-3")); stage.act(.3f); }
             if (frames == 13) { click(stage, stage.getRoot().findActor("delete-save-confirm-slot-3")); stage.act(.3f); }
+            // Os diálogos fecham em tempo real: o teste não pode depender da velocidade da máquina.
+            if (frames > 13 && frames < 30) stage.act(.1f);
         }
         if ("menu".equals(names.get(index))) {
             if (frames == 5) { click(stage, stage.getRoot().findActor("menu-help-button")); stage.act(.3f); }
@@ -546,7 +547,7 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
                 if (stage.getRoot().findActor("game-help-dialog") == null) throw new AssertionError("Help did not return after rules");
                 stage.keyDown(com.badlogic.gdx.Input.Keys.ESCAPE); stage.keyUp(com.badlogic.gdx.Input.Keys.ESCAPE);
             }
-            if (frames >= 19 && frames <= 22) stage.act(.1f);
+            if (frames >= 19 && frames <= 22) stage.act(.2f);
             if (frames == 23) {
                 if (stage.getRoot().findActor("game-help-dialog") != null) throw new AssertionError("Help cannot close with Esc");
                 click(stage, stage.getRoot().findActor("menu-settings-button")); stage.act(.3f);

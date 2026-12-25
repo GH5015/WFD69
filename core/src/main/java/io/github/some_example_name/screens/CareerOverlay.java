@@ -945,6 +945,8 @@ public final class CareerOverlay
         }
         if (changedWeek(previousDate, newDate) && game.developmentEngine != null) {
             game.developmentEngine.updateWeekly(game.league);
+            if (game.freeAgencyService != null)
+                game.developmentEngine.updateFreeAgents(game.freeAgencyService.getFreeAgents(), game.league.getCurrentSeason());
             applyMedicalRecovery(game);
         }
         if (changedWeek(previousDate, newDate)) {
@@ -961,6 +963,7 @@ public final class CareerOverlay
             game.league.generateWeeklyNewsIfNeeded();
         }
         if (game.freeAgencyService != null) {
+            game.freeAgencyService.advanceFreeAgentDay();
             game.freeAgencyService.processPendingOffers(club, game.league.getCurrentSeason());
             game.freeAgencyService.processAiFreeAgentSignings(
                 club,
@@ -981,7 +984,7 @@ public final class CareerOverlay
         int tired = 0;
         for (Player player : club.getSquad()) {
             if (!player.canPlay()) unavailable++;
-            else if (player.getFatigue() < 65) tired++;
+            else if (player.isTired()) tired++;
         }
         String advice = "Próximo adversário: " + opponent.getName() + ". "
             + (unavailable > 0 ? unavailable + " atleta(s) indisponível(is). " : "Elenco disponível. ")

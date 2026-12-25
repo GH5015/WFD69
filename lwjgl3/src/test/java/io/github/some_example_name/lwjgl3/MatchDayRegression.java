@@ -176,9 +176,87 @@ public final class MatchDayRegression extends Main {
             settle(.6f);
         } else if (current == 25) {
             require(getScreen() instanceof io.github.some_example_name.screens.ClubManagementScreen, "O relatório não voltou ao elenco");
+            // Pular logo no começo, com a faixa de um gol no ar: nada de intervalo, só o apito final e o relatório.
+            nextMatch(false);
+        } else if (current == 27) {
+            openMatch();
+            Player scorer = playerClub.getStartingXI().get(playerClub.getStartingXI().size() - 1);
+            if (home()) match.setHomeGoals(1); else match.setAwayGoals(1);
+            call(getScreen(), "triggerGoalFreeze", new Class<?>[] {MatchEvent.class},
+                new MatchEvent(1, "Gol antes de pular", "GOL", home()).withGoalDetails(scorer, null, 1, 1));
+            settle(.5f);
+            skipToTheEnd("simular-gol");
+        } else if (current == 29) {
+            nextMatch(true);
+        } else if (current == 31) {
+            openMatch();
+            drawAtNinety();
+            skipToTheEnd("simular-penaltis");
+            require(match.hasPenaltyShootout(), "O empate do mata-mata acabou sem pênaltis");
+        } else if (current == 33) {
+            nextMatch(true);
+        } else if (current == 35) {
+            openMatch();
+            drawAtNinety();
+            call(getScreen(), "finishMatch", new Class<?>[0]);
+            settle(1f);
+            require(!(Boolean) field("matchFinished"), "A disputa de pênaltis não foi mostrada");
+            skipToTheEnd("simular-durante-penaltis");
+            require(((List<?>) field("penaltyKicks")).size() == (Integer) field("shownPenaltyKicks"), "Faltou narrar cobrança");
+        } else if (current == 37) {
             finished = true;
             Gdx.app.exit();
         }
+    }
+
+    private void nextMatch(boolean knockout) {
+        match = null;
+        for (Match candidate : league.getSchedule())
+            if (match == null && !candidate.isPlayed() && (candidate.getHomeTeam() == playerClub || candidate.getAwayTeam() == playerClub)) match = candidate;
+        if (knockout) match.setStage("PLAYOFFS");
+        setScreen(new MatchScreen(this, match, playerClub));
+    }
+
+    private void openMatch() throws Exception {
+        call(getScreen(), "cancelTimer", new Class<?>[0]);
+        for (Actor child : stage().getRoot().getChildren().toArray()) if (child instanceof Dialog) ((Dialog) child).hide(null);
+    }
+
+    private void drawAtNinety() throws Exception {
+        set(getScreen(), "currentMinute", 90);
+        match.setHomeGoals(1);
+        match.setAwayGoals(1);
+    }
+
+    private static Object view(Object cinema) throws Exception {
+        Field view = cinema.getClass().getDeclaredField("view");
+        view.setAccessible(true);
+        return view.get(cinema);
+    }
+
+    /** Clica em simular e confere que só vêm a cena do apito final e o relatório. */
+    private void skipToTheEnd(String name) throws Exception {
+        click(actor("match-simulate"));
+        require((Integer) field("currentMinute") == 90 && (Boolean) field("matchFinished"), name + ": a partida não terminou no clique");
+        require(stage().getRoot().findActor("match-halftime-dialog") == null, name + ": o intervalo apareceu");
+        require(field("pendingEvent") == null && !actor("match-goal-overlay").isVisible(), name + ": sobrou um lance no ar");
+        Object cinema = field("cinema");
+        Field shot = cinema.getClass().getDeclaredField("shot");
+        shot.setAccessible(true);
+        require("FULL_TIME".equals(shot.get(cinema).toString()), name + ": faltou a cena do apito final");
+        Object view = view(cinema);
+        set(view, "quality", 0f); // sem placa de vídeo, só o quadro da foto sai em qualidade normal
+        settle(1.5f);
+        set(view, "quality", 1f);
+        settle(.05f);
+        require(stage().getRoot().findActor("match-result-continue") == null, name + ": o relatório cobriu a cena");
+        stage().draw();
+        capture(name + "-cena");
+        set(view, "quality", 0f);
+        settle(8f);
+        actor("match-result-continue");
+        stage().draw();
+        audit(name + "-relatorio");
     }
 
     private Object field(String name) throws Exception {

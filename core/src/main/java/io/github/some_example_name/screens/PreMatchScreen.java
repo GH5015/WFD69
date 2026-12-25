@@ -1,135 +1,79 @@
 package io.github.some_example_name.screens;
 
-import com.badlogic.gdx.Input;
-import io.github.some_example_name.utils.PlayerPortrait;
-import io.github.some_example_name.utils.GameDialog;
-import io.github.some_example_name.utils.KeyboardShortcuts;
-import io.github.some_example_name.utils.ClubLogoAssets;
-
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
-import com.badlogic.gdx.scenes.scene2d.ui.*;
+import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
+import com.badlogic.gdx.scenes.scene2d.ui.ImageTextButton;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
+import com.badlogic.gdx.scenes.scene2d.ui.Stack;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
-import com.badlogic.gdx.utils.Scaling;
-import io.github.some_example_name.utils.ResponsiveViewport;
-
 import io.github.some_example_name.Main;
-import io.github.some_example_name.engine.TacticalEngine;
-import io.github.some_example_name.engine.TacticalModifiers;
 import io.github.some_example_name.engine.MatchOddsService;
-import io.github.some_example_name.model.Club;
-import io.github.some_example_name.model.RivalryBook;
 import io.github.some_example_name.model.AttendanceService;
+import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Formation;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.Player;
-import io.github.some_example_name.model.TechnicalAttributes;
+import io.github.some_example_name.model.RivalryBook;
 import io.github.some_example_name.model.StandingsRow;
+import io.github.some_example_name.model.TechnicalAttributes;
+import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.ClubCrest;
+import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.IconTextButton;
+import io.github.some_example_name.utils.InfoTooltips;
+import io.github.some_example_name.utils.KeyboardShortcuts;
+import io.github.some_example_name.utils.Motion;
+import io.github.some_example_name.utils.PlayerPortrait;
+import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
 import io.github.some_example_name.utils.StyleFactory;
 import io.github.some_example_name.utils.TableSort;
+import io.github.some_example_name.world.StadiumBackdrop;
+import io.github.some_example_name.world.StadiumScene;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
+/** A chegada ao estádio: os dois escudos frente a frente, o duelo da partida e as escalações. */
 public class PreMatchScreen implements Screen {
+    private static final List<String> DEFAULT_SLOTS =
+        Arrays.asList("GK", "LB", "CB", "CB", "RB", "CM", "CM", "CM", "LW", "ST", "RW");
+    private static final float SIDE = 42f;
 
     private final Main game;
     private final Match match;
     private final Club playerClub;
-
     private final Stage stage;
+    private final StadiumBackdrop backdrop = new StadiumBackdrop();
+    private ClubColors[] colors;
 
-    private Texture backgroundTexture;
-    private Texture homeLogoTexture;
-    private Texture awayLogoTexture;
-
-    // =========================================================
-    // CONSTRUCTOR
-    // =========================================================
-
-    public PreMatchScreen(
-        Main game,
-        Match match,
-        Club playerClub
-    ) {
-
+    public PreMatchScreen(Main game, Match match, Club playerClub) {
         this.game = game;
         this.match = match;
         this.playerClub = playerClub;
-
-        this.stage =
-            new Stage(
-                new ResponsiveViewport()
-            );
-
-        // =====================================================
-        // BACKGROUND
-        // =====================================================
-
-        try {
-
-            if (
-                Gdx.files
-                    .internal(
-                        "fundo_pre.png"
-                    )
-                    .exists()
-            ) {
-
-                backgroundTexture =
-                    new Texture(
-                        Gdx.files.internal(
-                            "fundo_pre.png"
-                        )
-                    );
-            }
-
-        } catch (
-            Exception ignored
-        ) {
-
-            backgroundTexture =
-                null;
-        }
-
-        // =====================================================
-        // CLUB LOGOS
-        // =====================================================
-
-        homeLogoTexture =
-            loadLogo(
-                match.getHomeTeam()
-            );
-
-        awayLogoTexture =
-            loadLogo(
-                match.getAwayTeam()
-            );
+        this.stage = new Stage(new ResponsiveViewport());
     }
-
-    // =========================================================
-    // SHOW
-    // =========================================================
 
     @Override
     public void show() {
-
-        Gdx.input.setInputProcessor(
-            stage
-        );
-
+        Gdx.input.setInputProcessor(stage);
         /* A prévia precisa refletir a escalação que realmente entrará em
          * campo. Antes, a recomposição da IA ocorria apenas na MatchScreen e
          * esta tela ainda mostrava os buracos deixados por indisponíveis. */
@@ -137,735 +81,380 @@ public class PreMatchScreen implements Screen {
         match.getHomeTeam().ensureSquadNumbers();
         match.getAwayTeam().ensureSquadNumbers();
         AttendanceService.ensureAttendance(game.league, match);
-
+        colors = ClubColors.forMatch(match.getHomeTeam(), match.getAwayTeam());
         buildUI();
     }
 
-    // =========================================================
-    // UI
-    // =========================================================
-
     private void buildUI() {
-
         stage.clear();
+        Stack root = new Stack();
+        root.setFillParent(true);
+        stage.addActor(root);
 
-        Stack root =
-            new Stack();
+        Club home = match.getHomeTeam();
+        int season = game.league == null ? 1969 : game.league.getCurrentSeason();
+        float crowd = match.getAttendance() / (float) Math.max(1, home.getOperationalStadiumCapacity());
+        // O estádio do mandante atrás de tudo; a câmera desce do alto até a arquibancada.
+        backdrop.stadium(StadiumScene.Spec.of(home, season), crowd, MatchCinema.isNight(match))
+            .dim(.16f, .80f).pace(.9f, 1.2f);
+        backdrop.shot(-20f, 40f, .95f, 0f, .05f).cut().shot(28f, 23f, .56f, 0f, .16f);
+        root.add(backdrop);
 
-        root.setFillParent(
-            true
-        );
+        Table page = new Table();
+        page.top().pad(14f, SIDE, 12f, SIDE);
+        page.add(createHeader()).growX().height(60f).padBottom(8f).row();
+        page.add(createMatchHero()).growX().height(328f).padBottom(10f).row();
 
-        stage.addActor(
-            root
-        );
-
-        // =====================================================
-        // BACKGROUND
-        // =====================================================
-
-        if (
-            backgroundTexture != null
-        ) {
-
-            Image background =
-                new Image(
-                    new TextureRegionDrawable(
-                        backgroundTexture
-                    )
-                );
-
-            background.setFillParent(
-                true
-            );
-
-            background.setScaling(
-                Scaling.fill
-            );
-
-            root.add(
-                background
-            );
-
-        } else {
-
-            root.add(
-                new Image(
-                    game.background
-                )
-            );
-        }
-
-        // =====================================================
-        // DARK OVERLAY
-        // =====================================================
-
-        Image overlay =
-            new Image(
-                StyleFactory.createSolid(
-                    new Color(
-                        0f,
-                        0.025f,
-                        0.018f,
-                        0.36f
-                    )
-                )
-            );
-
-        overlay.setFillParent(
-            true
-        );
-
-        root.add(
-            overlay
-        );
-
-        // =====================================================
-        // MAIN PAGE
-        // =====================================================
-
-        Table page =
-            new Table();
-
-        page.top();
-
-        /*
-         * O rodapé agora é fixo.
-         * Reservamos 88px na parte inferior para ele.
-         */
-        page.pad(
-            18f,
-            42f,
-            88f,
-            42f
-        );
-
-        // =====================================================
-        // HEADER
-        // =====================================================
-
-        page
-            .add(
-                createHeader()
-            )
-            .growX()
-            .height(66f)
-            .padBottom(10f)
-            .row();
-
-        // =====================================================
-        // MATCH HERO
-        // =====================================================
-
-        page
-            .add(
-                createMatchHero()
-            )
-            .growX()
-            .height(260f)
-            .padBottom(10f)
-            .row();
-
-        // =====================================================
-        // LINEUPS
-        // =====================================================
-
-        Table middle =
-            new Table();
-
-        middle
-            .add(
-                createLineupPanel(
-                    match.getHomeTeam()
-                )
-            )
-            .grow()
-            .uniformX()
-            .padRight(10f);
-
-        middle
-            .add(
-                createLineupPanel(
-                    match.getAwayTeam()
-                )
-            )
-            .grow()
-            .uniformX();
-
-        page
-            .add(middle)
-            .grow()
-            .padBottom(10f)
-            .row();
-
-        // =====================================================
-        // ABSENCES + ROUND
-        // =====================================================
-
-        Table lower =
-            new Table();
-
-        lower
-            .add(
-                createAbsencesPanel()
-            )
-            .grow()
-            .uniformX()
-            .padRight(10f);
-
-        lower
-            .add(
-                createRoundMatchesPanel()
-            )
-            .grow()
-            .uniformX();
-
-        page
-            .add(lower)
-            .growX()
-            .height(150f)
-            .row();
-
-        root.add(
-            page
-        );
-
-        // =====================================================
-        // FIXED BOTTOM BAR
-        // =====================================================
-
-        Table actionLayer =
-            new Table();
-
-        actionLayer.setFillParent(
-            true
-        );
-
-        actionLayer.bottom();
-
-        actionLayer.pad(
-            0f,
-            42f,
-            14f,
-            42f
-        );
-
-        actionLayer
-            .add(
-                createActions()
-            )
-            .growX()
-            .height(62f);
-
-        root.add(
-            actionLayer
-        );
+        Table middle = new Table();
+        middle.add(createTeamColumn(home)).width(590f).growY().padRight(10f);
+        middle.add(createCenterColumn()).grow().minWidth(0f).padRight(10f);
+        middle.add(createTeamColumn(match.getAwayTeam())).width(590f).growY();
+        page.add(middle).grow().minHeight(0f).padBottom(10f).row();
+        page.add(createActions()).growX().height(60f);
+        root.add(page);
     }
 
-    // =========================================================
-    // HEADER
-    // =========================================================
+    // ---------------------------------------------------------------- cabeçalho e confronto
 
     private Table createHeader() {
-
-        String date =
-            "DATA NÃO DEFINIDA";
-
-        if (
-            match != null &&
-                match.getDate() != null
-        ) {
-
-            date =
-                new SimpleDateFormat(
-                    "dd 'DE' MMMM 'DE' yyyy",
-                    new Locale(
-                        "pt",
-                        "BR"
-                    )
-                )
-                    .format(
-                        match.getDate()
-                    )
-                    .toUpperCase();
-        }
-
+        String date = match.getDate() == null ? "DATA NÃO DEFINIDA"
+            : new SimpleDateFormat("dd 'DE' MMMM 'DE' yyyy", new Locale("pt", "BR")).format(match.getDate()).toUpperCase(new Locale("pt", "BR"));
         int rivalry = getRivalryLevel();
-        return ScreenUI.createHeader(
-            game.skin,
-            "WFL • RODADA " +
-                (
-                    game.league != null
-                        ? game.league
-                        .getCurrentRound()
-                        : 1
-                ) + (rivalry >= RivalryBook.CLASSIC_LEVEL ? " • CLÁSSICO" : rivalry > 0 ? " • RIVALIDADE" : ""),
-            date
-        );
+        return ScreenUI.createHeader(game.skin,
+            "WFL • RODADA " + (game.league != null ? game.league.getCurrentRound() : 1)
+                + (rivalry >= RivalryBook.CLASSIC_LEVEL ? " • CLÁSSICO" : rivalry > 0 ? " • RIVALIDADE" : ""), date);
     }
 
-    // =========================================================
-    // MATCH HERO
-    // =========================================================
+    private Stack createMatchHero() {
+        Club home = match.getHomeTeam(), away = match.getAwayTeam();
+        Stack hero = new Stack();
+        hero.setName("prematch-hero");
+        Table fields = new Table();
+        fields.add(createTeamField(colors[0])).grow().uniformX();
+        fields.add(createTeamField(colors[1])).grow().uniformX();
+        hero.add(fields);
 
-    private Table createMatchHero() {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        Club home =
-            match.getHomeTeam();
-
-        Club away =
-            match.getAwayTeam();
-
-        int[] odds =
-            calculateAdvancedOdds(
-                home,
-                away
-            );
-
-        panel.add().expandX();
-
-        panel
-            .add(
-                createTeamHero(
-                    home,
-                    homeLogoTexture,
-                    true
-                )
-            )
-            .width(350f)
-            .growY();
-
-        panel
-            .add(
-                createProbabilityCenter(
-                    odds
-                )
-            )
-            .width(350f)
-            .padLeft(45f)
-            .padRight(45f)
-            .center();
-
-        panel
-            .add(
-                createTeamHero(
-                    away,
-                    awayLogoTexture,
-                    false
-                )
-            )
-            .width(350f)
-            .growY();
-
-        panel.add().expandX();
-
-        return panel;
+        Table content = new Table();
+        content.add(createTeamHero(home, colors[0], true)).grow().uniformX().minWidth(0f);
+        content.add(createMatchCenter()).width(430f).growY();
+        content.add(createTeamHero(away, colors[1], false)).grow().uniformX().minWidth(0f);
+        hero.add(content);
+        return hero;
     }
 
-    // =========================================================
-    // TEAM HERO
-    // =========================================================
+    private Image createTeamField(ClubColors club) {
+        Color shade = new Color(club.shirt).lerp(StyleFactory.SURFACE_DEEP, .66f);
+        shade.a = .64f;
+        return new Image(StyleFactory.createRoundedPanel(shade, new Color(club.accent.r, club.accent.g, club.accent.b, .55f)));
+    }
 
-    private Table createTeamHero(
-        Club team,
-        Texture logo,
-        boolean home
-    ) {
-
-        Table box =
-            new Table();
-
-        box.center();
-
-        // =====================================================
-        // LOGO
-        // =====================================================
-
-        if (
-            logo != null
-        ) {
-
-            Image image =
-                new Image(
-                    new TextureRegionDrawable(
-                        logo
-                    )
-                );
-
-            image.setScaling(
-                Scaling.fit
-            );
-
-            box
-                .add(image)
-                .width(155f)
-                .height(92f)
-                .center()
-                .padBottom(4f)
-                .row();
+    /** Escudo do lado de fora e nome voltado para o centro, como em um letreiro de transmissão. */
+    private Table createTeamHero(Club team, ClubColors club, boolean home) {
+        ClubCrest crest = new ClubCrest(team).glow(new Color(club.accent.r, club.accent.g, club.accent.b, .34f));
+        crest.setName(home ? "prematch-home-crest" : "prematch-away-crest");
+        if (Motion.isEnabled()) {
+            crest.setScale(.55f);
+            crest.getColor().a = 0f;
+            crest.addAction(Actions.sequence(Actions.delay(home ? .15f : .30f), Actions.parallel(
+                Actions.fadeIn(.35f), Actions.scaleTo(1f, 1f, .55f, Interpolation.swingOut))));
         }
-
-        // =====================================================
-        // CLUB NAME
-        // =====================================================
-
-        Label name =
-            new Label(
-                team.getName()
-                    .toUpperCase(),
-                game.skin,
-                "font-title"
-            );
-
-        name.setFontScale(ScreenUI.TEXT_CAPTION);
+        int align = home ? Align.left : Align.right;
+        Table copy = new Table();
+        copy.align(align);
+        Label side = ScreenUI.createBoldValue(game.skin, home ? "MANDANTE" : "VISITANTE", StyleFactory.SOFT_YELLOW, align);
+        side.setFontScale(ScreenUI.TEXT_BODY);
+        copy.add(side).align(align).row();
+        Label name = new Label(team.getName().toUpperCase(Locale.ROOT), game.skin, "font-title");
+        name.setFontScale(ScreenUI.TEXT_SUBTITLE);
         name.setWrap(true);
+        name.setAlignment(align);
+        name.setColor(Color.WHITE);
+        copy.add(name).growX().minWidth(0f).padTop(2f).padBottom(6f).row();
+        Label info = ScreenUI.createBoldValue(game.skin, standing(team), StyleFactory.CREME_AGED, align);
+        info.setFontScale(ScreenUI.TEXT_VALUE);
+        copy.add(info).align(align).padBottom(9f).row();
+        copy.add(createRecentForm(team)).align(align);
 
-        name.setAlignment(
-            Align.center
-        );
-
-        name.setColor(
-            StyleFactory.GOLD
-        );
-
-        box
-            .add(name)
-            .width(300f)
-            .center()
-            .row();
-
-        // =====================================================
-        // POSITION
-        // =====================================================
-
-        int position =
-            getLeaguePosition(
-                team
-            );
-
-        int points =
-            getLeaguePoints(
-                team
-            );
-
-        Label info =
-            new Label(
-                position +
-                    "º • " +
-                    points +
-                    " PTS • " +
-                    (
-                        home
-                            ? "MANDANTE"
-                            : "VISITANTE"
-                    ),
-                game.skin,
-                "font-bold"
-            );
-
-        info.setFontScale(ScreenUI.TEXT_CAPTION);
-
-        info.setColor(
-            ScreenUI.MUTED_TEXT
-        );
-
-        box
-            .add(info)
-            .center()
-            .padTop(3f)
-            .row();
-
-        // =====================================================
-        // FORM
-        // =====================================================
-
-        box
-            .add(
-                createRecentForm(
-                    team
-                )
-            )
-            .center()
-            .padTop(6f);
-
+        Table box = new Table();
+        box.pad(14f, 26f, 14f, 26f);
+        if (home) box.add(crest).size(276f).padRight(24f);
+        box.add(copy).growX().minWidth(0f);
+        if (!home) box.add(crest).size(276f).padLeft(24f);
         return box;
     }
 
-    // =========================================================
-    // PROBABILITY CENTER
-    // =========================================================
-
-    private Table createProbabilityCenter(
-        int[] odds
-    ) {
-
-        Table center =
-            new Table();
-
-        int rivalryLevel = getRivalryLevel();
-        if (rivalryLevel > 0) {
-            center
-                .add(createRivalryPresentation(rivalryLevel))
-                .width(315f)
-                .height(52f)
-                .center()
-                .padBottom(5f)
-                .row();
+    private String standing(Club team) {
+        if (game.league == null) return "";
+        List<StandingsRow> standings = game.league.getFullStandings(null);
+        for (int index = 0; index < standings.size(); index++) {
+            if (standings.get(index).club != team) continue;
+            StandingsRow row = standings.get(index);
+            return (index + 1) + "º LUGAR  •  " + row.points + (row.points == 1 ? " PONTO" : " PONTOS");
         }
+        return "";
+    }
 
-        Label vs =
-            new Label(
-                "VS",
-                game.skin,
-                "font-title"
-            );
-
-        vs.setFontScale(ScreenUI.TEXT_TITLE);
-
-        vs.setColor(
-            Color.WHITE
-        );
-
+    private Table createMatchCenter() {
+        Table center = new Table();
+        center.background(StyleFactory.createRoundedPanel(new Color(.03f, .065f, .05f, .93f), StyleFactory.GOLD));
+        center.pad(12f, 20f, 12f, 20f);
+        int rivalryLevel = getRivalryLevel();
+        if (rivalryLevel > 0) center.add(createRivalryPresentation(rivalryLevel)).growX().height(62f).padBottom(6f).row();
         // Em rivalidades a faixa toma o lugar do VS; os dois juntos não cabem no quadro.
-        if (rivalryLevel == 0) center
-            .add(vs)
-            .center()
-            .padBottom(6f)
-            .row();
+        else {
+            Label versus = new Label("VS", game.skin, "font-title");
+            versus.setFontScale(1.25f);
+            versus.setColor(StyleFactory.SOFT_YELLOW);
+            center.add(versus).padBottom(2f).row();
+        }
+        Label venue = ScreenUI.createBoldValue(game.skin, match.getHomeTeam().getStadiumName(), Color.WHITE, Align.center);
+        venue.setEllipsis(true);
+        venue.setFontScale(ScreenUI.TEXT_VALUE);
+        center.add(venue).growX().minWidth(0f).row();
+        center.add(createAttendance()).growX().padTop(3f).padBottom(10f).row();
 
-        Label title =
-            ScreenUI.createSubtitle(
-                game.skin,
-                "PROBABILIDADES"
-            );
-
-        center
-            .add(title)
-            .center()
-            .padBottom(6f)
-            .row();
-
-        Table values =
-            new Table();
-
-        values
-            .add(
-                createOddsValue(
-                    getShortName(
-                        match.getHomeTeam()
-                    ),
-                    odds[0],
-                    StyleFactory.GOLD
-                )
-            )
-            .width(105f);
-
-        values
-            .add(
-                createOddsValue(
-                    "EMPATE",
-                    odds[1],
-                    Color.LIGHT_GRAY
-                )
-            )
-            .width(105f);
-
-        values
-            .add(
-                createOddsValue(
-                    getShortName(
-                        match.getAwayTeam()
-                    ),
-                    odds[2],
-                    StyleFactory.GOLD
-                )
-            )
-            .width(105f);
-
-        center
-            .add(values)
-            .center()
-            .row();
-
-        center
-            .add(createAttendancePreview())
-            .width(315f)
-            .height(44f)
-            .center()
-            .padTop(7f);
-
+        int[] odds = odds(match.getHomeTeam(), match.getAwayTeam());
+        center.add(ScreenUI.createSubtitle(game.skin, "CHANCE DE VITÓRIA")).padBottom(3f).row();
+        Table values = new Table();
+        values.add(createOddsValue(shortName(match.getHomeTeam()), odds[0], colors[0].accent, Align.left)).growX().uniformX();
+        values.add(createOddsValue("EMPATE", odds[1], StyleFactory.CREME_AGED, Align.center)).growX().uniformX();
+        values.add(createOddsValue(shortName(match.getAwayTeam()), odds[2], colors[1].accent, Align.right)).growX().uniformX();
+        center.add(values).growX().row();
+        Table bar = new Table();
+        float width = 386f;
+        Color[] tints = {colors[0].accent, StyleFactory.BORDER_STRONG, colors[1].accent};
+        for (int index = 0; index < 3; index++) {
+            Image part = new Image(StyleFactory.createSolid(tints[index]));
+            bar.add(part).width(Math.max(4f, width * odds[index] / 100f - 3f)).height(12f).padRight(index < 2 ? 3f : 0f);
+        }
+        center.add(bar).padTop(6f);
         return center;
     }
 
-    private Table createAttendancePreview() {
-        Table box = ScreenUI.createSubtlePanel();
-        box.pad(5f, 10f, 5f, 10f);
-
-        int capacity = match.getHomeTeam().getOperationalStadiumCapacity();
-        int attendance = match.getAttendance();
+    private Table createAttendance() {
+        int capacity = match.getHomeTeam().getOperationalStadiumCapacity(), attendance = match.getAttendance();
         boolean soldOut = capacity > 0 && attendance >= capacity;
-
-        Label title = ScreenUI.createSubtitle(game.skin, "PÚBLICO PREVISTO");
-        title.setAlignment(Align.center);
-        box.add(title).growX().center().row();
-
-        String valueText = formatAttendance(attendance) + " / " + formatAttendance(capacity)
-            + (soldOut ? "  •  LOTADO" : "");
-        Label value = ScreenUI.createBoldValue(
-            game.skin,
-            valueText,
-            soldOut ? ScreenUI.SUCCESS : StyleFactory.SOFT_YELLOW,
-            Align.center
-        );
-        value.setFontScale(ScreenUI.TEXT_CAPTION);
-        box.add(value).growX().center().row();
-
+        Table box = new Table();
+        Label value = ScreenUI.createSubtitle(game.skin, "Público previsto: " + number(attendance)
+            + (soldOut ? "  •  LOTADO" : " de " + number(capacity)));
+        value.setColor(soldOut ? ScreenUI.SUCCESS : StyleFactory.SOFT_YELLOW);
+        box.add(value);
         return box;
     }
 
-    private String formatAttendance(int value) {
+    private static String number(int value) {
         return String.format(Locale.ROOT, "%,d", Math.max(0, value)).replace(',', '.');
+    }
+
+    private Table createOddsValue(String label, int percentage, Color color, int align) {
+        Table box = new Table();
+        Label value = new Label(percentage + "%", game.skin, "font-title");
+        value.setFontScale(ScreenUI.TEXT_SUBTITLE);
+        value.setColor(color);
+        box.add(value).expandX().align(align).row();
+        Label name = ScreenUI.createSubtitle(game.skin, label);
+        name.setColor(StyleFactory.CREME_AGED);
+        box.add(name).expandX().align(align);
+        return box;
     }
 
     private Table createRivalryPresentation(int level) {
         RivalryBook.Rivalry rivalry = game.league.getRivalries().between(playerClub, getPlayerOpponent());
         Table banner = new Table();
-        banner.background(
-            StyleFactory.createRoundedPanel(
-                StyleFactory.DANGER_SURFACE,
-                level >= 5 ? StyleFactory.DANGER : StyleFactory.GOLD
-            )
-        );
-        banner.pad(5f, 10f, 5f, 10f);
-
-        Label title = new Label(
-            rivalry.getLabel(),
-            game.skin,
-            "font-bold"
-        );
-        title.setFontScale(ScreenUI.TEXT_CAPTION);
+        banner.background(StyleFactory.createRoundedPanel(StyleFactory.DANGER_SURFACE, level >= 5 ? StyleFactory.DANGER : StyleFactory.GOLD));
+        banner.pad(5f, 12f, 5f, 12f);
+        Label title = new Label(rivalry.getLabel(), game.skin, "font-bold");
+        title.setFontScale(ScreenUI.TEXT_VALUE);
         title.setColor(level >= 5 ? StyleFactory.DANGER : StyleFactory.SOFT_YELLOW);
         title.setAlignment(Align.center);
         banner.add(title).colspan(2).growX().center().row();
 
-        String own = playerClub.getName();
-        String other = rivalry.opponentOf(own);
+        String own = playerClub.getName(), other = rivalry.opponentOf(own);
         RivalryBook.Decision wound = rivalry.getOpenWound(own, game.league.getCurrentSeason());
         String record = wound != null ? "REVANCHE DE " + wound.getSeason()
             : rivalry.getMatches() == 0 ? "PRIMEIRO DUELO"
             : rivalry.getWins(own) + "V  " + rivalry.getDraws() + "E  " + rivalry.getWins(other) + "D";
-        Label pairing = new Label(
-            record,
-            game.skin,
-            "font-bold"
-        );
-        pairing.setFontScale(ScreenUI.TEXT_CAPTION);
+        Label pairing = ScreenUI.createSubtitle(game.skin, record);
         pairing.setColor(StyleFactory.CREME_AGED);
-        pairing.setAlignment(Align.left);
         banner.add(pairing).growX().left().padTop(3f);
-        banner.add(createRivalryMeter(level)).right().padTop(3f);
+        Table meter = new Table();
+        for (int index = 0; index < 5; index++) {
+            Color color = index < level ? level >= 5 ? StyleFactory.DANGER : StyleFactory.GOLD : StyleFactory.TRACK;
+            meter.add(new Image(StyleFactory.createSolid(color))).width(13f).height(7f).padLeft(2f);
+        }
+        banner.add(meter).right().padTop(3f);
         return banner;
     }
 
-    private Table createRivalryMeter(int level) {
-        Table meter = new Table();
-        for (int index = 0; index < 5; index++) {
-            Color color = index < level
-                ? (level >= 5 ? StyleFactory.DANGER : StyleFactory.GOLD)
-                : StyleFactory.TRACK;
-            meter.add(new Image(StyleFactory.createSolid(color)))
-                .width(13f).height(7f).padLeft(2f);
-        }
-        return meter;
-    }
-
-    private int getRivalryLevel() {
-        return game.league.getRivalries().level(playerClub, getPlayerOpponent());
-    }
+    private int getRivalryLevel() { return game.league.getRivalries().level(playerClub, getPlayerOpponent()); }
 
     private Club getPlayerOpponent() {
-        if (match == null || playerClub == null) return null;
+        if (playerClub == null) return null;
         return match.getHomeTeam() == playerClub ? match.getAwayTeam() : match.getHomeTeam();
     }
 
-    // =========================================================
-    // ODDS BOX
-    // =========================================================
-
-    private Table createOddsValue(
-        String label,
-        int percentage,
-        Color color
-    ) {
-
-        Table box =
-            ScreenUI.createSubtlePanel();
-
-        Label value =
-            new Label(
-                percentage +
-                    "%",
-                game.skin,
-                "font-title"
-            );
-
-        value.setFontScale(ScreenUI.TEXT_VALUE);
-
-        value.setColor(
-            color
-        );
-
-        box
-            .add(value)
-            .center()
-            .row();
-
-        Label name =
-            new Label(
-                label,
-                game.skin,
-                "font-bold"
-            );
-
-        name.setFontScale(ScreenUI.TEXT_CAPTION);
-
-        name.setColor(
-            ScreenUI.MUTED_TEXT
-        );
-
-        box
-            .add(name)
-            .center();
-
-        return box;
+    private Table createRecentForm(Club team) {
+        Table form = new Table();
+        for (char result : recentForm(team)) {
+            Color color = result == 'V' ? ScreenUI.SUCCESS : result == 'D' ? ScreenUI.DANGER : result == 'E' ? ScreenUI.WARNING : Color.GRAY;
+            form.add(ScreenUI.createBadge(game.skin, String.valueOf(result), color)).width(34f).height(28f).padRight(4f);
+        }
+        return form;
     }
 
-    // =========================================================
-    // LINEUP PANEL
-    // =========================================================
+    private List<Character> recentForm(Club team) {
+        List<Character> form = new ArrayList<>();
+        if (game.league != null && game.league.getSchedule() != null) {
+            for (Match previous : game.league.getSchedule()) {
+                boolean home = previous.getHomeTeam() == team;
+                if (!previous.isPlayed() || !home && previous.getAwayTeam() != team) continue;
+                int balance = (previous.getHomeGoals() - previous.getAwayGoals()) * (home ? 1 : -1);
+                form.add(balance > 0 ? 'V' : balance == 0 ? 'E' : 'D');
+            }
+        }
+        if (form.size() > 5) form = new ArrayList<>(form.subList(form.size() - 5, form.size()));
+        while (form.size() < 5) form.add(0, '-');
+        return form;
+    }
 
-    private Table createLineupPanel(
-        Club team
-    ) {
+    // ---------------------------------------------------------------- coluna central
 
-        Table panel =
-            ScreenUI.createPanel();
+    private Table createCenterColumn() {
+        Table column = new Table();
+        column.add(createDuel()).growX().padBottom(10f).row();
+        column.add(createRoundMatchesPanel()).grow().minHeight(0f);
+        return column;
+    }
 
-        // A posição abre na ordem da formação, do goleiro ao ataque.
-        TableSort<LineupSlot> sort = new TableSort<LineupSlot>()
-            .column("#", Comparator.comparingInt((LineupSlot slot) -> slot.player == null ? 0 : slot.player.getSquadNumber()))
-            .column("POS", Comparator.comparingInt((LineupSlot slot) -> slot.index))
-            .column("TITULAR", Comparator.comparing((LineupSlot slot) -> slot.player == null ? "" : slot.player.getName()))
-            .column("OVR", Comparator.comparingInt((LineupSlot slot) -> slot.player == null ? 0
-                : slot.player.getEffectiveOverallForPosition(slot.position)))
-            .column("COND.", Comparator.comparingInt((LineupSlot slot) -> slot.player == null ? 0 : slot.player.getFatigue()))
-            .startWith("POS", true);
-        fillLineupPanel(panel, team, sort);
+    /** O melhor de cada lado e a força média de cada setor. */
+    private Table createDuel() {
+        Table panel = glass();
+        panel.pad(10f, 14f, 12f, 14f);
+        panel.add(ScreenUI.createSectionTitle(game.skin, "DUELO DA PARTIDA")).colspan(3).padBottom(6f).row();
+        panel.add(createStar(match.getHomeTeam(), colors[0])).width(168f).top();
+        Table bars = new Table();
+        String[] sectors = {"GOL", "DEFESA", "MEIO", "ATAQUE"};
+        for (int sector = 0; sector < sectors.length; sector++) {
+            int home = sectorStrength(match.getHomeTeam(), sector), away = sectorStrength(match.getAwayTeam(), sector);
+            bars.add(createComparison(sectors[sector], home, away)).growX().padBottom(sector < 3 ? 9f : 0f).row();
+        }
+        panel.add(bars).growX().minWidth(0f).padLeft(8f).padRight(8f);
+        panel.add(createStar(match.getAwayTeam(), colors[1])).width(168f).top();
         return panel;
     }
+
+    private Table createStar(Club team, ClubColors club) {
+        Table card = new Table();
+        final Player star = star(team);
+        if (star == null) return card;
+        card.add(new PlayerPortrait(star).large().bare()).size(140f).row();
+        card.add(new Image(StyleFactory.createSolid(club.accent))).growX().height(4f).row();
+        Label name = ScreenUI.createBoldValue(game.skin, star.getName(), Color.WHITE, Align.center);
+        name.setEllipsis(true);
+        card.add(name).growX().minWidth(0f).padTop(5f).row();
+        Label detail = ScreenUI.createSubtitle(game.skin, star.getPosition() + " • " + star.getOverall() + " de OVR");
+        detail.setColor(StyleFactory.SOFT_YELLOW);
+        card.add(detail);
+        card.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { showPlayerModal(star); }
+        });
+        return card;
+    }
+
+    private static Player star(Club team) {
+        return lineup(team).stream().filter(slot -> slot.player != null).map(slot -> slot.player)
+            .max(Comparator.comparingInt(Player::getOverall)).orElse(null);
+    }
+
+    private static int sector(String position) {
+        if ("GK".equals(position)) return 0;
+        if (position.endsWith("B") || "SW".equals(position)) return 1;
+        return position.contains("M") ? 2 : 3;
+    }
+
+    /** Média do setor já contando improvisação e cansaço. */
+    private static int sectorStrength(Club team, int sector) {
+        int total = 0, count = 0;
+        for (LineupSlot slot : lineup(team)) {
+            if (slot.player == null || sector(slot.position) != sector) continue;
+            total += slot.player.getEffectiveOverallForPosition(slot.position);
+            count++;
+        }
+        return count == 0 ? 0 : Math.round(total / (float) count);
+    }
+
+    /** As barras saem do centro, uma para cada lado; quem leva vantagem fica com o número aceso. */
+    private Table createComparison(String title, int home, int away) {
+        Table row = new Table();
+        Label left = ScreenUI.createBoldValue(game.skin, home == 0 ? "—" : String.valueOf(home),
+            home >= away ? Color.WHITE : StyleFactory.TEXT_MUTED, Align.left);
+        Label right = ScreenUI.createBoldValue(game.skin, away == 0 ? "—" : String.valueOf(away),
+            away >= home ? Color.WHITE : StyleFactory.TEXT_MUTED, Align.right);
+        left.setFontScale(ScreenUI.TEXT_VALUE);
+        right.setFontScale(ScreenUI.TEXT_VALUE);
+        row.add(left).width(40f);
+        Label name = ScreenUI.createSubtitle(game.skin, title);
+        name.setAlignment(Align.center);
+        row.add(name).growX().minWidth(0f);
+        row.add(right).width(40f).row();
+        Table bars = new Table();
+        bars.add(createBar(home, colors[0].accent, true)).growX().uniformX().padRight(3f);
+        bars.add(createBar(away, colors[1].accent, false)).growX().uniformX();
+        row.add(bars).colspan(3).growX().height(10f).padTop(3f);
+        return row;
+    }
+
+    private Table createBar(int strength, Color color, boolean towardsLeft) {
+        Table track = new Table();
+        track.background(StyleFactory.createSolid(StyleFactory.TRACK));
+        track.align(towardsLeft ? Align.right : Align.left);
+        // De 50 a 95 cobre toda a liga; medir a partir do zero deixaria todas as barras iguais.
+        float share = Math.max(.03f, Math.min(1f, (strength - 50f) / 45f));
+        Image bar = new Image(StyleFactory.createSolid(color));
+        track.add(bar).height(10f).width(com.badlogic.gdx.scenes.scene2d.ui.Value.percentWidth(share, track));
+        return track;
+    }
+
+    private Table createRoundMatchesPanel() {
+        Table panel = glass();
+        panel.top().pad(9f, 12f, 9f, 12f);
+        panel.add(ScreenUI.createSectionTitle(game.skin, "JOGOS DA RODADA")).left().padBottom(5f).row();
+        List<Match> matches = game.league != null ? game.league.getCurrentRoundMatches() : null;
+        if (matches == null || matches.isEmpty()) matches = Collections.singletonList(match);
+        Table list = new Table();
+        list.top();
+        int index = 0;
+        for (Match roundMatch : matches) {
+            boolean current = roundMatch == match;
+            Table row = ScreenUI.createRow(index++);
+            if (current) row.background(StyleFactory.createRoundedPanel(StyleFactory.SELECTED, StyleFactory.GOLD));
+            int[] odds = odds(roundMatch.getHomeTeam(), roundMatch.getAwayTeam());
+            row.add(createRoundClub(roundMatch.getHomeTeam(), true)).growX().uniformX().minWidth(0f);
+            row.add(ScreenUI.createBoldValue(game.skin, odds[0] + "%", odds[0] >= odds[2] ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_MUTED, Align.center)).width(52f);
+            row.add(ScreenUI.createSubtitle(game.skin, "x")).width(16f);
+            row.add(ScreenUI.createBoldValue(game.skin, odds[2] + "%", odds[2] >= odds[0] ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_MUTED, Align.center)).width(52f);
+            row.add(createRoundClub(roundMatch.getAwayTeam(), false)).growX().uniformX().minWidth(0f);
+            list.add(row).growX().height(42f).padBottom(2f).row();
+        }
+        ScrollPane scroll = new ScrollPane(list, game.skin);
+        scroll.setName("prematch-round");
+        scroll.setFadeScrollBars(false);
+        scroll.setScrollingDisabled(true, false);
+        panel.add(scroll).grow().minHeight(0f);
+        return panel;
+    }
+
+    private Table createRoundClub(Club club, boolean home) {
+        Table side = new Table();
+        Label name = ScreenUI.createValueLabel(game.skin, club.getName(), Color.WHITE, home ? Align.right : Align.left);
+        name.setEllipsis(true);
+        if (home) side.add(name).growX().minWidth(0f).padRight(8f);
+        side.add(new ClubCrest(club)).size(32f);
+        if (!home) side.add(name).growX().minWidth(0f).padLeft(8f);
+        return side;
+    }
+
+    // ---------------------------------------------------------------- escalações
 
     private static final class LineupSlot {
         final int index;
@@ -879,914 +468,168 @@ public class PreMatchScreen implements Screen {
         }
     }
 
-    private void fillLineupPanel(Table panel, Club team, TableSort<LineupSlot> sort) {
-        Runnable refresh = () -> fillLineupPanel(panel, team, sort);
+    private static List<LineupSlot> lineup(Club team) {
+        Formation formation = team.getFormation();
+        List<String> slots = formation != null && formation.getPositionSlots() != null ? formation.getPositionSlots() : DEFAULT_SLOTS;
+        List<LineupSlot> lineup = new ArrayList<>();
+        for (int index = 0; index < 11; index++) {
+            lineup.add(new LineupSlot(index, index < slots.size() ? slots.get(index) : "CM", team.getTacticsMap().get(index)));
+        }
+        return lineup;
+    }
+
+    private Table createTeamColumn(Club team) {
+        Table panel = glass();
+        panel.pad(9f, 12f, 8f, 12f);
+        // A posição abre na ordem da formação, do goleiro ao ataque.
+        TableSort<LineupSlot> sort = new TableSort<LineupSlot>()
+            .column("#", Comparator.comparingInt((LineupSlot slot) -> slot.player == null ? 0 : slot.player.getSquadNumber()))
+            .column("POS", Comparator.comparingInt((LineupSlot slot) -> slot.index))
+            .column("TITULAR", Comparator.comparing((LineupSlot slot) -> slot.player == null ? "" : slot.player.getName()))
+            .column("OVR", Comparator.comparingInt((LineupSlot slot) -> slot.player == null ? 0
+                : slot.player.getEffectiveOverallForPosition(slot.position)))
+            .column("COND.", Comparator.comparingInt((LineupSlot slot) -> slot.player == null ? 0 : slot.player.getFatigue()))
+            .startWith("POS", true);
+        fillTeamColumn(panel, team, sort);
+        return panel;
+    }
+
+    private void fillTeamColumn(Table panel, Club team, TableSort<LineupSlot> sort) {
+        Runnable refresh = () -> fillTeamColumn(panel, team, sort);
         panel.clearChildren();
         panel.top();
+        Table heading = new Table();
+        heading.add(new ClubCrest(team)).size(34f).padRight(9f);
+        Label title = ScreenUI.createSectionTitle(game.skin, team.getName().toUpperCase(Locale.ROOT));
+        title.setEllipsis(true);
+        heading.add(title).growX().minWidth(0f);
+        heading.add(ScreenUI.createBadge(game.skin, team.getFormation() != null ? team.getFormation().getName() : "N/D", StyleFactory.DARK_GOLD)).height(27f);
+        panel.add(heading).growX().padBottom(4f).row();
 
-        // =====================================================
-        // HEADING
-        // =====================================================
+        Table header = ScreenUI.createTableHeaderRow();
+        header.add(sort.header(game.skin, "#", Align.center, refresh)).width(42f);
+        header.add(sort.header(game.skin, "POS", Align.center, refresh)).width(60f);
+        header.add(sort.header(game.skin, "TITULAR", Align.left, refresh)).expandX().left().padLeft(7f);
+        header.add(sort.header(game.skin, "OVR", Align.center, refresh)).width(60f);
+        header.add(sort.header(game.skin, "COND.", Align.center, refresh)).width(76f);
+        panel.add(header).growX().height(32f).row();
 
-        Table heading =
-            new Table();
-
-        heading
-            .add(
-                ScreenUI.createSectionTitle(
-                    game.skin,
-                    team.getName()
-                        .toUpperCase()
-                )
-            )
-            .left()
-            .expandX();
-
-        String formation =
-            team.getFormation() != null
-                ? team
-                .getFormation()
-                .getName()
-                : "N/D";
-
-        heading
-            .add(
-                ScreenUI.createBadge(
-                    game.skin,
-                    formation,
-                    StyleFactory.DARK_GOLD
-                )
-            )
-            .height(27f);
-
-        panel
-            .add(heading)
-            .growX()
-            .padBottom(6f)
-            .row();
-
-        // =====================================================
-        // TABLE HEADER
-        // =====================================================
-
-        Table header =
-            ScreenUI.createTableHeaderRow();
-
-        header
-            .add(
-                sort.header(game.skin, "#", Align.center, refresh)
-            )
-            .width(42f);
-
-        header
-            .add(
-                sort.header(game.skin, "POS", Align.center, refresh)
-            )
-            .width(60f);
-
-        header
-            .add(
-                sort.header(game.skin, "TITULAR", Align.left, refresh)
-            )
-            .expandX().left();
-
-        header
-            .add(
-                sort.header(game.skin, "OVR", Align.center, refresh)
-            )
-            .width(60f);
-
-        header
-            .add(
-                sort.header(game.skin, "COND.", Align.center, refresh)
-            )
-            .width(70f);
-
-        panel
-            .add(header)
-            .growX()
-            .height(34f)
-            .row();
-
-        // =====================================================
-        // FORMATION SLOTS
-        // =====================================================
-
-        Formation formationObject =
-            team.getFormation();
-
-        List<String> slots =
-            formationObject != null &&
-                formationObject
-                    .getPositionSlots() != null
-                ? formationObject
-                .getPositionSlots()
-                : createDefaultSlots();
-
-        // =====================================================
-        // PLAYERS
-        // =====================================================
-
-        List<LineupSlot> lineup =
-            new ArrayList<>();
-
-        for (int i = 0; i < 11; i++) {
-            lineup.add(new LineupSlot(i, i < slots.size() ? slots.get(i) : "CM", team.getTacticsMap().get(i)));
-        }
-
+        List<LineupSlot> lineup = lineup(team);
         sort.sort(lineup);
-
-        for (
-            int i = 0;
-            i < 11;
-            i++
-        ) {
-
-            String slot =
-                lineup.get(i).position;
-
-            Player player =
-                lineup.get(i).player;
-
-            Table row =
-                ScreenUI.createRow(
-                    i
-                );
-
-            row
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        player != null ? String.valueOf(player.getSquadNumber()) : "-",
-                        player != null ? StyleFactory.SOFT_YELLOW : ScreenUI.DANGER,
-                        Align.center
-                    )
-                )
-                .width(42f);
-
-            // =================================================
-            // POSITION
-            // =================================================
-
-            row
-                .add(
-                    ScreenUI.createBadge(
-                        game.skin,
-                        slot,
-                        StyleFactory
-                            .getPositionColor(
-                                slot
-                            )
-                    )
-                )
-                .width(60f)
-                .height(24f);
-
-            // =================================================
-            // NAME
-            // =================================================
-
-            String name =
-                player != null
-                    ? player.getName()
-                    : "VAGA NÃO PREENCHIDA";
-
-            Label nameLabel =
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    ScreenUI.shorten(
-                        name,
-                        22
-                    ),
-                    player != null
-                        ? Color.WHITE
-                        : ScreenUI.DANGER,
-                    Align.left
-                );
-
-            row
-                .add(nameLabel)
-                .expandX()
-                .left()
-                .padLeft(7f);
-
-            // =================================================
-            // EFFECTIVE OVR
-            // =================================================
-
-            row
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        player != null
-                            ? String.valueOf(
-                            player
-                                .getEffectiveOverallForPosition(
-                                    slot
-                                )
-                        )
-                            : "-",
-                        player != null
-                            ? StyleFactory.SOFT_YELLOW
-                            : ScreenUI.DANGER,
-                        Align.center
-                    )
-                )
-                .width(60f);
-
-            // =================================================
-            // CONDITION
-            // =================================================
-
-            Color conditionColor =
-                player == null
-                    ? ScreenUI.DANGER
-                    : player.getFatigue() >= 75
-                    ? ScreenUI.SUCCESS
-                    : player.getFatigue() >= 50
-                    ? ScreenUI.WARNING
-                    : ScreenUI.DANGER;
-
-            row
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        player != null
-                            ? player.getFatigue() +
-                            "%"
-                            : "-",
-                        conditionColor,
-                        Align.center
-                    )
-                )
-                .width(70f);
-
-            // =================================================
-            // PLAYER DETAILS
-            // =================================================
-
-            if (
-                player != null
-            ) {
-
-                final Player selected =
-                    player;
-
-                row.addListener(
-                    new ClickListener() {
-
-                        @Override
-                        public void clicked(
-                            InputEvent event,
-                            float x,
-                            float y
-                        ) {
-
-                            showPlayerModal(
-                                selected
-                            );
-                        }
-                    }
-                );
-            }
-
-            panel
-                .add(row)
-                .growX()
-                .height(36f)
-                .row();
+        for (int index = 0; index < lineup.size(); index++) {
+            // A altura se divide entre as linhas, então os desfalques embaixo nunca são cortados.
+            panel.add(createLineupRow(lineup.get(index), index)).growX().expandY().fillY().minHeight(0f).row();
         }
+        panel.add(createAbsences(team)).growX().height(30f).padTop(6f);
     }
 
-    // =========================================================
-    // ABSENCES
-    // =========================================================
-
-    private Table createAbsencesPanel() {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        panel.top();
-
-        panel
-            .add(
-                ScreenUI.createSectionTitle(
-                    game.skin,
-                    "DESFALQUES"
-                )
-            )
-            .left()
-            .colspan(2)
-            .padBottom(6f)
-            .row();
-
-        panel
-            .add(
-                createAbsenceColumn(
-                    match.getHomeTeam()
-                )
-            )
-            .grow()
-            .uniformX()
-            .padRight(7f);
-
-        panel
-            .add(
-                createAbsenceColumn(
-                    match.getAwayTeam()
-                )
-            )
-            .grow()
-            .uniformX();
-
-        return panel;
+    private Table createLineupRow(LineupSlot slot, int index) {
+        final Player player = slot.player;
+        Table row = ScreenUI.createRow(index);
+        row.add(ScreenUI.createBoldValue(game.skin, player != null ? String.valueOf(player.getSquadNumber()) : "-",
+            player != null ? StyleFactory.SOFT_YELLOW : ScreenUI.DANGER, Align.center)).width(42f);
+        row.add(ScreenUI.createBadge(game.skin, slot.position, StyleFactory.getPositionColor(slot.position))).width(56f).height(23f).padLeft(2f).padRight(2f);
+        Label name = ScreenUI.createBoldValue(game.skin, player != null ? player.getName() : "VAGA NÃO PREENCHIDA",
+            player != null ? Color.WHITE : ScreenUI.DANGER, Align.left);
+        name.setEllipsis(true);
+        row.add(name).growX().minWidth(0f).padLeft(7f);
+        row.add(ScreenUI.createBoldValue(game.skin, player != null ? String.valueOf(player.getEffectiveOverallForPosition(slot.position)) : "-",
+            player != null ? StyleFactory.SOFT_YELLOW : ScreenUI.DANGER, Align.center)).width(60f);
+        Color condition = player == null ? ScreenUI.DANGER : player.getFatigue() >= 75 ? ScreenUI.SUCCESS
+            : player.getFatigue() >= 50 ? ScreenUI.WARNING : ScreenUI.DANGER;
+        row.add(ScreenUI.createBoldValue(game.skin, player != null ? player.getFatigue() + "%" : "-", condition, Align.center)).width(76f);
+        if (player != null) row.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { showPlayerModal(player); }
+        });
+        return row;
     }
 
-    // =========================================================
-    // ABSENCE COLUMN
-    // =========================================================
-
-    private Table createAbsenceColumn(
-        Club team
-    ) {
-
-        Table column =
-            ScreenUI.createSubtlePanel();
-
-        column.top();
-
-        Label title =
-            new Label(
-                team.getName()
-                    .toUpperCase(),
-                game.skin,
-                "font-bold"
-            );
-
+    /** Uma linha por time; a lista inteira aparece ao passar o cursor. */
+    private Table createAbsences(Club team) {
+        List<Player> missing = new ArrayList<>();
+        for (Player player : team.getSquad()) if (!player.canPlay()) missing.add(player);
+        missing.sort(Comparator.comparingInt(Player::getOverall).reversed());
+        List<String> all = new ArrayList<>();
+        StringBuilder shown = new StringBuilder();
+        for (Player player : missing) {
+            String reason = player.isInjured() ? "lesão, " + player.getInjuryDaysRemaining() + " dias" : "suspensão, " + player.getSuspendedMatches() + " jogo(s)";
+            all.add(player.getName() + " (" + reason + ")");
+            String name = player.getName().trim();
+            shown.append(shown.length() == 0 ? "" : ", ").append(name.substring(name.lastIndexOf(' ') + 1));
+        }
+        Table row = new Table();
+        Label title = ScreenUI.createBoldValue(game.skin, missing.isEmpty() ? "SEM DESFALQUES" : "DESFALQUES (" + missing.size() + ")",
+            missing.isEmpty() ? ScreenUI.SUCCESS : ScreenUI.DANGER, Align.left);
         title.setFontScale(ScreenUI.TEXT_CAPTION);
-
-        title.setColor(
-            StyleFactory.SOFT_YELLOW
-        );
-
-        column
-            .add(title)
-            .left()
-            .padBottom(5f)
-            .row();
-
-        boolean hasAbsence =
-            false;
-
-        int shown =
-            0;
-
-        for (
-            Player player :
-            team.getSquad()
-        ) {
-
-            if (
-                player.canPlay()
-            ) {
-
-                continue;
-            }
-
-            hasAbsence =
-                true;
-
-            String reason =
-                player.isInjured()
-                    ? "LES • " +
-                    player.getInjuryDaysRemaining() +
-                    "D"
-                    : "SUS • " +
-                    player.getSuspendedMatches() +
-                    "J";
-
-            Table row =
-                new Table();
-
-            row
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        ScreenUI.shorten(
-                            player.getName(),
-                            15
-                        ),
-                        Color.WHITE,
-                        Align.left
-                    )
-                )
-                .left()
-                .expandX();
-
-            row
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        reason,
-                        ScreenUI.DANGER,
-                        Align.right
-                    )
-                )
-                .right();
-
-            column
-                .add(row)
-                .growX()
-                .padBottom(3f)
-                .row();
-
-            shown++;
-
-            /*
-             * Evita que um número grande de lesões
-             * expanda o painel e empurre a interface.
-             */
-            if (
-                shown >= 3
-            ) {
-
-                break;
-            }
-        }
-
-        if (
-            !hasAbsence
-        ) {
-
-            column
-                .add(
-                    ScreenUI.createValueLabel(
-                        game.skin,
-                        "Nenhum desfalque",
-                        ScreenUI.SUCCESS,
-                        Align.left
-                    )
-                )
-                .left();
-        }
-
-        return column;
+        row.add(title).left().padRight(10f);
+        Label names = ScreenUI.createSubtitle(game.skin, shown.toString());
+        names.setColor(Color.WHITE);
+        names.setEllipsis(true);
+        row.add(names).growX().minWidth(0f);
+        if (!missing.isEmpty()) InfoTooltips.attach(row, game.skin, "DESFALQUES", team.getName(), all.toArray(new String[0]));
+        return row;
     }
 
-    // =========================================================
-    // ROUND MATCHES
-    // =========================================================
-
-    private Table createRoundMatchesPanel() {
-
-        Table panel =
-            ScreenUI.createPanel();
-
-        panel.top();
-
-        panel
-            .add(
-                ScreenUI.createSectionTitle(
-                    game.skin,
-                    "JOGOS DA RODADA"
-                )
-            )
-            .left()
-            .padBottom(6f)
-            .row();
-
-        Table list =
-            new Table();
-
-        List<Match> matches =
-            game.league != null
-                ? game.league
-                .getCurrentRoundMatches()
-                : new ArrayList<Match>();
-
-        if (
-            matches == null ||
-                matches.isEmpty()
-        ) {
-
-            matches =
-                new ArrayList<>();
-
-            matches.add(
-                match
-            );
-        }
-
-        int index =
-            0;
-
-        for (
-            Match roundMatch :
-            matches
-        ) {
-
-            boolean current =
-                roundMatch ==
-                    match;
-
-            Table row =
-                ScreenUI.createRow(
-                    index++
-                );
-
-            if (
-                current
-            ) {
-
-                row.background(
-                    StyleFactory.createRoundedPanel(
-                        new Color(
-                            0.18f,
-                            0.14f,
-                            0.025f,
-                            0.97f
-                        ),
-                        StyleFactory.GOLD
-                    )
-                );
-            }
-
-            row
-                .add(
-                    ScreenUI.createValueLabel(
-                        game.skin,
-                        ScreenUI.shorten(
-                            roundMatch
-                                .getHomeTeam()
-                                .getName(),
-                            14
-                        ),
-                        Color.WHITE,
-                        Align.right
-                    )
-                )
-                .expandX()
-                .right();
-
-            int[] odds =
-                calculateAdvancedOdds(
-                    roundMatch
-                        .getHomeTeam(),
-                    roundMatch
-                        .getAwayTeam()
-                );
-
-            row
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        odds[0] +
-                            "%",
-                        StyleFactory.SOFT_YELLOW,
-                        Align.center
-                    )
-                )
-                .width(48f);
-
-            row
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        "VS",
-                        ScreenUI.MUTED_TEXT,
-                        Align.center
-                    )
-                )
-                .width(32f);
-
-            row
-                .add(
-                    ScreenUI.createBoldValue(
-                        game.skin,
-                        odds[2] +
-                            "%",
-                        StyleFactory.SOFT_YELLOW,
-                        Align.center
-                    )
-                )
-                .width(48f);
-
-            row
-                .add(
-                    ScreenUI.createValueLabel(
-                        game.skin,
-                        ScreenUI.shorten(
-                            roundMatch
-                                .getAwayTeam()
-                                .getName(),
-                            14
-                        ),
-                        Color.WHITE,
-                        Align.left
-                    )
-                )
-                .expandX()
-                .left();
-
-            list
-                .add(row)
-                .growX()
-                .height(30f)
-                .padBottom(2f)
-                .row();
-
-            /*
-             * Painel pequeno no pré-jogo.
-             * Exibe no máximo 4 jogos e mantém
-             * os botões sempre visíveis.
-             */
-            if (
-                index >= 4
-            ) {
-
-                break;
-            }
-        }
-
-        ScrollPane scroll =
-            new ScrollPane(
-                list,
-                game.skin
-            );
-
-        scroll.setFadeScrollBars(
-            false
-        );
-
-        panel
-            .add(scroll)
-            .grow();
-
+    /** Painel translúcido: o estádio continua aparecendo atrás. */
+    private static Table glass() {
+        Table panel = new Table();
+        Color shade = new Color(StyleFactory.SURFACE_DEEP);
+        shade.a = .88f;
+        panel.background(StyleFactory.createRoundedPanel(shade, StyleFactory.BORDER_SOFT));
         return panel;
     }
 
-    // =========================================================
-    // FIXED ACTION BAR
-    // =========================================================
+    // ---------------------------------------------------------------- ações
 
     private Table createActions() {
-
-        Table bar =
-            ScreenUI.createPanel();
-
-        bar.pad(
-            7f,
-            14f,
-            7f,
-            14f
-        );
-
-        // =====================================================
-        // BACK
-        // =====================================================
-
-        ImageTextButton back =
-            IconTextButton.create(
-                "VOLTAR",
-                game.skin,
-                "Icons8/icons8-logout-arredondado-à-esquerda-50.png"
-            );
-
-        back
-            .getLabel()
-            .setFontScale(ScreenUI.TEXT_VALUE);
-
-        back.addListener(
-            new ClickListener() {
-
-                @Override
-                public void clicked(
-                    InputEvent event,
-                    float x,
-                    float y
-                ) {
-
-                    game.setScreen(
-                        new ClubManagementScreen(
-                            game,
-                            playerClub
-                        )
-                    );
-                }
-            }
-        );
-
-        bar
-            .add(back)
-            .width(155f)
-            .height(42f);
-
-        // =====================================================
-        // CENTER SPACE
-        // =====================================================
-
-        bar
-            .add()
-            .expandX();
-
-        // =====================================================
-        // TACTICS
-        // =====================================================
-
-        ImageTextButton tactics =
-            IconTextButton.create(
-                "AJUSTAR TÁTICA",
-                game.skin,
-                "Icons8/icons8-estrutura-em-árvore-50.png"
-            );
-
-        tactics
-            .getLabel()
-            .setFontScale(ScreenUI.TEXT_VALUE);
-
-        tactics.addListener(
-            new ClickListener() {
-
-                @Override
-                public void clicked(
-                    InputEvent event,
-                    float x,
-                    float y
-                ) {
-
-                    game.setScreen(
-                        new TacticsScreen(
-                            game,
-                            playerClub
-                        )
-                    );
-                }
-            }
-        );
-
-        bar
-            .add(tactics)
-            .width(210f)
-            .height(42f)
-            .padRight(10f);
-
-        // =====================================================
-        // PLAY MATCH
-        // =====================================================
-
-        ImageTextButton play =
-            IconTextButton.create(
-                "JOGAR PARTIDA",
-                game.skin,
-                "Icons8/icons8-ligar-50.png"
-            );
-
-        play
-            .getLabel()
-            .setFontScale(ScreenUI.TEXT_VALUE);
-
-        play.addListener(
-            new ClickListener() {
-
-                @Override
-                public void clicked(
-                    InputEvent event,
-                    float x,
-                    float y
-                ) {
-
-                    String error =
-                        validatePlayerClubStatus();
-
-                    if (
-                        error != null
-                    ) {
-
-                        showValidationModal(
-                            error
-                        );
-
-                        return;
-                    }
-
-                    // Fechar o jogo durante a partida volta exatamente a este ponto.
-                    game.requestAutosave();
-                    game.flushAutosave();
-                    if (game.getSessionOverlay().isOpen()) return;
-                    game.setScreen(
-                        new MatchScreen(
-                            game,
-                            match,
-                            playerClub
-                        )
-                    );
-                }
-            }
-        );
-
+        Table bar = glass();
+        bar.pad(7f, 14f, 7f, 14f);
+        addAction(bar, "VOLTAR", "Icons8/icons8-logout-arredondado-à-esquerda-50.png", 170f,
+            () -> game.setScreen(new ClubManagementScreen(game, playerClub)));
+        bar.add().expandX();
+        addAction(bar, "AJUSTAR TÁTICA", "Icons8/icons8-estrutura-em-árvore-50.png", 230f,
+            () -> game.setScreen(new TacticsScreen(game, playerClub)));
+        ImageTextButton play = addAction(bar, "JOGAR PARTIDA", "Icons8/icons8-ligar-50.png", 300f, this::playMatch);
+        play.setName("prematch-play");
+        ScreenUI.setSelected(play, true);
         KeyboardShortcuts.bind(stage, Input.Keys.ENTER, play);
-        bar
-            .add(play)
-            .width(235f)
-            .height(42f);
-
         return bar;
     }
 
-    // =========================================================
-    // VALIDATION
-    // =========================================================
+    private ImageTextButton addAction(Table bar, String text, String icon, float width, Runnable action) {
+        ImageTextButton button = IconTextButton.create(text, game.skin, icon);
+        button.getLabel().setFontScale(ScreenUI.TEXT_VALUE);
+        button.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { action.run(); }
+        });
+        bar.add(button).width(width).height(46f).padLeft(10f);
+        return button;
+    }
+
+    private void playMatch() {
+        String error = validatePlayerClubStatus();
+        if (error != null) {
+            new GameDialog("ATENÇÃO", game.skin).text(error).button("OK").show(stage);
+            return;
+        }
+        // Fechar o jogo durante a partida volta exatamente a este ponto.
+        game.requestAutosave();
+        game.flushAutosave();
+        if (game.getSessionOverlay().isOpen()) return;
+        game.setScreen(new MatchScreen(game, match, playerClub));
+    }
 
     private String validatePlayerClubStatus() {
-
-        if (
-            playerClub == null
-        ) {
-
-            return null;
+        if (playerClub == null) return null;
+        if (playerClub.getFormation() == null) return "Escolha uma formação antes de iniciar a partida.";
+        if (playerClub.getTacticsMap().size() < 11) return "A escalação titular precisa possuir 11 jogadores.";
+        for (Player starter : playerClub.getTacticsMap().values()) {
+            if (starter == null) return "Existem posições vazias na escalação titular.";
+            if (starter.isInjured()) return starter.getName() + " está lesionado. Substitua-o antes da partida.";
+            if (starter.isSuspended()) return starter.getName() + " está suspenso. Substitua-o antes da partida.";
         }
-
-        // =====================================================
-        // FORMATION
-        // =====================================================
-
-        if (
-            playerClub.getFormation() ==
-                null
-        ) {
-
-            return "Escolha uma formação antes de iniciar a partida.";
-        }
-
-        // =====================================================
-        // 11 PLAYERS
-        // =====================================================
-
-        if (
-            playerClub
-                .getTacticsMap()
-                .size() <
-                11
-        ) {
-
-            return "A escalação titular precisa possuir 11 jogadores.";
-        }
-
-        // =====================================================
-        // VALIDATE PLAYERS
-        // =====================================================
-
-        for (
-            Player starter :
-            playerClub
-                .getTacticsMap()
-                .values()
-        ) {
-
-            if (
-                starter == null
-            ) {
-
-                return "Existem posições vazias na escalação titular.";
-            }
-
-            if (
-                !starter.canPlay()
-            ) {
-
-                if (
-                    starter.isInjured()
-                ) {
-
-                    return starter.getName() +
-                        " está lesionado. Substitua-o antes da partida.";
-                }
-
-                if (
-                    starter.isSuspended()
-                ) {
-
-                    return starter.getName() +
-                        " está suspenso. Substitua-o antes da partida.";
-                }
-            }
-        }
-
         return null;
     }
-
-    // =========================================================
-    // VALIDATION DIALOG
-    // =========================================================
-
-    private void showValidationModal(String message) {
-        new GameDialog("ATENÇÃO", game.skin).text(message).button("OK").show(stage);
-    }
-
-    // =========================================================
-    // PLAYER DETAILS
-    // =========================================================
 
     private void showPlayerModal(Player player) {
         TechnicalAttributes skills = player.getTechnicalAttributes();
@@ -1805,694 +648,32 @@ public class PreMatchScreen implements Screen {
         dialog.show(stage);
     }
 
-    // =========================================================
-    // ODDS
-    // =========================================================
-
-    private int[] calculateAdvancedOdds(
-        Club home,
-        Club away
-    ) {
-        return MatchOddsService.calculate(
-            home, away, match != null && match.isFinalMatch()
-        ).asPercentages();
+    private int[] odds(Club home, Club away) {
+        return MatchOddsService.calculate(home, away, match.isFinalMatch()).asPercentages();
     }
 
-    // =========================================================
-    // TEAM POWER
-    // =========================================================
-
-    private double calculateComprehensiveTeamPower(
-        Club club,
-        boolean home
-    ) {
-
-        if (
-            club == null ||
-                club.getSquad()
-                    .isEmpty()
-        ) {
-
-            return 70.0;
-        }
-
-        // =====================================================
-        // SQUAD
-        // =====================================================
-
-        double squadPower =
-            club.getSquad()
-                .stream()
-                .mapToInt(
-                    Player::getOverall
-                )
-                .average()
-                .orElse(
-                    70.0
-                );
-
-        // =====================================================
-        // STARTERS
-        // =====================================================
-
-        List<Player> starters =
-            new ArrayList<>(
-                club.getTacticsMap()
-                    .values()
-            );
-
-        double startersPower =
-            starters
-                .stream()
-                .filter(
-                    p ->
-                        p != null &&
-                            p.canPlay()
-                )
-                .mapToInt(
-                    Player::getOverall
-                )
-                .average()
-                .orElse(
-                    squadPower
-                );
-
-        // =====================================================
-        // MORALE
-        // =====================================================
-
-        double morale =
-            starters
-                .stream()
-                .filter(
-                    p ->
-                        p != null &&
-                            p.canPlay()
-                )
-                .mapToInt(
-                    Player::getMorale
-                )
-                .average()
-                .orElse(
-                    75.0
-                );
-
-        // =====================================================
-        // FATIGUE
-        // =====================================================
-
-        double fatigue =
-            starters
-                .stream()
-                .filter(
-                    p ->
-                        p != null
-                )
-                .mapToInt(
-                    Player::getFatigue
-                )
-                .average()
-                .orElse(
-                    100.0
-                );
-
-        // =====================================================
-        // ABSENCES
-        // =====================================================
-
-        int absences =
-            0;
-
-        for (
-            Player player :
-            club.getSquad()
-        ) {
-
-            if (
-                !player.canPlay()
-            ) {
-
-                absences++;
-            }
-        }
-
-        double moraleImpact =
-            0.85 +
-                0.30 *
-                    morale /
-                    100.0;
-
-        double fatigueImpact =
-            0.75 +
-                0.25 *
-                    fatigue /
-                    100.0;
-
-        double absenceImpact =
-            Math.max(
-                0.85,
-                1.0 -
-                    absences *
-                        0.025
-            );
-
-        // =====================================================
-        // GK
-        // =====================================================
-
-        double gkPower =
-            65.0;
-
-        for (
-            Player player :
-            starters
-        ) {
-
-            if (
-                player != null &&
-                    "GK".equalsIgnoreCase(
-                        player.getPosition()
-                    ) &&
-                    player.canPlay()
-            ) {
-
-                gkPower =
-                    player.getOverall();
-
-                break;
-            }
-        }
-
-        // =====================================================
-        // TACTICS
-        // =====================================================
-
-        TacticalModifiers modifiers =
-            TacticalEngine.calculateModifiers(
-                club.getTempo(),
-                club.getMentalityValue(),
-                club.getPassing(),
-                club.getWidth(),
-                club.getPressure()
-            );
-
-        double tacticalBonus =
-            modifiers.attackMultiplier *
-                0.05;
-
-        // =====================================================
-        // HOME ADVANTAGE
-        // =====================================================
-
-        double homeBonus =
-            home
-                ? 1.08
-                : 1.0;
-
-        return (
-            startersPower *
-                0.50
-                +
-                squadPower *
-                    0.25
-                +
-                gkPower *
-                    0.25
-        )
-            *
-            fatigueImpact
-            *
-            moraleImpact
-            *
-            absenceImpact
-            *
-            homeBonus
-            *
-            (
-                1.0 +
-                    tacticalBonus
-            );
+    private static String shortName(Club club) {
+        return club.getName() == null ? "TIME" : club.getName().trim().split(" ")[0].toUpperCase(Locale.ROOT);
     }
 
-    // =========================================================
-    // LEAGUE POSITION
-    // =========================================================
-
-    private int getLeaguePosition(
-        Club team
-    ) {
-
-        if (
-            game.league == null
-        ) {
-
-            return 1;
-        }
-
-        List<StandingsRow> standings =
-            game.league
-                .getFullStandings(
-                    null
-                );
-
-        for (
-            int i = 0;
-            i < standings.size();
-            i++
-        ) {
-
-            if (
-                standings
-                    .get(i)
-                    .club ==
-                    team
-            ) {
-
-                return i + 1;
-            }
-        }
-
-        return 1;
-    }
-
-    // =========================================================
-    // LEAGUE POINTS
-    // =========================================================
-
-    private int getLeaguePoints(
-        Club team
-    ) {
-
-        if (
-            game.league == null
-        ) {
-
-            return 0;
-        }
-
-        for (
-            StandingsRow row :
-            game.league
-                .getFullStandings(
-                    null
-                )
-        ) {
-
-            if (
-                row.club ==
-                    team
-            ) {
-
-                return row.points;
-            }
-        }
-
-        return 0;
-    }
-
-    // =========================================================
-    // RECENT FORM
-    // =========================================================
-
-    private Table createRecentForm(
-        Club team
-    ) {
-
-        Table form =
-            new Table();
-
-        for (
-            char result :
-            getRecentForm(
-                team
-            )
-        ) {
-
-            Color color;
-
-            if (
-                result ==
-                    'V'
-            ) {
-
-                color =
-                    ScreenUI.SUCCESS;
-
-            } else if (
-                result ==
-                    'D'
-            ) {
-
-                color =
-                    ScreenUI.DANGER;
-
-            } else if (
-                result ==
-                    'E'
-            ) {
-
-                color =
-                    ScreenUI.WARNING;
-
-            } else {
-
-                color =
-                    Color.GRAY;
-            }
-
-            Table badge =
-                ScreenUI.createBadge(
-                    game.skin,
-                    String.valueOf(
-                        result
-                    ),
-                    color
-                );
-
-            form
-                .add(badge)
-                .width(27f)
-                .height(23f)
-                .padRight(3f);
-        }
-
-        return form;
-    }
-
-    // =========================================================
-    // GET FORM
-    // =========================================================
-
-    private List<Character> getRecentForm(
-        Club team
-    ) {
-
-        List<Character> form =
-            new ArrayList<>();
-
-        if (
-            game.league == null ||
-                game.league.getSchedule() ==
-                    null
-        ) {
-
-            fillEmptyForm(
-                form
-            );
-
-            return form;
-        }
-
-        List<Match> matches =
-            new ArrayList<>();
-
-        for (
-            Match previous :
-            game.league
-                .getSchedule()
-        ) {
-
-            if (
-                previous.isPlayed() &&
-                    (
-                        previous.getHomeTeam() ==
-                            team ||
-                            previous.getAwayTeam() ==
-                                team
-                    )
-            ) {
-
-                matches.add(
-                    previous
-                );
-            }
-        }
-
-        int start =
-            Math.max(
-                0,
-                matches.size() -
-                    5
-            );
-
-        for (
-            int i = start;
-            i < matches.size();
-            i++
-        ) {
-
-            Match previous =
-                matches.get(i);
-
-            int teamGoals =
-                previous.getHomeTeam() ==
-                    team
-                    ? previous.getHomeGoals()
-                    : previous.getAwayGoals();
-
-            int opponentGoals =
-                previous.getHomeTeam() ==
-                    team
-                    ? previous.getAwayGoals()
-                    : previous.getHomeGoals();
-
-            if (
-                teamGoals >
-                    opponentGoals
-            ) {
-
-                form.add(
-                    'V'
-                );
-
-            } else if (
-                teamGoals ==
-                    opponentGoals
-            ) {
-
-                form.add(
-                    'E'
-                );
-
-            } else {
-
-                form.add(
-                    'D'
-                );
-            }
-        }
-
-        fillEmptyForm(
-            form
-        );
-
-        return form;
-    }
-
-    // =========================================================
-    // FILL EMPTY FORM
-    // =========================================================
-
-    private void fillEmptyForm(
-        List<Character> form
-    ) {
-
-        while (
-            form.size() <
-                5
-        ) {
-
-            form.add(
-                0,
-                '-'
-            );
-        }
-    }
-
-    // =========================================================
-    // DEFAULT FORMATION
-    // =========================================================
-
-    private List<String> createDefaultSlots() {
-
-        List<String> slots =
-            new ArrayList<>();
-
-        slots.add("GK");
-
-        slots.add("LB");
-        slots.add("CB");
-        slots.add("CB");
-        slots.add("RB");
-
-        slots.add("CM");
-        slots.add("CM");
-        slots.add("CM");
-
-        slots.add("LW");
-        slots.add("ST");
-        slots.add("RW");
-
-        return slots;
-    }
-
-    // =========================================================
-    // SHORT CLUB NAME
-    // =========================================================
-
-    private String getShortName(
-        Club club
-    ) {
-
-        if (
-            club == null ||
-                club.getName() ==
-                    null
-        ) {
-
-            return "TIME";
-        }
-
-        String[] parts =
-            club.getName()
-                .trim()
-                .split(" ");
-
-        return parts[0]
-            .toUpperCase();
-    }
-
-    // =========================================================
-    // LOAD LOGO
-    // =========================================================
-
-    private Texture loadLogo(
-        Club club
-    ) {
-
-        if (
-            club == null ||
-                club.getLogoPath() ==
-                    null
-        ) {
-
-            return null;
-        }
-
-        try {
-
-            if (
-                Gdx.files
-                    .internal(
-                        club.getLogoPath()
-                    )
-                    .exists()
-            ) {
-
-                Texture texture =
-                    ClubLogoAssets.load(club.getLogoPath());
-
-                return texture;
-            }
-
-        } catch (
-            Exception ignored
-        ) {
-        }
-
-        return null;
-    }
-
-    // =========================================================
-    // RENDER
-    // =========================================================
+    // ---------------------------------------------------------------- ciclo da tela
 
     @Override
-    public void render(
-        float delta
-    ) {
-
-        Gdx.gl.glClearColor(
-            0f,
-            0f,
-            0f,
-            1f
-        );
-
-        Gdx.gl.glClear(
-            GL20.GL_COLOR_BUFFER_BIT
-        );
-
-        stage.act(
-            delta
-        );
-
+    public void render(float delta) {
+        Gdx.gl.glClearColor(0f, 0f, 0f, 1f);
+        Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        stage.act(delta);
         stage.draw();
     }
 
-    // =========================================================
-    // RESIZE
-    // =========================================================
-
-    @Override
-    public void resize(
-        int width,
-        int height
-    ) {
-
-        stage
-            .getViewport()
-            .update(
-                width,
-                height,
-                true
-            );
-    }
-
-    // =========================================================
-    // SCREEN METHODS
-    // =========================================================
-
-    @Override
-    public void pause() {
-    }
-
-    @Override
-    public void resume() {
-    }
-
-    @Override
-    public void hide() {
-    }
-
-    // =========================================================
-    // DISPOSE
-    // =========================================================
+    @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }
+    @Override public void pause() { }
+    @Override public void resume() { }
+    @Override public void hide() { }
 
     @Override
     public void dispose() {
-
         stage.dispose();
-
-        if (
-            backgroundTexture != null
-        ) {
-
-            backgroundTexture.dispose();
-        }
-
-        if (
-            homeLogoTexture != null
-        ) {
-
-            homeLogoTexture.dispose();
-        }
-
-        if (
-            awayLogoTexture != null
-        ) {
-
-            awayLogoTexture.dispose();
-        }
+        backdrop.dispose();
     }
 }

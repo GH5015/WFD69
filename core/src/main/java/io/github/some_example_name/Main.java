@@ -892,6 +892,8 @@ public class Main extends Game {
             skin.dispose();
         }
 
+        io.github.some_example_name.utils.ClubCrest.disposeAll();
+        io.github.some_example_name.world.StadiumBackdrop.disposeShared();
         StyleFactory.disposeGenerated();
     }
 }

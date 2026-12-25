@@ -42,7 +42,7 @@ public class CalendarScreen implements Screen {
     private static final String[][] WINDOWS = {
         {"Temporada regular", "Abertas", "Abertas", "Fechada", "Prospecção"},
         {"Playoffs", "Encerradas", "Encerradas", "Fechada", "Prospecção"},
-        {"Offseason", "Abertas", "Só jogadores próprios", "Abre dia 6", "Prospecção"},
+        {"Offseason", "Abertas", "Só jogadores próprios", "Propostas dia 6", "Prospecção"},
         {"Draft e offseason", "Abertas", "Abertas", "Aberta", "Draft"}
     };
 
@@ -244,7 +244,8 @@ public class CalendarScreen implements Screen {
         Calendar calendar = dayOfYear(key);
         int month = calendar.get(Calendar.MONTH), day = calendar.get(Calendar.DAY_OF_MONTH);
         if (month == SeasonCalendar.TRADE_DEADLINE_MONTH && day == SeasonCalendar.TRADE_DEADLINE_DAY) return "FIM DAS TROCAS";
-        if (month == Calendar.NOVEMBER && day == 6) return "FREE AGENCY";
+        if (month == Calendar.NOVEMBER && day == SeasonCalendar.OFFERS_DAY) return "PROPOSTAS";
+        if (month == Calendar.NOVEMBER && day == SeasonCalendar.SIGNING_DAY) return "ASSINATURAS";
         if (month == Calendar.NOVEMBER && day == 1 && LeagueExpansionService.isExpansionYear(currentYear + 1)) return "EXPANSÃO";
         if (month == Calendar.NOVEMBER && day == 1) return "OFF SEASON";
         if (month == Calendar.DECEMBER && day == 1) return "LOTERIA";

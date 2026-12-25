@@ -50,7 +50,7 @@ import java.util.Locale;
 public class ClubManagementScreen implements Screen {
     private static final float SIDE_WIDTH = 470f;
     private static final int FIELD_SIZE = 412;
-    private static final int LOW_CONDITION = 65;
+    private static final int LOW_CONDITION = Player.TIRED_CONDITION;
     private static final int LOW_MORALE = 45;
     private static final int MINIMUM_SQUAD = 23;
 

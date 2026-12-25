@@ -79,6 +79,14 @@ final class MatchGoalOverlay {
         if (pauseButton != null) pauseButton.setText(MatchControlBar.pauseLabel(paused));
     }
 
+    /** A partida foi pulada com a faixa no ar: ela sai sem devolver o jogo ao relógio. */
+    void dismiss() {
+        overlay.clearActions();
+        overlay.clear();
+        overlay.setVisible(false);
+        pauseButton = null;
+    }
+
     /** @param celebrate gol do clube do usuário (ou de quem ele assiste): papel picado e festa */
     void show(MatchEvent event, boolean celebrate, Runnable onFinished) {
         overlay.clearActions();

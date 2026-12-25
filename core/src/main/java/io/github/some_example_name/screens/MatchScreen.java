@@ -23,6 +23,7 @@ import io.github.some_example_name.model.MatchEvent;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.PossessionSequence;
 import io.github.some_example_name.model.SetPiece;
+import io.github.some_example_name.model.TeamTalk;
 import io.github.some_example_name.model.TouchlineShout;
 import io.github.some_example_name.utils.ClubColors;
 import io.github.some_example_name.utils.ClubLogoAssets;
@@ -82,7 +83,6 @@ public class MatchScreen implements Screen {
     private boolean awaitingHalftimeLineup;
     private boolean awaitingInjurySubstitution;
     private boolean awaitingRedCardTactics;
-    private boolean simulateAfterHalftime;
 
     // Disputa de pênaltis
     /** Lance que o motor já resolveu e o campo ainda está mostrando. */
@@ -90,6 +90,7 @@ public class MatchScreen implements Screen {
     private boolean penaltyShootoutAnimationRunning;
     private List<PenaltyShootoutScript.Kick> penaltyKicks = new ArrayList<>();
     private int nextPenaltyKick;
+    private int shownPenaltyKicks;
     private int displayedHomePenaltyGoals;
     private int displayedAwayPenaltyGoals;
 
@@ -337,15 +338,10 @@ public class MatchScreen implements Screen {
         resumePlay();
         if (awaitingHalftimeLineup) {
             awaitingHalftimeLineup = false;
-            if (simulateAfterHalftime) {
-                simulateAfterHalftime = false;
-                simulateRemainingMatch();
-            } else {
-                sound.kickoff();
-                tacticalField.kickOff(false, true);
-                tacticalField.changeEnds();
-                scheduleNextMinute(RESTART_INTERVAL / timeScale);
-            }
+            sound.kickoff();
+            tacticalField.kickOff(false, true);
+            tacticalField.changeEnds();
+            scheduleNextMinute(RESTART_INTERVAL / timeScale);
         } else if (awaitingInjurySubstitution || awaitingRedCardTactics) {
             if (awaitingInjurySubstitution) awaitingInjurySubstitution = false;
             else awaitingRedCardTactics = false;
@@ -634,13 +630,15 @@ public class MatchScreen implements Screen {
 
     private void triggerGoalFreeze(MatchEvent event) {
         goalFrozen = true;
-        pendingEvent = null;
+        // Até a faixa sair, o gol ainda não foi narrado: quem pular a partida agora não pode perdê-lo.
+        pendingEvent = event;
         showAutomaticPauseStatus();
         hideDanger();
 
         // A transmissão só confirma o gol depois de a animação terminar.
         // Assim placar e narração nunca antecipam o desfecho visual.
         goalOverlay.show(event, playerClub == null || attackingClub(event) == playerClub, () -> {
+            pendingEvent = null;
             refreshMatchStats();
             assistant.observe(currentMinute);
             narration.addEvent(event);
@@ -700,25 +698,32 @@ public class MatchScreen implements Screen {
         if (!cinema.halftime(report)) report.run();
     }
 
+    /** Pula tudo o que falta, intervalo e pênaltis inclusive, e vai direto ao apito final. */
     private void simulateRemainingMatch() {
         if (matchFinished) return;
         cancelTimer();
         skipPendingEvent();
         setPaused(false);
-        if (currentMinute < 45 && !halftimeHandled) {
-            simulateUntil(45);
-            simulateAfterHalftime = true;
-            showHalftime();
+        if (penaltyShootoutAnimationRunning) {
+            tacticalField.stopAction();
+            cinema.leave();
         } else {
             simulateUntil(90);
-            finishMatch();
+            if (needsPenaltyShootout()) {
+                game.matchEngine.resolvePenaltyShootout(match);
+                if (match.hasPenaltyShootout()) penaltyKicks = PenaltyShootoutScript.build(match);
+            }
         }
+        while (shownPenaltyKicks < penaltyKicks.size()) narratePenaltyKick(penaltyKicks.get(shownPenaltyKicks));
+        penaltyShootoutAnimationRunning = false;
+        finishMatch();
     }
 
     /** Pular a partida no meio de um lance registra o que ele já tinha decidido. */
     private void skipPendingEvent() {
         if (goalFrozen) {
             tacticalField.stopAction();
+            goalOverlay.dismiss();
             cinema.leave();
             hideDanger();
             goalFrozen = false;
@@ -734,6 +739,7 @@ public class MatchScreen implements Screen {
             currentMinute++;
             consultAiManagers();
             shoutForUser();
+            if (currentMinute == 46 && !halftimeHandled) talkForUser();
             Map<Integer, Player> homeBefore = new HashMap<>(match.getHomeTeam().getTacticsMap());
             Map<Integer, Player> awayBefore = new HashMap<>(match.getAwayTeam().getTacticsMap());
             MatchEvent event = game.matchEngine.simulateMinute(match, currentMinute);
@@ -756,6 +762,15 @@ public class MatchScreen implements Screen {
             playerIsHome() ? difference : -difference, currentMinute), currentMinute);
     }
 
+    /** O intervalo pulado também tem conversa: o banco adversário faz a dele. */
+    private void talkForUser() {
+        halftimeHandled = true;
+        if (playerClub == null) return;
+        int difference = match.getHomeGoals() - match.getAwayGoals();
+        if (!playerIsHome()) difference = -difference;
+        match.getFlow().teamTalk(playerIsHome(), TeamTalk.best(difference), difference);
+    }
+
     /** Troca automática do clube do usuário quando ele pula a partida. */
     private void replaceInjuredPlayer(MatchEvent event, Map<Integer, Player> lineupBefore) {
         if (!MatchIncidentDialog.isInjury(event) || !isPlayerClubEvent(event) || substitutionsUsed >= MAX_SUBSTITUTIONS) return;
@@ -776,7 +791,7 @@ public class MatchScreen implements Screen {
 
     private void finishMatch() {
         if (matchFinished || penaltyShootoutAnimationRunning) return;
-        if (match.isPlayoffs() && match.getHomeGoals() == match.getAwayGoals() && !match.hasPenaltyShootout()) {
+        if (needsPenaltyShootout()) {
             startPenaltyShootout();
             return;
         }
@@ -838,6 +853,10 @@ public class MatchScreen implements Screen {
     // PÊNALTIS
     // =========================================================
 
+    private boolean needsPenaltyShootout() {
+        return match.isPlayoffs() && match.getHomeGoals() == match.getAwayGoals() && !match.hasPenaltyShootout();
+    }
+
     private void startPenaltyShootout() {
         game.matchEngine.resolvePenaltyShootout(match);
         if (!match.hasPenaltyShootout()) {
@@ -847,6 +866,7 @@ public class MatchScreen implements Screen {
         penaltyShootoutAnimationRunning = true;
         penaltyKicks = PenaltyShootoutScript.build(match);
         nextPenaltyKick = 0;
+        shownPenaltyKicks = 0;
         displayedHomePenaltyGoals = 0;
         displayedAwayPenaltyGoals = 0;
         goalFrozen = false;
@@ -871,12 +891,21 @@ public class MatchScreen implements Screen {
         Club attacker = kick.home ? match.getHomeTeam() : match.getAwayTeam();
         sound.setTension(true);
         tacticalField.animatePenaltyKick(kick.home, kick.scored, slotOf(attacker, kick.kicker), () -> {
-            showPenaltyResult(kick, attacker);
+            showPenaltyResult(kick);
             Gdx.app.postRunnable(this::playNextPenaltyKick);
         });
     }
 
-    private void showPenaltyResult(PenaltyShootoutScript.Kick kick, Club attacker) {
+    private void showPenaltyResult(PenaltyShootoutScript.Kick kick) {
+        sound.setTension(false);
+        sound.penaltyKick(kick.home, kick.scored);
+        narratePenaltyKick(kick);
+        showPenaltyScore(null);
+    }
+
+    private void narratePenaltyKick(PenaltyShootoutScript.Kick kick) {
+        shownPenaltyKicks++;
+        Club attacker = kick.home ? match.getHomeTeam() : match.getAwayTeam();
         if (kick.scored) {
             if (kick.home) displayedHomePenaltyGoals++;
             else displayedAwayPenaltyGoals++;
@@ -886,10 +915,7 @@ public class MatchScreen implements Screen {
             ? kicker + " converte para " + attacker.getName() + "."
             : (kick.keeper == null ? "O goleiro" : kick.keeper.getName())
                 + " acerta o canto e defende a cobrança de " + kicker + "!";
-        sound.setTension(false);
-        sound.penaltyKick(kick.home, kick.scored);
         narration.addEvent(new MatchEvent(90, description, "PENALTI", kick.home));
-        showPenaltyScore(null);
     }
 
     private void showPenaltyScore(String override) {

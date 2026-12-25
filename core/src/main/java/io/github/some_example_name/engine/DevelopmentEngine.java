@@ -27,6 +27,11 @@ public class DevelopmentEngine {
         }
     }
 
+    /** Quem está sem clube treina por conta própria: evolui menos e declina igual. */
+    public void updateFreeAgents(Iterable<Player> players, int season) {
+        for (Player player : players) updateWeekly(player, season, StaffImpact.developmentMultiplier(1, 1));
+    }
+
     public void updateWeekly(Player player, int season) {
         updateWeekly(player, season, StaffImpact.developmentMultiplier(3, 3));
     }

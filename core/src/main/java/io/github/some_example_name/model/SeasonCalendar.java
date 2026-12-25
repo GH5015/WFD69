@@ -8,6 +8,9 @@ public final class SeasonCalendar {
     public static final int TRADE_DEADLINE_MONTH = Calendar.SEPTEMBER;
     public static final int TRADE_DEADLINE_DAY = 15;
 
+    /** Free Agency, em novembro: dias de propostas sem assinatura e o dia em que os jogadores decidem. */
+    public static final int OFFERS_DAY = 6, SIGNING_DAY = 11;
+
     private SeasonCalendar() {
     }
 
@@ -41,8 +44,16 @@ public final class SeasonCalendar {
         Calendar calendar = Calendar.getInstance();
         calendar.setTime(date);
         int month = calendar.get(Calendar.MONTH);
-        return (month == Calendar.NOVEMBER && calendar.get(Calendar.DAY_OF_MONTH) >= 6)
+        return (month == Calendar.NOVEMBER && calendar.get(Calendar.DAY_OF_MONTH) >= OFFERS_DAY)
             || month == Calendar.DECEMBER;
+    }
+
+    /** Todos os clubes podem propor, ninguém pode assinar. */
+    public static boolean isOfferWindowOpen(League league) {
+        if (!isFreeAgencyOpen(league)) return false;
+        Calendar calendar = Calendar.getInstance();
+        calendar.setTime(league.getCurrentDate());
+        return calendar.get(Calendar.MONTH) == Calendar.NOVEMBER && calendar.get(Calendar.DAY_OF_MONTH) < SIGNING_DAY;
     }
 
     /** Após a principal Free Agency, agentes sem clube seguem contratáveis até os playoffs. */
@@ -60,7 +71,7 @@ public final class SeasonCalendar {
         Calendar calendar = Calendar.getInstance();
         calendar.setTime(date);
         return calendar.get(Calendar.MONTH) == Calendar.NOVEMBER
-            && calendar.get(Calendar.DAY_OF_MONTH) <= 5;
+            && calendar.get(Calendar.DAY_OF_MONTH) < OFFERS_DAY;
     }
 
     public static boolean isDraftOpen(League league) {
@@ -97,6 +108,7 @@ public final class SeasonCalendar {
     }
 
     public static String getFreeAgencyStatus(League league) {
+        if (isOfferWindowOpen(league)) return "JANELA DE PROPOSTAS • 6 - 10 NOV";
         if (isFreeAgencyOpen(league)) return "FREE AGENCY ABERTA";
         if (isExclusiveOwnFreeAgentRenewalPeriod(league)) return "PERÍODO DE RETENÇÃO • 1 - 5 NOV";
         if (isFreeAgentSigningOpen(league)) return "AGENTES LIVRES DISPONÍVEIS";

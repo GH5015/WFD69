@@ -4,18 +4,30 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
-/** Barganha limitada por jogador, clube e temporada; consultas não sorteiam respostas. */
+/**
+ * Barganha de jogadores e comissão técnica. Quem negocia tem uma pedida e um limite que não
+ * conta: entre os dois há margem, e cada oferta séria aproxima os lados. Consultas não sorteiam
+ * respostas, e a mesma oferta sempre recebe a mesma resposta.
+ */
 public final class PlayerNegotiation {
-    /** Rodadas em que o jogador ainda pode ceder. */
-    public static final int MAX_ROUNDS = 4;
-    private static final double LOWEST_RATIO = .88d;
+    /** Rodadas em que a outra parte ainda pode ceder. */
+    public static final int MAX_ROUNDS = 5;
+    /** Abaixo desta parte da pedida a oferta ofende e não abre conversa. */
+    public static final double INSULT_RATIO = .75d;
+    /** Cada ano longe da duração preferida custa um pouco mais de salário. */
+    private static final double YEAR_PREMIUM = .04d;
+
     private PlayerNegotiation() { }
+
     public static class Session implements java.io.Serializable {
         private static final long serialVersionUID = 1L;
         public double askingRatio = 1d;
         public int rounds;
+        /** Personalidade: positivo segura mais o preço, negativo cede mais. */
+        public double toughness;
         public Map<String, Response> responses = new HashMap<>();
     }
+
     public static class Response implements java.io.Serializable {
         private static final long serialVersionUID = 1L;
         public boolean accepted;
@@ -25,64 +37,107 @@ public final class PlayerNegotiation {
         public String message;
         public Response() { }
     }
-    public static long askingSalary(Session session, long base) {
-        return Math.max(12_000L, Math.round(base * session.askingRatio / 1000d) * 1000L);
+
+    /** Conversa nova, com a personalidade fixa de quem está do outro lado. */
+    public static Session open(String identity) {
+        Session session = new Session();
+        session.toughness = (Math.floorMod((identity + ":PERSONALITY").hashCode(), 7) - 3) * .01d;
+        return session;
     }
-    private static double concessionChance(Session session, long ask, long offer, int durationGap, int interest) {
-        double closeness = offer / (double) Math.max(1L, ask);
-        return Math.max(.05d, Math.min(.80d,
-            .20d + (interest - 1) * .10d + (closeness - .85d) * 1.2d - durationGap * .12d - session.rounds * .06d));
+
+    public static long askingSalary(Session session, long base) { return salaryAt(base, session.askingRatio); }
+
+    /** Pedida atual para uma duração: longe da preferida, custa mais. */
+    public static long askingSalary(Session session, long base, int years, int preferred) {
+        return askingSalary(session, termBase(base, years, preferred));
+    }
+
+    private static long termBase(long base, int years, int preferred) {
+        return Math.round(base * (1d + YEAR_PREMIUM * Math.abs(years - preferred)));
+    }
+
+    private static long salaryAt(long base, double ratio) {
+        return Math.max(12_000L, Math.round(base * ratio / 1000d) * 1000L);
+    }
+
+    /** O mínimo que ainda fecha negócio: quem quer muito vir desconta até uns 20%. */
+    static double floorRatio(Session session, int interest) {
+        return Math.min(session.askingRatio, .95d - .03d * (clampInterest(interest) - 1) + session.toughness);
+    }
+
+    private static int clampInterest(int interest) { return Math.max(1, Math.min(5, interest)); }
+
+    private static boolean validTerms(long base, long offer, int years) {
+        return offer > 0 && years >= 1 && years <= Player.MAX_CONTRACT_YEARS && offer >= base * INSULT_RATIO;
+    }
+
+    /** Entre o limite e a pedida, quanto mais perto da pedida maior a chance de fechar já. */
+    private static double closingChance(Session session, long base, long offer, int interest) {
+        double floor = floorRatio(session, interest), ratio = offer / (double) base;
+        if (session.rounds >= MAX_ROUNDS || ratio < floor) return 0d;
+        double position = (ratio - floor) / Math.max(.01d, session.askingRatio - floor);
+        return Math.max(.10d, Math.min(.92d, .12d + .62d * position + .04d * (clampInterest(interest) - 1)));
     }
 
     /** Chance, de 0 a 100, de esta oferta fechar na próxima resposta, pela mesma regra de {@link #respond}. */
     public static int acceptanceChance(Session session, long base, long offer, int years, int preferred, int interest) {
-        long ask = askingSalary(session, base);
-        int durationGap = Math.abs(years - preferred);
-        if (offer <= 0 || years < 1 || years > 5 || offer < base * .75d || durationGap > 1) return 0;
-        if (offer >= ask) return 100;
-        double ratio = offer / (double) base;
-        if (session.rounds >= MAX_ROUNDS || ratio < LOWEST_RATIO || session.responses.containsKey(base + ":" + offer + ":" + years)) return 0;
-        // Quem cede baixa a pedida entre 2% e 5%: só fecha se isso alcançar a oferta.
-        double reach = Math.max(0d, Math.min(1d, (.05d - (session.askingRatio - ratio)) / .03d));
-        return (int) Math.round(100d * reach * concessionChance(session, ask, offer, durationGap, interest));
+        long terms = termBase(base, years, preferred);
+        if (!validTerms(terms, offer, years)) return 0;
+        if (offer >= askingSalary(session, terms)) return 100;
+        if (session.responses.containsKey(key(base, offer, years))) return 0;
+        return (int) Math.round(100d * closingChance(session, terms, offer, interest));
     }
+
+    private static String key(long base, long offer, int years) { return base + ":" + offer + ":" + years; }
 
     public static Response respond(Session session, long base, long offer, int years,
                                    int preferred, int interest, String identity) {
-        String key = base + ":" + offer + ":" + years;
+        String key = key(base, offer, years);
         Response cached = session.responses.get(key);
-        long ask = askingSalary(session, base);
-        int durationGap = Math.abs(years - preferred);
+        long terms = termBase(base, years, preferred);
+        long ask = askingSalary(session, terms);
         // Uma recusa antiga não vale mais se a pedida já desceu até esta oferta.
-        if (cached != null && (cached.accepted || offer < ask || durationGap > 1)) return cached;
+        if (cached != null && (cached.accepted || cached.rejected || offer < ask)) {
+            if (!cached.accepted) cached.salary = ask;
+            return cached;
+        }
         Response result = new Response();
-        result.salary = ask; result.years = preferred;
-        if (offer <= 0 || years < 1 || years > 5 || offer < base * .75d) {
+        result.salary = ask;
+        result.years = years;
+        if (!validTerms(terms, offer, years)) {
             result.rejected = true;
-            result.message = "A oferta está distante demais das expectativas do jogador.";
-        } else if (offer >= ask && durationGap <= 1) {
-            result.accepted = true; result.salary = offer; result.years = years;
-            result.message = "O jogador concordou com os termos financeiros e a duração.";
+            result.message = "A oferta está distante demais das expectativas. Assim não há o que conversar.";
+        } else if (offer >= ask) {
+            result.accepted = true;
+            result.salary = offer;
+            result.message = "Os termos atendem ao que foi pedido. Negócio fechado.";
         } else {
-            double chance = concessionChance(session, ask, offer, durationGap, interest);
             Random random = new Random(((long) identity.hashCode() << 32) ^ key.hashCode() ^ session.rounds);
-            boolean concedes = session.rounds < MAX_ROUNDS && offer < ask && durationGap <= 1 && random.nextDouble() < chance;
-            if (concedes) {
-                session.askingRatio = Math.max(LOWEST_RATIO, session.askingRatio - (.02d + random.nextDouble() * .03d));
-                result.salary = askingSalary(session, base);
-                if (offer >= result.salary) {
-                    result.accepted = true; result.salary = offer; result.years = years;
-                    result.message = "O jogador cedeu na pedida e aceitou sua proposta.";
-                } else {
-                    result.message = "O jogador reduziu a pedida e apresentou novos termos.";
-                }
+            if (random.nextDouble() < closingChance(session, terms, offer, interest)) {
+                result.accepted = true;
+                result.salary = offer;
+                result.message = "Não era o valor pedido, mas a proposta convenceu.";
             } else {
-                result.message = durationGap > 1
-                    ? "O jogador quer outra duração de contrato e mantém a pedida."
-                    : session.rounds >= MAX_ROUNDS ? "O jogador chegou ao limite da negociação e mantém sua última pedida."
-                    : "O jogador ouviu a proposta, mas decidiu manter a pedida nesta rodada.";
+                boolean lastWord = session.rounds >= MAX_ROUNDS;
+                if (!lastWord) {
+                    // Encontra você no meio do caminho; a cada rodada o passo encolhe.
+                    double share = Math.max(.12d, .30d + .05d * clampInterest(interest) - .07d * session.rounds) + random.nextDouble() * .08d;
+                    double ratio = offer / (double) terms;
+                    session.askingRatio = Math.max(floorRatio(session, interest), session.askingRatio - (session.askingRatio - ratio) * share);
+                }
+                result.salary = askingSalary(session, terms);
+                session.rounds++;
+                if (offer >= result.salary) {
+                    result.accepted = true;
+                    result.salary = offer;
+                    result.message = "Faltava muito pouco. Negócio fechado.";
+                } else result.message = lastWord ? "Já cedi o que podia. Esta é a última palavra."
+                    : result.salary >= ask ? "Não consigo baixar mais do que isso."
+                    : session.rounds >= MAX_ROUNDS ? "Baixo mais uma vez, e daqui não passo."
+                    : "Dá para conversar. Baixei a pedida para chegarmos a um acordo.";
+                if (!result.accepted && years != preferred) result.message += " Com " + preferred + (preferred == 1 ? " ano" : " anos")
+                    + ", o valor cairia para " + Money.format(askingSalary(session, base)) + ".";
             }
-            session.rounds++;
         }
         session.responses.put(key, result);
         return result;

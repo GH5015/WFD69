@@ -184,7 +184,7 @@ public final class CareerScreensRegression extends Main {
         add("contratos-contraproposta", () -> {
             Player player = negotiable(true);
             long before = player.getAnnualSalary();
-            press("desk-MÍNIMO");
+            press("desk-BARGANHA");
             press("desk-send");
             // O jogador pode ceder na primeira rodada; nos dois casos ninguém assina abaixo do que foi oferecido.
             boolean open = stage().getRoot().findActor("desk-send") != null;
@@ -421,6 +421,32 @@ public final class CareerScreensRegression extends Main {
             press("desk-send");
             require(stage().getRoot().findActor("desk-counter").isVisible(), "Sem contraproposta do profissional");
         });
+        add("janela-painel", () -> { windowDay(6); setScreen(new OffSeasonScreen(this, playerClub)); });
+        add("janela", () -> {
+            windowDay(6);
+            setScreen(new FreeAgencyScreen(this, playerClub));
+            require(stage().getRoot().findActor("offer-window") != null, "A janela de propostas não apareceu");
+        });
+        add("janela-mesa", () -> press("offer-window-bid"));
+        add("janela-minhas", () -> {
+            int day = 6;
+            List<Player> free = new ArrayList<>(freeAgencyService.getFreeAgents());
+            free.sort((a, b) -> b.getOverall() - a.getOverall());
+            for (Player player : free) {
+                if (freeAgencyService.getClubBids(playerClub).size() >= 3) break;
+                freeAgencyService.submitOffer(playerClub, player, freeAgencyService.getRequestedAnnualSalary(player) * 11 / 10, freeAgencyService.getPreferredYears(player));
+            }
+            while (day < 9) windowDay(++day);
+            FreeAgencyScreen mine = new FreeAgencyScreen(this, playerClub);
+            tab(mine, "tab", "PROPOSTAS");
+            setScreen(mine);
+        });
+        add("janela-assinaturas", () -> {
+            windowDay(6); windowDay(10); windowDay(11);
+            require(freeAgencyService.hasUnseenSigningDay(), "Ninguém decidiu no dia das assinaturas");
+            setScreen(new FreeAgencyScreen(this, playerClub));
+            require(stage().getRoot().findActor("signing-day") != null, "O dia das assinaturas não abriu sozinho");
+        });
         add("loteria", () -> {
             if (LeagueExpansionService.isPending(league)) LeagueExpansionService.runDraft(league, null, java.util.Collections.emptyList());
             days(new java.util.Date(league.getCurrentSeason()-1900, 11, 1));
@@ -487,9 +513,11 @@ public final class CareerScreensRegression extends Main {
             LeagueHistoryScreen careers = new LeagueHistoryScreen(this, playerClub);
             Field tab = LeagueHistoryScreen.class.getDeclaredField("activeTab");
             tab.setAccessible(true);
-            for (Object option : tab.getType().getEnumConstants()) if ("CAREERS".equals(option.toString()) || "CAREERS".equals(((Enum<?>) option).name())) tab.set(careers, option);
+            for (Object option : tab.getType().getEnumConstants()) if ("LEGENDS".equals(option.toString()) || "LEGENDS".equals(((Enum<?>) option).name())) tab.set(careers, option);
             setScreen(careers);
         });
+        add("historia-atividade", () -> press("legend-filter-ACTIVE"));
+        add("historia-hall-vazio", () -> press("legend-filter-HALL"));
         for (String name : new String[] {"RESUMO", "HISTÓRIA"}) add("clube-" + name, () -> {
             ClubProfileScreen profile = new ClubProfileScreen(this, playerClub);
             tab(profile, "activeTab", name);
@@ -508,6 +536,12 @@ public final class CareerScreensRegression extends Main {
             found.setAccessible(true);
             found.invoke(target);
         } catch (ReflectiveOperationException problem) { throw new AssertionError(problem); }
+    }
+
+    private void windowDay(int day) {
+        if (LeagueExpansionService.isPending(league)) LeagueExpansionService.runDraft(league, null, java.util.Collections.emptyList());
+        league.setCurrentDate(new java.util.GregorianCalendar(league.getCurrentSeason(), java.util.Calendar.NOVEMBER, day, 12, 0).getTime());
+        freeAgencyService.processPendingOffers(playerClub, league.getCurrentSeason());
     }
 
     /** Primeiro jogador do elenco em janela de renovação, com ou sem vontade de ficar. */

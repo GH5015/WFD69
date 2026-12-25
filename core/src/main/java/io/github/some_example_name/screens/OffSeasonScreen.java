@@ -1,50 +1,62 @@
 package io.github.some_example_name.screens;
 
-import io.github.some_example_name.model.Money;
-import com.badlogic.gdx.Input;
-import io.github.some_example_name.utils.GameDialog;
-import io.github.some_example_name.utils.KeyboardShortcuts;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Dialog;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
-import com.badlogic.gdx.scenes.scene2d.ui.Stack;
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
-
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
-import io.github.some_example_name.model.LeagueExpansionService;
-import io.github.some_example_name.model.FinalHostCityCatalog;
 import io.github.some_example_name.model.ClubFinance;
-import io.github.some_example_name.model.PlayoffSeries;
+import io.github.some_example_name.model.LeagueExpansionService;
+import io.github.some_example_name.model.Money;
 import io.github.some_example_name.model.OffseasonPhase;
 import io.github.some_example_name.model.Player;
-import io.github.some_example_name.model.SeasonCalendar;
-import io.github.some_example_name.utils.DayAdvanceTransition;
+import io.github.some_example_name.model.PlayoffSeries;
+import io.github.some_example_name.model.StaffMember;
+import io.github.some_example_name.model.StaffRole;
+import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.ClubCrest;
+import io.github.some_example_name.utils.GameDialog;
+import io.github.some_example_name.utils.Motion;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.utils.ResponsiveViewport;
 import io.github.some_example_name.utils.ScreenUI;
+import io.github.some_example_name.utils.ScrollPositionMemory;
 import io.github.some_example_name.utils.StyleFactory;
+import io.github.some_example_name.world.StadiumBackdrop;
+import io.github.some_example_name.world.StadiumScene;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /** Painel da off season: a base da carreira entre a final e a nova temporada. */
 public class OffSeasonScreen implements Screen {
+    private static final Locale BRAZIL = new Locale("pt", "BR");
+    private static final int ROSTER = 26;
+
     private final Main game;
     private final Club club;
     private final Stage stage;
+    /** Só planos de trás dos gols: nas laterais, coberturas e refletores tapam o campo. */
+    private static final float[] CAMERA_YAWS = {92f, 270f, 116f, 292f, 100f, 256f, 120f, 280f, 108f, 264f};
+    private final StadiumBackdrop backdrop = new StadiumBackdrop();
 
     public OffSeasonScreen(Main game, Club club) {
         this.game = game;
@@ -58,496 +70,336 @@ public class OffSeasonScreen implements Screen {
             LeagueExpansionService.prepare(game.league, game.league.getCurrentSeason() + 1);
         }
         Gdx.input.setInputProcessor(stage);
+        // A abertura desce do alto até o estádio do clube, aceso e vazio depois do campeonato.
+        backdrop.stadium(StadiumScene.Spec.of(club, game.league.getCurrentSeason()), .06f, true)
+            .dim(.08f, .94f).shadeLeft(.86f).pace(.8f, 1.4f).shot(-30f, 46f, 1.05f, .07f, .10f).cut();
         refreshUI();
         IncomingTradeOfferDialog.showPending(stage, game, club);
     }
 
+    // ---------------------------------------------------------------- montagem
+
     private void refreshUI() {
-        io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName());
+        ScrollPositionMemory.capture(stage, getClass().getName());
         stage.clear();
+        OffseasonPhase phase = currentPhase();
+        backdrop.setFillParent(true);
+        stage.addActor(backdrop);
+        // Cada etapa tem o seu plano: ao avançar, a câmera voa de um para o outro.
+        int step = phase.ordinal();
+        backdrop.shot(CAMERA_YAWS[step % CAMERA_YAWS.length], 30f + step % 3 * 5f, .54f + step % 4 * .05f, .07f, .20f);
+
         Table page = ScreenUI.createPage(true);
         page.setFillParent(true);
-        page.background(game.background);
         stage.addActor(page);
-        OffseasonPhase phase = currentPhase();
         TextButton advance = ScreenUI.createPrimaryButton(game.skin,
             phase == OffseasonPhase.NEW_SEASON ? "INICIAR TEMPORADA" : "AVANÇAR À PRÓXIMA ETAPA");
         advance.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        advance.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) { CareerOverlay.continueCareer(game, club, stage); } });
+        onClick(advance, () -> CareerOverlay.continueCareer(game, club, stage));
         advance.setWidth(315f);
-        page.add(ScreenUI.createHeader(game.skin, "OFF SEASON",
-            "PRÓXIMA ETAPA: " + phase.next().title + " • " + phase.next().date, null, advance))
-            .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10).row();
-        page.add(createPhaseTimeline(phase)).growX().height(122).padBottom(12).row();
-        Table hero = ScreenUI.createPanel();
-        Label season = ScreenUI.createSectionTitle(game.skin, "OFF SEASON " + (game.league.getCurrentSeason() + 1));
-        season.setFontScale(ScreenUI.TEXT_SUBTITLE);
-        hero.add(season).left().expandX();
-        hero.add(ScreenUI.createBoldValue(game.skin, club.getName().toUpperCase(Locale.ROOT), StyleFactory.SOFT_YELLOW, Align.right)).right().row();
-        hero.add(ScreenUI.createSubtitle(game.skin, "Prepare o elenco, organize suas escolhas e defina o próximo ciclo do clube."))
-            .colspan(2).left().padTop(7).row();
-        hero.add(createFranchiseSummary()).colspan(2).growX().height(85).padTop(14);
-        page.add(hero).growX().height(180).padBottom(12).row();
+        page.add(ScreenUI.createHeader(game.skin, "OFF SEASON " + (game.league.getCurrentSeason() + 1), today(), null, advance))
+            .growX().height(ScreenUI.HEADER_HEIGHT).padBottom(10f).row();
+        page.add(createHero(phase)).growX().height(352f).padBottom(12f).row();
+        page.add(createPhaseStrip(phase)).growX().height(178f).padBottom(12f).row();
         Table body = new Table();
-        body.add(createChronologicalTasks(phase)).grow().minWidth(0).padRight(12);
-        Table right = new Table();
-        right.add(createExpiringPlayers()).grow().padBottom(10).row();
-        right.add(createRosterNeeds()).growX();
-        body.add(right).width(490).growY();
-        page.add(body).grow().padBottom(10).row();
-        page.add(createSeasonRecap()).growX().height(65);
+        body.add(createFranchisePanel()).grow().uniformX().minWidth(0f).padRight(12f);
+        body.add(createExpiringPlayers()).grow().uniformX().minWidth(0f).padRight(12f);
+        body.add(createRosterNeeds()).grow().uniformX().minWidth(0f);
+        page.add(body).grow().minHeight(0f);
         NavigationDrawer.attach(stage, game, club, NavigationDrawer.OFFSEASON_HOME);
-        io.github.some_example_name.utils.ScrollPositionMemory.restore(stage, getClass().getName());
+        ScrollPositionMemory.restore(stage, getClass().getName());
         showActiveTask();
     }
 
-    /** A lista é maior que o painel: a tarefa da etapa atual precisa aparecer sem rolar. */
+    private String today() {
+        Date date = game.league.getCurrentDate();
+        if (date == null) return "";
+        Calendar opening = Calendar.getInstance();
+        opening.clear();
+        opening.set(game.league.getCurrentSeason() + 1, Calendar.JANUARY, 1, 12, 0, 0);
+        long days = Math.max(0L, Math.round((opening.getTimeInMillis() - date.getTime()) / 86_400_000d));
+        return new SimpleDateFormat("d 'DE' MMMM", BRAZIL).format(date).toUpperCase(BRAZIL)
+            + (days == 0 ? "" : days == 1 ? "  •  FALTA 1 DIA PARA A TEMPORADA" : "  •  FALTAM " + days + " DIAS PARA A TEMPORADA");
+    }
+
+    // ---------------------------------------------------------------- abertura
+
+    /** O estádio do clube aparece inteiro aqui; o texto fica à esquerda e os cartões à direita. */
+    private Table createHero(final OffseasonPhase phase) {
+        ClubColors colors = ClubColors.of(club);
+        Table hero = new Table();
+        hero.setName("offseason-hero");
+        hero.pad(6f, 12f, 10f, 4f);
+        ClubCrest crest = new ClubCrest(club).glow(new Color(colors.accent.r, colors.accent.g, colors.accent.b, .42f));
+        Motion.reveal(crest, .1f);
+        hero.add(crest).size(270f).padRight(26f);
+
+        Table copy = new Table();
+        copy.left();
+        Table chip = new Table();
+        chip.background(StyleFactory.createRoundedPanel(new Color(.02f, .05f, .04f, .86f), colors.accent));
+        chip.add(text(phase == OffseasonPhase.NEW_SEASON ? "TUDO PRONTO" : "ETAPA ATUAL  •  " + phase.date, ScreenUI.TEXT_VALUE, StyleFactory.SOFT_YELLOW, Align.left)).pad(5f, 14f, 5f, 14f);
+        copy.add(chip).left().row();
+        Label title = new Label(phase.title, game.skin, "font-title");
+        title.setFontScale(1.35f);
+        title.setColor(Color.WHITE);
+        title.setEllipsis(true);
+        copy.add(title).growX().minWidth(0f).padTop(4f).padBottom(2f).row();
+        Label description = text(phase == OffseasonPhase.EXPANSION && club.getStartYear() == game.league.getCurrentSeason() + 1
+            ? "Monte o primeiro elenco da sua franquia antes da estreia na WFL." : phase.description, ScreenUI.TEXT_VALUE, StyleFactory.CREME_AGED, Align.left);
+        description.setEllipsis(false);
+        description.setWrap(true);
+        copy.add(description).growX().minWidth(0f).padBottom(16f).row();
+        if (phase != OffseasonPhase.NEW_SEASON) {
+            TextButton action = ScreenUI.createPrimaryButton(game.skin, phaseAvailable(phase) ? actionLabel(phase) : "ETAPA CONCLUÍDA");
+            action.setName("offseason-open-phase");
+            action.setDisabled(!phaseAvailable(phase));
+            onClick(action, () -> openPhase(phase));
+            copy.add(action).minWidth(340f).height(56f).left();
+        }
+        Motion.reveal(copy, .28f);
+        hero.add(copy).growX().minWidth(0f).padRight(20f);
+
+        Table cards = new Table();
+        cards.add(createChampionCard()).growX().height(154f).padBottom(12f).row();
+        cards.add(createNextCard(phase)).growX().height(154f);
+        Motion.reveal(cards, .46f);
+        hero.add(cards).width(400f);
+        return hero;
+    }
+
+    private Table createChampionCard() {
+        Club champion = champion();
+        Table card = glass(StyleFactory.GOLD);
+        if (champion != null) card.add(new ClubCrest(champion).glow(new Color(1f, .82f, .35f, .35f))).size(118f).padRight(16f);
+        Table copy = new Table();
+        copy.add(text("CAMPEÃO DE " + game.league.getCurrentSeason(), ScreenUI.TEXT_BODY, StyleFactory.SOFT_YELLOW, Align.left)).growX().minWidth(0f).row();
+        Label name = wrappedTitle(champion == null ? "A definir" : champion.getName());
+        copy.add(name).growX().minWidth(0f).padTop(3f);
+        card.add(copy).growX().minWidth(0f);
+        return card;
+    }
+
+    private Table createNextCard(OffseasonPhase phase) {
+        OffseasonPhase next = phase.next();
+        Table card = glass(StyleFactory.BORDER_STRONG);
+        Table copy = new Table();
+        copy.add(text(phase == next ? "PRÓXIMO PASSO" : "A SEGUIR  •  " + next.date, ScreenUI.TEXT_BODY, StyleFactory.SOFT_YELLOW, Align.left)).growX().minWidth(0f).row();
+        copy.add(wrappedTitle(phase == next ? "Começar a temporada" : next.title)).growX().minWidth(0f).padTop(3f).padBottom(3f).row();
+        Label description = ScreenUI.createSubtitle(game.skin, next.description);
+        description.setWrap(true);
+        copy.add(description).growX().minWidth(0f);
+        card.add(copy).growX().minWidth(0f);
+        return card;
+    }
+
+    private Label wrappedTitle(String value) {
+        Label label = new Label(value.toUpperCase(BRAZIL), game.skin, "font-title");
+        label.setFontScale(ScreenUI.TEXT_HEADING);
+        label.setColor(Color.WHITE);
+        label.setWrap(true);
+        return label;
+    }
+
+    // ---------------------------------------------------------------- etapas
+
+    /** As etapas em ordem, como os capítulos de um filme; só a atual pode ser aberta. */
+    private ScrollPane createPhaseStrip(OffseasonPhase active) {
+        ClubColors colors = ClubColors.of(club);
+        Table strip = new Table();
+        strip.left();
+        int number = 0;
+        for (final OffseasonPhase phase : OffseasonPhase.values()) {
+            if (phase == OffseasonPhase.EXPANSION && !LeagueExpansionService.isExpansionYear(game.league.getCurrentSeason() + 1)) continue;
+            number++;
+            boolean current = phase == active, complete = phase.ordinal() < active.ordinal();
+            Table card = new Table();
+            card.top().left();
+            Color base = new Color(current ? StyleFactory.SELECTED : StyleFactory.SURFACE_DEEP);
+            base.a = current ? .97f : .86f;
+            card.background(StyleFactory.createRoundedPanel(base, current ? StyleFactory.GOLD : complete ? StyleFactory.DARK_GOLD : StyleFactory.BORDER_SUBTLE));
+            card.pad(12f, 16f, 10f, 16f);
+            Table top = new Table();
+            Label index = new Label(complete ? "✓" : String.valueOf(number), game.skin, complete ? "font-bold" : "font-title");
+            index.setFontScale(complete ? ScreenUI.TEXT_SUBTITLE : ScreenUI.TEXT_TITLE);
+            index.setColor(current ? StyleFactory.SOFT_YELLOW : complete ? ScreenUI.SUCCESS : StyleFactory.TEXT_MUTED);
+            top.add(index).left().expandX();
+            top.add(text(phase.date, ScreenUI.TEXT_BODY, current ? StyleFactory.SOFT_YELLOW : StyleFactory.CREME_AGED, Align.right)).right();
+            card.add(top).growX().height(34f).row();
+            Label title = text(phase.title, current ? ScreenUI.TEXT_HEADING : ScreenUI.TEXT_VALUE, complete ? StyleFactory.TEXT_SECONDARY : Color.WHITE, Align.left);
+            title.setEllipsis(false);
+            title.setWrap(true);
+            card.add(title).growX().minWidth(0f).padTop(6f).row();
+            if (current) {
+                Label description = ScreenUI.createSubtitle(game.skin, phase.description);
+                description.setColor(StyleFactory.CREME_AGED);
+                description.setWrap(true);
+                card.add(description).growX().minWidth(0f).padTop(4f).row();
+            }
+            card.add().expandY().row();
+            card.add(text(current ? "EM ANDAMENTO" : complete ? "CONCLUÍDA" : "EM BREVE", ScreenUI.TEXT_CAPTION,
+                current ? StyleFactory.SOFT_YELLOW : complete ? ScreenUI.SUCCESS : StyleFactory.TEXT_MUTED, Align.left)).left().row();
+            card.add(new Image(StyleFactory.createSolid(current ? colors.accent : complete ? StyleFactory.GOLD : StyleFactory.TRACK)))
+                .growX().height(5f).padTop(6f);
+            if (current) {
+                card.setName("offseason-active-task");
+                card.setTouchable(Touchable.enabled);
+                onClick(card, () -> { if (phase != OffseasonPhase.NEW_SEASON && phaseAvailable(phase)) openPhase(phase); });
+            }
+            strip.add(card).width(current ? 372f : 202f).growY().padRight(10f);
+        }
+        ScrollPane scroll = new ScrollPane(strip, game.skin);
+        scroll.setName("offseason-tasks");
+        scroll.setScrollingDisabled(false, true);
+        scroll.setFadeScrollBars(true);
+        return scroll;
+    }
+
+    /** A fila é mais larga que a tela: a etapa atual precisa aparecer sem rolar, com a anterior ao lado. */
     private void showActiveTask() {
-        com.badlogic.gdx.scenes.scene2d.ui.ScrollPane tasks = stage.getRoot().findActor("offseason-tasks");
-        com.badlogic.gdx.scenes.scene2d.Actor row = stage.getRoot().findActor("offseason-active-task");
-        if (tasks == null || row == null) return;
+        ScrollPane tasks = stage.getRoot().findActor("offseason-tasks");
+        Actor card = stage.getRoot().findActor("offseason-active-task");
+        if (tasks == null || card == null) return;
         ((Table) stage.getRoot().findActor(ScreenUI.CAREER_PAGE)).validate();
         tasks.validate();
-        tasks.setScrollY(tasks.getActor().getHeight() - row.getY() - row.getHeight() * 2f);
+        // A posição guardada de outra etapa não vale mais do que a etapa de agora.
+        tasks.clearActions();
+        tasks.setScrollX(card.getX() - 212f);
         tasks.updateVisualScroll();
     }
 
-    private Table createChronologicalTasks(OffseasonPhase active) {
-        Table panel = ScreenUI.createPanel(); panel.top();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "PRINCIPAIS TAREFAS • ORDEM CRONOLÓGICA")).growX().left().padBottom(12).row();
-        Table list = new Table(); list.top();
-        for (OffseasonPhase phase : OffseasonPhase.values()) {
-            if (phase == OffseasonPhase.EXPANSION && !LeagueExpansionService.isExpansionYear(game.league.getCurrentSeason() + 1)) continue;
-            boolean current = phase == active;
-            Table row = new Table(); row.pad(10);
-            if (current) row.setName("offseason-active-task");
-            row.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE, current ? StyleFactory.GOLD : StyleFactory.BORDER_SUBTLE));
-            row.add(ScreenUI.createBoldValue(game.skin, phase.date, StyleFactory.SOFT_YELLOW, Align.center)).width(118).padRight(12);
-            Table copy = new Table(); copy.left();
-            copy.add(ScreenUI.createBoldValue(game.skin, phase.title, current ? StyleFactory.SOFT_YELLOW : Color.WHITE, Align.left)).left().row();
-            Label description = ScreenUI.createSubtitle(game.skin, phase.description); description.setWrap(true);
-            copy.add(description).growX().left().padTop(4);
-            row.add(copy).growX().minWidth(0).padRight(12);
-            TextButton action = ScreenUI.createSecondaryButton(game.skin, current ? actionLabel(phase)
-                : phase.ordinal() < active.ordinal() ? "ETAPA ANTERIOR" : "EM BREVE");
-            action.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-            action.setDisabled(!current || phase == OffseasonPhase.NEW_SEASON || !phaseAvailable(phase));
-            action.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) {
-                if (!action.isDisabled()) openPhase(phase);
-            } });
-            row.add(action).width(225).height(40);
-            list.add(row).growX().height(82).padBottom(6).row();
+    // ---------------------------------------------------------------- situação do clube
+
+    private Table createFranchisePanel() {
+        ClubFinance finance = club.getFinance();
+        int year = game.league.getCurrentSeason() + 1;
+        Table panel = section("SUA FRANQUIA");
+        fact(panel, "Caixa", Money.format(finance.getBalance()), finance.getBalance() < 0 ? ScreenUI.DANGER : ScreenUI.SUCCESS);
+        meter(panel, "Folha salarial", Money.format(finance.getAnnualPayroll()) + " de " + Money.format(finance.getSalaryCap()),
+            finance.getAnnualPayroll() / (float) Math.max(1L, finance.getSalaryCap()),
+            finance.getAnnualPayroll() > finance.getSalaryCap() ? ScreenUI.DANGER : StyleFactory.GOLD);
+        meter(panel, "Elenco", club.getSquad().size() + " de " + ROSTER, club.getSquad().size() / (float) ROSTER, StyleFactory.INFO);
+        fact(panel, "Escolhas de " + year, "1ª rodada: " + picks(year, 1) + "   2ª rodada: " + picks(year, 2), StyleFactory.INFO);
+        int change = club.getLastReputationChange();
+        fact(panel, "Reputação", club.describeReputation(), change > 0 ? ScreenUI.SUCCESS : change < 0 ? ScreenUI.DANGER : StyleFactory.SOFT_YELLOW);
+        int expiring = 0;
+        for (StaffRole role : StaffRole.values()) {
+            StaffMember member = club.getStaffMember(role);
+            // Contratos que terminam nesta temporada já exigem decisão nesta Off Season.
+            if (member != null && member.getContractEndYear() <= game.league.getCurrentSeason()) expiring++;
         }
-        com.badlogic.gdx.scenes.scene2d.ui.ScrollPane scroll = new com.badlogic.gdx.scenes.scene2d.ui.ScrollPane(list, game.skin);
-        scroll.setScrollingDisabled(true, false); scroll.setFadeScrollBars(false);
-        scroll.setName("offseason-tasks");
-        panel.add(scroll).grow().minWidth(0);
+        fact(panel, "Comissão técnica", expiring == 0 ? "Contratos em dia" : expiring + (expiring == 1 ? " contrato vencendo" : " contratos vencendo"),
+            expiring == 0 ? ScreenUI.SUCCESS : ScreenUI.WARNING);
         return panel;
     }
 
+    private long picks(int year, int round) {
+        return club.getDraftPicks().stream().filter(pick -> pick.getYear() == year && pick.getRound() == round && pick.isAvailableForTrade(game.league)).count();
+    }
+
+    private void fact(Table panel, String name, String value, Color color) {
+        Table row = new Table();
+        row.add(ScreenUI.createSubtitle(game.skin, name)).left().padRight(10f);
+        row.add(text(value, ScreenUI.TEXT_BODY, color, Align.right)).growX().minWidth(0f);
+        panel.add(row).growX().expandY().row();
+    }
+
+    private void meter(Table panel, String name, String value, float share, Color color) {
+        Table row = new Table();
+        row.add(ScreenUI.createSubtitle(game.skin, name)).left().padRight(10f);
+        row.add(text(value, ScreenUI.TEXT_BODY, Color.WHITE, Align.right)).growX().minWidth(0f).row();
+        row.add(ExpansionStage.bar(share, 9f, color)).colspan(2).growX().height(9f).padTop(4f);
+        panel.add(row).growX().expandY().row();
+    }
+
     private Table createExpiringPlayers() {
-        Table panel = ScreenUI.createPanel(); panel.top().left();
-        java.util.List<Player> players = new java.util.ArrayList<>();
-        for (Player p : club.getSquad()) if (p.getRemainingContractYears(game.league.getCurrentSeason()) <= 1) players.add(p);
-        players.sort(java.util.Comparator.comparingInt(Player::getOverall).reversed());
-        panel.add(ScreenUI.createSectionTitle(game.skin, "CONTRATOS A REVISAR (" + players.size() + ")")).growX().left().padBottom(10).row();
-        Table list = new Table(); list.top();
-        for (Player p : players) {
-            Table row = new Table();
-            Label name = ScreenUI.createSubtitle(game.skin, p.getName()); name.setEllipsis(true);
-            row.add(name).growX().minWidth(0);
-            row.add(ScreenUI.createSubtitle(game.skin, p.getPosition() + "  •  " + p.getOverall())).width(95);
-            row.add(ScreenUI.createSubtitle(game.skin, compactMoney(p.getAnnualSalary()) + "/ano")).width(145);
-            list.add(row).growX().height(33).row();
+        List<Player> players = new ArrayList<>();
+        for (Player player : club.getSquad()) if (player.getRemainingContractYears(game.league.getContractSeason()) <= 1) players.add(player);
+        players.sort(Comparator.comparingInt(Player::getOverall).reversed());
+        Table panel = section("CONTRATOS A REVISAR (" + players.size() + ")");
+        Table list = new Table();
+        list.top();
+        for (final Player player : players) {
+            Table row = ScreenUI.createRow(list.getRows());
+            row.pad(3f, 8f, 3f, 12f);
+            row.add(new PlayerPortrait(player, club)).size(46f).padRight(10f);
+            row.add(text(player.getName(), ScreenUI.TEXT_BODY, Color.WHITE, Align.left)).growX().minWidth(0f);
+            row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).width(48f).height(23f);
+            row.add(text(String.valueOf(player.getOverall()), ScreenUI.TEXT_VALUE, StyleFactory.SOFT_YELLOW, Align.center)).width(48f);
+            row.add(text(Money.format(player.getAnnualSalary()), ScreenUI.TEXT_CAPTION, StyleFactory.CREME_AGED, Align.right)).width(112f);
+            list.add(row).growX().height(52f).padBottom(3f).row();
         }
-        if (players.isEmpty()) list.add(ScreenUI.createSubtitle(game.skin, "Nenhum contrato próximo do fim.")).left();
-        com.badlogic.gdx.scenes.scene2d.ui.ScrollPane scroll = new com.badlogic.gdx.scenes.scene2d.ui.ScrollPane(list, game.skin);
-        scroll.setScrollingDisabled(true, false); scroll.setFadeScrollBars(false);
-        panel.add(scroll).grow().row();
+        if (players.isEmpty()) list.add(ScreenUI.createSubtitle(game.skin, "Nenhum contrato próximo do fim.")).pad(16f);
+        ScrollPane scroll = new ScrollPane(list, game.skin);
+        scroll.setScrollingDisabled(true, false);
+        scroll.setFadeScrollBars(false);
+        panel.add(scroll).grow().minHeight(0f).row();
         TextButton contracts = ScreenUI.createSecondaryButton(game.skin, "GERENCIAR CONTRATOS");
         contracts.getLabel().setFontScale(ScreenUI.TEXT_CAPTION);
-        contracts.addListener(new ClickListener() { public void clicked(InputEvent e, float x, float y) {
-            game.setScreen(new ContractRenewalScreen(game, club));
-        } });
-        panel.add(contracts).growX().height(38).padTop(10);
+        onClick(contracts, () -> game.setScreen(new ContractRenewalScreen(game, club)));
+        panel.add(contracts).growX().height(40f).padTop(8f);
         return panel;
     }
 
     private Table createRosterNeeds() {
-        Table panel = ScreenUI.createPanel(); panel.top().left();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "COBERTURA DO ELENCO")).growX().left().padBottom(8).row();
-        String[] groups = {"GK", "DEF", "MEI", "ATA"};
+        Table panel = section("COBERTURA DO ELENCO");
+        String[] groups = {"GK", "DEF", "MEI", "ATA"}, names = {"Goleiros", "Defesa", "Meio-campo", "Ataque"};
         int[] targets = {2, 7, 6, 5};
-        for (int i = 0; i < groups.length; i++) {
-            int count = 0;
-            for (Player p : club.getSquad()) {
-                String pos = p.getPrimaryPosition().name();
-                String group = pos.equals("GK") ? "GK" : pos.endsWith("B") || pos.equals("SW") ? "DEF" : pos.contains("M") ? "MEI" : "ATA";
-                if (group.equals(groups[i]) && p.canPlay()) count++;
+        for (int index = 0; index < groups.length; index++) {
+            final String group = groups[index];
+            int count = 0, best = 0;
+            for (Player player : club.getSquad()) {
+                if (!player.canPlay() || !ExpansionStage.group(player).equals(group)) continue;
+                count++;
+                best = Math.max(best, player.getOverall());
             }
+            boolean thin = count < targets[index];
             Table row = new Table();
-            row.add(ScreenUI.createSubtitle(game.skin, groups[i] + "  •  " + count + " disponíveis")).left().expandX();
-            row.add(ScreenUI.createBoldValue(game.skin, count < targets[i] ? "REFORÇAR" : "COBERTO",
-                count < targets[i] ? ScreenUI.WARNING : ScreenUI.SUCCESS, Align.right)).right();
-            panel.add(row).growX().height(30).row();
+            row.add(text(names[index], ScreenUI.TEXT_VALUE, Color.WHITE, Align.left)).left();
+            row.add(ScreenUI.createSubtitle(game.skin, best == 0 ? "" : "melhor: " + best)).left().padLeft(12f).expandX();
+            row.add(text(count + " de " + targets[index], ScreenUI.TEXT_BODY, StyleFactory.CREME_AGED, Align.right)).padRight(14f);
+            row.add(text(thin ? "REFORÇAR" : "COBERTO", ScreenUI.TEXT_CAPTION, thin ? ScreenUI.WARNING : ScreenUI.SUCCESS, Align.right)).width(92f).row();
+            row.add(ExpansionStage.bar(count / (float) targets[index], 9f, thin ? ScreenUI.WARNING : ScreenUI.SUCCESS)).colspan(4).growX().height(9f).padTop(5f);
+            panel.add(row).growX().expandY().row();
         }
         return panel;
     }
 
-    private Table createPhaseTimeline(OffseasonPhase active) {
-        Table panel = ScreenUI.createPanel(); panel.pad(8f, 12f, 8f, 12f);
-        for (OffseasonPhase phase : OffseasonPhase.values()) {
-            if (phase == OffseasonPhase.EXPANSION && !LeagueExpansionService.isExpansionYear(game.league.getCurrentSeason() + 1)) continue;
-            boolean current = phase == active;
-            boolean complete = phase.ordinal() < active.ordinal();
-            Table item = new Table();
-            item.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, current ? StyleFactory.GOLD : StyleFactory.TRACK));
-            item.pad(5f, 7f, 5f, 7f);
-            item.add(ScreenUI.createSubtitle(game.skin, current ? "ATIVO" : complete ? "CONCLUÍDO" : "PRÓXIMO")).center().row();
-            item.add(ScreenUI.createBoldValue(game.skin, phase.date, current ? StyleFactory.SOFT_YELLOW : Color.WHITE, Align.center)).center().padTop(2f).row();
-            Label label = ScreenUI.createSubtitle(game.skin, phase.title); label.setAlignment(Align.center); label.setWrap(true); label.setFontScale(ScreenUI.TEXT_CAPTION);
-            item.add(label).growX().minWidth(0f).center().padTop(2f);
-            panel.add(item).growX().uniformX().minWidth(0f).height(104f).padRight(3f);
-        }
-        return panel;
-    }
-
-    private Table createCurrentPhasePanel(final OffseasonPhase phase) {
-        Table panel = ScreenUI.createPanel(); panel.top();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "FASE ATUAL")).left().row();
-        panel.add(ScreenUI.createBoldValue(game.skin, phase.title + " (" + phase.date + ")", StyleFactory.CREME_AGED, Align.left)).left().padTop(7f).row();
-        Label description = ScreenUI.createSubtitle(game.skin,
-            phase == OffseasonPhase.EXPANSION && club.getStartYear() == game.league.getCurrentSeason() + 1
-                ? "Monte o primeiro elenco da sua franquia antes da estreia na WFL." : phase.description);
-        description.setWrap(true);
-        panel.add(description).width(410f).left().padTop(8f).row();
-        Label rules = ScreenUI.createSubtitle(game.skin, phaseRules(phase)); rules.setWrap(true);
-        panel.add(rules).width(410f).left().expandY().top().padTop(12f).row();
-        TextButton action = ScreenUI.createPrimaryButton(game.skin, actionLabel(phase));
-        boolean enabled = phase != OffseasonPhase.NEW_SEASON && phaseAvailable(phase);
-        action.setDisabled(!enabled); action.addListener(new ClickListener(){ @Override public void clicked(InputEvent e,float x,float y){ if (phaseAvailable(phase)) openPhase(phase); }});
-        panel.add(action).width(300f).height(45f).left().padTop(8f);
-        return panel;
-    }
-
-    private Table createNextPhasePanel(OffseasonPhase current) {
-        OffseasonPhase next = current.next(); Table panel = ScreenUI.createPanel(); panel.top();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "PRÓXIMO EVENTO")).left().row();
-        panel.add(ScreenUI.createBoldValue(game.skin, next.title, StyleFactory.SOFT_YELLOW, Align.left)).left().padTop(14f).row();
-        panel.add(ScreenUI.createBoldValue(game.skin, next.date, StyleFactory.SOFT_YELLOW, Align.left)).left().padTop(4f).row();
-        Label info = ScreenUI.createSubtitle(game.skin, next.description); info.setWrap(true);
-        panel.add(info).width(315f).left().expandY().top().padTop(12f).row();
-        panel.add(ScreenUI.createSubtitle(game.skin, current == OffseasonPhase.NEW_SEASON ? "Temporada pronta." : "Desbloqueia ao avançar para o próximo marco.")).left();
-        return panel;
-    }
-
-    private Table createPhaseAgenda(OffseasonPhase active) {
-        Table panel = ScreenUI.createPanel(); panel.top();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "AGENDA DA OFF SEASON")).colspan(LeagueExpansionService.isExpansionYear(game.league.getCurrentSeason() + 1) ? 9 : 8).left().padBottom(6f).row();
-        for (OffseasonPhase phase : OffseasonPhase.values()) {
-            if (phase == OffseasonPhase.EXPANSION && !LeagueExpansionService.isExpansionYear(game.league.getCurrentSeason() + 1)) continue;
-            Table card = new Table(); boolean current=phase==active, complete=phase.ordinal()<active.ordinal();
-            card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, current?ScreenUI.SUCCESS:StyleFactory.TRACK)); card.pad(7f);
-            card.add(ScreenUI.createSubtitle(game.skin, phase.date)).center().row();
-            Label title=ScreenUI.createBoldValue(game.skin, phase.title, current?StyleFactory.SOFT_YELLOW:StyleFactory.CREME_AGED,Align.center); title.setWrap(true); title.setFontScale(ScreenUI.TEXT_BODY);
-            card.add(title).width(125f).height(38f).center().row();
-            card.add(ScreenUI.createSubtitle(game.skin,current?"ATIVO":complete?"CONCLUÍDO":"BLOQUEADO")).center().padTop(3f);
-            panel.add(card).growX().uniformX().height(126f).padRight(4f);
-        }
-        return panel;
-    }
-
-    private Table createAdvancePhasePanel(final OffseasonPhase phase) {
-        OffseasonPhase next=phase.next(); Table panel=ScreenUI.createPanel();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "PRÓXIMO MARCO: " + next.date + " • " + next.title)).left().expandX();
-        TextButton advance=ScreenUI.createPrimaryButton(game.skin, phase==OffseasonPhase.NEW_SEASON?"INICIAR NOVA TEMPORADA":"AVANÇAR PARA O PRÓXIMO EVENTO");
-        advance.addListener(new ClickListener(){ @Override public void clicked(InputEvent e,float x,float y){ advanceToNextPhase(phase); }});
-        panel.add(advance).width(390f).height(46f).right(); return panel;
-    }
-
-    private Table createOffSeasonFlow() {
-        Table panel = ScreenUI.createPanel();
-        panel.add(createFlowStep("PLAYOFFS", false)).growX().uniformX();
-        panel.add(createFlowArrow()).width(42f);
-        panel.add(createFlowStep("FINAL", false)).growX().uniformX();
-        panel.add(createFlowArrow()).width(42f);
-        panel.add(createFlowStep("OFF SEASON", true)).growX().uniformX();
-        panel.add(createFlowArrow()).width(42f);
-        panel.add(createFlowStep("NOVA TEMPORADA", false)).growX().uniformX();
-        return panel;
-    }
-
-    private Label createFlowStep(String label, boolean current) {
-        Label step = ScreenUI.createBoldValue(
-            game.skin, label, current ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_DISABLED, Align.center
-        );
-        step.setAlignment(Align.center);
-        return step;
-    }
-
-    private Label createFlowArrow() {
-        Label arrow = new Label("→", game.skin, "font-title");
-        arrow.setColor(StyleFactory.GOLD);
-        arrow.setFontScale(ScreenUI.TEXT_BODY);
-        return arrow;
-    }
-
-    private Table createSeasonRecap() {
-        Table panel = ScreenUI.createPanel();
-        String champion = getChampionName();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "TEMPORADA ENCERRADA")).left().expandX();
-        panel.add(ScreenUI.createBoldValue(game.skin, "CAMPEÃO: " + champion, StyleFactory.SOFT_YELLOW, Align.right)).right().row();
-        panel.add(ScreenUI.createSubtitle(
-                game.skin,
-                "A temporada acabou. Agora é hora de definir o próximo ciclo da franquia."
-            ))
-            .colspan(2).left().padTop(5f);
-        return panel;
-    }
-
-    private Table createEventTimeline() {
-        Table panel = ScreenUI.createPanel();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "PRÓXIMOS EVENTOS")).colspan(3).left().padBottom(7f).row();
-        panel.add(createEventCard("NOVEMBRO", "FREE AGENCY • STAFF • TROCAS", isAtOrAfter(Calendar.NOVEMBER)))
-            .growX().uniformX().padRight(8f);
-        panel.add(createEventCard("DEZEMBRO", "LOTERIA • PROSPECÇÃO • DRAFT", isAtOrAfter(Calendar.DECEMBER)))
-            .growX().uniformX().padRight(8f);
-        panel.add(createEventCard("JANEIRO", "NOVA TEMPORADA", isAtOrAfter(Calendar.JANUARY)))
-            .growX().uniformX();
-        return panel;
-    }
-
-    private Table createEventCard(String month, String detail, boolean unlocked) {
-        Color accent = unlocked ? StyleFactory.GOLD : StyleFactory.BORDER_STRONG;
-        Table card = new Table();
-        card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, accent));
-        card.pad(4f, 10f, 4f, 10f);
-        card.add(ScreenUI.createBoldValue(game.skin, month, unlocked ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_MUTED, Align.left)).left();
-        card.add(ScreenUI.createSubtitle(game.skin, detail)).left().padLeft(14f).expandX();
-        card.add(ScreenUI.createBoldValue(
-            game.skin, unlocked ? "DESBLOQUEADO" : "BLOQUEADO", unlocked ? ScreenUI.SUCCESS : StyleFactory.TEXT_DISABLED, Align.left
-        )).right();
-        return card;
-    }
-
-    private Table createFreeAgencyCallToAction() {
-        boolean open = SeasonCalendar.isFreeAgencyOpen(game.league);
-        Table panel = ScreenUI.createPanel();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "FREE AGENCY")).left().expandX();
-        panel.add(ScreenUI.createSubtitle(
-            game.skin,
-            open ? "MERCADO ABERTO" : "DISPONÍVEL EM NOVEMBRO"
-        )).right().padRight(12f);
-
-        TextButton access = ScreenUI.createPrimaryButton(game.skin, open ? "ACESSAR FREE AGENCY" : "BLOQUEADO");
-        access.setDisabled(!open);
-        access.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                if (open) game.setScreen(new FreeAgencyScreen(game, club));
-            }
-        });
-        panel.add(access).width(230f).height(42f).right();
-        return panel;
-    }
-
-    private Table createOperations() {
-        Table panel = ScreenUI.createPanel();
+    private Table section(String title) {
+        Table panel = glass(StyleFactory.BORDER_SOFT);
         panel.top();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "OPERAÇÕES DA FRANQUIA")).colspan(3).left().padBottom(9f).row();
-
-        boolean november = isMonth(Calendar.NOVEMBER);
-        boolean draftPhase = SeasonCalendar.isDraftOpen(game.league);
-        boolean lotteryPhase = SeasonCalendar.isDraftLotteryOpen(game.league);
-
-        panel.add(createOperationCard("STAFF", "Altere treinador, scout, preparador físico, médico e desenvolvimento.", "ENTRAR", november, () ->
-            game.setScreen(new StaffScreen(game, club))
-        )).grow().uniformX().padRight(8f).padBottom(8f);
-        panel.add(createOperationCard("TROCAS", "Veja o mercado e negocie com outros clubes.", "ENTRAR", november, () ->
-            game.setScreen(new TradeHubScreen(game, club))
-        )).grow().uniformX().padRight(8f).padBottom(8f);
-        panel.add(createOperationCard("FREE AGENCY", "Contrate jogadores e acompanhe propostas pendentes.", "ENTRAR", SeasonCalendar.isFreeAgencyOpen(game.league), () ->
-            game.setScreen(new FreeAgencyScreen(game, club))
-        )).grow().uniformX().padRight(8f).padBottom(8f);
-        panel.row();
-
-        boolean lotteryDone = game.league.isDraftLotteryCompleted();
-        boolean draftReady = draftPhase && lotteryDone && !game.league.isDraftFinalized();
-        panel.add(createOperationCard(game.league.isDraftFinalized() ? "DRAFT FINALIZADO" : draftReady ? "WFL DRAFT" : "DRAFT E PROSPECÇÃO", game.league.isDraftFinalized() ? "Rookies integrados e prospectos não escolhidos enviados à Free Agency." : draftReady ? "Escolha seus prospectos pela ordem oficial da lottery." : "Observe atletas e organize sua estratégia de draft.", game.league.isDraftFinalized() ? "CONCLUÍDO" : draftReady ? "ENTRAR NO DRAFT" : "ENTRAR", draftPhase && !game.league.isDraftFinalized(), () ->
-            game.setScreen(draftReady ? new DraftScreen(game, club, game.draftScoutManager) : new DraftScoutingScreen(game, club, game.draftScoutManager))
-        )).grow().uniformX().padRight(8f);
-        panel.add(createOperationCard(lotteryDone ? "LOTERIA CONCLUÍDA" : "LOTERIA DO DRAFT", lotteryDone ? "A ordem oficial está definida; o Draft foi desbloqueado." : "Acompanhe a revelação da ordem oficial das escolhas.", lotteryDone ? "CONCLUÍDA" : "INICIAR", lotteryPhase && !lotteryDone, () ->
-            game.setScreen(new DraftLotteryScreen(game, club))
-        )).grow().uniformX().padRight(8f);
-        boolean finalHostReady = game.league.isDraftFinalized();
-        boolean finalHostDrawn = game.league.getFinalHostCity() != null;
-        panel.add(createOperationCard(finalHostDrawn ? "SEDE DA FINAL DEFINIDA" : "SORTEIO DA SEDE",
-            finalHostDrawn ? "A próxima final será em " + FinalHostCityCatalog.displayName(game.league.getFinalHostCity()) + "."
-                : "Disponível imediatamente após a conclusão do Draft.",
-            finalHostDrawn ? "VER RESULTADO" : "SORTEAR", finalHostReady, () ->
-            game.setScreen(new FinalHostDrawScreen(game, club))
-        )).grow().uniformX();
+        panel.add(ScreenUI.createSectionTitle(game.skin, title)).growX().left().padBottom(8f).row();
         return panel;
     }
 
-    private Table createOperationCard(String title, String description, String action, boolean unlocked, Runnable callback) {
-        Table card = new Table();
-        card.background(StyleFactory.createRoundedPanel(StyleFactory.SURFACE_RAISED, unlocked ? StyleFactory.BORDER_STRONG : StyleFactory.TRACK));
-        card.pad(10f, 12f, 9f, 12f);
-        card.add(ScreenUI.createSectionTitle(game.skin, title)).left().padBottom(5f).row();
-        Label text = ScreenUI.createSubtitle(game.skin, description);
-        text.setWrap(true);
-        card.add(text).growX().expandY().top().left().padBottom(6f).row();
-        TextButton button = ScreenUI.createInteractiveButton(unlocked ? action : "BLOQUEADO", game.skin);
-        button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
-        button.setDisabled(!unlocked);
-        button.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                if (unlocked) callback.run();
+    /** Painel translúcido, para o estádio continuar aparecendo por trás. */
+    private static Table glass(Color border) {
+        Table panel = new Table();
+        Color shade = new Color(StyleFactory.SURFACE_DEEP);
+        shade.a = .86f;
+        panel.background(StyleFactory.createRoundedPanel(shade, border));
+        panel.pad(12f, 16f, 12f, 16f);
+        return panel;
+    }
+
+    private Label text(String value, float scale, Color color, int align) { return ExpansionStage.text(game.skin, value, scale, color, align); }
+
+    private static void onClick(final Actor actor, final Runnable action) {
+        actor.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) {
+                if (!(actor instanceof TextButton) || !((TextButton) actor).isDisabled()) action.run();
             }
         });
-        card.add(button).width(130f).height(34f).left();
-        return card;
     }
 
-    private Table createFranchiseSummary() {
-        ClubFinance finance = club.getFinance();
-        Table panel = ScreenUI.createPanel();
-        panel.add(ScreenUI.createStatusBox(game.skin, "SALDO", formatMoney(finance.getBalance()), ScreenUI.SUCCESS)).growX().uniformX().minWidth(0f).padRight(7f);
-        panel.add(ScreenUI.createStatusBox(game.skin, "SALARY CAP", formatMoney(finance.getAnnualPayroll()) + " / " + formatMoney(finance.getSalaryCap()), StyleFactory.SOFT_YELLOW)).growX().uniformX().minWidth(0f).padRight(7f);
-        panel.add(ScreenUI.createStatusBox(game.skin, "ELENCO", club.getSquad().size() + "/" + 26, StyleFactory.CREME_AGED)).growX().uniformX().minWidth(0f).padRight(7f);
-        long firstRound = club.getDraftPicks().stream().filter(p -> p.getYear() == game.league.getCurrentSeason() + 1 && p.getRound() == 1 && p.isAvailableForTrade(game.league)).count();
-        long secondRound = club.getDraftPicks().stream().filter(p -> p.getYear() == game.league.getCurrentSeason() + 1 && p.getRound() == 2 && p.isAvailableForTrade(game.league)).count();
-        panel.add(ScreenUI.createStatusBox(game.skin, "ESCOLHAS NO DRAFT", "R1: " + firstRound + "  •  R2: " + secondRound, StyleFactory.INFO)).growX().uniformX().minWidth(0f).padRight(7f);
-        panel.add(ScreenUI.createStatusBox(game.skin, "REPUTAÇÃO", club.describeReputation(), reputationColor())).growX().uniformX().minWidth(0f);
-        return panel;
-    }
-
-    private com.badlogic.gdx.graphics.Color reputationColor() {
-        int change = club.getLastReputationChange();
-        return change > 0 ? ScreenUI.SUCCESS : change < 0 ? ScreenUI.DANGER : StyleFactory.SOFT_YELLOW;
-    }
-
-    private Table createFranchiseSituation() {
-        ClubFinance finance = club.getFinance();
-        int expiring = 0;
-        java.util.List<io.github.some_example_name.model.StaffMember> expiredStaff = new java.util.ArrayList<>();
-        for (Player player : club.getSquad()) {
-            if (player.getRemainingContractYears(game.league.getCurrentSeason()) <= 1) expiring++;
+    private Club champion() {
+        for (PlayoffSeries series : game.league.getPlayoffSeries()) {
+            if ("F".equals(series.getId()) && series.getWinner() != null) return series.getWinner();
         }
-        for (io.github.some_example_name.model.StaffRole role : io.github.some_example_name.model.StaffRole.values()) {
-            io.github.some_example_name.model.StaffMember member = club.getStaffMember(role);
-            // Contratos que terminam nesta temporada já exigem decisão nesta
-            // Off Season, antes do início do próximo calendário.
-            if (member != null && member.getContractEndYear() <= game.league.getCurrentSeason()) expiredStaff.add(member);
-        }
-
-        String picks = "Sem picks";
-        if (!club.getDraftPicks().isEmpty()) {
-            StringBuilder list = new StringBuilder();
-            int shown = 0;
-            for (io.github.some_example_name.model.DraftPick pick : club.getDraftPicks()) {
-                if (pick.getYear() != game.league.getCurrentSeason() + 1 || pick.getRound() != 1) continue;
-                if (shown++ > 0) list.append(" • ");
-                list.append("#").append(pick.getProjectedPosition());
-                if (shown == 2) break;
-            }
-            if (list.length() > 0) picks = list.toString();
-        }
-
-        Table panel = ScreenUI.createPanel();
-        panel.pad(10f, 11f, 10f, 11f);
-        panel.top();
-        panel.add(ScreenUI.createSectionTitle(game.skin, "SUA FRANQUIA")).left().padBottom(5f).row();
-        addSituationRow(panel, "CAIXA", compactMoney(finance.getBalance()), ScreenUI.SUCCESS);
-        addSituationRow(panel, "CAP", compactMoney(finance.getAnnualPayroll()) + " / " + compactMoney(finance.getSalaryCap()), StyleFactory.SOFT_YELLOW);
-        addSituationRow(panel, "ELENCO", club.getSquad().size() + " / 26", StyleFactory.CREME_AGED);
-        addSituationRow(panel, "CONTRATOS", String.valueOf(expiring), expiring > 0 ? ScreenUI.WARNING : ScreenUI.SUCCESS);
-        addSituationRow(panel, "STAFF", String.valueOf(expiredStaff.size()), expiredStaff.isEmpty() ? ScreenUI.SUCCESS : ScreenUI.WARNING);
-        if (club.getStartYear() == game.league.getCurrentSeason() + 1 && !game.league.isDraftLotteryCompleted()) {
-            long firstRound = club.getDraftPicks().stream().filter(p -> p.getYear() == club.getStartYear() && p.getRound() == 1).count();
-            long secondRound = club.getDraftPicks().stream().filter(p -> p.getYear() == club.getStartYear() && p.getRound() == 2).count();
-            picks = "R1: " + firstRound + " / R2: " + secondRound;
-        }
-        addSituationRow(panel, "PICKS", picks, StyleFactory.INFO);
-        addSituationRow(panel, "PROSPECÇÃO", game.draftScoutManager.getActiveTargets().size() + " / " + game.draftScoutManager.getMaxScoutedPlayers(), StyleFactory.SOFT_YELLOW);
-        addSituationRow(panel, "REPUTAÇÃO", club.describeReputation(), reputationColor());
-
-        panel.add(ScreenUI.createSectionTitle(game.skin, "PENDÊNCIAS")).left().padTop(7f).padBottom(3f).row();
-        if (expiring > 0) addPending(panel, expiring + " contratos expiram em breve", true);
-        for (io.github.some_example_name.model.StaffMember member : expiredStaff) {
-            addPending(panel, member.getName() + " • " + member.getRole().getLabel(), true);
-        }
-        if (club.getSquad().size() < 26) addPending(panel, (26 - club.getSquad().size()) + " vaga(s) disponível(is) no elenco", true);
-        if (!game.draftScoutManager.isFull()) addPending(panel, "Scout com capacidade disponível", true);
-        if (!expiredStaff.isEmpty()) {
-            TextButton manage = ScreenUI.createInteractiveButton("GERENCIAR STAFF", game.skin);
-            manage.addListener(new ClickListener(){ @Override public void clicked(InputEvent e,float x,float y){ game.setScreen(new StaffScreen(game, club)); }});
-            panel.add(manage).colspan(2).width(170f).height(30f).center().padTop(3f).row();
-        }
-        return panel;
+        return null;
     }
 
-    private void addSituationRow(Table panel, String label, String value, Color color) {
-        Label name = ScreenUI.createSubtitle(game.skin, label);
-        name.setFontScale(ScreenUI.TEXT_BODY);
-        Label amount = ScreenUI.createBoldValue(game.skin, value, color, Align.right);
-        amount.setFontScale(ScreenUI.TEXT_BODY);
-        amount.setAlignment(Align.right);
-        panel.add(name).width(102f).left().height(21f);
-        panel.add(amount).width(168f).right().height(21f).row();
-    }
-
-    private void addPending(Table panel, String message, boolean active) {
-        Label item = ScreenUI.createSubtitle(game.skin, (active ? "⚠ " : "✓ ") + message);
-        item.setFontScale(ScreenUI.TEXT_BODY);
-        item.setColor(active ? ScreenUI.WARNING : StyleFactory.TEXT_DISABLED);
-        item.setWrap(true);
-        panel.add(item).colspan(2).growX().left().padBottom(2f).row();
-    }
-
-    private Table createNextEventPanel() {
-        Table panel = ScreenUI.createPanel();
-        String event;
-        String time;
-        if (SeasonCalendar.isFreeAgencyOpen(game.league)) {
-            event = "FREE AGENCY DISPONÍVEL";
-            time = "EVENTO DISPONÍVEL";
-        } else if (SeasonCalendar.isDraftLotteryOpen(game.league)) {
-            event = SeasonCalendar.isDraftOpen(game.league) ? "DRAFT DISPONÍVEL" : "DRAFT LOTTERY DISPONÍVEL";
-            time = "EVENTO DISPONÍVEL";
-        } else {
-            event = "FREE AGENCY";
-            time = daysUntil(Calendar.NOVEMBER, 1) + " dias";
-        }
-        panel.add(ScreenUI.createSectionTitle(game.skin, "PRÓXIMO EVENTO")).left().expandX();
-        panel.add(ScreenUI.createBoldValue(game.skin, event, StyleFactory.SOFT_YELLOW, Align.center)).center().padRight(18f);
-        panel.add(ScreenUI.createSubtitle(game.skin, time)).right();
-        return panel;
-    }
-
-    private TextButton createAdvanceButton() {
-        TextButton button = ScreenUI.createPrimaryButton(game.skin, "AVANÇAR DIA • " + currentMonthLabel());
-        button.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                DayAdvanceTransition.play(stage, game, 1, new Runnable() {
-                    @Override public void run() {
-                        CareerOverlay.advanceOneDay(game, club);
-                        if ("OFFSEASON".equals(game.league.getCurrentStage())) {
-                            refreshUI();
-                            if (!TradeSearchDialog.receiveOffer(stage, game, club, OffSeasonScreen.this::reviewDay)) reviewDay();
-                        } else {
-                            game.setScreen(new ClubManagementScreen(game, club));
-                        }
-                    }
-                });
-            }
-        });
-        KeyboardShortcuts.bind(stage, Input.Keys.SPACE, button);
-        return button;
-    }
+    // ---------------------------------------------------------------- andamento
 
     private OffseasonPhase currentPhase() { return OffseasonPhase.current(game.league); }
 
@@ -557,6 +409,7 @@ public class OffSeasonScreen implements Screen {
                 ? "FORMAR ELENCO / EXPANSION DRAFT" : "PROTEGER ELENCO / EXPANSION DRAFT";
             case STAFF: return "IR PARA STAFF";
             case TRADES: return "IR PARA TROCAS";
+            case OFFERS: return "FAZER PROPOSTAS";
             case FREE_AGENCY: return "IR PARA FREE AGENCY";
             case LOTTERY: return "INICIAR LOTERIA";
             case SCOUTING: return "IR PARA PROSPECÇÃO";
@@ -567,23 +420,6 @@ public class OffSeasonScreen implements Screen {
         }
     }
 
-    private String phaseRules(OffseasonPhase phase) {
-        switch (phase) {
-            case EXPANSION: return (club.getStartYear() == game.league.getCurrentSeason() + 1
-                ? "• Escolha os 20 jogadores desprotegidos da sua franquia."
-                : "• Até 15 proteções, deixando 3 desprotegidos; no máximo 3 saídas por clube.")
-                + "\n• As novas franquias formam elencos de 20 veteranos.\n• Cada uma recebe uma pick por rodada do Draft regular.\n• As vagas restantes são preenchidas na Free Agency e no Draft.";
-            case STAFF: return "• Alterações de staff são exclusivas desta fase.\n• Revise contratos vencidos antes de avançar.";
-            case TRADES: return "• Trocas pós-Draft de jogadores e picks estão abertas.\n• Use a Central para avaliar o interesse dos clubes.";
-            case FREE_AGENCY: return "• Mercado geral de agentes livres aberto após o Draft.\n• Propostas são avaliadas diariamente.";
-            case LOTTERY: return "• A ordem oficial do Draft será definida uma única vez.";
-            case SCOUTING: return "• Finalize observações e prepare sua lista de favoritos.";
-            case WORKOUTS: return "• Compare os prospectos e defina sua estratégia para o Draft.";
-            case DRAFT: return "• Contratos rookie são automáticos após cada escolha.";
-            case FINAL_HOST: return "• Seis cidades credenciadas participam do sorteio.\n• A sede escolhida recebe a final da próxima temporada.\n• O resultado fica salvo com a carreira.";
-            default: return "• A agenda da Off Season foi concluída.";
-        }
-    }
 
     private boolean phaseAvailable(OffseasonPhase phase) {
         if (phase == OffseasonPhase.LOTTERY) return !game.league.isDraftLotteryCompleted();
@@ -608,6 +444,7 @@ public class OffSeasonScreen implements Screen {
             case EXPANSION: ExpansionDraftDialog.show(stage, game, club, this::refreshUI); break;
             case STAFF: game.setScreen(new StaffScreen(game, club)); break;
             case TRADES: game.setScreen(new TradeHubScreen(game, club)); break;
+            case OFFERS:
             case FREE_AGENCY: game.setScreen(new FreeAgencyScreen(game, club)); break;
             case LOTTERY: game.setScreen(new DraftLotteryScreen(game, club)); break;
             case SCOUTING:
@@ -654,6 +491,7 @@ public class OffSeasonScreen implements Screen {
         int year = game.league.getCurrentSeason();
         switch (phase) {
             case STAFF: target.set(year, Calendar.NOVEMBER, 6, 12, 0, 0); break;
+            case OFFERS: target.set(year, Calendar.NOVEMBER, io.github.some_example_name.model.SeasonCalendar.SIGNING_DAY, 12, 0, 0); break;
             case SCOUTING: target.set(year, Calendar.DECEMBER, 1, 12, 0, 0); break;
             case LOTTERY: target.set(year, Calendar.DECEMBER, 2, 12, 0, 0); break;
             case WORKOUTS: target.set(year, Calendar.DECEMBER, 20, 12, 0, 0); break;
@@ -666,6 +504,10 @@ public class OffSeasonScreen implements Screen {
         while ("OFFSEASON".equals(game.league.getCurrentStage()) && game.league.getCurrentDate() != null && game.league.getCurrentDate().before(target.getTime())) {
             CareerOverlay.advanceOneDay(game, club);
         }
+        if (game.freeAgencyService != null && game.freeAgencyService.hasUnseenSigningDay()) {
+            game.setScreen(new FreeAgencyScreen(game, club));
+            return;
+        }
         if ("OFFSEASON".equals(game.league.getCurrentStage())) {
             refreshUI();
             if (!TradeSearchDialog.receiveOffer(stage, game, club, this::reviewDay)) reviewDay();
@@ -674,61 +516,12 @@ public class OffSeasonScreen implements Screen {
         }
     }
 
-    private void showFinalSummary() {
-        Dialog dialog = new GameDialog("FINAL DA WFL", game.skin);
-        dialog.text("Campeão da temporada " + game.league.getCurrentSeason() + ": " + getChampionName());
-        dialog.button("OK");
-        dialog.show(stage);
-    }
 
-    private String getChampionName() {
-        for (PlayoffSeries series : game.league.getPlayoffSeries()) {
-            if ("F".equals(series.getId()) && series.getWinner() != null) return series.getWinner().getName();
-        }
-        return "A definir";
-    }
-
-    private boolean isMonth(int month) {
-        Date date = game.league.getCurrentDate();
-        if (date == null) return false;
-        Calendar calendar = Calendar.getInstance();
-        calendar.setTime(date);
-        return calendar.get(Calendar.MONTH) == month;
-    }
-
-    private boolean isAtOrAfter(int month) {
-        Date date = game.league.getCurrentDate();
-        if (date == null) return false;
-        Calendar calendar = Calendar.getInstance();
-        calendar.setTime(date);
-        int current = calendar.get(Calendar.MONTH);
-        if (month == Calendar.NOVEMBER) return current == Calendar.NOVEMBER || current == Calendar.DECEMBER || current == Calendar.JANUARY;
-        if (month == Calendar.DECEMBER) return current == Calendar.DECEMBER || current == Calendar.JANUARY;
-        return current == Calendar.JANUARY;
-    }
-
-    private String currentMonthLabel() {
-        Date date = game.league.getCurrentDate();
-        return date == null ? "OFF SEASON" : new SimpleDateFormat("MMMM", new Locale("pt", "BR")).format(date).toUpperCase();
-    }
-
-    private int daysUntil(int month, int day) {
-        Date date = game.league.getCurrentDate();
-        if (date == null) return 0;
-        Calendar now = Calendar.getInstance(); now.setTime(date);
-        Calendar target = Calendar.getInstance(); target.clear(); target.set(now.get(Calendar.YEAR), month, day, 12, 0, 0);
-        if (target.before(now)) target.add(Calendar.YEAR, 1);
-        return Math.max(0, (int) ((target.getTimeInMillis() - now.getTimeInMillis()) / 86_400_000L));
-    }
-
-    private String formatMoney(long amount) { return Money.format(amount); }
-
-    private String compactMoney(long amount) { return Money.format(amount); }
 
     @Override public void render(float delta) { Gdx.gl.glClearColor(0f, 0f, 0f, 1f); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT); stage.act(delta); stage.draw(); }
     @Override public void resize(int width, int height) { stage.getViewport().update(width, height, true); }
     @Override public void pause() { }
     @Override public void resume() { }
-    @Override public void hide() { io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName()); }
-    @Override public void dispose() { stage.dispose(); }
+    @Override public void hide() { ScrollPositionMemory.capture(stage, getClass().getName()); }
+    @Override public void dispose() { stage.dispose(); backdrop.dispose(); }
 }

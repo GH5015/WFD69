@@ -76,6 +76,7 @@ final class MatchControlBar {
 
         ImageTextButton simulate = IconTextButton.create("SIMULAR RESTANTE", skin, "Icons8/icons8-ativa-modo-rápido-50.png");
         simulate.getLabel().setFontScale(ScreenUI.TEXT_BODY);
+        simulate.setName("match-simulate");
         onClick(simulate, actions::simulateRemaining);
         view.add(simulate).width(220f).height(42f);
     }

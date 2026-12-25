@@ -16,13 +16,14 @@ import java.util.Locale;
 public class PlayerDetailsDialog extends GameDialog {
     private final Skin skin;
     private final Player player;
-    private final int currentYear;
+    private final int currentYear, contractSeason;
 
-    public PlayerDetailsDialog(Skin skin, Player player, int currentYear) {
+    public PlayerDetailsDialog(Skin skin, Player player, int currentYear, int contractSeason) {
         super("", skin);
         this.skin = skin;
         this.player = player;
         this.currentYear = currentYear;
+        this.contractSeason = contractSeason;
         setModal(true);
         setMovable(false);
         buildUI();
@@ -90,7 +91,7 @@ public class PlayerDetailsDialog extends GameDialog {
         contract.add(ScreenUI.createSectionTitle(skin, "CONTRATO")).colspan(2).left().padBottom(7f).row();
         addData(contract, "SALÁRIO ANUAL", Money.format(player.getAnnualSalary()), StyleFactory.SOFT_YELLOW);
         addData(contract, "TÉRMINO", String.valueOf(player.getContractEndYear()), Color.WHITE);
-        int remaining = player.getRemainingContractYears(currentYear);
+        int remaining = player.getRemainingContractYears(contractSeason);
         addData(contract, "RESTANTE", remaining == 0 ? "EXPIRADO" : remaining + " ano" + (remaining > 1 ? "s" : ""), remaining == 0 ? ScreenUI.DANGER : remaining == 1 ? ScreenUI.WARNING : ScreenUI.SUCCESS);
         addData(contract, "NEGOCIAÇÃO", player.canNegotiateContract(currentYear) ? "DISPONÍVEL" : "BLOQUEADA", player.canNegotiateContract(currentYear) ? ScreenUI.SUCCESS : ScreenUI.WARNING);
         column.add(contract).growX().height(145f).padBottom(8f).row();

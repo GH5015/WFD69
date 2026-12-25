@@ -54,7 +54,34 @@ public final class StaffMarketRegressionTest {
         require(user.getFinance().getBalance() == balance, "Salary unexpectedly charged upfront");
         require(!StaffNegotiationService.submit(league, league.getClubs().get(1), candidate, 3_000_000, 3).accepted, "Stale candidate hired twice");
         require(StaffDatabase.getOffseasonCandidates(StaffRole.COACH, 1990, league.getClubs(), user, 100).stream().noneMatch(s -> s.getName().equals(signed.getName())), "Hired professional still on market");
+        bargaining();
         System.out.println("Staff market: fictional and historical profiles, 15 available per role after 150 hires, negotiation/counteroffers, validation and actual expenses OK.");
+    }
+    /** A comissão também negocia: cede a cada oferta séria, dentro de um limite. */
+    private static void bargaining() {
+        League league = new League("WFL", 1990);
+        Club club = new Club("Mesa", "Brasil", "Ocidental", 85, 40_000_000, "Arena", "santos.png");
+        league.addClub(club); club.setUserControlled(true);
+        league.setCurrentStage("OFFSEASON");
+        int discounts = 0, talks = 0;
+        for (StaffRole role : StaffRole.values()) for (StaffMember candidate : StaffDatabase.getOffseasonCandidates(role, 1990, league.getClubs(), club, 15)) {
+            long requested = StaffNegotiationService.requestedSalary(candidate, 1990, 3), asking = requested;
+            talks++;
+            for (int round = 0; round < 10; round++) {
+                long offer = round >= 6 ? asking : (requested * 85 / 100 + asking) / 2_000 * 1_000;
+                int chance = StaffNegotiationService.acceptanceChance(league, club, candidate, offer, 3);
+                StaffNegotiationService.Result result = StaffNegotiationService.submit(league, club, candidate, offer, 3);
+                require(chance != 100 || result.accepted, "Pedida atendida e recusada");
+                if (result.accepted) {
+                    require(club.getStaffMember(role).getAnnualSalary() == offer, "Contrato fora do combinado");
+                    if (offer < requested) discounts++;
+                    break;
+                }
+                require(result.counterSalary <= asking && result.counterSalary > offer && round < 9, "Conversa sem avanço");
+                asking = result.counterSalary;
+            }
+        }
+        require(discounts > talks * 9 / 10, "Barganhar quase nunca compensa: " + discounts + " de " + talks);
     }
     /** Figuras reais só na época delas, com todos os níveis à venda e aposentadoria no fim. */
     private static void testHistoricalStaff() {

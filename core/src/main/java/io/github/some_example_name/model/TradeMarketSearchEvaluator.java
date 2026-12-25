@@ -89,7 +89,7 @@ public final class TradeMarketSearchEvaluator {
         if (score < 50) return "DIFÍCIL";
         if (score < 70) return "POSSÍVEL";
         if (score < 84) return "NEGOCIÁVEL";
-        return "OPORTUNIDADE";
+        return "DISPONÍVEL";
     }
 
     private static int needFor(Club club, Player player) {

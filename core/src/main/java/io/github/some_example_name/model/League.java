@@ -944,6 +944,24 @@ public class League implements java.io.Serializable {
         seasonRetirements.add(new RetirementRecord(player, lastClubName, currentSeason));
     }
 
+    /** Aposenta quem envelheceu sem clube. Só quem tem carreira na WFL aparece na despedida. */
+    boolean retireFreeAgent(Player player) {
+        if (!shouldRetire(player)) return false;
+        if (history.getPlayerCareer(LeagueHistory.playerKey(player)) != null) {
+            history.considerForHallOfFame(player, currentSeason);
+            seasonRetirements.add(new RetirementRecord(player, "Sem clube", currentSeason));
+        }
+        return true;
+    }
+
+    /** Primeira temporada ainda por disputar: na Off Season os contratos já contam a partir da próxima. */
+    public int getContractSeason() { return "OFFSEASON".equals(currentStage) ? currentSeason + 1 : currentSeason; }
+
+    /** Encurta para cinco anos os contratos longos de carreiras antigas. */
+    public void capContractLengths() {
+        for (Club club : clubs) for (Player player : club.getSquad()) player.capContract(getContractSeason());
+    }
+
     public Date getLastProcessedDate() { return lastProcessedDate; }
     public void setLastProcessedDate(Date date) { this.lastProcessedDate = date; }
     public Date getCurrentDate() { return currentDate; }

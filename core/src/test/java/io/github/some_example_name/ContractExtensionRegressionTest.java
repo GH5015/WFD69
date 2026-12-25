@@ -19,7 +19,28 @@ public final class ContractExtensionRegressionTest {
         player.transferTo(null);
         player.signContract(500_000, 2, 1971);
         require(player.getContractEndYear() == 1973, "New free-agent deal inherited the previous contract term");
-        System.out.println("Contracts: renewals extend the existing term; new signings start from the current year OK.");
+
+        // Somando o que resta, nenhum contrato passa de cinco temporadas.
+        player.renewContract(500_000, 5, 1971);
+        require(player.getRemainingContractYears(1971) == 5 && player.getContractYears() == 5, "Contract longer than five years");
+        player.signContract(500_000, 2, 1971);
+        require(player.getMaxExtensionYears(1971) == 3, "Wrong extension limit");
+        ContractRenewalService.Demand demand = ContractRenewalService.calculateDemand(player, club, 1971);
+        require(demand.preferredYears <= 3, "Player asks for an impossible duration");
+        player.transferTo(club);
+        for (int years = 4; years <= 5; years++) require(ContractRenewalService.evaluateProposal(player, club, 1971, 9_000_000, years).outcome
+            != ContractRenewalService.Outcome.ACCEPTED, "Renewal above the limit accepted");
+        League league = new League("WFL", 1971);
+        league.addClub(club);
+        // Na Off Season a contagem começa na temporada seguinte: cinco anos continuam sendo cinco.
+        league.setCurrentStage("OFFSEASON");
+        require(league.getContractSeason() == 1972, "Off season still counts the finished year");
+        player.renewContract(500_000, 5, 1971, league.getContractSeason());
+        require(player.getRemainingContractYears(league.getContractSeason()) == 5, "Off season renewal lost or gained a year");
+        player.setContractEndYear(1979);
+        league.capContractLengths();
+        require(player.getContractEndYear() == 1977, "Old long contracts are not shortened");
+        System.out.println("Contracts: five-year ceiling, renewals extend the existing term; new signings start from the current year OK.");
     }
 
     private static void require(boolean value, String message) {

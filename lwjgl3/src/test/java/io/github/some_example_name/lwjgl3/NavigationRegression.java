@@ -173,6 +173,8 @@ public final class NavigationRegression extends Main {
         Actor row = find("offseason-active-task");
         com.badlogic.gdx.math.Vector2 place = row.localToAscendantCoordinates(find("offseason-tasks"), new com.badlogic.gdx.math.Vector2(0f, row.getHeight() / 2f));
         require(place.y > 0f && place.y < find("offseason-tasks").getHeight(), "A tarefa atual ficou fora da lista: " + place.y);
+        float side = row.localToAscendantCoordinates(find("offseason-tasks"), new com.badlogic.gdx.math.Vector2(row.getWidth() / 2f, 0f)).x;
+        require(side > 0f && side < find("offseason-tasks").getWidth(), "A etapa atual ficou fora da fila: " + side);
         capture("off-season-trocas");
         require(find("offseason-tasks").localToStageCoordinates(new com.badlogic.gdx.math.Vector2(0f, 0f)).x > 0f && right() <= stage().getWidth() - ScreenUI.PAGE_RIGHT + 2f, "O painel passa da margem: " + right());
         // Na temporada seguinte tudo volta ao normal.

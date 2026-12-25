@@ -236,7 +236,7 @@ public class ContractRenewalScreen implements Screen {
         int index
     ) {
         Table row = ScreenUI.createRow(index);
-        int remainingYears = player.getRemainingContractYears(currentYear);
+        int shownYears = player.getRemainingContractYears(game.league.getContractSeason());
         ContractRenewalService.Demand demand = ContractRenewalService.calculateDemand(player, club, currentYear);
         boolean canNegotiate = canNegotiate(player, currentYear);
 
@@ -258,7 +258,7 @@ public class ContractRenewalScreen implements Screen {
         row.add(ScreenUI.createBoldValue(game.skin, String.valueOf(player.getAge()), StyleFactory.CREME_AGED, Align.center)).width(48f);
         row.add(ScreenUI.createBoldValue(game.skin, String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.center)).width(55f);
         row.add(ScreenUI.createBoldValue(game.skin, formatMoney(player.getAnnualSalary()), Color.WHITE, Align.center)).width(140f);
-        row.add(ScreenUI.createBoldValue(game.skin, formatRemainingYears(remainingYears), getRemainingColor(remainingYears), Align.center)).width(105f);
+        row.add(ScreenUI.createBoldValue(game.skin, formatRemainingYears(shownYears), getRemainingColor(shownYears), Align.center)).width(105f);
         row.add(ScreenUI.createBoldValue(game.skin, formatStars(demand.interestStars), getInterestColor(demand.interestStars), Align.center)).width(115f);
         row.add(createSituationBadge(player, currentYear, canNegotiate)).width(185f).padRight(8f).height(26f);
 
@@ -330,25 +330,22 @@ public class ContractRenewalScreen implements Screen {
     }
 
     private void showNegotiationDialog(final Player player) {
-        final int season = game.league.getCurrentSeason();
-        final ContractRenewalService.Demand demand = ContractRenewalService.calculateDemand(player, club, season);
+        final int season = game.league.getCurrentSeason(), contractSeason = game.league.getContractSeason();
+        final ContractRenewalService.Demand demand = ContractRenewalService.calculateDemand(player, club, season, contractSeason);
         final PlayerNegotiation.Session session = player.negotiationSession(club, season, "RENEWAL");
         final ContractRenewalService.RenewalInterest intent = ContractRenewalService.assessRenewalInterest(player, club, season);
         NegotiationDesk.Case deal = new NegotiationDesk.Case() {
-            @Override long asking(int duration) { return PlayerNegotiation.askingSalary(session, demand.desiredAnnualSalary); }
+            @Override long asking(int duration) { return PlayerNegotiation.askingSalary(session, demand.desiredAnnualSalary, duration, demand.preferredYears); }
             @Override int chance(long offered, int duration) {
                 if (!intent.willingToRenew) return 0;
                 return PlayerNegotiation.acceptanceChance(session, demand.desiredAnnualSalary, offered, duration, demand.preferredYears, demand.interestStars);
             }
             @Override String reading(long offered, int duration) {
-                if (offered < demand.desiredAnnualSalary * .75d) return "Oferta ofensiva: ele recusa sem conversar e a moral dele cai.";
-                if (Math.abs(duration - demand.preferredYears) > 1) return "Com essa duração ele não assina. Prefere " + NegotiationDesk.span(demand.preferredYears) + ".";
-                if (offered >= asking(duration)) return "Atende ao que ele pede: o acordo sai na hora.";
-                if (session.rounds >= PlayerNegotiation.MAX_ROUNDS) return "Ele chegou ao limite da conversa e não baixa mais a pedida.";
-                return (chance(offered, duration) == 0 ? "Longe da pedida para fechar agora, mas pode fazê-lo baixar." : "Perto da pedida: ele pode ceder.")
-                    + " Rodadas até ele parar de ceder: " + (PlayerNegotiation.MAX_ROUNDS - session.rounds) + ".";
+                if (offered < demand.desiredAnnualSalary * PlayerNegotiation.INSULT_RATIO) return "Oferta ofensiva: ele recusa sem conversar e a moral dele cai.";
+                return NegotiationDesk.reading(offered, asking(duration), chance(offered, duration), PlayerNegotiation.MAX_ROUNDS - session.rounds)
+                    + (duration == demand.preferredYears ? "" : " Com " + NegotiationDesk.span(demand.preferredYears) + " ele pede menos.");
             }
-            @Override String yearNote(long offered, int duration) { return "chance " + chance(offered, duration) + "%"; }
+            @Override String yearNote(long offered, int duration) { return "pede " + Money.format(asking(duration)); }
             @Override String blocked(long offered, int duration) {
                 if (!intent.willingToRenew) return "Ele não quer renovar. " + intent.reason;
                 return club.getFinance().isWithinHardCap(projected(offered)) ? null
@@ -358,18 +355,18 @@ public class ContractRenewalScreen implements Screen {
             @Override List<Object[]> shortcuts(int duration) {
                 List<Object[]> list = new ArrayList<>();
                 list.add(new Object[] {"ATUAL", player.getAnnualSalary()});
-                list.add(new Object[] {"MÍNIMO", demand.minimumAnnualSalary});
+                list.add(new Object[] {"BARGANHA", NegotiationDesk.bargain(asking(duration))});
                 list.add(new Object[] {"PEDIDA", asking(duration)});
                 return list;
             }
             @Override void impact(Table panel, long offered, int duration) {
                 NegotiationDesk.payroll(game, panel, club, projected(offered), offered, duration,
-                    String.valueOf(Math.max(season, player.getContractEndYear()) + duration));
+                    String.valueOf(Math.min(Math.max(season, player.getContractEndYear()) + duration, contractSeason + Player.MAX_CONTRACT_YEARS)));
             }
             @Override NegotiationDesk.Reply send(long offered, int duration) {
-                ContractRenewalService.Decision decision = ContractRenewalService.evaluateProposal(player, club, season, offered, duration);
+                ContractRenewalService.Decision decision = ContractRenewalService.evaluateProposal(player, club, season, contractSeason, offered, duration);
                 boolean accepted = decision.outcome == ContractRenewalService.Outcome.ACCEPTED;
-                if (!accepted && offered < demand.minimumAnnualSalary) player.recordLowContractOffer();
+                if (decision.outcome == ContractRenewalService.Outcome.REJECTED) player.recordLowContractOffer();
                 // Quem fala já aparece ao lado da mensagem.
                 String message = decision.message.startsWith(player.getName() + ": ") ? decision.message.substring(player.getName().length() + 2) : decision.message;
                 boolean counter = decision.outcome == ContractRenewalService.Outcome.COUNTER_OFFER;
@@ -378,7 +375,9 @@ public class ContractRenewalScreen implements Screen {
             @Override void signed(long offered, int duration) { renewPlayer(player, offered, duration); }
         };
         NegotiationDesk.describe(deal, player, club);
-        int remaining = player.getRemainingContractYears(season);
+        int remaining = player.getRemainingContractYears(contractSeason);
+        deal.maxYears = Math.max(1, player.getMaxExtensionYears(contractSeason));
+        if (deal.maxYears < Player.MAX_CONTRACT_YEARS) deal.durationNote = "soma ao contrato atual, até " + Player.MAX_CONTRACT_YEARS + " anos no total";
         deal.eyebrow = "RENOVAÇÃO DE CONTRATO";
         deal.badge = remaining == 0 ? "CONTRATO ENCERRADO" : remaining == 1 ? "ÚLTIMO ANO" : "MAIS " + remaining + " ANOS DE CONTRATO";
         deal.badgeColor = remaining == 0 ? ScreenUI.DANGER : remaining == 1 ? ScreenUI.WARNING : StyleFactory.BORDER_STRONG;
@@ -410,7 +409,7 @@ public class ContractRenewalScreen implements Screen {
             blocked.text("O vínculo ou o espaço no Hard Cap mudou. Revise a proposta.").button("OK").show(stage);
             return;
         }
-        player.renewContract(annualSalary, years, game.league.getCurrentSeason());
+        player.renewContract(annualSalary, years, game.league.getCurrentSeason(), game.league.getContractSeason());
         player.recordSuccessfulRenewal();
         game.requestAutosave();
         refreshUI();

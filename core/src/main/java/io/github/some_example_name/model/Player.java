@@ -19,7 +19,7 @@ public class Player implements java.io.Serializable {
     public PlayerNegotiation.Session negotiationSession(Club club, int year, String type) {
         if (negotiationSessions == null) negotiationSessions = new java.util.HashMap<>();
         String key = year + ":" + type + ":" + club.getName();
-        return negotiationSessions.computeIfAbsent(key, unused -> new PlayerNegotiation.Session());
+        return negotiationSessions.computeIfAbsent(key, unused -> PlayerNegotiation.open(id + ":" + club.getName()));
     }
     private int morale = DEFAULT_MORALE; // Moral inicial padrão (0 a 100)
     private SquadRole squadRole;
@@ -28,6 +28,9 @@ public class Player implements java.io.Serializable {
     private int moraleTrend;
     private int moraleMaintenanceWeeks;
     private PlayerRelationship relationship;
+    /** Jogos do clube nesta temporada em que ele não pôde ou pôde atuar; zero em saves antigos. */
+    private int seasonMissedMatches;
+    private int seasonAvailableMatches;
     /** Temporadas completas no clube atual. */
     private int seasonsWithClub;
 
@@ -156,6 +159,7 @@ public class Player implements java.io.Serializable {
     public void recordMatchMorale(int minutes, boolean eligible, int resultType,
                                   int goals, int assists, double rating, boolean bigWin) {
         int safeMinutes = Math.max(0, Math.min(120, minutes));
+        if (eligible || safeMinutes > 0) seasonAvailableMatches++; else seasonMissedMatches++;
         if (eligible) {
             ensureMoraleCollections();
             recentEligibleMinutes.addLast(safeMinutes);
@@ -177,6 +181,9 @@ public class Player implements java.io.Serializable {
                 performance > 0 ? "Boa atuação individual" : "Atuação abaixo do esperado");
         }
     }
+
+    /** Ficou fora de mais jogos por lesão, suspensão ou cansaço do que os que pôde disputar. */
+    public boolean missedMostOfSeason() { return seasonMissedMatches > seasonAvailableMatches; }
 
     /** Executado semanalmente: eventos antigos perdem força e a moral converge lentamente a 55. */
     public void applyWeeklyMoraleMaintenance(int currentYear, int staffQuality) {
@@ -876,6 +883,10 @@ public class Player implements java.io.Serializable {
     public String getInjuryType() { return injuryType; }
     public boolean canPlay() { return !isSuspended() && !isInjured(); }
 
+    /** Abaixo disto a comissão recomenda descanso, e ele aceita ficar fora. */
+    public static final int TIRED_CONDITION = 65;
+    public boolean isTired() { return fatigue < TIRED_CONDITION; }
+
     /** @deprecated Use injureForDays(int, String). */
     @Deprecated public void injure(int days, String type) { injureForDays(days, type); }
     /** @deprecated Use setInjuryDays(int). */
@@ -898,15 +909,36 @@ public class Player implements java.io.Serializable {
     public void setNextContractNegotiationYear(int year) { this.nextContractNegotiationYear = year; }
     public boolean canNegotiateContract(int currentYear) { return currentYear >= nextContractNegotiationYear; }
 
+    /** Nenhum vínculo passa de cinco temporadas, somando o que resta do contrato atual. */
+    public static final int MAX_CONTRACT_YEARS = 5;
+
     public void renewContract(long annualSalary, int years, int currentYear) {
-        int safeYears = Math.max(1, Math.min(5, years));
+        renewContract(annualSalary, years, currentYear, currentYear);
+    }
+
+    /** @param contractSeason primeira temporada que ainda será disputada, ver {@link League#getContractSeason()} */
+    public void renewContract(long annualSalary, int years, int currentYear, int contractSeason) {
+        int safeYears = Math.max(1, Math.min(MAX_CONTRACT_YEARS, years));
         int previousEndYear = Math.max(currentYear, this.contractEndYear);
-        applyContractTerms(annualSalary, previousEndYear + safeYears, currentYear);
+        applyContractTerms(annualSalary, Math.min(previousEndYear + safeYears, contractSeason + MAX_CONTRACT_YEARS), currentYear);
+    }
+
+    /** Quantos anos uma renovação ainda pode acrescentar. */
+    public int getMaxExtensionYears(int contractSeason) {
+        return Math.max(0, MAX_CONTRACT_YEARS - getRemainingContractYears(contractSeason));
+    }
+
+    /** Saves antigos podiam somar até sete anos. */
+    void capContract(int contractSeason) {
+        if (contractEndYear <= contractSeason + MAX_CONTRACT_YEARS) return;
+        contractEndYear = contractSeason + MAX_CONTRACT_YEARS;
+        contractYears = Math.min(contractYears, MAX_CONTRACT_YEARS);
+        nextContractNegotiationYear = Math.min(nextContractNegotiationYear, contractEndYear - 2);
     }
 
     /** Novo vínculo: usado por Draft e Free Agency, sem carregar duração anterior. */
     public void signContract(long annualSalary, int years, int currentYear) {
-        int safeYears = Math.max(1, Math.min(5, years));
+        int safeYears = Math.max(1, Math.min(MAX_CONTRACT_YEARS, years));
         applyContractTerms(annualSalary, currentYear + safeYears, currentYear);
     }
 
@@ -917,6 +949,13 @@ public class Player implements java.io.Serializable {
         this.contractYears = Math.max(1, this.contractEndYear - currentYear);
         this.nextContractNegotiationYear = Math.max(currentYear + 1, this.contractEndYear - 2);
         this.tradeBlockedDays = 30;
+    }
+    /** Depois de um ano sem clube, o salário antigo deixa de puxar a pedida para cima. */
+    void forgetOldSalary() {
+        long market = getMarketAnnualSalary();
+        if (getAnnualSalary() <= market) return;
+        this.salary = market / 12.0;
+        this.negotiatedMonthlySalary = this.salary;
     }
     public int getTradeBlockedDays() { return tradeBlockedDays; }
     public void setTradeBlockedDays(int days) { tradeBlockedDays = Math.max(0, days); }
@@ -1058,6 +1097,8 @@ public class Player implements java.io.Serializable {
         this.relapseRiskDays = 0;
         this.fatigue = 100;
         this.fatigueRecoveryRemainder = 0d;
+        this.seasonMissedMatches = 0;
+        this.seasonAvailableMatches = 0;
         this.morale = DEFAULT_MORALE;
         this.moraleTrend = 0;
         this.moraleMaintenanceWeeks = 0;

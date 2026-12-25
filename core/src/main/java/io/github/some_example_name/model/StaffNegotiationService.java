@@ -18,6 +18,28 @@ public final class StaffNegotiationService {
         return Math.max(10_000L, (long) Math.ceil(candidate.getAnnualSalary() * multiplier / 10_000d) * 10_000L);
     }
 
+    /** De 1 a 5: clubes grandes atraem os melhores, e quem já trabalha no clube prefere ficar. */
+    public static int interest(Club club, StaffMember candidate) {
+        double score = 3d + (club.getReputation() - candidate.getQuality()) / 9d;
+        StaffMember current = club.getStaffMember(candidate.getRole());
+        if (current != null && current.getName().equals(candidate.getName())) score += 1d;
+        return Math.max(1, Math.min(5, (int) Math.round(score)));
+    }
+
+    public static PlayerNegotiation.Session session(League league, Club club, StaffMember candidate) {
+        return club.staffNegotiation(league.getCurrentSeason(), candidate);
+    }
+
+    /** Pedida atual, depois do que ele já cedeu na conversa. */
+    public static long askingSalary(League league, Club club, StaffMember candidate, int years) {
+        return PlayerNegotiation.askingSalary(session(league, club, candidate), requestedSalary(candidate, league.getCurrentSeason(), years));
+    }
+
+    public static int acceptanceChance(League league, Club club, StaffMember candidate, long salary, int years) {
+        return PlayerNegotiation.acceptanceChance(session(league, club, candidate),
+            requestedSalary(candidate, league.getCurrentSeason(), years), salary, years, years, interest(club, candidate));
+    }
+
     public static Result submit(League league, Club club, StaffMember candidate, long salary, int years) {
         if (league == null || club == null || candidate == null || !league.getClubs().contains(club))
             return new Result(false, 0, "Profissional ou clube inválido.");
@@ -32,8 +54,10 @@ public final class StaffNegotiationService {
                 return new Result(false, 0, "Este profissional já está contratado por outro clube.");
         }
         long requested = requestedSalary(candidate, league.getCurrentSeason(), years);
-        if (salary < requested)
-            return new Result(false, requested, "Contraproposta: o profissional solicita um salário maior para essa duração.");
+        // A duração já está no preço pedido: a barganha é só sobre o salário.
+        PlayerNegotiation.Response response = PlayerNegotiation.respond(session(league, club, candidate), requested, salary, years, years,
+            interest(club, candidate), candidate.getName() + ":" + club.getName() + ":" + league.getCurrentSeason());
+        if (!response.accepted) return new Result(false, response.salary, response.message);
         club.hireStaff(new StaffMember(candidate.getRole(), candidate.getName(), candidate.getQuality(), salary,
             league.getCurrentSeason() + years, candidate.getNationality(), candidate.getSpecialty()));
         return new Result(true, 0, "Contrato assinado. O salário negociado já integra as despesas da comissão técnica.");

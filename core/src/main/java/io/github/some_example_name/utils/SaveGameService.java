@@ -424,6 +424,7 @@ public final class SaveGameService {
                         + "O nível inicial seguiu a história e o caixa do clube.", "STAFF", null));
             }
             LockerRoomService.restoreTenure(league);
+            league.capContractLengths();
             game.playerClub = playerClub;
             game.managerCareer = managerCareer;
             game.freeAgencyService = freeAgencyService != null
