@@ -190,7 +190,7 @@ public final class LockerRoomService {
             PlayingTimePromise promise = relationship.promise;
             if (promise == null) continue;
             PlayingTimePromise.Status status =
-                promise.recordMatch(match.isStarter(player), match.wasUnavailable(player));
+                promise.recordMatch(match.isStarter(player), match.wasUnavailable(player) || player.isTired());
             if (status == PlayingTimePromise.Status.KEPT) {
                 relationship.promise = null;
                 relationship.keptPromiseSeason = league.getCurrentSeason();
@@ -213,7 +213,7 @@ public final class LockerRoomService {
         }
     }
 
-    /** Só chega aqui com promessa aberta quem perdeu jogos por lesão ou suspensão: ninguém é punido. */
+    /** Só chega aqui com promessa aberta quem perdeu jogos por lesão, suspensão ou cansaço: ninguém é punido. */
     static void closeSeason(League league) {
         for (Club club : league.getClubs()) {
             for (Player player : club.getSquad()) {
@@ -272,7 +272,7 @@ public final class LockerRoomService {
 
     private static boolean wantsToTalk(Player player, Date today) {
         PlayerRelationship relationship = player.getRelationship();
-        if (!player.canPlay() || relationship.promise != null || relationship.patienceMatches > 0) return false;
+        if (!player.canPlay() || player.isTired() || relationship.promise != null || relationship.patienceMatches > 0) return false;
         if (relationship.lastTalk != null && daysBetween(relationship.lastTalk, today) < PLAYER_INTERVAL_DAYS) return false;
         if (relationship.lastRequestDate != null
             && daysBetween(relationship.lastRequestDate, today) < REQUEST_INTERVAL_DAYS) return false;

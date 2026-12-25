@@ -274,8 +274,10 @@ public class Club implements java.io.Serializable {
 
         for (Player player : squad) {
             int played = safeMinutes.getOrDefault(player, 0);
-            boolean eligible = played > 0
-                || (player.canPlay() && (match == null || !match.wasUnavailable(player)));
+            // Lesão, suspensão, expulsão e cansaço explicam a ausência ou a saída mais cedo:
+            // esses jogos só entram na conta se ele jogou tudo o que esperava.
+            boolean excused = !player.canPlay() || player.isTired() || match != null && match.wasUnavailable(player);
+            boolean eligible = !excused || played >= player.getSquadRole().getExpectedMinutesPerMatch();
             int goals = match == null ? 0 : (int) match.getGoalScorers().stream().filter(player::equals).count();
             int assists = match == null ? 0 : (int) match.getAssisters().stream().filter(player::equals).count();
             double rating = estimateMatchRating(player, resultType, goals, assists, match);
@@ -422,6 +424,16 @@ public class Club implements java.io.Serializable {
             current != null ? current.getSpecialty() : role.getLabel()
         ));
     }
+    /** Conversas com a comissão técnica nesta temporada; nulo em saves antigos. */
+    private Map<String, PlayerNegotiation.Session> staffNegotiations;
+
+    PlayerNegotiation.Session staffNegotiation(int year, StaffMember candidate) {
+        if (staffNegotiations == null) staffNegotiations = new HashMap<>();
+        String season = year + ":", key = season + candidate.getRole() + ":" + candidate.getName();
+        staffNegotiations.keySet().removeIf(old -> !old.startsWith(season));
+        return staffNegotiations.computeIfAbsent(key, unused -> PlayerNegotiation.open(candidate.getName() + ":" + getName()));
+    }
+
     public void hireStaff(StaffMember member) { if (member != null) staffMembers.put(member.getRole(), member); }
 
     /** Renovação simples de staff: dois anos, sem slider ou contraoferta. */

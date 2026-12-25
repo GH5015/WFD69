@@ -314,7 +314,7 @@ public class OffSeasonScreen implements Screen {
 
     private Table createExpiringPlayers() {
         List<Player> players = new ArrayList<>();
-        for (Player player : club.getSquad()) if (player.getRemainingContractYears(game.league.getCurrentSeason()) <= 1) players.add(player);
+        for (Player player : club.getSquad()) if (player.getRemainingContractYears(game.league.getContractSeason()) <= 1) players.add(player);
         players.sort(Comparator.comparingInt(Player::getOverall).reversed());
         Table panel = section("CONTRATOS A REVISAR (" + players.size() + ")");
         Table list = new Table();
@@ -409,6 +409,7 @@ public class OffSeasonScreen implements Screen {
                 ? "FORMAR ELENCO / EXPANSION DRAFT" : "PROTEGER ELENCO / EXPANSION DRAFT";
             case STAFF: return "IR PARA STAFF";
             case TRADES: return "IR PARA TROCAS";
+            case OFFERS: return "FAZER PROPOSTAS";
             case FREE_AGENCY: return "IR PARA FREE AGENCY";
             case LOTTERY: return "INICIAR LOTERIA";
             case SCOUTING: return "IR PARA PROSPECÇÃO";
@@ -443,6 +444,7 @@ public class OffSeasonScreen implements Screen {
             case EXPANSION: ExpansionDraftDialog.show(stage, game, club, this::refreshUI); break;
             case STAFF: game.setScreen(new StaffScreen(game, club)); break;
             case TRADES: game.setScreen(new TradeHubScreen(game, club)); break;
+            case OFFERS:
             case FREE_AGENCY: game.setScreen(new FreeAgencyScreen(game, club)); break;
             case LOTTERY: game.setScreen(new DraftLotteryScreen(game, club)); break;
             case SCOUTING:
@@ -489,6 +491,7 @@ public class OffSeasonScreen implements Screen {
         int year = game.league.getCurrentSeason();
         switch (phase) {
             case STAFF: target.set(year, Calendar.NOVEMBER, 6, 12, 0, 0); break;
+            case OFFERS: target.set(year, Calendar.NOVEMBER, io.github.some_example_name.model.SeasonCalendar.SIGNING_DAY, 12, 0, 0); break;
             case SCOUTING: target.set(year, Calendar.DECEMBER, 1, 12, 0, 0); break;
             case LOTTERY: target.set(year, Calendar.DECEMBER, 2, 12, 0, 0); break;
             case WORKOUTS: target.set(year, Calendar.DECEMBER, 20, 12, 0, 0); break;
@@ -500,6 +503,10 @@ public class OffSeasonScreen implements Screen {
         }
         while ("OFFSEASON".equals(game.league.getCurrentStage()) && game.league.getCurrentDate() != null && game.league.getCurrentDate().before(target.getTime())) {
             CareerOverlay.advanceOneDay(game, club);
+        }
+        if (game.freeAgencyService != null && game.freeAgencyService.hasUnseenSigningDay()) {
+            game.setScreen(new FreeAgencyScreen(game, club));
+            return;
         }
         if ("OFFSEASON".equals(game.league.getCurrentStage())) {
             refreshUI();

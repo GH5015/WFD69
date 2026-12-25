@@ -213,12 +213,73 @@ public class LeagueHistory implements java.io.Serializable {
     public void considerForHallOfFame(Player player, int inductionYear) {
         PlayerCareer career = playerCareers.get(playerKey(player));
         if (career == null || findHallEntry(career.getPlayerId()) != null) return;
+        if (hallProgress(career) < 1f) return;
         int legacy = career.getLegacyPoints();
-        if (legacy < 220 && career.getTitles() < 2 && career.getMvpAwards() < 1
-            && career.getGoals() < 100 && career.getAppearances() < 180) return;
         hallOfFame.add(new HallOfFameEntry(career.getPlayerId(), career.getPlayerName(), inductionYear, legacy));
         hallOfFame.sort(Comparator.comparingInt(HallOfFameEntry::getInductionYear).reversed()
             .thenComparing(Comparator.comparingInt(HallOfFameEntry::getLegacyPoints).reversed()));
+    }
+
+    /** Uma das portas de entrada do Hall da Fama: basta cumprir uma até a aposentadoria. */
+    public enum HallCriterion {
+        LEGACY("Pontos de legado", 500), TITLES("Títulos da WFL", 3), MVP("Prêmios de MVP", 2),
+        GOALS("Gols na carreira", 150), APPEARANCES("Jogos na carreira", 320);
+
+        private final String label;
+        private final int goal;
+        HallCriterion(String label, int goal) { this.label = label; this.goal = goal; }
+        public String getLabel() { return label; }
+        public int getGoal() { return goal; }
+        public int valueOf(PlayerCareer career) {
+            switch (this) {
+                case LEGACY: return career.getLegacyPoints();
+                case TITLES: return career.getTitles();
+                case MVP: return career.getMvpAwards();
+                case GOALS: return career.getGoals();
+                default: return career.getAppearances();
+            }
+        }
+        /** De 0 a 1. */
+        public float progress(PlayerCareer career) { return Math.min(1f, valueOf(career) / (float) goal); }
+    }
+
+    /** A porta mais perto de ser aberta. */
+    public static HallCriterion closestToHall(PlayerCareer career) {
+        HallCriterion best = HallCriterion.LEGACY;
+        for (HallCriterion criterion : HallCriterion.values()) if (criterion.progress(career) > best.progress(career)) best = criterion;
+        return best;
+    }
+
+    /** De 0 a 1; com 1 o jogador entra no Hall da Fama quando se aposentar. */
+    public static float hallProgress(PlayerCareer career) { return closestToHall(career).progress(career); }
+
+    public HallOfFameEntry getHallEntry(String playerId) { return playerId == null ? null : findHallEntry(playerId); }
+
+    /** Carreira de quem disputou uma temporada; o arquivo das temporadas guarda só o nome. */
+    public PlayerCareer findCareer(String name, int year) {
+        PlayerCareer best = null;
+        if (name == null) return null;
+        for (PlayerCareer career : playerCareers.values()) {
+            if (!name.equals(career.getPlayerName()) || career.seasonOf(year) == null) continue;
+            if (best == null || career.getLegacyPoints() > best.getLegacyPoints()) best = career;
+        }
+        return best;
+    }
+
+    /** Prêmios e seleções do ano de um jogador, do mais recente para o mais antigo. */
+    public List<String> getHonours(PlayerCareer career) {
+        List<String> honours = new ArrayList<>();
+        for (SeasonRecord season : seasons) {
+            PlayerSeason played = career.seasonOf(season.year);
+            if (played == null) continue;
+            if (played.clubName.equals(season.champion)) honours.add(season.year + "|Campeão da WFL com " + played.clubName);
+            AwardCategory[] categories = AwardCategory.values();
+            for (int i = categories.length - 1; i >= 0; i--)
+                if (career.playerName.equals(season.winnerOf(categories[i]))) honours.add(season.year + "|" + categories[i].getTitle());
+            for (TeamOfYearMember member : season.teamOfYear)
+                if (career.playerName.equals(member.playerName) && played.clubName.equals(member.clubName)) { honours.add(season.year + "|Seleção do ano"); break; }
+        }
+        return honours;
     }
 
     /** Quem esteve em pelo menos um terço dos jogos de quem mais jogou; todos, se ninguém jogou. */
@@ -579,6 +640,11 @@ public class LeagueHistory implements java.io.Serializable {
             seasons.add(season);
             seasons.sort(Comparator.comparingInt(PlayerSeason::getYear));
         }
+        public PlayerSeason seasonOf(int year) {
+            for (PlayerSeason season : seasons) if (season.year == year) return season;
+            return null;
+        }
+        public PlayerSeason getLastSeason() { return seasons.isEmpty() ? null : seasons.get(seasons.size() - 1); }
         private void incrementMvp() { if (this != EMPTY) mvpAwards++; }
         private void incrementTopScorerAwards() { if (this != EMPTY) topScorerAwards++; }
         public String getPlayerId() { return playerId; }

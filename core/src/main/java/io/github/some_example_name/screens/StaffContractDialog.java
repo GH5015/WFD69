@@ -11,6 +11,7 @@ import io.github.some_example_name.Main;
 import io.github.some_example_name.database.HistoricalStaff;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Money;
+import io.github.some_example_name.model.PlayerNegotiation;
 import io.github.some_example_name.model.StaffMember;
 import io.github.some_example_name.model.StaffNegotiationService;
 import io.github.some_example_name.utils.GameDialog;
@@ -30,19 +31,19 @@ final class StaffContractDialog {
         final boolean renewal = current != null && current.getName().equals(candidate.getName());
 
         NegotiationDesk.Case deal = new NegotiationDesk.Case() {
-            @Override long asking(int duration) { return StaffNegotiationService.requestedSalary(candidate, season, duration); }
-            @Override int chance(long offered, int duration) { return (int) Math.min(100L, offered * 100L / asking(duration)); }
-            @Override String gaugeTitle() { return "OFERTA EM RELAÇÃO À PEDIDA"; }
-            @Override String gaugeValue(int chance) { return chance >= 100 ? "ACEITA" : chance + "%"; }
+            @Override long asking(int duration) { return StaffNegotiationService.askingSalary(game.league, club, candidate, duration); }
+            @Override int chance(long offered, int duration) { return StaffNegotiationService.acceptanceChance(game.league, club, candidate, offered, duration); }
             @Override String reading(long offered, int duration) {
-                long asked = asking(duration);
-                return offered >= asked ? "Oferta igual ou acima da pedida: o acordo sai na hora."
-                    : "Faltam " + Money.exact(asked - offered) + " por ano. Contratos mais longos baixam a pedida.";
+                if (offered < StaffNegotiationService.requestedSalary(candidate, season, duration) * PlayerNegotiation.INSULT_RATIO)
+                    return "Muito abaixo do que a função paga: a conversa não anda assim.";
+                return NegotiationDesk.reading(offered, asking(duration), chance(offered, duration),
+                    PlayerNegotiation.MAX_ROUNDS - StaffNegotiationService.session(game.league, club, candidate).rounds);
             }
             @Override String yearNote(long offered, int duration) { return "pede " + Money.format(asking(duration)); }
             @Override List<Object[]> shortcuts(int duration) {
                 List<Object[]> list = new ArrayList<>();
                 if (current != null) list.add(new Object[] {renewal ? "SALÁRIO ATUAL" : "CARGO HOJE", current.getAnnualSalary()});
+                list.add(new Object[] {"BARGANHA", NegotiationDesk.bargain(asking(duration))});
                 list.add(new Object[] {"PEDIDA", asking(duration)});
                 return list;
             }
@@ -81,7 +82,7 @@ final class StaffContractDialog {
             }
             @Override NegotiationDesk.Reply send(long offered, int duration) {
                 StaffNegotiationService.Result result = StaffNegotiationService.submit(game.league, club, candidate, offered, duration);
-                return new NegotiationDesk.Reply(result.accepted, result.counterSalary > 0 ? "O valor está baixo para essa duração." : result.message,
+                return new NegotiationDesk.Reply(result.accepted, result.message,
                     result.counterSalary, duration);
             }
             @Override void signed(long offered, int duration) {
@@ -103,13 +104,14 @@ final class StaffContractDialog {
         HistoricalStaff.Figure figure = HistoricalStaff.find(candidate.getName());
         if (figure != null) deal.interestNote = figure.story;
         deal.facts.add(new String[] {"Pedida inicial", Money.format(candidate.getAnnualSalary())});
+        deal.facts.add(new String[] {"Vontade de vir", new String[] {"Pequena", "Baixa", "Média", "Alta", "Enorme"}[StaffNegotiationService.interest(club, candidate) - 1]});
         deal.interest = ScreenUI.createStarRating(star, candidate.getDisplayRating(), 26f);
         deal.interestTitle = "NÍVEL";
         deal.preferredYears = deal.years = StaffNegotiationService.preferredYears(candidate, season);
-        deal.step = 10_000L;
+        deal.step = Math.max(1_000L, Math.round(candidate.getAnnualSalary() / 100_000d) * 1_000L);
         deal.floor = Math.max(10_000L, candidate.getAnnualSalary() / 20_000L * 10_000L);
         deal.ceiling = candidate.getAnnualSalary() * 16L / 10L / 10_000L * 10_000L + 10_000L;
-        deal.salary = StaffNegotiationService.requestedSalary(candidate, season, deal.years);
+        deal.salary = deal.asking(deal.years);
         deal.opening = "Estou ouvindo. Prefiro " + NegotiationDesk.span(deal.years) + " por " + Money.exact(deal.salary) + " ao ano.";
         NegotiationDesk.open(game, stage, "staff-contract-dialog", deal);
     }

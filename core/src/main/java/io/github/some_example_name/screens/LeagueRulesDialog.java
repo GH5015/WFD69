@@ -249,8 +249,10 @@ public final class LeagueRulesDialog {
                     "• Encerram ao fim da temporada regular.\n" +
                     "• De 1 a 5 de novembro, cada clube possui exclusividade para negociar com seus próprios atletas em fim de contrato.");
                 addRule(content, game, "FREE AGENCY",
-                    "• Mercado principal aberto às franquias durante a janela da Off Season.\n" +
-                    "• As propostas são avaliadas diariamente.\n" +
+                    "• De 6 a 10 de novembro todos os clubes fazem propostas à vista dos rivais. Ninguém assina.\n" +
+                    "• As propostas abertas reservam espaço no Hard Cap e no elenco.\n" +
+                    "• No dia 11 cada jogador escolhe a melhor: salário, duração, reputação e chance de jogar contam.\n" +
+                    "• Depois disso as propostas são respondidas dia a dia.\n" +
                     "• Jogadores que permanecerem sem contrato podem ser contratados durante a temporada até o início dos playoffs.");
                 break;
             case 6:

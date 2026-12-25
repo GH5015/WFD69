@@ -1391,12 +1391,12 @@ public class TradePlayerSearchScreen implements Screen {
     }
 
     private String contractText(Player player) {
-        int years = Math.max(0, player.getRemainingContractYears(game.league.getCurrentSeason()));
+        int years = Math.max(0, player.getRemainingContractYears(game.league.getContractSeason()));
         return years == 0 ? "EXPIRANDO" : years + " ANO" + (years == 1 ? "" : "S");
     }
 
     private Color contractColor(Player player) {
-        int years = player.getRemainingContractYears(game.league.getCurrentSeason());
+        int years = player.getRemainingContractYears(game.league.getContractSeason());
         return years <= 0 ? ScreenUI.DANGER : years == 1 ? ScreenUI.WARNING : ScreenUI.SUCCESS;
     }
 
@@ -1406,7 +1406,8 @@ public class TradePlayerSearchScreen implements Screen {
         new PlayerDetailsDialog(
             game.skin,
             player,
-            game.league.getCurrentSeason()
+            game.league.getCurrentSeason(),
+            game.league.getContractSeason()
         ).show(stage);
     }
 

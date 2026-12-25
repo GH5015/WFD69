@@ -494,7 +494,7 @@ public final class PlayerProfileScreen implements Screen {
         return scroll;
     }
 
-    private int remainingYears() { return player.getRemainingContractYears(game.league.getCurrentSeason()); }
+    private int remainingYears() { return player.getRemainingContractYears(game.league.getContractSeason()); }
 
     private static Color level(int value, int good, int fair) {
         return value >= good ? ScreenUI.SUCCESS : value >= fair ? ScreenUI.WARNING : ScreenUI.DANGER;

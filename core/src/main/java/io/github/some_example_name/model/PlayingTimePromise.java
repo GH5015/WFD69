@@ -4,7 +4,7 @@ import java.io.Serializable;
 
 /**
  * Promessa de jogos como titular. O prazo é contado em partidas do clube, então
- * lesão e suspensão empurram a data final em vez de gastar o prazo.
+ * lesão, suspensão e cansaço empurram a data final em vez de gastar o prazo.
  */
 public final class PlayingTimePromise implements Serializable {
     private static final long serialVersionUID = 1L;

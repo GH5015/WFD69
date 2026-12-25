@@ -28,7 +28,7 @@ final class TradeClubPanel {
     private final Skin skin;
     private final Stage stage;
     private final TradeSide side;
-    private final int season;
+    private final int season, contractSeason;
     private final Runnable onChange;
     private final Runnable onChoosePartner;
 
@@ -38,6 +38,7 @@ final class TradeClubPanel {
         this.stage = stage;
         this.side = side;
         this.season = game.league.getCurrentSeason();
+        this.contractSeason = game.league.getContractSeason();
         this.onChange = onChange;
         this.onChoosePartner = onChoosePartner;
     }
@@ -124,7 +125,7 @@ final class TradeClubPanel {
         info.add(ScreenUI.createBoldValue(skin, "OVR " + player.getOverall(), StyleFactory.SOFT_YELLOW, Align.right))
             .right().row();
         info.add(ScreenUI.createSubtitle(skin, "Sal. " + TradeText.money(player.getAnnualSalary())
-            + "/ano • Contr. " + TradeText.remainingContract(player, season))).left();
+            + "/ano • Contr. " + TradeText.remainingContract(player, contractSeason))).left();
         info.add(ScreenUI.createSubtitle(skin, "TV " + value + " • Nec. " + ScreenUI.formatStars(need))).right();
 
         TextButton details = ScreenUI.createInteractiveButton("i", skin);
@@ -132,7 +133,7 @@ final class TradeClubPanel {
         details.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {
                 event.stop();
-                new PlayerDetailsDialog(skin, player, season).show(stage);
+                new PlayerDetailsDialog(skin, player, season, contractSeason).show(stage);
             }
         });
 

@@ -49,7 +49,9 @@ final class NegotiationDesk extends GameDialog {
         /** Limites do controle de salário e o passo dos botões. */
         long floor, ceiling, step = 1_000L;
         long salary;
-        int years, preferredYears;
+        int years, preferredYears, maxYears = Player.MAX_CONTRACT_YEARS;
+        /** Complemento do título da duração. */
+        String durationNote = "";
 
         /** Quanto a pessoa pede hoje pela duração. */
         abstract long asking(int years);
@@ -220,7 +222,7 @@ final class NegotiationDesk extends GameDialog {
             shortcuts.add(button).growX().uniformX().height(40f).pad(0f, 4f, 0f, 4f);
         }
         years.clearChildren();
-        for (int option = 1; option <= 5; option++) years.add(yearCard(option)).growX().uniformX().height(98f).pad(0f, 4f, 0f, 4f);
+        for (int option = 1; option <= deal.maxYears; option++) years.add(yearCard(option)).growX().uniformX().height(98f).pad(0f, 4f, 0f, 4f);
         impact.clearChildren();
         deal.impact(impact, salary, chosen);
     }
@@ -291,7 +293,7 @@ final class NegotiationDesk extends GameDialog {
         panel.add(monthly).padBottom(6f).row();
         panel.add(slider).growX().height(32f).padBottom(10f).row();
         panel.add(shortcuts).growX().row();
-        panel.add(text("DURAÇÃO DO CONTRATO", "font-bold", ScreenUI.TEXT_BODY, StyleFactory.TEXT_SECONDARY, Align.left)).left().padTop(16f).padBottom(6f).row();
+        panel.add(text("DURAÇÃO DO CONTRATO" + (deal.durationNote.isEmpty() ? "" : "  •  " + deal.durationNote), "font-bold", ScreenUI.TEXT_BODY, StyleFactory.TEXT_SECONDARY, Align.left)).left().padTop(16f).padBottom(6f).row();
         panel.add(years).growX().row();
         panel.add().expandY().row();
         Table gauge = new Table();
@@ -334,6 +336,18 @@ final class NegotiationDesk extends GameDialog {
     }
 
     // ---------------------------------------------------------------- peças compartilhadas
+
+    /** Primeira oferta de quem quer barganhar: 10% abaixo da pedida. */
+    static long bargain(long asking) { return asking * 9L / 10L / 1_000L * 1_000L; }
+
+    /** Leitura comum: onde a oferta está entre o limite da outra parte e a pedida. */
+    static String reading(long offered, long asking, int chance, int rounds) {
+        if (offered >= asking) return "Atende à pedida: ele aceita.";
+        String gap = "Faltam " + Money.format(asking - offered) + " para a pedida. ";
+        if (rounds <= 0) return gap + "Ele já cedeu o que podia e espera a última pedida.";
+        String talk = rounds == 1 ? "É a última rodada de conversa." : "Ainda há " + rounds + " rodadas de conversa.";
+        return gap + (chance == 0 ? "Baixo para fechar agora, mas ele deve ceder um pouco. " : chance >= 50 ? "Boa chance de ele topar. " : "Ele pode topar ou pedir algo no meio do caminho. ") + talk;
+    }
 
     static String span(int years) { return years + (years == 1 ? " ano" : " anos"); }
 

@@ -125,10 +125,12 @@ public final class ExpansionCareerSimulator {
             }
             if (newWeek) {
                 development.updateWeekly(league);
+                development.updateFreeAgents(market.getFreeAgents(), league.getCurrentSeason());
                 AiTradeService.processWeeklyTrade(league, null);
                 league.generateWeeklyNewsIfNeeded();
                 league.markWeeklyNewsDisplayed();
             }
+            market.advanceFreeAgentDay();
             market.processAiFreeAgentSignings(null, league.getCurrentSeason());
         }
     }

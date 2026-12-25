@@ -23,16 +23,16 @@ public final class AiContractRenewalService {
                 boolean prospect = player.getAge() <= 23 && player.getPotential() >= 80;
                 long positionCount = club.getSquad().stream().filter(p -> p.getPrimaryPosition() == player.getPrimaryPosition()).count();
                 if (rank >= 20 && !prospect && positionCount > 2) continue;
-                ContractRenewalService.Demand demand = ContractRenewalService.calculateDemand(player, club, year);
+                ContractRenewalService.Demand demand = ContractRenewalService.calculateDemand(player, club, year, league.getContractSeason());
                 long ceiling = club.getFinance().getBalance() < 0 ? club.getFinance().getSalaryCap()
                     : club.getFinance().getBalance() < LeagueEconomy.scale(20_000_000L) ? club.getFinance().getLuxuryTaxThreshold()
                     : club.getFinance().getHardCap();
                 long available = ceiling - club.getFinance().getAnnualPayroll() + player.getAnnualSalary();
                 if (available < demand.desiredAnnualSalary) continue;
                 ContractRenewalService.Decision decision = ContractRenewalService.evaluateProposal(player, club, year,
-                    demand.desiredAnnualSalary, demand.preferredYears);
+                    league.getContractSeason(), demand.desiredAnnualSalary, demand.preferredYears);
                 if (decision.outcome != ContractRenewalService.Outcome.ACCEPTED) continue;
-                player.renewContract(demand.desiredAnnualSalary, demand.preferredYears, year);
+                player.renewContract(demand.desiredAnnualSalary, demand.preferredYears, year, league.getContractSeason());
                 player.recordSuccessfulRenewal();
                 renewed++;
             }

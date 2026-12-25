@@ -7,12 +7,13 @@ import java.util.Date;
 public enum OffseasonPhase {
     EXPANSION("1 NOV", "WFL EXPANSION", "Proteja seu elenco antes da entrada das novas franquias.", null),
     STAFF("1 - 5 NOV", "STAFF", "Contrate, renove ou substitua membros da comissão técnica.", "STAFF"),
-    SCOUTING("6 - 30 NOV", "PROSPECÇÃO", "Acompanhe a classe e construa seu Big Board.", "SCOUTING"),
+    OFFERS("6 - 10 NOV", "JANELA DE PROPOSTAS", "Todos propõem, ninguém assina até o dia 11.", "AGENTES"),
+    SCOUTING("11 - 30 NOV", "PROSPECÇÃO", "Acompanhe a classe e construa seu Big Board.", "SCOUTING"),
     LOTTERY("1 DEZ", "LOTERIA DO DRAFT", "Acompanhe a revelação da ordem oficial das escolhas.", null),
     WORKOUTS("2 - 19 DEZ", "WORKOUTS", "Finalize relatórios e organize seu Big Board.", "SCOUTING"),
     DRAFT("20 DEZ", "WFL DRAFT", "Selecione os futuros jogadores da franquia.", null),
     FINAL_HOST("21 DEZ", "SORTEIO DA FINAL", "Defina a cidade que receberá a grande final da próxima temporada.", null),
-    FREE_AGENCY("22 - 25 DEZ", "FREE AGENCY", "Contrate jogadores livres e acompanhe propostas.", "AGENTES"),
+    FREE_AGENCY("22 - 25 DEZ", "FREE AGENCY", "Última chamada: jogadores livres e quem não foi escolhido no Draft.", "AGENTES"),
     TRADES("26 - 31 DEZ", "TROCAS", "Negocie jogadores e escolhas após o Draft.", "TROCAS"),
     NEW_SEASON("1 JAN", "NOVA TEMPORADA", "A nova temporada está pronta para começar.", null);
 
@@ -54,7 +55,7 @@ public enum OffseasonPhase {
         Calendar calendar = Calendar.getInstance();
         calendar.setTime(date);
         int month = calendar.get(Calendar.MONTH), day = calendar.get(Calendar.DAY_OF_MONTH);
-        if (month == Calendar.NOVEMBER) return day <= 5 ? STAFF : SCOUTING;
+        if (month == Calendar.NOVEMBER) return day < SeasonCalendar.OFFERS_DAY ? STAFF : day < SeasonCalendar.SIGNING_DAY ? OFFERS : SCOUTING;
         if (month != Calendar.DECEMBER) return NEW_SEASON;
         return day == 1 ? LOTTERY : day <= 19 ? WORKOUTS : day == 20 ? DRAFT
             : day == 21 ? FINAL_HOST : day <= 25 ? FREE_AGENCY : TRADES;

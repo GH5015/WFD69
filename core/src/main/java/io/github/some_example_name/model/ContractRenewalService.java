@@ -78,11 +78,12 @@ public final class ContractRenewalService {
     private ContractRenewalService() {
     }
 
-    public static Demand calculateDemand(
-        Player player,
-        Club club,
-        int currentYear
-    ) {
+    public static Demand calculateDemand(Player player, Club club, int currentYear) {
+        return calculateDemand(player, club, currentYear, currentYear);
+    }
+
+    /** @param contractSeason limita a duração: o vínculo todo, com o que resta, não passa de cinco anos */
+    public static Demand calculateDemand(Player player, Club club, int currentYear, int contractSeason) {
         double performanceFactor =
             calculatePerformanceFactor(
                 player
@@ -132,9 +133,10 @@ public final class ContractRenewalService {
             );
 
         int preferredYears =
-            calculatePreferredYears(
-                player
-            );
+            Math.max(1, Math.min(
+                calculatePreferredYears(player),
+                player.getMaxExtensionYears(contractSeason)
+            ));
 
         long minimum =
             roundAnnual(
@@ -265,6 +267,12 @@ public final class ContractRenewalService {
     public static Decision evaluateProposal(
         Player player, Club club, int currentYear, long offeredAnnualSalary, int offeredYears
     ) {
+        return evaluateProposal(player, club, currentYear, currentYear, offeredAnnualSalary, offeredYears);
+    }
+
+    public static Decision evaluateProposal(
+        Player player, Club club, int currentYear, int contractSeason, long offeredAnnualSalary, int offeredYears
+    ) {
         RenewalInterest renewalInterest = assessRenewalInterest(player, club, currentYear);
         if (!renewalInterest.willingToRenew) {
             return new Decision(
@@ -275,11 +283,14 @@ public final class ContractRenewalService {
                 0
             );
         }
-        Demand demand = calculateDemand(player, club, currentYear);
+        Demand demand = calculateDemand(player, club, currentYear, contractSeason);
         int chance = estimateAcceptanceChance(player, club, currentYear, offeredAnnualSalary, offeredYears);
         long payroll = club.getFinance().getAnnualPayroll() - player.getAnnualSalary() + offeredAnnualSalary;
         if (!club.getFinance().isWithinHardCap(payroll) || offeredAnnualSalary <= 0 || offeredYears < 1 || offeredYears > 5) {
             return new Decision(Outcome.REJECTED, "Proposta inválida ou acima do Hard Cap.", 0, 0, 0);
+        }
+        if (offeredYears > player.getMaxExtensionYears(contractSeason)) {
+            return new Decision(Outcome.REJECTED, "O contrato somado não pode passar de " + Player.MAX_CONTRACT_YEARS + " anos.", 0, 0, 0);
         }
         PlayerNegotiation.Response response = PlayerNegotiation.respond(
             player.negotiationSession(club, currentYear, "RENEWAL"),
@@ -318,7 +329,7 @@ public final class ContractRenewalService {
             || club.getStartingXI().contains(player);
         if (starter) score += 12;
         else if (player.getAge() >= 32) score -= 5;
-        else if (player.getSeasonAppearances() <= 3 || player.getSeasonMinutes() < 180) score -= 18;
+        else if (lacksSpace(player)) score -= 18;
         else if (player.getSeasonAppearances() >= 15 && player.getSeasonMinutes() >= 900) score += 7;
 
         boolean ambitious = player.getAge() <= 27
@@ -347,8 +358,7 @@ public final class ContractRenewalService {
             reason = "Ele não esqueceu a promessa de minutos que o clube quebrou.";
         } else if (player.getMorale() < 45) {
             reason = "Ele está insatisfeito com o ambiente atual e prefere sair ao fim do vínculo.";
-        } else if (!starter && player.getAge() < 32
-            && (player.getSeasonAppearances() <= 3 || player.getSeasonMinutes() < 180)) {
+        } else if (!starter && player.getAge() < 32 && lacksSpace(player)) {
             reason = "Ele quer buscar um clube em que tenha mais espaço e minutos em campo.";
         } else if (ambitious && club.getReputation() < 84) {
             reason = "Ele acredita que precisa de um projeto mais ambicioso para a próxima fase da carreira.";
@@ -359,6 +369,11 @@ public final class ContractRenewalService {
             reason = "Ele decidiu procurar um novo desafio quando o contrato terminar.";
         }
         return new RenewalInterest(willing, score, reason);
+    }
+
+    /** Pouco usado por escolha do clube; quem passou a temporada fora não cobra isso. */
+    private static boolean lacksSpace(Player player) {
+        return (player.getSeasonAppearances() <= 3 || player.getSeasonMinutes() < 180) && !player.missedMostOfSeason();
     }
 
     public static boolean isAttackingOrMidfieldPlayer(
