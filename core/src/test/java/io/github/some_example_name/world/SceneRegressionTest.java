@@ -44,7 +44,15 @@ public final class SceneRegressionTest {
             require(size > before, "Nível " + level + " não acrescentou nada");
             before = size;
         }
+        // primeiro sem o arquivo de movimentos: as poses escritas à mão precisam bastar
+        require(MotionClips.get() == null, "Movimentos sem acesso a arquivos");
         athletes();
+        com.badlogic.gdx.Gdx.files = (com.badlogic.gdx.Files) java.lang.reflect.Proxy.newProxyInstance(com.badlogic.gdx.Files.class.getClassLoader(),
+            new Class<?>[]{com.badlogic.gdx.Files.class}, (proxy, method, values) -> new com.badlogic.gdx.files.FileHandle(
+                new java.io.File(values[0].toString()).exists() ? values[0].toString() : "assets/" + values[0]));
+        require(MotionClips.get() != null, "Arquivo de movimentos ausente ou estragado");
+        athletes();
+        steps();
         System.out.println("Scenes: seats follow capacity, tiers, previews, works, facility levels and athletes OK.");
     }
 
@@ -85,6 +93,36 @@ public final class SceneRegressionTest {
             }
             require(low[1] > PitchCast.GROUND - (mood == PitchCast.Mood.KNEEL ? .16f : .12f) && low[1] < PitchCast.GROUND + 1f, mood + " a " + speed + " m/s com o pé em " + low[1]);
             require(high[1] < 3.6f && high[0] - low[0] < 2.6f && high[2] - low[2] < 2.6f, mood + " fora de proporção");
+        }
+    }
+
+    /** O pé apoiado não patina: enquanto o corpo avança, ele fica onde pisou. */
+    private static void steps() {
+        com.badlogic.gdx.math.Vector3 left = new com.badlogic.gdx.math.Vector3(), right = new com.badlogic.gdx.math.Vector3();
+        for (float speed : new float[]{1.3f, 2.6f, 4.5f, 7.5f}) {
+            PitchCast cast = new PitchCast();
+            PitchCast.Figure one = cast.figures[4];
+            com.badlogic.gdx.graphics.Color white = com.badlogic.gdx.graphics.Color.WHITE;
+            one.kit = new PitchCast.Kit(white, white, white, white, white, null);
+            one.visible = true;
+            float slip = 0f, last = 0f;
+            int planted = 0, steps = 0, side = 0;
+            for (int i = 0; i < 360; i++) {
+                one.at(i * speed / 60f, 5f);
+                cast.update(1f / 60f);
+                one.motion.body.ankle(1, left);
+                one.motion.body.ankle(-1, right);
+                require(!Float.isNaN(left.y + right.y + one.motion.body.hipY), "Pose sem número a " + speed + " m/s");
+                int now = Math.min(left.y, right.y) > .125f ? 0 : left.y < right.y ? 1 : -1;
+                com.badlogic.gdx.math.Vector3 foot = now > 0 ? left : right;
+                float at = one.motion.x(one) + foot.z * com.badlogic.gdx.math.MathUtils.sinDeg(one.yaw) + foot.x * com.badlogic.gdx.math.MathUtils.cosDeg(one.yaw);
+                if (i > 90 && now != 0 && now == side) { slip += Math.abs(at - last) * 60f; planted++; }
+                if (i > 90 && now != 0 && now != side) steps++;
+                side = now;
+                last = at;
+            }
+            require(steps >= 4, "Quase não dá passos a " + speed + " m/s: " + steps);
+            require(planted > 0 && slip / planted < speed * .35f, "O pé patina a " + speed + " m/s: " + slip / Math.max(1, planted));
         }
     }
 

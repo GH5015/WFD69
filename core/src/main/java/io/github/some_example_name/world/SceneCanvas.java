@@ -26,7 +26,7 @@ final class SceneCanvas implements Disposable {
     static final Vector3 SUN = new Vector3(-.46f, .74f, .49f).nor();
     private static final int SHADOW_SIZE = 2048;
     /** Unidades de textura de cada programa de materiais. */
-    static final int CREST = 0, SHADOW = 1, CAST = 2, NEAR = 3, MIRROR = 4, KIT = 5, DIGITS = 6;
+    static final int CREST = 0, SHADOW = 1, CAST = 2, NEAR = 3, KIT = 4, DIGITS = 5;
 
     final ShaderProgram shader;
     private final ShaderProgram shadowShader, skyShader, closedShader, finishShader;
@@ -39,7 +39,7 @@ final class SceneCanvas implements Disposable {
     private TextureRegion picture;
 
     // O quadro atual, igual para todos os programas que desenham nele
-    private final Matrix4 view = new Matrix4(), flip = new Matrix4();
+    private final Matrix4 view = new Matrix4();
     private final Vector3 eye = new Vector3(), right = new Vector3();
     private final Color shirt = new Color(), trim = new Color();
     private PerspectiveCamera camera;
@@ -50,10 +50,10 @@ final class SceneCanvas implements Disposable {
     float reach = 2.4f;
     /** Cena vista de dentro do campo: céu preso ao mundo, sombras dos atletas e gramado molhado. */
     boolean inside;
-    float party, wet, nearSize, castX, castZ, castReach, castWeight, castWeights, ballSpin;
+    float party, nearSize, castX, castZ, castReach, castWeight, castWeights, ballSpin;
     final Matrix4 nearLight = new Matrix4();
     final Vector3 ball = new Vector3();
-    Texture cast, near, mirror;
+    Texture cast, near;
 
     SceneCanvas() {
         shader = compile(SceneShaders.VERTEX, SceneShaders.FRAGMENT);
@@ -169,32 +169,22 @@ final class SceneCanvas implements Disposable {
     void begin() {
         view.set(camera.combined);
         eye.set(camera.position);
-        open(target, false);
+        open(target);
     }
 
-    /** O mesmo quadro visto por baixo do plano {@code floor}: é o que o gramado molhado reflete. */
-    void beginMirror(FrameBuffer into, float floor) {
-        view.set(camera.combined).mul(flip.setToTranslation(0f, floor, 0f).scale(1f, -1f, 1f).translate(0f, -floor, 0f));
-        eye.set(camera.position.x, 2f * floor - camera.position.y, camera.position.z);
-        open(into, true);
-    }
-
-    private boolean mirrored;
-
-    private void open(FrameBuffer into, boolean mirrored) {
-        this.mirrored = mirrored;
+    private void open(FrameBuffer into) {
         GL20 gl = Gdx.gl20;
         into.begin();
         gl.glClearColor(0f, 0f, 0f, 1f);
         gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
         gl.glDepthMask(false);
         skyShader.bind();
-        float tall = (float) Math.tan(camera.fieldOfView * MathUtils.degreesToRadians / 2f), wide = tall * camera.viewportWidth / camera.viewportHeight, under = mirrored ? -1f : 1f;
+        float tall = (float) Math.tan(camera.fieldOfView * MathUtils.degreesToRadians / 2f), wide = tall * camera.viewportWidth / camera.viewportHeight;
         right.set(camera.direction).crs(camera.up).nor();
-        skyShader.setUniformf("u_right", right.x * wide, right.y * wide * under, right.z * wide);
+        skyShader.setUniformf("u_right", right.x * wide, right.y * wide, right.z * wide);
         right.crs(camera.direction);
-        skyShader.setUniformf("u_up", right.x * tall, right.y * tall * under, right.z * tall);
-        skyShader.setUniformf("u_ahead", camera.direction.x, camera.direction.y * under, camera.direction.z);
+        skyShader.setUniformf("u_up", right.x * tall, right.y * tall, right.z * tall);
+        skyShader.setUniformf("u_ahead", camera.direction.x, camera.direction.y, camera.direction.z);
         skyShader.setUniformf("u_sun", SUN);
         skyShader.setUniformf("u_night", night);
         skyShader.setUniformf("u_time", time);
@@ -202,7 +192,6 @@ final class SceneCanvas implements Disposable {
         sky.render(skyShader, GL20.GL_TRIANGLE_FAN);
         gl.glDepthMask(true);
 
-        texture(mirrored ? null : mirror, MIRROR);
         texture(near, NEAR);
         texture(cast, CAST);
         texture(shadow.getColorBufferTexture(), SHADOW);
@@ -223,15 +212,12 @@ final class SceneCanvas implements Disposable {
         program.setUniformMatrix(program.fetchUniformLocation("u_light", false), sun.combined);
         program.setUniformMatrix(program.fetchUniformLocation("u_nearLight", false), nearLight);
         unit(program, "u_crest", CREST); unit(program, "u_shadow", SHADOW); unit(program, "u_cast", CAST);
-        unit(program, "u_near", NEAR); unit(program, "u_mirror", MIRROR);
+        unit(program, "u_near", NEAR);
         set(program, "u_castArea", castX, castZ, inside ? 1f / castReach : 0f, 0f);
         set(program, "u_castWeight", castWeight, castWeights, castWeights, castWeights);
         set(program, "u_party", party);
         set(program, "u_texel", 1f / SHADOW_SIZE);
         set(program, "u_nearSize", nearSize);
-        set(program, "u_wet", mirrored || mirror == null ? 0f : wet);
-        set(program, "u_clip", mirrored ? 1f : 0f);
-        set(program, "u_screen", 1f / target.getWidth(), 1f / target.getHeight());
         set(program, "u_ball", ball.x, ball.y, ball.z);
         set(program, "u_spin", ballSpin);
         set(program, "u_eye", eye.x, eye.y, eye.z);

@@ -430,6 +430,8 @@ public class MiniTacticalField extends Actor {
     /** Segura os atletas onde estão enquanto a repetição é exibida. */
     void hold(boolean held) { this.held = held; }
     PlayTape tape() { return tape; }
+    /** Chute prestes a sair no roteiro em andamento; nulo quando não há. */
+    PitchPlay.Strike nextStrike(float horizon) { return play == null ? null : play.nextStrike(horizon); }
     boolean hasChangedEnds() { return endsChanged; }
     float ballHeight() { return ballHeight; }
     float lift(boolean home, int slot) { return lifts[home ? 0 : 1][slot]; }

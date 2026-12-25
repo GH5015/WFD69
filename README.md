@@ -22,13 +22,13 @@ Um jogo de gerenciamento de futebol para Windows. Assuma uma das franquias, mont
 
 - **Liga mundial fechada:** 20 clubes fundadores em 1969 e expansões até 30 em 1990, com duas conferências, playoffs e final.
 - **Partidas ao vivo:** narração, embalo do jogo, chance de vitória ao vivo, ordens do banco, conversa no intervalo, pênaltis e técnicos adversários que mudam de plano em campo.
-- **Câmera dentro do campo:** gols com repetição em câmera lenta, faltas, escanteios, cartões e pênaltis em 3D, além da saída para o intervalo e do apito final no seu estádio. Dá para pular cada cena ou desligar todas nas Configurações.
+- **Câmera dentro do campo:** gols com repetição em câmera lenta, faltas, escanteios, cartões e pênaltis em 3D, além da saída para o intervalo e do apito final no seu estádio. Os jogadores se movem com captura de movimento: corrida, chute, cabeceio, defesa e comemoração. Dá para pular cada cena ou desligar todas nas Configurações.
 - **29 formações** e instruções de ritmo, pressão, passe, amplitude e mentalidade.
 - **Mercado no estilo das ligas americanas:** trocas com clubes que explicam o que querem e perdem a paciência, Free Agency, renovações e salary cap.
 - **Draft e scouting:** classes com jogadores reais de 1970 a 2026, cada um na sua geração. O potencial só aparece com observação.
 - **Carreira longa:** desenvolvimento, moral, fadiga, lesões, comissão técnica, finanças e cobranças da diretoria.
 - **Comissão técnica histórica:** mais de 300 treinadores, olheiros, formadores, preparadores e médicos reais, cada um na sua época, ao lado de nomes fictícios de todos os níveis.
-- **Rosto próprio para cada jogador:** retrato de frente nas telas e o mesmo atleta nas cenas 3D. A tabela cobre mais de 3.400 jogadores reais, e um editor no perfil muda pele, cabelo, barba e traços do rosto e salva a imagem em PNG.
+- **Rosto próprio para cada jogador:** retrato de frente nas telas e o mesmo atleta nas cenas 3D. A tabela cobre mais de 3.400 jogadores reais, e um editor no perfil muda pele, cabelo e barba, combina mais de cem modelos de olhos, sobrancelhas, nariz, boca, mandíbula, maxilar, bochechas, queixo, testa e orelhas e salva a imagem em PNG.
 - **Clube em 3D:** estádio interativo que segue a capacidade, a condição do gramado e as obras, e centro de treinamento que cresce com o nível de cada estrutura.
 - **Vestiário:** converse com os jogadores, escolha o capitão e prometa minutos com prazo. Quem está insatisfeito procura você, e promessa quebrada pesa na renovação.
 - **Economia que acompanha o tempo:** teto, receitas, custos e novos contratos sobem juntos ano a ano, com um novo contrato de TV a cada era. Centro de treinamento, departamento médico e scouting têm nível, obra e manutenção próprios.

@@ -45,8 +45,6 @@ public final class PortraitStudio implements Disposable {
     public static PitchCast.Figure model() {
         PitchCast.Figure figure = new PitchCast.Figure();
         figure.visible = true;
-        for (int side : new int[]{PitchCast.OUT_L, PitchCast.OUT_R}) figure.pose[side] = 11f;
-        figure.pose[PitchCast.LEAN] = 1f;
         return figure;
     }
 

@@ -27,6 +27,10 @@ final class PitchPlay {
         private final float duration;
         private final Runnable start;
         private final Update update;
+        /** Quem bate na bola quando este tempo começa, para a cena 3D armar o chute; -1 se ninguém. */
+        private int striker = -1;
+        private boolean strikerHome, hard;
+        private float aimX, aimY;
         private Beat(float duration, Runnable start, Update update) {
             this.duration = duration; this.start = start; this.update = update;
         }
@@ -98,6 +102,37 @@ final class PitchPlay {
     private PitchPlay then(float duration, Runnable start, Update update) {
         beats.add(new Beat(duration, start, update));
         return this;
+    }
+
+    /** O tempo recém-escrito começa com um chute ou passe deste atleta. */
+    private PitchPlay struckBy(boolean side, int slot, boolean hard, float aimX, float aimY) {
+        Beat beat = beats.get(beats.size() - 1);
+        beat.striker = slot;
+        beat.strikerHome = side;
+        beat.hard = hard;
+        beat.aimX = x(aimX);
+        beat.aimY = aimY;
+        return this;
+    }
+
+    /** Batida que está para acontecer nos próximos {@code horizon} segundos de jogo; nulo quando não há. */
+    Strike nextStrike(float horizon) {
+        float wait = index < 0 || index >= beats.size() ? 0f : beats.get(index).duration - beatTime;
+        for (int i = index + 1; i < beats.size() && wait <= horizon; i++) {
+            Beat beat = beats.get(i);
+            if (beat.striker >= 0) return new Strike(wait, beat.strikerHome, beat.striker, beat.hard, beat.aimX, beat.aimY);
+            wait += beat.duration;
+        }
+        return null;
+    }
+
+    static final class Strike {
+        final float in, aimX, aimY;
+        final boolean home, hard;
+        final int slot;
+        private Strike(float in, boolean home, int slot, boolean hard, float aimX, float aimY) {
+            this.in = in; this.home = home; this.slot = slot; this.hard = hard; this.aimX = aimX; this.aimY = aimY;
+        }
     }
 
     // =========================================================
@@ -226,7 +261,7 @@ final class PitchPlay {
         }, progress -> {
             field.flight(Interpolation.sineOut.apply(progress));
             field.lift(!home, 0, MathUtils.sin(progress * MathUtils.PI * .5f) * .8f);
-        });
+        }).struckBy(home, shooter, true, goalX, goalY);
 
         final float awayY = .5f + (goalY > .5f ? 1f : -1f) * MathUtils.random(.20f, .25f);
         switch (ending) {
@@ -288,7 +323,7 @@ final class PitchPlay {
         }, progress -> {
             field.flight(progress);
             field.lift(!home, blocker[0], progress * .7f);
-        });
+        }).struckBy(home, shooter, true, 1f, .5f);
         final int[] receiver = new int[1];
         return play.then(.80f, () -> {
             field.impact(play.x(.918f), looseY, StyleFactory.WARNING);
@@ -382,7 +417,7 @@ final class PitchPlay {
             float jump = MathUtils.sin(MathUtils.clamp((progress - .68f) / .32f, 0f, 1f) * MathUtils.PI * .5f);
             field.lift(!play.home, claimed ? 0 : header[0], jump * 1.3f);
             field.lift(play.home, header[1], jump);
-        });
+        }).struckBy(play.home, taker, true, dropX, dropY);
 
         if (claimed) {
             play.then(.80f, () -> {
@@ -477,7 +512,7 @@ final class PitchPlay {
             play.then(.34f, () -> field.fly(play.x(wallX - .012f), wallY, 0f, .5f, .6f, true), progress -> {
                 field.flight(progress);
                 play.jump(inWall, progress);
-            });
+            }).struckBy(play.home, taker, true, wallX, wallY);
             final int[] receiver = new int[1];
             final float looseY = MathUtils.clamp(spotY + .22f * MathUtils.randomSign(), .15f, .85f);
             return play.then(.75f, () -> {
@@ -500,7 +535,7 @@ final class PitchPlay {
             field.flight(Interpolation.sineOut.apply(progress));
             play.jump(inWall, MathUtils.clamp(progress * 2.2f, 0f, 1f));
             field.lift(!play.home, 0, MathUtils.sin(progress * MathUtils.PI) * .9f);
-        });
+        }).struckBy(play.home, taker, true, 1f, corner);
         if (goal) return play.then(.12f, field::hitNet, null);
         return play.then(.95f, () -> {
             field.impact(play.x(1f), corner, StyleFactory.CREME_AGED);
@@ -608,7 +643,7 @@ final class PitchPlay {
         }, progress -> {
             field.flight(Interpolation.sineOut.apply(progress));
             field.lift(!home, 0, MathUtils.sin(progress * MathUtils.PI * .5f) * .8f);
-        });
+        }).struckBy(home, kicker, true, 1f, targetY);
 
         final float looseY = targetY + side * .16f;
         return play.then(.95f, () -> {

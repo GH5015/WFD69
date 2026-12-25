@@ -404,6 +404,7 @@ tasks.register('sceneRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath
   mainClass = 'io.github.some_example_name.world.SceneRegressionTest'
+  workingDir = rootProject.file('assets')
 }
 
 tasks.register('clubHistoryLeadersRegression', JavaExec) {

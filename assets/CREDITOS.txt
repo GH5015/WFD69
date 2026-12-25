@@ -1,4 +1,4 @@
-WORLD FOOTBALL LEAGUE '69 - CRÉDITOS DOS ESCUDOS, UNIFORMES E TROFÉUS
+WORLD FOOTBALL LEAGUE '69 - CRÉDITOS DOS ESCUDOS, UNIFORMES, TROFÉUS E MOVIMENTOS
 
 Parte dos símbolos dos escudos, das estampas e dos troféus vem do Game-icons.net
 (https://game-icons.net), de Lorc, Delapouite e demais colaboradores,
@@ -14,3 +14,8 @@ round-star, running-shoe, shamrock, soccer-ball, spiked-dragon-head,
 tiger-head, tower-bridge, windmill, wingfoot
 
 Os patrocinadores das camisas são fictícios.
+
+Os movimentos dos jogadores em campo partem da CMU Graphics Lab Motion Capture
+Database, adaptados ao atleta do jogo:
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
