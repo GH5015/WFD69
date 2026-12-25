@@ -359,6 +359,15 @@ tasks.register('matchDayRegression', JavaExec) {
   jvmArgs '--enable-native-access=ALL-UNNAMED'
 }
 
+tasks.register('popupRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.lwjgl3.PopupRegression'
+  workingDir = rootProject.file('assets')
+  args rootProject.file('build/reports/release-ui/pop-ups').absolutePath
+  jvmArgs '--enable-native-access=ALL-UNNAMED'
+}
+
 tasks.register('tradeDeskRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

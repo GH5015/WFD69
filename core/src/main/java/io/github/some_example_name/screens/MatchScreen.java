@@ -337,6 +337,7 @@ public class MatchScreen implements Screen {
             } else {
                 sound.kickoff();
                 tacticalField.kickOff(false, true);
+                tacticalField.changeEnds();
                 scheduleNextMinute(RESTART_INTERVAL / timeScale);
             }
         } else if (awaitingInjurySubstitution || awaitingRedCardTactics) {
@@ -803,7 +804,7 @@ public class MatchScreen implements Screen {
     }
 
     private void showPostMatchReport(boolean saved) {
-        new MatchResultDialog(game, match) {
+        new MatchResultDialog(game, match, momentum.recap(game.skin)) {
             @Override protected void result(Object object) {
                 game.setScreen(new ClubManagementScreen(game, playerClub));
             }

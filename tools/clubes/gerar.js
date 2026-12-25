@@ -15,7 +15,7 @@ const SHIRTS = {amsterdam: 'amsterdan', tehran: 'theran'};
 (async () => {
   const icons = JSON.parse(fs.readFileSync(path.join(mods, '@iconify-json/game-icons/icons.json'))).icons;
   const source = ['escudos.js', 'uniformes.js', 'tacas.js'].filter(f => fs.existsSync(path.join(__dirname, f))).map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
-  const names = [...new Set([...source.matchAll(/(?:icon|tone)\('([a-z0-9-]+)'|glyph: '([a-z0-9-]+)'/g)].map(m => m[1] || m[2]))];
+  const names = [...new Set([...source.matchAll(/(?:icon|tone|cast)\('([a-z0-9-]+)'|glyph: '([a-z0-9-]+)'/g)].map(m => m[1] || m[2]))];
   for (const n of names) if (!icons[n]) throw new Error('Ícone inexistente: ' + n);
   const css = Object.keys(FONTS).flatMap(p => ['400', '700'].map(w => path.join(mods, '@fontsource', p, w + '.css')).filter(fs.existsSync)
     .map(f => fs.readFileSync(f, 'utf8').replace(/url\(\.\/files\//g, `url(file://${path.join(mods, '@fontsource', p, 'files')}/`))).join('\n');

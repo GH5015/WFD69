@@ -109,12 +109,7 @@ public class SubstitutionDialog extends GameDialog {
 
         refreshContent();
 
-        ImageTextButton close =
-            IconTextButton.create(
-                "CONTINUAR",
-                game.skin,
-                "Icons8/icons8-ok-50.png"
-            );
+        TextButton close = ScreenUI.createPrimaryButton(game.skin, "CONTINUAR");
 
         close
             .getLabel()
@@ -132,52 +127,14 @@ public class SubstitutionDialog extends GameDialog {
 
     private Table createHeader() {
 
-        Table header =
-            ScreenUI.createPanel();
-
-        Table titleArea =
-            new Table();
-
-        Label title =
-            new Label(
-                "SUBSTITUIÇÕES",
-                game.skin,
-                "font-title"
-            );
-
-        title.setFontScale(ScreenUI.TEXT_HEADING);
-
-        title.setColor(
-            StyleFactory.GOLD
-        );
-
-        titleArea
-            .add(title)
-            .left()
-            .row();
-
-        Label clubLabel =
-            ScreenUI.createSubtitle(
-                game.skin,
-                club.getName()
-                    .toUpperCase()
-            );
-
-        titleArea
-            .add(clubLabel)
-            .left();
-
-        header
-            .add(titleArea)
-            .left()
-            .expandX();
-
         int remaining =
             Math.max(
                 0,
                 MAX_SUBSTITUTIONS -
                     substitutionCount
             );
+
+        Table header = new Table();
 
         header
             .add(
@@ -195,7 +152,7 @@ public class SubstitutionDialog extends GameDialog {
             .width(200f)
             .height(42f);
 
-        return header;
+        return band(game.skin, Tone.INFO, "camisa-de-jogador-50", "SUBSTITUIÇÕES", club.getName(), header);
     }
 
     // =========================================================

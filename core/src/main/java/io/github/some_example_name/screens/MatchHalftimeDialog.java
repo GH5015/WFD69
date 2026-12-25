@@ -25,18 +25,18 @@ final class MatchHalftimeDialog extends GameDialog {
     private final Runnable onLineup;
 
     MatchHalftimeDialog(Skin skin, Match match, Club playerClub, ClubColors[] colors, Runnable onLineup) {
-        super("", skin);
+        super("INTERVALO", skin);
         this.onLineup = onLineup;
         setName("match-halftime-dialog");
         setModal(true);
 
         Table content = getContentTable();
-        content.pad(18f, 24f, 12f, 24f);
-        content.add(label("INTERVALO", "font-title", 0.88f, StyleFactory.PLAYOFF_GOLD)).width(640f).padBottom(10f).row();
-        String score = ScreenUI.shorten(match.getHomeTeam().getName(), 20)
-            + "   " + match.getHomeGoals() + "  -  " + match.getAwayGoals() + "   "
-            + ScreenUI.shorten(match.getAwayTeam().getName(), 20);
-        content.add(label(score, "font-bold", 0.72f, StyleFactory.TEXT_PRIMARY)).width(640f).padBottom(14f).row();
+        content.pad(14f, 24f, 12f, 24f);
+        Table score = new Table();
+        score.add(team(match.getHomeTeam(), colors[0], Align.right)).growX().uniformX().minWidth(0f);
+        score.add(label(match.getHomeGoals() + " - " + match.getAwayGoals(), "font-title", 1.2f, StyleFactory.TEXT_PRIMARY)).width(150f);
+        score.add(team(match.getAwayTeam(), colors[1], Align.left)).growX().uniformX().minWidth(0f);
+        content.add(score).width(640f).padBottom(12f).row();
 
         MatchStatsPanel summary = new MatchStatsPanel(skin, colors, ScreenUI.createSubtlePanel(), false);
         summary.refresh(match);
@@ -56,6 +56,13 @@ final class MatchHalftimeDialog extends GameDialog {
     @Override
     protected void result(Object object) {
         if (Boolean.TRUE.equals(object)) onLineup.run();
+    }
+
+    private Label team(Club club, ClubColors color, int align) {
+        Label name = label(club.getName(), "font-bold", ScreenUI.TEXT_HEADING, color.accent);
+        name.setAlignment(align);
+        name.setEllipsis(true);
+        return name;
     }
 
     private Label label(String text, String style, float scale, Color color) {

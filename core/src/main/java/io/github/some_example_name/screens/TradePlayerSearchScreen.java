@@ -357,7 +357,14 @@ public class TradePlayerSearchScreen implements Screen {
     }
 
     private void showPackageResults() {
-        showFinderResults(TradeFinderService.findForPackage(game.league, userClub, packagePlayers, packagePicks), createFinderPackage());
+        final List<Player> players = new ArrayList<>(packagePlayers);
+        final List<DraftPick> picks = new ArrayList<>(packagePicks);
+        search(() -> TradeFinderService.findForPackage(game.league, userClub, players, picks), this::createFinderPackage);
+    }
+
+    private void search(java.util.function.Supplier<List<TradeFinderService.Result>> finder, java.util.function.Supplier<Table> asked) {
+        TradeSearchDialog.run(stage, game, userClub, "BUSCANDO TROCAS", false, finder,
+            results -> showFinderResults(results == null ? new ArrayList<>() : results, asked.get()));
     }
 
     private Table createFinderPackage() {
@@ -853,10 +860,10 @@ public class TradePlayerSearchScreen implements Screen {
     }
 
     private void showTradeFinderResults() {
-        final List<TradeFinderService.Result> results = selected != null
-            ? TradeFinderService.findForPlayer(game.league, userClub, selected)
-            : TradeFinderService.findForPick(game.league, userClub, selectedPick);
-        showFinderResults(results, createFinderAsset());
+        final Player player = selected;
+        final DraftPick pick = selectedPick;
+        search(() -> player != null ? TradeFinderService.findForPlayer(game.league, userClub, player)
+            : TradeFinderService.findForPick(game.league, userClub, pick), this::createFinderAsset);
     }
 
     private void showFinderResults(final List<TradeFinderService.Result> results, Table asked) {

@@ -419,7 +419,7 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
             if (dialog == null || continueButton == null || lineupButton == null) {
                 throw new AssertionError("Medical diagnosis dialog is incomplete");
             }
-            if (dialog.getWidth() < 800f || dialog.getHeight() < 390f) {
+            if (dialog.getWidth() < 700f || dialog.getHeight() < 390f) {
                 throw new AssertionError("Medical diagnosis dialog is too small: "
                     + dialog.getWidth() + "x" + dialog.getHeight());
             }

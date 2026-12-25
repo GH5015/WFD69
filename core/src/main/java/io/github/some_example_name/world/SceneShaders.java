@@ -1,0 +1,167 @@
+package io.github.some_example_name.world;
+
+/** Programas de vídeo das maquetes: sombra projetada, materiais desenhados por fórmula e céu. */
+final class SceneShaders {
+    private static final String PRECISION = "#ifdef GL_ES\nprecision highp float;\n#endif\n";
+
+    private static final String VERTEX_COMMON =
+        "attribute vec3 a_position;\nattribute vec3 a_normal;\nattribute vec4 a_color;\nattribute vec2 a_uv;\nattribute vec2 a_data;\n"
+        + "uniform mat4 u_view;\nuniform float u_time;\n"
+        + "vec3 place() {\n"
+        + "  vec3 p = a_position;\n"
+        // quem corre: a_uv guarda a fase e o raio do trajeto
+        + "  if (abs(a_data.x - 7.0) < 0.5) {\n"
+        + "    float a = u_time * (0.55 + 0.25 * fract(a_uv.x * 3.7)) + a_uv.x;\n"
+        + "    p.x += a_uv.y * cos(a); p.z += a_uv.y * 0.8 * sin(a * 1.3);\n"
+        + "    p.y += abs(sin(u_time * 7.0 + a_uv.x * 5.0)) * 0.14 * step(0.01, a_uv.y);\n"
+        + "  }\n"
+        + "  return p;\n}\n";
+
+    static final String VERTEX = VERTEX_COMMON
+        + "uniform mat4 u_light;\n"
+        + "varying vec3 v_world;\nvarying vec3 v_normal;\nvarying vec4 v_color;\nvarying vec2 v_uv;\nvarying vec2 v_data;\n"
+        + "void main() {\n"
+        + "  vec3 p = place();\n"
+        + "  v_world = p; v_normal = a_normal; v_color = a_color; v_uv = a_uv; v_data = a_data;\n"
+        + "  gl_Position = u_view * vec4(p, 1.0);\n}\n";
+
+    static final String FRAGMENT = PRECISION
+        + "varying vec3 v_world;\nvarying vec3 v_normal;\nvarying vec4 v_color;\nvarying vec2 v_uv;\nvarying vec2 v_data;\n"
+        + "uniform mat4 u_light;\nuniform sampler2D u_shadow;\nuniform sampler2D u_crest;\nuniform float u_texel;\n"
+        + "uniform vec3 u_eye;\nuniform vec3 u_sun;\nuniform float u_night;\nuniform float u_time;\nuniform float u_fill;\n"
+        + "uniform vec3 u_shirt;\nuniform vec3 u_trim;\nuniform float u_flood;\nuniform float u_ghost;\n"
+        + "uniform vec3 u_markMin;\nuniform vec3 u_markMax;\nuniform float u_mark;\n"
+        + "float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }\n"
+        + "float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n"
+        + "  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }\n"
+        + "float depthAt(vec2 uv) { return dot(texture2D(u_shadow, uv).rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0)); }\n"
+        + "float lit(vec3 n) {\n"
+        + "  vec4 s = u_light * vec4(v_world + n * 0.45, 1.0);\n"
+        + "  vec3 c = s.xyz * 0.5 + 0.5;\n"
+        + "  if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0) return 1.0;\n"
+        + "  float sum = 0.0;\n"
+        + "  for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)\n"
+        + "    sum += step(c.z - 0.0012, depthAt(c.xy + vec2(float(i), float(j)) * u_texel));\n"
+        + "  return sum / 9.0;\n}\n"
+        + "void main() {\n"
+        + "  float m = floor(v_data.x + 0.5);\n"
+        + "  vec3 base = v_color.rgb;\n"
+        + "  vec3 view = normalize(u_eye - v_world);\n"
+        + "  vec3 n = normalize(v_normal);\n"
+        + "  if (dot(n, view) < 0.0) n = -n;\n"
+        + "  float glow = 0.0;\n"
+        + "  float shine = 0.0;\n"
+        + "  if (u_ghost > 0.5) {\n"
+        + "    float scan = 0.5 + 0.5 * sin(v_world.y * 3.2 - u_time * 2.4);\n"
+        + "    float rim = 1.0 - abs(dot(n, view));\n"
+        + "    gl_FragColor = vec4(mix(vec3(0.95, 0.72, 0.22), vec3(1.0, 0.93, 0.66), scan * 0.6), 0.30 + 0.16 * scan + 0.22 * rim);\n"
+        + "    return;\n  }\n"
+        + "  if (m == 1.0) {\n" // torcida: cada célula é um lugar
+        + "    float cell = floor(v_uv.x); float x = fract(v_uv.x) - 0.5; float y = v_uv.y;\n"
+        + "    if (mod(cell, 24.0) < 2.0) discard;\n"
+        + "    float r = hash(vec2(cell, v_data.y)); float q = hash(vec2(v_data.y, cell + 17.0));\n"
+        + "    float here = step(r, u_fill) * step(0.5, v_color.a);\n"
+        + "    if (here > 0.5) {\n"
+        + "      y -= 0.10 * max(0.0, sin(u_time * (3.0 + q * 3.0) + r * 40.0)) * step(0.55, q);\n"
+        + "      float body = step(abs(x), 0.40) * step(y, 0.66);\n"
+        + "      float head = step(length(vec2(x, (y - 0.82) * 1.15)), 0.21);\n"
+        + "      if (body + head < 0.5) discard;\n"
+        + "      vec3 cloth = r < u_fill * 0.52 ? u_shirt : r < u_fill * 0.74 ? u_trim : q < 0.35 ? vec3(0.90, 0.88, 0.82) : q < 0.6 ? vec3(0.20, 0.24, 0.32) : q < 0.8 ? vec3(0.62, 0.20, 0.17) : vec3(0.35, 0.42, 0.36);\n"
+        + "      vec3 skin = mix(vec3(0.93, 0.74, 0.58), vec3(0.40, 0.26, 0.18), q);\n"
+        + "      base = head > 0.5 ? skin : cloth * (0.82 + 0.3 * q);\n"
+        + "      glow = u_night * step(0.9992, hash(vec2(cell + floor(u_time * 5.0), v_data.y + 3.0)));\n"
+        + "      if (glow > 0.5) base = vec3(1.0);\n"
+        + "    } else {\n"
+        + "      if (y > 0.46 || abs(x) > 0.40) discard;\n"
+        + "      base *= 0.86 + 0.2 * r;\n"
+        + "    }\n"
+        + "    n = vec3(0.0, 1.0, 0.0);\n"
+        + "  } else if (m == 2.0) {\n" // gramado: faixas do corte e desgaste nas áreas e no meio
+        + "    float stripe = step(0.5, fract(v_uv.x * 5.0));\n"
+        + "    base *= 0.90 + 0.16 * stripe + 0.10 * (noise(v_world.xz * 2.6) - 0.5);\n"
+        + "    float spots = max(1.0 - length(v_uv * vec2(2.6, 1.5)), 1.0 - length((abs(v_uv) - vec2(0.80, 0.0)) * vec2(4.2, 2.6)));\n"
+        + "    float worn = clamp((max(spots, 0.0) * 1.1 + noise(v_world.xz * 0.22) * 0.75 + noise(v_world.xz * 0.9) * 0.35 - 1.05 + v_data.y * 1.25) * 2.4, 0.0, 1.0) * step(0.02, v_data.y);\n"
+        + "    base = mix(base, vec3(0.50, 0.42, 0.24), worn * 0.85);\n"
+        + "  } else if (m == 3.0) {\n" // fachada conforme a época: arcos, vidro ou malha
+        + "    vec2 f = v_uv;\n"
+        + "    if (v_data.y < 0.5) {\n"
+        + "      vec2 c = vec2(fract(f.x / 6.0) - 0.5, fract(f.y / 5.5));\n"
+        + "      float arch = step(abs(c.x), 0.34) * step(c.y, 0.55 + 0.27 * sqrt(max(0.0, 1.0 - c.x * c.x * 8.6))) * step(0.06, c.y);\n"
+        + "      vec3 inside = mix(vec3(0.16, 0.15, 0.14), vec3(1.0, 0.72, 0.36), u_night * 0.85);\n"
+        + "      base = mix(base, inside, arch); glow = arch * u_night * 0.8;\n"
+        + "    } else if (v_data.y < 1.5) {\n"
+        + "      float band = step(0.34, fract(f.y / 5.0)); float mull = step(0.07, fract(f.x / 2.4));\n"
+        + "      float on = step(0.45, hash(vec2(floor(f.x / 4.8), floor(f.y / 5.0))));\n"
+        + "      vec3 glass = mix(vec3(0.22, 0.34, 0.42), vec3(1.0, 0.82, 0.50), u_night * on);\n"
+        + "      base = mix(base, glass, band * mull); glow = band * mull * on * u_night * 0.8; shine = band * mull;\n"
+        + "    } else {\n"
+        + "      vec2 d = vec2(f.x / 5.0 + f.y / 7.0, f.x / 5.0 - f.y / 7.0);\n"
+        + "      float line = max(step(fract(d.x), 0.12), step(fract(d.y), 0.12));\n"
+        + "      vec3 skin = mix(u_shirt, u_trim, step(0.72, hash(floor(d))));\n"
+        + "      base = mix(skin * 0.85, vec3(0.93), line); glow = u_night * (0.45 + 0.25 * sin(u_time * 0.8 + f.x * 0.05)) * (1.0 - line); shine = 0.5 * (1.0 - line);\n"
+        + "    }\n"
+        + "  } else if (m == 4.0) {\n"
+        + "    glow = mix(0.25, 1.0, u_night);\n"
+        + "  } else if (m == 5.0) {\n"
+        + "    vec2 c = vec2(v_uv.x / 2.6, v_uv.y / 3.4); vec2 q = fract(c);\n"
+        + "    float pane = step(0.14, q.x) * step(q.x, 0.86) * step(0.26, q.y) * step(q.y, 0.84);\n"
+        + "    float on = step(0.40, hash(floor(c) + v_data.y));\n"
+        + "    base = mix(base, mix(vec3(0.24, 0.38, 0.48), vec3(1.0, 0.84, 0.52), u_night * on), pane);\n"
+        + "    glow = pane * on * u_night * 0.85; shine = pane;\n"
+        + "  } else if (m == 6.0) {\n"
+        + "    base *= 0.92 + 0.14 * noise(v_world.xz * 0.35) + 0.06 * noise(v_world.xz * 2.0);\n"
+        + "  } else if (m == 8.0) {\n"
+        + "    vec4 t = texture2D(u_crest, vec2(v_uv.x * 0.5 + 0.5, 0.5 - v_uv.y * 0.5));\n"
+        + "    if (t.a < 0.4) discard;\n"
+        + "    base = t.rgb; glow = v_data.y * mix(0.35, 0.9, u_night);\n"
+        + "  } else if (m == 9.0) {\n"
+        + "    float rib = step(fract(v_uv.x / 4.0), 0.10);\n"
+        + "    base *= mix(1.0, 0.80, rib); glow = u_night * v_data.y * 0.22; shine = 0.25;\n"
+        + "  } else if (m == 10.0) {\n"
+        + "    base += 0.10 * noise(v_world.xz * 1.6 + u_time * 0.7); shine = 1.0; glow = u_night * 0.5;\n"
+        + "  } else if (m == 11.0) {\n"
+        + "    vec2 q = fract(v_uv * 2.4); if (q.x > 0.16 && q.y > 0.16) discard;\n"
+        + "  } else if (m == 12.0) {\n"
+        + "    base *= 0.82 + 0.36 * noise(v_world.xz * 1.3 + v_world.y);\n"
+        + "  }\n"
+        + "  if (u_mark > 0.0 && all(greaterThan(v_world, u_markMin)) && all(lessThan(v_world, u_markMax)))\n"
+        + "    base = mix(base, vec3(1.0, 0.80, 0.30), u_mark);\n"
+        + "  float sun = max(dot(n, u_sun), 0.0) * lit(n);\n"
+        + "  vec3 sky = mix(vec3(0.50, 0.56, 0.64), vec3(0.13, 0.17, 0.27), u_night);\n"
+        + "  vec3 ground = mix(vec3(0.30, 0.29, 0.25), vec3(0.06, 0.07, 0.09), u_night);\n"
+        + "  vec3 light = mix(ground, sky, n.y * 0.5 + 0.5) + sun * mix(vec3(0.86, 0.79, 0.64), vec3(0.10, 0.13, 0.22), u_night);\n"
+        + "  float near = 1.0 - smoothstep(u_flood * 0.72, u_flood * 1.12, length(v_world.xz * vec2(0.86, 1.0)));\n"
+        + "  light += u_night * near * (m == 9.0 ? 0.20 : 0.34 + 0.52 * max(n.y, 0.0)) * vec3(1.0, 0.98, 0.90);\n"
+        + "  light += u_night * 0.10;\n"
+        + "  vec3 color = base * mix(light, vec3(1.0), clamp(glow, 0.0, 1.0));\n"
+        + "  color += shine * pow(max(dot(reflect(-view, n), u_sun), 0.0), 24.0) * (1.0 - u_night) * 0.5;\n"
+        + "  gl_FragColor = vec4(color, 1.0);\n}\n";
+
+    static final String SHADOW_VERTEX = VERTEX_COMMON
+        + "varying float v_depth;\nvarying float v_skip;\n"
+        + "void main() {\n"
+        + "  gl_Position = u_view * vec4(a_position, 1.0);\n"
+        + "  v_depth = gl_Position.z * 0.5 + 0.5;\n"
+        + "  v_skip = (abs(a_data.x - 1.0) < 0.5 || abs(a_data.x - 7.0) < 0.5 || abs(a_data.x - 11.0) < 0.5) ? 1.0 : 0.0;\n}\n";
+
+    static final String SHADOW_FRAGMENT = PRECISION
+        + "varying float v_depth;\nvarying float v_skip;\n"
+        + "void main() {\n"
+        + "  if (v_skip > 0.5) discard;\n"
+        + "  vec3 e = fract(clamp(v_depth, 0.0, 0.99999) * vec3(1.0, 255.0, 65025.0));\n"
+        + "  gl_FragColor = vec4(e.x - e.y / 255.0, e.y - e.z / 255.0, e.z, 1.0);\n}\n";
+
+    static final String SKY_VERTEX = "attribute vec2 a_position;\nvarying vec2 v_at;\n"
+        + "void main() { v_at = a_position; gl_Position = vec4(a_position, 0.999, 1.0); }\n";
+
+    static final String SKY_FRAGMENT = PRECISION
+        + "varying vec2 v_at;\nuniform float u_night;\n"
+        + "void main() {\n"
+        + "  float h = v_at.y * 0.5 + 0.5;\n"
+        + "  vec3 day = mix(vec3(0.60, 0.68, 0.66), vec3(0.25, 0.42, 0.50), h);\n"
+        + "  vec3 night = mix(vec3(0.075, 0.115, 0.130), vec3(0.020, 0.035, 0.060), h);\n"
+        + "  vec3 c = mix(day, night, u_night) * (1.0 - 0.32 * dot(v_at, v_at) * 0.5);\n"
+        + "  gl_FragColor = vec4(c, 1.0);\n}\n";
+
+    private SceneShaders() { }
+}

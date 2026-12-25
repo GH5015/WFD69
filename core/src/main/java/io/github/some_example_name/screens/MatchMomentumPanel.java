@@ -43,6 +43,18 @@ final class MatchMomentumPanel {
         view.add(timeline).grow();
     }
 
+    /** Cópia do filme completo para o relatório; nula se a partida não foi acompanhada. */
+    MatchMomentumPanel recap(Skin skin) {
+        if (lastMinute < 45) return null;
+        MatchMomentumPanel copy = new MatchMomentumPanel(skin, match, colors);
+        System.arraycopy(samples, 0, copy.samples, 0, samples.length);
+        copy.lastMinute = lastMinute;
+        float balance = 0f;
+        for (float sample : samples) balance += sample;
+        copy.describe(balance / lastMinute * 2f, true);
+        return copy;
+    }
+
     Table view() { return view; }
 
     void addSample(int minute) {
@@ -50,15 +62,20 @@ final class MatchMomentumPanel {
         float momentum = match.getFlow().getMomentum();
         samples[minute] = momentum;
         lastMinute = Math.max(lastMinute, minute);
+        describe(momentum, false);
+    }
+
+    private void describe(float momentum, boolean finished) {
         float strength = Math.abs(momentum);
         if (strength < .16f) {
-            status.setText("JOGO EQUILIBRADO");
+            status.setText(finished ? "PARTIDA EQUILIBRADA" : "JOGO EQUILIBRADO");
             status.setColor(StyleFactory.TEXT_SECONDARY);
             return;
         }
         boolean home = momentum > 0f;
         String club = ScreenUI.shorten((home ? match.getHomeTeam() : match.getAwayTeam()).getName(), 24).toUpperCase(Locale.ROOT);
-        status.setText(club + (strength > .55f ? " ATROPELA" : strength > .32f ? " EMBALADO" : " MELHOR NO JOGO"));
+        status.setText(club + (finished ? strength > .4f ? " DOMINOU" : " FOI MELHOR"
+            : strength > .55f ? " ATROPELA" : strength > .32f ? " EMBALADO" : " MELHOR NO JOGO"));
         status.setColor(colors[home ? 0 : 1].accent);
     }
 

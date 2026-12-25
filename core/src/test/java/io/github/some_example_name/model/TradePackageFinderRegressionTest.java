@@ -12,6 +12,7 @@ import java.util.List;
 /** Busca de trocas com vários ativos juntos: todos entram, e o outro clube aceita. */
 public final class TradePackageFinderRegressionTest {
     private static final List<DraftPick> NO_PICKS = Collections.emptyList();
+    private static final List<Long> remembered = new ArrayList<>();
     private static long slowest;
 
     public static void main(String[] args) {
@@ -57,6 +58,22 @@ public final class TradePackageFinderRegressionTest {
         List<TradeFinderService.Result> single = TradeFinderService.findForPlayer(league, user, one);
         List<TradeFinderService.Result> alone = TradeFinderService.findForPackage(league, user, Collections.singletonList(one), NO_PICKS);
         require(single.size() == alone.size(), "Busca de um ativo mudou");
+        // A memória da busca não muda nenhuma conta, e desliga sozinha ao terminar.
+        DraftOrderService.initializeDraftPicks(league, 1970);
+        TradeValueCache.during(1969, () -> {
+            for (int pass = 0; pass < 2; pass++) for (Club viewer : league.getClubs().subList(0, 6)) for (Club owner : league.getClubs().subList(0, 6)) {
+                for (Player player : owner.getSquad()) remembered.add(SmartTradeEvaluator.getPerceivedPlayerValue(viewer, player, 1969));
+                for (DraftPick pick : owner.getDraftPicks()) remembered.add(DraftPickEvaluator.getPerceivedPickValue(viewer, pick, 1969));
+            }
+            return null;
+        });
+        int position = 0;
+        for (int pass = 0; pass < 2; pass++) for (Club viewer : league.getClubs().subList(0, 6)) for (Club owner : league.getClubs().subList(0, 6)) {
+            for (Player player : owner.getSquad())
+                require(remembered.get(position++) == SmartTradeEvaluator.getPerceivedPlayerValue(viewer, player, 1969), "Valor guardado diferente: " + player.getName());
+            for (DraftPick pick : owner.getDraftPicks())
+                require(remembered.get(position++) == DraftPickEvaluator.getPerceivedPickValue(viewer, pick, 1969), "Valor guardado diferente em uma escolha");
+        }
         System.out.println("TradePackageFinderRegressionTest: OK");
     }
 

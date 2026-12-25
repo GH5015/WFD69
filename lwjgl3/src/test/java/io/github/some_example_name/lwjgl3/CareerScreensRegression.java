@@ -179,6 +179,33 @@ public final class CareerScreensRegression extends Main {
         }
         add("desenvolvimento", () -> setScreen(new SquadDevelopmentScreen(this, playerClub)));
         add("contratos", () -> setScreen(new ContractRenewalScreen(this, playerClub)));
+        add("contratos-negociaveis", () -> press("contract-filter-NEGOCIÁVEIS"));
+        add("contratos-mesa", () -> press("negotiate-" + negotiable(true).getName()));
+        add("contratos-contraproposta", () -> {
+            Player player = negotiable(true);
+            long before = player.getAnnualSalary();
+            press("desk-MÍNIMO");
+            press("desk-send");
+            // O jogador pode ceder na primeira rodada; nos dois casos ninguém assina abaixo do que foi oferecido.
+            boolean open = stage().getRoot().findActor("desk-send") != null;
+            require(!open || player.getAnnualSalary() == before, "Contrato mudou sem acordo");
+        });
+        add("contratos-assinado", () -> {
+            Player player = negotiable(true);
+            if (stage().getRoot().findActor("desk-send") == null) return;
+            press("desk-PEDIDA");
+            press("desk-years-" + ContractRenewalService.calculateDemand(player, playerClub, league.getCurrentSeason()).preferredYears);
+            int end = player.getContractEndYear();
+            press("desk-send");
+            require(player.getContractEndYear() > end, "A pedida atendida não renovou o contrato");
+        });
+        add("contratos-quer-sair", () -> {
+            setScreen(new ContractRenewalScreen(this, playerClub));
+            Player player = negotiable(false);
+            if (player == null) return;
+            press("negotiate-" + player.getName());
+            require(((com.badlogic.gdx.scenes.scene2d.ui.TextButton) stage().getRoot().findActor("desk-send")).isDisabled(), "Proposta liberada para quem não quer renovar");
+        });
         for (String tab : new String[] {"ELENCO", "INSTRUÇÕES", "ANÁLISE"}) {
             add("taticas-" + tab, () -> {
                 TacticsScreen tactics = new TacticsScreen(this, playerClub);
@@ -204,6 +231,7 @@ public final class CareerScreensRegression extends Main {
                 tab(finder, "selected", asset);
                 setScreen(finder);
                 call(finder, "showTradeFinderResults");
+                awaitSearch();
             });
         }
         for (boolean results : new boolean[] {false, true}) {
@@ -223,6 +251,7 @@ public final class CareerScreensRegression extends Main {
                 require(((List<?>) chosen.get(finder)).size() == (results ? 4 : 5), "O pacote passou do limite ou perdeu ativos");
                 if (results) {
                     call(finder, "showPackageResults");
+                    awaitSearch();
                     return;
                 }
                 Player target = league.getClubs().get(2).getSquad().get(9);
@@ -241,6 +270,7 @@ public final class CareerScreensRegression extends Main {
             setScreen(finder);
             tab(finder, "selected", null);
             call(finder, "showTradeFinderResults");
+            awaitSearch();
         });
         add("scouting", () -> setScreen(new DraftScoutingScreen(this, playerClub, draftScoutManager)));
         add("scouting-filtros", () -> {
@@ -318,6 +348,34 @@ public final class CareerScreensRegression extends Main {
             setScreen(new SeasonSummaryScreen(this, playerClub));
         });
         add("premios", () -> setScreen(new WflAwardsScreen(this, playerClub)));
+        for (AwardCategory category : AwardCategory.values()) {
+            add("premios-" + category.name() + "-finalistas", () -> {
+                press("awards-next");
+                settle(1.6f);
+                require(stage().getRoot().findActor("awards-winner") == null, "O vencedor apareceu antes do anúncio.");
+                List<LeagueHistory.AwardNominee> nominees = league.getHistory().getNominees(
+                    league.getHistory().findSeason(league.getCurrentSeason()), category);
+                require(nominees.size() == 3 && nominees.get(0).getPlayerName().equals(
+                    league.getHistory().findSeason(league.getCurrentSeason()).winnerOf(category)), category + ": finalistas errados");
+            });
+            add("premios-" + category.name(), () -> {
+                // O suspense termina sozinho; o botão só adianta.
+                if (stage().getRoot().findActor("awards-winner") == null) press("awards-next");
+                Label winner = stage().getRoot().findActor("awards-winner");
+                require(winner != null && winner.getText().toString().equalsIgnoreCase(
+                    league.getHistory().findSeason(league.getCurrentSeason()).winnerOf(category)), category + ": vencedor errado");
+            });
+        }
+        add("premios-selecao", () -> press("awards-next"));
+        add("premios-resumo", () -> press("awards-next"));
+        add("premios-sem-animacao", () -> {
+            io.github.some_example_name.utils.Motion.setEnabled(false);
+            try {
+                setScreen(new WflAwardsScreen(this, playerClub));
+                press("awards-next");
+                require(stage().getRoot().findActor("awards-winner") != null, "Com animações reduzidas o vencedor deveria sair direto");
+            } finally { io.github.some_example_name.utils.Motion.setEnabled(true); }
+        });
         add("aposentadorias", () -> {
             freeAgencyService.releaseExpiredContractsAtOffseasonStart();
             setScreen(new RetirementSummaryScreen(this, playerClub));
@@ -335,10 +393,34 @@ public final class CareerScreensRegression extends Main {
         add("off-contratos", () -> setScreen(new ContractRenewalScreen(this, playerClub)));
         add("off-trocas", () -> setScreen(new TradeHubScreen(this, playerClub)));
         add("off-agentes", () -> setScreen(new FreeAgencyScreen(this, playerClub)));
+        add("off-agentes-mesa", () -> {
+            java.lang.reflect.Method offer = FreeAgencyScreen.class.getDeclaredMethod("showOfferDialog", Player.class);
+            offer.setAccessible(true);
+            offer.invoke(getScreen(), freeAgencyService.getFreeAgents().get(0));
+        });
+        add("off-agentes-longo", () -> press("desk-years-1"));
         add("off-prospeccao", () -> setScreen(new DraftScoutingScreen(this, playerClub, draftScoutManager)));
         add("off-tabela", () -> setScreen(new StandingsScreen(this, playerClub)));
         add("off-calendario", () -> setScreen(new CalendarScreen(this, playerClub)));
         add("staff-off", () -> setScreen(new StaffScreen(this, playerClub)));
+        add("staff-off-obra", () -> {
+            press("staff-role-DOCTOR");
+            press("facility-preview");
+            require(((io.github.some_example_name.world.SceneView) stage().getRoot().findActor("campus-view")).getScene().hasProject(), "Prévia da estrutura não apareceu na maquete");
+        });
+        add("staff-off-mercado", () -> { press("staff-role-COACH"); press("staff-replace"); });
+        add("staff-off-mesa", () -> {
+            for (Actor actor : ((com.badlogic.gdx.scenes.scene2d.ui.Table) ((com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) stage().getRoot().findActor("staff-market-scroll")).getActor()).getChildren()) {
+                press(((com.badlogic.gdx.scenes.scene2d.ui.Table) actor).getChildren().peek().getName());
+                break;
+            }
+        });
+        add("staff-off-contraproposta", () -> {
+            com.badlogic.gdx.scenes.scene2d.ui.Slider salary = stage().getRoot().findActor("desk-salary");
+            salary.setValue(salary.getMinValue());
+            press("desk-send");
+            require(stage().getRoot().findActor("desk-counter").isVisible(), "Sem contraproposta do profissional");
+        });
         add("loteria", () -> {
             if (LeagueExpansionService.isPending(league)) LeagueExpansionService.runDraft(league, null, java.util.Collections.emptyList());
             days(new java.util.Date(league.getCurrentSeason()-1900, 11, 1));
@@ -349,7 +431,56 @@ public final class CareerScreensRegression extends Main {
             setScreen(new DraftBoardScreen(this, playerClub, draftScoutManager));
         });
         add("relatorios", () -> setScreen(new CompletedScoutingScreen(this, playerClub, draftScoutManager)));
-        add("draft", () -> setScreen(new DraftScreen(this, playerClub, draftScoutManager)));
+        add("draft", () -> {
+            setScreen(new DraftScreen(this, playerClub, draftScoutManager));
+            // Quem tem a primeira escolha já abre na própria vez.
+            if (stage().getRoot().findActor("draft-pause") != null) press("draft-pause");
+        });
+        add("draft-minha-vez", () -> {
+            if (stage().getRoot().findActor("draft-skip") != null) press("draft-skip");
+            require(!((com.badlogic.gdx.scenes.scene2d.ui.TextButton) stage().getRoot().findActor("draft-select")).isDisabled(), "O draft não parou na vez do usuário");
+            int before = league.getDraftSelections().size();
+            settle(4f);
+            require(league.getDraftSelections().size() == before, "O draft andou na vez do usuário");
+        });
+        add("draft-confirmar", () -> press("draft-select"));
+        add("draft-escolhido", () -> {
+            int before = league.getDraftSelections().size();
+            press("draft-confirm-yes");
+            require(league.getDraftSelections().size() == before + 1, "A escolha do usuário não foi registrada");
+        });
+        add("draft-ao-vivo", () -> {
+            setScreen(new DraftScreen(this, playerClub, draftScoutManager));
+            if (stage().getRoot().findActor("draft-skip") == null) {
+                press("draft-select");
+                press("draft-confirm-yes");
+                setScreen(new DraftScreen(this, playerClub, draftScoutManager));
+            }
+            if (stage().getRoot().findActor("draft-skip") == null) return;
+            int before = league.getDraftSelections().size();
+            settle(2.5f);
+            int made = league.getDraftSelections().size() - before;
+            require(made >= 1 && made <= 3, "As escolhas deveriam sair uma a uma: " + made);
+        });
+        add("draft-sem-animacao", () -> {
+            io.github.some_example_name.utils.Motion.setEnabled(false);
+            try {
+                setScreen(new DraftScreen(this, playerClub, draftScoutManager));
+                require(!(getScreen() instanceof DraftScreen) || stage().getRoot().findActor("draft-skip") == null, "Com animações reduzidas o draft deveria ir direto à vez do usuário");
+            } finally { io.github.some_example_name.utils.Motion.setEnabled(true); }
+        });
+        add("draft-fim", () -> {
+            // Pula e escolhe até o draft acabar sozinho.
+            for (int turn = 0; turn < 60 && getScreen() instanceof DraftScreen || turn == 0; turn++) {
+                setScreen(new DraftScreen(this, playerClub, draftScoutManager));
+                if (!(getScreen() instanceof DraftScreen)) break;
+                if (stage().getRoot().findActor("draft-skip") != null) press("draft-skip");
+                if (!(getScreen() instanceof DraftScreen)) break;
+                press("draft-select");
+                press("draft-confirm-yes");
+            }
+            require(league.isDraftFinalized() && getScreen() instanceof DraftSummaryScreen, "O draft não terminou");
+        });
         add("resumo-draft", () -> setScreen(new DraftSummaryScreen(this, playerClub)));
         add("historia-temporadas", () -> setScreen(new LeagueHistoryScreen(this, playerClub)));
         add("historia-carreira", () -> {
@@ -379,11 +510,37 @@ public final class CareerScreensRegression extends Main {
         } catch (ReflectiveOperationException problem) { throw new AssertionError(problem); }
     }
 
+    /** Primeiro jogador do elenco em janela de renovação, com ou sem vontade de ficar. */
+    private Player negotiating;
+    private Player negotiable(boolean willing) {
+        if (willing && negotiating != null) return negotiating;
+        int year = league.getCurrentSeason();
+        for (Player player : playerClub.getSquad()) {
+            if (player.getRemainingContractYears(year) <= 2 && player.canNegotiateContract(year)
+                && ContractRenewalService.assessRenewalInterest(player, playerClub, year).willingToRenew == willing) {
+                if (willing) negotiating = player;
+                return player;
+            }
+        }
+        require(!willing, "Nenhum jogador disponível para renovar");
+        return null;
+    }
+
+    /** A busca de trocas corre em outra thread: espera ela terminar e abrir o resultado. */
+    private void awaitSearch() {
+        for (int wait = 0; stage().getRoot().findActor("trade-search") != null; wait++) {
+            require(wait < 400, "A busca de trocas não terminou");
+            try { Thread.sleep(20L); } catch (InterruptedException stopped) { throw new AssertionError(stopped); }
+            stage().act(.05f);
+        }
+    }
+
     private void press(String name) {
+        awaitSearch();
         com.badlogic.gdx.scenes.scene2d.Actor actor = stage().getRoot().findActor(name);
         require(actor != null, "Botão ausente: " + name);
         for (com.badlogic.gdx.scenes.scene2d.EventListener listener : actor.getListeners()) {
-            if (listener.getClass().getName().contains("LockerRoomScreen")) {
+            if (listener.getClass().getName().contains(".screens.")) {
                 ((com.badlogic.gdx.scenes.scene2d.utils.ClickListener) listener)
                     .clicked(new com.badlogic.gdx.scenes.scene2d.InputEvent(), 1f, 1f);
             }
@@ -531,6 +688,11 @@ public final class CareerScreensRegression extends Main {
     private void settle(float seconds) { for (float time = 0f; time < seconds; time += .05f) stage().act(.05f); }
 
     private void audit(String name) {
+        if (name.equals("resumo-rodada")) {
+            Group results = stage().getRoot().findActor("round-results");
+            require(results != null && results.getChildren().size > 0, "O resumo veio sem resultados");
+            for (Actor row : results.getChildren()) require(row.getColor().a > .99f, "Um resultado da rodada ficou invisível");
+        }
         for (String issue : LayoutAudit.inspect(stage())) issues.add(name + ": " + issue);
         overflow(name, stage().getRoot());
         boolean dialog = false;

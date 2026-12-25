@@ -70,8 +70,11 @@ public class TradeValueCalculator {
 
     private static double positionMultiplier(String position) {
         if (position == null) return 1d;
-        if (position.matches("ST|CAM|CB")) return 1.05d;
-        if (position.matches("RW|LW|CDM|GK")) return 1.02d;
-        return 1d;
+        // Esta conta roda milhares de vezes por busca de troca: nada de expressão regular aqui.
+        switch (position) {
+            case "ST": case "CAM": case "CB": return 1.05d;
+            case "RW": case "LW": case "CDM": case "GK": return 1.02d;
+            default: return 1d;
+        }
     }
 }

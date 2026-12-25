@@ -29,6 +29,7 @@ import io.github.some_example_name.model.AttendanceService;
 import io.github.some_example_name.model.Formation;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.Player;
+import io.github.some_example_name.model.TechnicalAttributes;
 import io.github.some_example_name.model.StandingsRow;
 import io.github.some_example_name.utils.IconTextButton;
 import io.github.some_example_name.utils.ScreenUI;
@@ -1778,274 +1779,28 @@ public class PreMatchScreen implements Screen {
     // VALIDATION DIALOG
     // =========================================================
 
-    private void showValidationModal(
-        String message
-    ) {
-
-        Dialog dialog =
-            new GameDialog(
-                "",
-                game.skin
-            );
-
-        Table content =
-            dialog.getContentTable();
-
-        content.background(
-            StyleFactory.createRoundedPanel(
-                StyleFactory.PRUSSIAN_GREEN,
-                StyleFactory.GOLD
-            )
-        );
-
-        content.pad(
-            24f
-        );
-
-        Label title =
-            new Label(
-                "ATENÇÃO",
-                game.skin,
-                "font-title"
-            );
-
-        title.setFontScale(ScreenUI.TEXT_HEADING);
-
-        title.setColor(
-            ScreenUI.WARNING
-        );
-
-        content
-            .add(title)
-            .center()
-            .padBottom(12f)
-            .row();
-
-        Label text =
-            new Label(
-                message,
-                game.skin
-            );
-
-        text.setWrap(
-            true
-        );
-
-        text.setAlignment(
-            Align.center
-        );
-
-        text.setColor(
-            StyleFactory.CREME_AGED
-        );
-
-        content
-            .add(text)
-            .width(420f)
-            .center();
-
-        dialog.button(
-            "OK"
-        );
-
-        dialog.show(
-            stage
-        );
+    private void showValidationModal(String message) {
+        new GameDialog("ATENÇÃO", game.skin).text(message).button("OK").show(stage);
     }
 
     // =========================================================
     // PLAYER DETAILS
     // =========================================================
 
-    private void showPlayerModal(
-        Player player
-    ) {
-
-        Dialog dialog =
-            new GameDialog(
-                "",
-                game.skin
-            );
-
-        Table content =
-            dialog.getContentTable();
-
-        content.background(
-            StyleFactory.createRoundedPanel(
-                ScreenUI.PANEL,
-                StyleFactory.GOLD
-            )
-        );
-
-        content.pad(
-            22f
-        );
-
-        // =====================================================
-        // NAME
-        // =====================================================
-
-        Label name =
-            new Label(
-                player.getName()
-                    .toUpperCase(),
-                game.skin,
-                "font-title"
-            );
-
-        name.setFontScale(ScreenUI.TEXT_HEADING);
-
-        name.setColor(
-            StyleFactory.GOLD
-        );
-
-        content
-            .add(name)
-            .colspan(2)
-            .center()
-            .padBottom(12f)
-            .row();
-
-        // =====================================================
-        // INFO
-        // =====================================================
-
-        addPlayerDetail(
-            content,
-            "NÚMERO",
-            "#" + player.getSquadNumber()
-        );
-
-        addPlayerDetail(
-            content,
-            "POSIÇÃO",
-            player.getPosition()
-        );
-
-        addPlayerDetail(
-            content,
-            "OVERALL",
-            String.valueOf(
-                player.getOverall()
-            )
-        );
-
-        addPlayerDetail(
-            content,
-            "IDADE",
-            String.valueOf(
-                player.getAge()
-            )
-        );
-
-        addPlayerDetail(
-            content,
-            "MORAL",
-            String.valueOf(
-                player.getMorale()
-            )
-        );
-
-        addPlayerDetail(
-            content,
-            "CONDIÇÃO",
-            player.getFatigue() +
-                "%"
-        );
-
-        addPlayerDetail(
-            content,
-            "ATAQUE",
-            String.valueOf(
-                player
-                    .getTechnicalAttributes()
-                    .getAtaque()
-            )
-        );
-
-        addPlayerDetail(
-            content,
-            "PASSE",
-            String.valueOf(
-                player
-                    .getTechnicalAttributes()
-                    .getPasse()
-            )
-        );
-
-        addPlayerDetail(
-            content,
-            "DEFESA",
-            String.valueOf(
-                player
-                    .getTechnicalAttributes()
-                    .getDefesa()
-            )
-        );
-
-        addPlayerDetail(
-            content,
-            "FÍSICO",
-            String.valueOf(
-                player
-                    .getTechnicalAttributes()
-                    .getFisico()
-            )
-        );
-
-        addPlayerDetail(
-            content,
-            "DRIBLE",
-            String.valueOf(
-                player
-                    .getTechnicalAttributes()
-                    .getDrible()
-            )
-        );
-
-        dialog.button(
-            "FECHAR"
-        );
-
-        dialog.show(
-            stage
-        );
-    }
-
-    // =========================================================
-    // PLAYER DETAIL ROW
-    // =========================================================
-
-    private void addPlayerDetail(
-        Table table,
-        String label,
-        String value
-    ) {
-
-        table
-            .add(
-                ScreenUI.createSubtitle(
-                    game.skin,
-                    label
-                )
-            )
-            .left()
-            .width(150f)
-            .padBottom(6f);
-
-        table
-            .add(
-                ScreenUI.createBoldValue(
-                    game.skin,
-                    value,
-                    StyleFactory.CREME_AGED,
-                    Align.right
-                )
-            )
-            .right()
-            .width(120f)
-            .padBottom(6f)
-            .row();
+    private void showPlayerModal(Player player) {
+        TechnicalAttributes skills = player.getTechnicalAttributes();
+        Dialog dialog = new GameDialog(player.getName().toUpperCase(), game.skin);
+        Table content = dialog.getContentTable();
+        content.add(GameDialog.facts(game.skin, "Número", "#" + player.getSquadNumber(), "Posição", player.getPosition(),
+            "Overall", String.valueOf(player.getOverall()), "Idade", player.getAge() + " anos",
+            "Moral", String.valueOf(player.getMorale()), "Condição física", player.getFatigue() + "%"))
+            .width(320f).top().pad(12f, 6f, 12f, 8f);
+        content.add(GameDialog.facts(game.skin, "Ataque", String.valueOf(skills.getAtaque()), "Passe", String.valueOf(skills.getPasse()),
+            "Drible", String.valueOf(skills.getDrible()), "Defesa", String.valueOf(skills.getDefesa()),
+            "Físico", String.valueOf(skills.getFisico()), "Goleiro", String.valueOf(skills.getGoleiro())))
+            .width(320f).top().pad(12f, 0f, 12f, 6f);
+        dialog.button("FECHAR");
+        dialog.show(stage);
     }
 
     // =========================================================

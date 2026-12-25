@@ -488,6 +488,7 @@ public class Main extends Game {
         skin.add("default", textButtonStyle);
         skin.add("toggle", textButtonStyle);
         skin.add("primary", createButtonStyle(fontBold, StyleFactory.ACTION, StyleFactory.GOLD));
+        skin.add("danger", createButtonStyle(fontBold, StyleFactory.DANGER_SURFACE, StyleFactory.DANGER));
         skin.add("button", textButtonStyle.up, Drawable.class);
         // Cabeçalho de coluna ordenável: sem moldura até receber o mouse.
         TextButton.TextButtonStyle columnStyle = new TextButton.TextButtonStyle(textButtonStyle);

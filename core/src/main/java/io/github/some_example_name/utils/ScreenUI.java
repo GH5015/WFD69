@@ -908,6 +908,11 @@ public final class ScreenUI {
         return createStyledButton(skin, text, "default");
     }
 
+    /** Para o que não tem volta: excluir, reduzir, abandonar. */
+    public static TextButton createDangerButton(Skin skin, String text) {
+        return createStyledButton(skin, text, "danger");
+    }
+
     private static TextButton createStyledButton(Skin skin, String text, String style) {
         prepare(skin);
         TextButton button = new AdaptiveTextButton(text, skin, style);

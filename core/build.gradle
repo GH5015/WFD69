@@ -388,6 +388,24 @@ tasks.register('formationCatalogRegression', JavaExec) {
   mainClass = 'io.github.some_example_name.FormationCatalogRegressionTest'
 }
 
+tasks.register('seasonAwardsRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.model.SeasonAwardsRegressionTest'
+}
+
+tasks.register('bestLineupRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.model.BestLineupRegressionTest'
+}
+
+tasks.register('sceneRegression', JavaExec) {
+  dependsOn testClasses
+  classpath = sourceSets.test.runtimeClasspath
+  mainClass = 'io.github.some_example_name.world.SceneRegressionTest'
+}
+
 tasks.register('clubHistoryLeadersRegression', JavaExec) {
   dependsOn testClasses
   classpath = sourceSets.test.runtimeClasspath

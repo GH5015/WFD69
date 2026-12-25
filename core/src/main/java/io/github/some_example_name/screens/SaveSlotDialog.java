@@ -70,6 +70,7 @@ public final class SaveSlotDialog {
             button.setName((saving ? "save-slot-" : "load-slot-") + info.getSlot());
             button.getLabel().setFontScale(ScreenUI.TEXT_BODY);
             button.getLabel().setAlignment(Align.left);
+            button.getLabelCell().padLeft(14f);
             button.getLabel().setWrap(false);
             button.getLabel().setEllipsis(true);
             if (!saving && !info.isLoadable()) {
@@ -123,7 +124,7 @@ public final class SaveSlotDialog {
         String protection = info.isLoadable() && !info.isRecoveredFromBackup()
             ? "A versão atual será mantida como backup antes da substituição."
             : "Se houver uma cópia de segurança válida, ela será preservada.";
-        confirm.text("Este compartimento contém: " + career + ".\n" + protection);
+        confirm.text("Conteúdo atual: " + career + "\n" + protection);
         TextButton cancel = ScreenUI.createSecondaryButton(game.skin, "CANCELAR");
         cancel.setName("overwrite-cancel");
         cancel.addListener(new ClickListener() {
@@ -163,7 +164,7 @@ public final class SaveSlotDialog {
         cancel.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) { confirm.hide(); }
         });
-        TextButton delete = ScreenUI.createPrimaryButton(game.skin, "EXCLUIR SAVE");
+        TextButton delete = ScreenUI.createDangerButton(game.skin, "EXCLUIR SAVE");
         delete.setName("delete-save-confirm-slot-" + info.getSlot());
         delete.addListener(new ClickListener() {
             @Override public void clicked(InputEvent event, float x, float y) {

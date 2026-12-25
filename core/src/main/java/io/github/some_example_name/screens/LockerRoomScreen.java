@@ -354,9 +354,7 @@ public final class LockerRoomScreen implements Screen {
         String text = club.getCaptain().getName() + " perde a faixa e 8 pontos de moral.";
         if (CaptainService.changeShakesSquad(club, player)) text += "\nO grupo respeita quem está saindo: o ambiente cai 1 ponto.";
         text += "\nA próxima troca só poderá ser feita em " + CaptainService.CHANGE_INTERVAL_DAYS + " dias.";
-        Label label = ScreenUI.createSubtitle(game.skin, text);
-        label.setAlignment(Align.center);
-        dialog.getContentTable().add(label).pad(18f);
+        dialog.text(text);
         dialog.button("CANCELAR", false);
         dialog.button("TROCAR CAPITÃO", true);
         dialog.show(stage);

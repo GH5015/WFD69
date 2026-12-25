@@ -7,7 +7,6 @@ import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.scenes.scene2d.*;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
-import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.*;
 import io.github.some_example_name.screens.StaffScreen;
@@ -43,10 +42,14 @@ public final class StaffMarketLayoutRegression extends ApplicationAdapter {
     }
     @Override public void render() {
         screen.render(1f / 30f);
-        if (++frames == 10) {
+        if (++frames == 5) {
+            snapshot("-campus");
+            click(stage.getRoot().findActor("staff-mode-market"));
+        }
+        if (frames == 10) {
             ScrollPane scroll = stage.getRoot().findActor("staff-market-scroll");
             Table rows = (Table) scroll.getActor();
-            if (rows.getChildren().size != 15 || scroll.getMaxY() <= 0) throw new AssertionError("Market list not scrollable/complete");
+            if (rows.getChildren().size != 20 || scroll.getMaxY() <= 0) throw new AssertionError("Market list not scrollable/complete");
             snapshot("-market");
             Table row = (Table) rows.getChildren().first();
             Actor negotiate = row.getChildren().peek();
@@ -56,21 +59,22 @@ public final class StaffMarketLayoutRegression extends ApplicationAdapter {
         if (frames == 20) {
             Dialog dialog = stage.getRoot().findActor("staff-contract-dialog");
             if (dialog == null || dialog.getX() < 0 || dialog.getY() < 0 || dialog.getTop() > stage.getHeight()) throw new AssertionError("Offer bounds");
-            SelectBox<?> salary = dialog.findActor("staff-offer-salary");
-            salary.setSelectedIndex(0);
-            fire(dialog.findActor("staff-send-offer"));
+            Slider salary = dialog.findActor("desk-salary");
+            salary.setValue(salary.getMinValue());
+            click(dialog.findActor("desk-send"));
             if (club.getStaffMember(StaffRole.COACH) != previous) throw new AssertionError("Low offer hired staff");
-            if (!dialog.findActor("staff-use-counteroffer").isVisible()) throw new AssertionError("No counteroffer button");
+            if (!dialog.findActor("desk-counter").isVisible()) throw new AssertionError("No counteroffer button");
         }
         if (frames == 25) snapshot("-offer");
         if (frames == 30) {
             Dialog dialog = stage.getRoot().findActor("staff-contract-dialog");
-            fire(dialog.findActor("staff-use-counteroffer"));
-            fire(dialog.findActor("staff-send-offer"));
+            click(dialog.findActor("desk-counter"));
+            click(dialog.findActor("desk-send"));
             if (club.getStaffMember(StaffRole.COACH) == previous) throw new AssertionError("Counteroffer not signed");
             club.setUserControlled(true);
             club.getFinance().setBalance(40_000_000L);
             selectRole(StaffRole.DOCTOR);
+            click(stage.getRoot().findActor("staff-mode-campus"));
         }
         if (frames == 35) {
             snapshot("-facility");
@@ -87,7 +91,7 @@ public final class StaffMarketLayoutRegression extends ApplicationAdapter {
         }
         if (frames == 50) {
             snapshot("-scout");
-            System.out.println("Staff UI: 15 scrollable candidates, editable offer, counteroffer, signing and facilities OK.");
+            System.out.println("Staff UI: 20 scrollable candidates, editable offer, counteroffer, signing and facilities OK.");
             Gdx.app.exit();
         }
     }
@@ -98,10 +102,9 @@ public final class StaffMarketLayoutRegression extends ApplicationAdapter {
         screen.show();
     }
     private void click(Actor actor) {
-        for (EventListener listener : actor.getListeners()) if (listener.getClass().getName().contains("StaffScreen"))
+        for (EventListener listener : actor.getListeners()) if (listener.getClass().getName().contains(".screens."))
             ((ClickListener) listener).clicked(new InputEvent(), 1, 1);
     }
-    private void fire(Actor actor) { actor.fire(new ChangeListener.ChangeEvent()); }
     private void snapshot(String suffix) {
         Pixmap pixmap = Pixmap.createFromFrameBuffer(0, 0, 1600, 900);
         PixmapIO.writePNG(Gdx.files.absolute(output + suffix + ".png"), pixmap, -1, true); pixmap.dispose();

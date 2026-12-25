@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.EnumMap;
 import io.github.some_example_name.model.DraftPick;
+import io.github.some_example_name.database.HistoricalStaff;
 import io.github.some_example_name.database.StaffDatabase;
 
 public class Club implements java.io.Serializable {
@@ -426,12 +427,16 @@ public class Club implements java.io.Serializable {
     /** Renovação simples de staff: dois anos, sem slider ou contraoferta. */
     public void renewStaff(StaffRole role, int currentYear) { hireStaff(staffRenewalTerms(role, currentYear)); }
 
-    /** Na renovação o profissional pede o valor de mercado da época, nunca menos do que já ganha. */
+    /** Na renovação o profissional pede o valor de mercado da época, nunca menos do que já ganha. Nulo quando ele se aposenta. */
     public StaffMember staffRenewalTerms(StaffRole role, int currentYear) {
         StaffMember current = staffMembers.get(role);
         if (current == null) return null;
-        return new StaffMember(role, current.getName(), current.getQuality(),
-            Math.max(current.getAnnualSalary(), StaffSalaryScale.annualSalary(role, current.getQuality())),
+        HistoricalStaff.Figure figure = HistoricalStaff.find(current.getName());
+        // Figuras históricas se aposentam na época delas e, até lá, amadurecem de um contrato para o outro.
+        if (figure != null && currentYear >= figure.to) return null;
+        int quality = figure == null ? current.getQuality() : Math.max(current.getQuality(), figure.qualityIn(currentYear));
+        return new StaffMember(role, current.getName(), quality,
+            Math.max(current.getAnnualSalary(), StaffSalaryScale.annualSalary(role, quality)),
             currentYear + 2, current.getNationality(), current.getSpecialty());
     }
 
@@ -491,83 +496,83 @@ public class Club implements java.io.Serializable {
          */
         switch (name) {
             case "Santos Atlântico":
-                setInitialStaff("Mário Costa", 96, "Carlos Mendes", 88, "João Nogueira", 94,
-                    "Alberto Lima", 84, "Dr. Renato Azevedo", 86);
+                setInitialStaff("Osvaldo Brandão", 91, "Waldemar de Brito", 88, "João Nogueira", 94,
+                    "Julio Mazzei", 88, "Dr. Hilton Gosling", 89);
                 break;
             case "Rio Imperial":
-                setInitialStaff("Luiz Tavares", 91, "Sérgio Matos", 86, "Paulo Rezende", 89,
-                    "Roberto Diniz", 83, "Dr. Henrique Moura", 85);
+                setInitialStaff("Mário Zagallo", 94, "Neném Prancha", 86, "Paulo Rezende", 89,
+                    "Admildo Chirol", 89, "Dr. Lídio Toledo", 86);
                 break;
             case "Milano Calcio":
-                setInitialStaff("Giovanni Bianchi", 97, "Luca Romano", 82, "Marco Conti", 78,
-                    "Paolo Ricci", 92, "Dr. Franco Gallo", 90);
+                setInitialStaff("Nereo Rocco", 92, "Luca Romano", 82, "Marco Conti", 78,
+                    "Paolo Ricci", 92, "Dr. Fino Fini", 90);
                 break;
             case "Bavaria München":
-                setInitialStaff("Hans Keller", 96, "Dieter Vogel", 91, "Klaus Werner", 88,
-                    "Otto Baumann", 95, "Dr. Friedrich Weiss", 93);
+                setInitialStaff("Branko Zebec", 92, "Dieter Vogel", 91, "Klaus Werner", 88,
+                    "Otto Baumann", 95, "Erich Deuser", 93);
                 break;
             case "Manchester Albion":
-                setInitialStaff("Arthur Bennett", 92, "William Carter", 84, "George Whitmore", 83,
+                setInitialStaff("Matt Busby", 94, "Joe Armstrong", 84, "Jimmy Murphy", 89,
                     "Edward Collins", 94, "Dr. James Foster", 89);
                 break;
             case "London Royals":
-                setInitialStaff("Henry Clarke", 88, "Charles Reed", 87, "Alfred Morgan", 82,
-                    "Thomas Hughes", 86, "Dr. Peter Wallace", 84);
+                setInitialStaff("Bertie Mee", 88, "Charles Reed", 87, "Alfred Morgan", 82,
+                    "Les Cocker", 86, "Dr. Neil Phillips", 84);
                 break;
             case "Amsterdã Total":
-                setInitialStaff("Johan de Boer", 98, "Pieter Vos", 93, "Willem Smit", 97,
+                setInitialStaff("Rinus Michels", 99, "Pieter Vos", 93, "Jany van der Veen", 95,
                     "Henk Dijkstra", 88, "Dr. Bram Meijer", 84);
                 break;
             case "Madrid Castilla":
-                setInitialStaff("Miguel Navarro", 94, "José Martín", 92, "Carlos Serrano", 86,
+                setInitialStaff("Miguel Muñoz", 95, "José Martín", 92, "Carlos Serrano", 86,
                     "Antonio Vega", 88, "Dr. Javier Ortiz", 91);
                 break;
             case "Barcelona Mediterrâneo":
-                setInitialStaff("Jordi Ferrer", 91, "Miquel Serra", 94, "Oriol Puig", 98,
+                setInitialStaff("Vic Buckingham", 90, "Miquel Serra", 94, "Oriol Tort", 96,
                     "Ramón Soler", 83, "Dr. Enric Vidal", 87);
                 break;
             case "Budapest Danube":
-                setInitialStaff("László Farkas", 89, "István Nagy", 85, "Béla Kovács", 91,
+                setInitialStaff("Lajos Baróti", 89, "István Nagy", 85, "Béla Kovács", 91,
                     "András Tóth", 82, "Dr. Miklós Varga", 84);
                 break;
             case "Lisboa Atlântica":
-                setInitialStaff("Manuel Ferreira", 87, "António Ribeiro", 96, "Rui Almeida", 97,
+                setInitialStaff("Otto Glória", 88, "António Ribeiro", 96, "Rui Almeida", 97,
                     "Joaquim Lopes", 82, "Dr. Miguel Costa", 84);
                 break;
             case "Buenos Aires Plata":
-                setInitialStaff("Ernesto Salvatierra", 92, "Ricardo Luna", 88, "Osvaldo Ríos", 90,
-                    "Héctor Gálvez", 91, "Dr. Julio Acosta", 83);
+                setInitialStaff("Osvaldo Zubeldía", 92, "Ricardo Luna", 88, "Ernesto Duchini", 90,
+                    "Jorge Kistenmacher", 90, "Dr. Julio Acosta", 83);
                 break;
             case "Montevideo Oriental":
-                setInitialStaff("Roque Bentancur", 90, "Martín Pereyra", 81, "Gustavo Silva", 84,
+                setInitialStaff("Juan Hohberg", 90, "Martín Pereyra", 81, "Gustavo Silva", 84,
                     "Eduardo Cabrera", 94, "Dr. Andrés Sosa", 88);
                 break;
             case "Paris Lumière":
-                setInitialStaff("Pierre Laurent", 89, "Jean Moreau", 95, "Luc Bernard", 86,
+                setInitialStaff("Albert Batteux", 89, "Jean Moreau", 95, "Georges Boulogne", 86,
                     "Alain Dubois", 84, "Dr. Étienne Garnier", 91);
                 break;
             case "Belfast Northern Stars":
-                setInitialStaff("Patrick O'Neill", 79, "Sean McKenna", 73, "Liam Campbell", 70,
+                setInitialStaff("Billy Bingham", 79, "Bob Bishop", 83, "Liam Campbell", 70,
                     "Brian Kelly", 90, "Dr. Colin Murphy", 78);
                 break;
             case "Tokyo Rising Sun":
-                setInitialStaff("Hiroshi Tanaka", 78, "Kenji Mori", 98, "Akira Sato", 96,
+                setInitialStaff("Ken Naganuma", 78, "Kenji Mori", 98, "Akira Sato", 96,
                     "Daichi Ito", 80, "Dr. Yuki Kato", 82);
                 break;
             case "Seoul Tigers":
-                setInitialStaff("Park Min-jun", 84, "Kim Tae-ho", 90, "Lee Dong-wook", 93,
+                setInitialStaff("Han Hong-ki", 82, "Kim Tae-ho", 90, "Lee Dong-wook", 93,
                     "Choi Hyun-soo", 97, "Dr. Han Ji-won", 87);
                 break;
             case "Tehran Lions":
-                setInitialStaff("Reza Farhadi", 82, "Amir Hosseini", 84, "Darius Karimi", 79,
+                setInitialStaff("Mahmoud Bayati", 82, "Amir Hosseini", 84, "Darius Karimi", 79,
                     "Farid Azadi", 87, "Dr. Navid Rahimi", 85);
                 break;
             case "Baghdad Mesopotamia":
-                setInitialStaff("Khalid Al-Samarrai", 74, "Omar Nasser", 76, "Youssef Hamid", 78,
+                setInitialStaff("Adil Basher", 74, "Omar Nasser", 76, "Youssef Hamid", 78,
                     "Tariq Abbas", 82, "Dr. Samir Haddad", 77);
                 break;
             case "Tel Aviv Stars":
-                setInitialStaff("David Ben-Ami", 86, "Moshe Levi", 89, "Ariel Cohen", 84,
+                setInitialStaff("Emmanuel Scheffer", 86, "Moshe Levi", 89, "Ariel Cohen", 84,
                     "Eitan Shalev", 86, "Dr. Noam Rosen", 92);
                 break;
             default:
@@ -591,6 +596,11 @@ public class Club implements java.io.Serializable {
 
     private void putInitialStaff(StaffRole role, String memberName, int quality, int contractEndYear) {
         long annualSalary = StaffSalaryScale.annualSalary(role, quality);
+        HistoricalStaff.Figure figure = HistoricalStaff.find(memberName);
+        if (figure != null) {
+            staffMembers.put(role, new StaffMember(role, memberName, quality, annualSalary, contractEndYear, figure.nationality, figure.specialty));
+            return;
+        }
         staffMembers.put(role, new StaffMember(role, memberName, quality, annualSalary, contractEndYear,
             country != null ? country : "Internacional", initialStaffSpecialty(role)));
     }
@@ -987,187 +997,15 @@ public class Club implements java.io.Serializable {
     }
 
     /**
-     * Seleciona automaticamente o melhor XI para a formação atual.
-     *
-     * Prioridade:
-     * 1) posição principal exatamente igual ao slot;
-     * 2) posição secundária exatamente igual ao slot;
-     * 3) posição compatível/relacionada;
-     * 4) melhor jogador restante, sem colocar goleiro na linha
-     *    nem jogador de linha no gol.
-     *
-     * Jogadores lesionados ou suspensos são ignorados.
+     * Escala os onze que mais rendem juntos na formação atual, pesando o nível de cada
+     * um na vaga com a condição física. Lesionados e suspensos ficam de fora.
      */
     public void autoSelectXI() {
         tacticsMap.clear();
         startingXI.clear();
-
-        if (
-            formation == null ||
-            formation.getPositionSlots() == null ||
-            squad == null ||
-            squad.isEmpty()
-        ) {
-            return;
-        }
-
-        List<String> slots = formation.getPositionSlots();
-        int slotLimit = Math.min(11, slots.size());
-
-        Set<Player> usedPlayers = new HashSet<>();
-
-        // -----------------------------------------------------
-        // FASE 1: posição principal exata
-        // -----------------------------------------------------
-        fillAutoLineupPhase(
-            slots,
-            slotLimit,
-            usedPlayers,
-            1
-        );
-
-        // -----------------------------------------------------
-        // FASE 2: posição secundária exata
-        // -----------------------------------------------------
-        fillAutoLineupPhase(
-            slots,
-            slotLimit,
-            usedPlayers,
-            2
-        );
-
-        // -----------------------------------------------------
-        // FASE 3: posição relacionada/compatível
-        // -----------------------------------------------------
-        fillAutoLineupPhase(
-            slots,
-            slotLimit,
-            usedPlayers,
-            3
-        );
-
-        // -----------------------------------------------------
-        // FASE 4: último recurso
-        // -----------------------------------------------------
-        fillAutoLineupPhase(
-            slots,
-            slotLimit,
-            usedPlayers,
-            4
-        );
-
-        fillEmergencyLineupSlots(
-            slots,
-            slotLimit,
-            usedPlayers
-        );
-
-        /* Última garantia: se o elenco possui onze atletas disponíveis, uma
-         * composição incomum (por exemplo, excesso de goleiros) não pode
-         * deixar o clube com menos de onze. A adaptação é penalizada pelo OVR
-         * efetivo, mas é sempre preferível a uma vaga vazia. */
-        fillAnyRemainingLineupSlots(
-            slots,
-            slotLimit,
-            usedPlayers
-        );
-
+        if (formation == null || squad == null || squad.isEmpty()) return;
+        tacticsMap.putAll(new BestLineup(squad).pick(formation).players);
         syncStartingXIFromTacticsMap();
-    }
-
-    /**
-     * Garante um XI completo quando o elenco não tem uma correspondência
-     * perfeita para algum slot. A prioridade continua sendo o jogador mais
-     * adequado; o último recurso evita vagas vazias na escalação da IA.
-     */
-    private void fillEmergencyLineupSlots(
-        List<String> slots,
-        int slotLimit,
-        Set<Player> usedPlayers
-    ) {
-        for (int slotIndex = 0; slotIndex < slotLimit; slotIndex++) {
-            if (tacticsMap.get(slotIndex) != null) {
-                continue;
-            }
-
-            String targetPosition = slots.get(slotIndex);
-            boolean goalkeeperSlot = "GK".equalsIgnoreCase(targetPosition);
-            Player bestPlayer = null;
-            int bestScore = Integer.MIN_VALUE;
-
-            for (Player player : squad) {
-                if (player == null || usedPlayers.contains(player) || !player.canPlay()) {
-                    continue;
-                }
-
-                boolean goalkeeper = player.getPrimaryPosition() == Position.GK;
-                if (goalkeeperSlot != goalkeeper) {
-                    continue;
-                }
-
-                int score = calculateAutoSelectionScore(player, targetPosition);
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestPlayer = player;
-                }
-            }
-
-            /*
-             * Caso todos os goleiros estejam indisponíveis, o time ainda
-             * entra com 11 atletas em vez de deixar o slot em branco.
-             */
-            if (bestPlayer == null && goalkeeperSlot) {
-                for (Player player : squad) {
-                    if (player == null || usedPlayers.contains(player) || !player.canPlay()) {
-                        continue;
-                    }
-
-                    int score = calculateAutoSelectionScore(player, targetPosition);
-                    if (score > bestScore) {
-                        bestScore = score;
-                        bestPlayer = player;
-                    }
-                }
-            }
-
-            if (bestPlayer != null) {
-                tacticsMap.put(slotIndex, bestPlayer);
-                usedPlayers.add(bestPlayer);
-            }
-        }
-    }
-
-    private void fillAnyRemainingLineupSlots(
-        List<String> slots,
-        int slotLimit,
-        Set<Player> usedPlayers
-    ) {
-        for (int slotIndex = 0; slotIndex < slotLimit; slotIndex++) {
-            if (tacticsMap.get(slotIndex) != null) {
-                continue;
-            }
-
-            String targetPosition = slots.get(slotIndex);
-            Player bestPlayer = null;
-            int bestScore = Integer.MIN_VALUE;
-
-            for (Player player : squad) {
-                if (player == null || usedPlayers.contains(player) || !player.canPlay()) {
-                    continue;
-                }
-
-                int score = calculateAutoSelectionScore(player, targetPosition);
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestPlayer = player;
-                }
-            }
-
-            if (bestPlayer != null) {
-                tacticsMap.put(slotIndex, bestPlayer);
-                usedPlayers.add(bestPlayer);
-            }
-        }
     }
 
     /**
@@ -1175,332 +1013,18 @@ public class Club implements java.io.Serializable {
      * melhor rendimento posicional do elenco disponível e escala o XI.
      */
     public void autoSelectBestFormationAndXI() {
-        if (squad == null || squad.isEmpty()) {
-            return;
-        }
-
-        Formation bestFormation = null;
-        Map<Integer, Player> bestTactics = null;
-        int bestScore = Integer.MIN_VALUE;
-
+        if (squad == null || squad.isEmpty()) return;
+        BestLineup selector = new BestLineup(squad);
+        BestLineup.Choice best = null;
         for (Formation candidate : Formation.values()) {
+            BestLineup.Choice choice = selector.pick(candidate);
+            if (best != null && choice.score <= best.score) continue;
+            best = choice;
             formation = candidate;
-            autoSelectXI();
-
-            int score = scoreCurrentTactics(candidate);
-            if (score > bestScore) {
-                bestScore = score;
-                bestFormation = candidate;
-                bestTactics = new HashMap<>(tacticsMap);
-            }
         }
-
-        if (bestFormation != null && bestTactics != null) {
-            formation = bestFormation;
-            tacticsMap.clear();
-            tacticsMap.putAll(bestTactics);
-            syncStartingXIFromTacticsMap();
-        }
-    }
-
-    private int scoreCurrentTactics(Formation candidate) {
-        int score = 0;
-        List<String> slots = candidate.getPositionSlots();
-
-        for (int slotIndex = 0; slotIndex < slots.size(); slotIndex++) {
-            Player player = tacticsMap.get(slotIndex);
-            if (player == null) {
-                score -= 100000;
-                continue;
-            }
-
-            String targetPosition = slots.get(slotIndex);
-            String primaryPosition = player.getPrimaryPosition() != null
-                ? player.getPrimaryPosition().name()
-                : "";
-            String secondaryPosition = player.getSecondaryPosition() != null
-                ? player.getSecondaryPosition().name()
-                : "";
-
-            score += player.getEffectiveOverallForPosition(targetPosition) * 100;
-
-            if (primaryPosition.equalsIgnoreCase(targetPosition)) {
-                score += 120;
-            } else if (secondaryPosition.equalsIgnoreCase(targetPosition)) {
-                score += 70;
-            } else if (isRelatedPosition(primaryPosition, targetPosition)) {
-                score += 25;
-            }
-        }
-
-        return score;
-    }
-
-    private void fillAutoLineupPhase(
-        List<String> slots,
-        int slotLimit,
-        Set<Player> usedPlayers,
-        int phase
-    ) {
-        for (
-            int slotIndex = 0;
-            slotIndex < slotLimit;
-            slotIndex++
-        ) {
-            if (tacticsMap.get(slotIndex) != null) {
-                continue;
-            }
-
-            String targetPosition = slots.get(slotIndex);
-
-            Player bestPlayer = findBestPlayerForAutoSlot(
-                targetPosition,
-                usedPlayers,
-                phase
-            );
-
-            if (bestPlayer != null) {
-                tacticsMap.put(
-                    slotIndex,
-                    bestPlayer
-                );
-
-                usedPlayers.add(
-                    bestPlayer
-                );
-            }
-        }
-    }
-
-    private Player findBestPlayerForAutoSlot(
-        String targetPosition,
-        Set<Player> usedPlayers,
-        int phase
-    ) {
-        Player bestPlayer = null;
-        int bestScore = Integer.MIN_VALUE;
-
-        for (Player player : squad) {
-            if (
-                player == null ||
-                usedPlayers.contains(player) ||
-                !player.canPlay()
-            ) {
-                continue;
-            }
-
-            String primaryPosition =
-                player.getPrimaryPosition() != null
-                    ? player.getPrimaryPosition().name()
-                    : "";
-
-            String secondaryPosition =
-                player.getSecondaryPosition() != null
-                    ? player.getSecondaryPosition().name()
-                    : "";
-
-            boolean eligible = false;
-
-            switch (phase) {
-                case 1:
-                    eligible =
-                        primaryPosition.equalsIgnoreCase(
-                            targetPosition
-                        );
-                    break;
-
-                case 2:
-                    eligible =
-                        secondaryPosition.equalsIgnoreCase(
-                            targetPosition
-                        );
-                    break;
-
-                case 3:
-                    eligible =
-                        isRelatedPosition(
-                            primaryPosition,
-                            targetPosition
-                        ) ||
-                        (
-                            !secondaryPosition.isEmpty() &&
-                            isRelatedPosition(
-                                secondaryPosition,
-                                targetPosition
-                            )
-                        );
-                    break;
-
-                case 4:
-                    boolean targetIsGoalkeeper =
-                        "GK".equalsIgnoreCase(
-                            targetPosition
-                        );
-
-                    boolean playerIsGoalkeeper =
-                        "GK".equalsIgnoreCase(
-                            primaryPosition
-                        );
-
-                    eligible =
-                        targetIsGoalkeeper ==
-                            playerIsGoalkeeper;
-                    break;
-
-                default:
-                    break;
-            }
-
-            if (!eligible) {
-                continue;
-            }
-
-            int score =
-                calculateAutoSelectionScore(
-                    player,
-                    targetPosition
-                );
-
-            if (score > bestScore) {
-                bestScore = score;
-                bestPlayer = player;
-            }
-        }
-
-        return bestPlayer;
-    }
-
-    private int calculateAutoSelectionScore(
-        Player player,
-        String targetPosition
-    ) {
-        int effectiveOverall =
-            player.getEffectiveOverallForPosition(
-                targetPosition
-            );
-
-        /*
-         * O effective overall já leva em conta a adaptação de
-         * posição e a fadiga. O OVR base funciona como desempate.
-         */
-        return
-            effectiveOverall * 100 +
-            player.getOverall();
-    }
-
-    private boolean isRelatedPosition(
-        String playerPosition,
-        String targetPosition
-    ) {
-        if (
-            playerPosition == null ||
-            targetPosition == null
-        ) {
-            return false;
-        }
-
-        String from =
-            playerPosition
-                .trim()
-                .toUpperCase();
-
-        String to =
-            targetPosition
-                .trim()
-                .toUpperCase();
-
-        if (from.equals(to)) {
-            return true;
-        }
-
-        // Goleiro nunca é adaptado para a linha ou vice-versa.
-        if (
-            from.equals("GK") ||
-            to.equals("GK")
-        ) {
-            return false;
-        }
-
-        switch (from) {
-            case "LB":
-                return
-                    to.equals("LWB") ||
-                    to.equals("LM");
-
-            case "LWB":
-                return
-                    to.equals("LB") ||
-                    to.equals("LM") ||
-                    to.equals("LW");
-
-            case "RB":
-                return
-                    to.equals("RWB") ||
-                    to.equals("RM");
-
-            case "RWB":
-                return
-                    to.equals("RB") ||
-                    to.equals("RM") ||
-                    to.equals("RW");
-
-            case "CB":
-                return
-                    to.equals("CDM");
-
-            case "CDM":
-                return
-                    to.equals("CM") ||
-                    to.equals("CB");
-
-            case "CM":
-                return
-                    to.equals("CDM") ||
-                    to.equals("CAM") ||
-                    to.equals("LM") ||
-                    to.equals("RM");
-
-            case "CAM":
-                return
-                    to.equals("CM") ||
-                    to.equals("CF");
-
-            case "LM":
-                return
-                    to.equals("LW") ||
-                    to.equals("CM") ||
-                    to.equals("LWB");
-
-            case "RM":
-                return
-                    to.equals("RW") ||
-                    to.equals("CM") ||
-                    to.equals("RWB");
-
-            case "LW":
-                return
-                    to.equals("LM") ||
-                    to.equals("CF");
-
-            case "RW":
-                return
-                    to.equals("RM") ||
-                    to.equals("CF");
-
-            case "CF":
-                return
-                    to.equals("ST") ||
-                    to.equals("CAM") ||
-                    to.equals("LW") ||
-                    to.equals("RW");
-
-            case "ST":
-                return
-                    to.equals("CF");
-
-            default:
-                return false;
-        }
+        tacticsMap.clear();
+        tacticsMap.putAll(best.players);
+        syncStartingXIFromTacticsMap();
     }
 
     private void syncStartingXIFromTacticsMap() {
