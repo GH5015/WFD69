@@ -31,7 +31,13 @@ public final class HoverScroll {
         // Uma lista suspensa aberta continua dona da roda até ser fechada.
         if (focus instanceof SelectBox.SelectBoxScrollPane && focus.getStage() == stage && focus.isTouchable()) return;
         stage.screenToStageCoordinates(POINT.set(screenX, screenY));
-        ScrollPane pane = scrollableAt(stage.hit(POINT.x, POINT.y, true));
+        Actor under = stage.hit(POINT.x, POINT.y, true);
+        for (Actor current = under; current != null; current = current.getParent())
+            if (current instanceof io.github.some_example_name.world.SceneView) { // a roda aproxima a maquete
+                if (current != focus) stage.setScrollFocus(current);
+                return;
+            }
+        ScrollPane pane = scrollableAt(under);
         if (pane != null && pane != focus) stage.setScrollFocus(pane);
     }
 

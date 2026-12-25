@@ -19,6 +19,7 @@ import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.screens.ClubProfileScreen;
 import io.github.some_example_name.screens.ClubSelectionScreen;
+import io.github.some_example_name.world.SceneView;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -32,6 +33,7 @@ import java.util.stream.Stream;
 public final class ClubScreensRegression extends Main {
     private static final String[] SELECTION = {"O CLUBE", "ELENCO", "FINANÇAS E EQUIPE", "DIRETORIA", "RIVAIS E TAÇAS"};
     private static final String[] PROFILE = {"RESUMO", "SALA DE TROFÉUS", "HISTÓRIA", "INFRAESTRUTURA"};
+    private static final String[] STADIUM = {"geral", "girada", "gramado", "bilheteria", "projeto", "confirmar", "obra", "noite", "dentro"};
     private final Path captures;
     private final List<String> issues = new ArrayList<>();
     private final Vector2 cursor = new Vector2();
@@ -125,10 +127,95 @@ public final class ClubScreensRegression extends Main {
             setScreen(new ClubProfileScreen(this, expansion));
         } else if (current >= 96 && current < 96 + 12) {
             tab("activeTab", PROFILE, "perfil-expansao", (current - 96) / 6, (current - 96) % 6);
-        } else if (current == 110) {
+        } else if (current >= 108 && current < 108 + STADIUM.length * 4) {
+            stadium(STADIUM[(current - 108) / 4], (current - 108) % 4);
+        } else if (current == 108 + STADIUM.length * 4) {
             finished = true;
             Gdx.app.exit();
         }
+    }
+
+    /** Maquete do estádio: câmera, cliques, prévia da obra, obra iniciada e gramado tratado. */
+    private void stadium(String scene, int phase) {
+        if (phase == 3) {
+            for (String issue : LayoutAudit.inspect(stage())) issues.add("estadio-" + scene + ": " + issue);
+            capture("estadio-" + scene);
+            return;
+        }
+        if (phase != 0) return;
+        Club club = playerClub;
+        if ("geral".equals(scene)) {
+            club.setUserControlled(true);
+            club.getFinance().setBalance(60_000_000L);
+            club.setStadiumCondition(58);
+            setScreen(new ClubProfileScreen(this, club));
+            try {
+                Field active = ClubProfileScreen.class.getDeclaredField("activeTab");
+                active.setAccessible(true);
+                active.set(getScreen(), "INFRAESTRUTURA");
+            } catch (ReflectiveOperationException problem) { throw new AssertionError(problem); }
+            getScreen().show();
+            return;
+        }
+        SceneView view = stage().getRoot().findActor("stadium-view");
+        require(!view.isBroken(), "A maquete não desenhou");
+        if ("girada".equals(scene)) {
+            float yaw = view.getYaw(), distance = view.getDistance();
+            Vector2 at = view.localToStageCoordinates(new Vector2(view.getWidth() * .5f, view.getHeight() * .8f));
+            stage().stageToScreenCoordinates(at);
+            int x = Math.round(at.x), y = Math.round(at.y);
+            stage().touchDown(x, y, 0, Input.Buttons.LEFT);
+            stage().touchDragged(x + 60, y + 10, 0);
+            stage().touchDragged(x + 160, y + 20, 0);
+            stage().touchUp(x + 160, y + 20, 0, Input.Buttons.LEFT);
+            cursor.set(at);
+            io.github.some_example_name.utils.HoverScroll.update(stage(), x, y);
+            require(stage().getScrollFocus() == view, "A roda não chegou à maquete");
+            stage().scrolled(0f, -1f);
+            for (int i = 0; i < 30; i++) stage().act(.05f);
+            require(Math.abs(view.getYaw() - yaw) > 8f && view.getDistance() < distance, "Arrastar ou aproximar não moveu a câmera");
+        } else if ("gramado".equals(scene)) {
+            click(view.findActor("scene-tag-GRAMADO"));
+            int condition = club.getStadiumCondition();
+            require(stage().getRoot().findActor("pitch-treat") != null, "Clicar no gramado não abriu o painel dele");
+            press("pitch-treat");
+            press("pitch-confirm");
+            require(club.getStadiumCondition() == condition + 15, "Tratamento não aplicado");
+        } else if ("bilheteria".equals(scene)) {
+            press("stadium-topic-BILHETERIA");
+            int price = club.getAverageTicketPrice();
+            press("ticket-more");
+            require(club.getAverageTicketPrice() > price, "Preço do ingresso não mudou");
+        } else if ("projeto".equals(scene)) {
+            press("stadium-topic-ARQUIBANCADAS");
+            press("stadium-plan-NEW_RING");
+            require(view.getScene().hasProject(), "Projeto escolhido não apareceu na maquete");
+        } else if ("confirmar".equals(scene)) {
+            press("stadium-analyse");
+        } else if ("obra".equals(scene)) {
+            press("stadium-start");
+            for (int day = 0; day < 210; day++) club.advanceStadiumRenovationDay();
+            press("stadium-topic-ARQUIBANCADAS");
+            require(club.isStadiumRenovationInProgress() && view.getScene().hasProject(), "Obra não apareceu na maquete");
+        } else if ("noite".equals(scene)) {
+            for (int day = 0; day < 210; day++) club.advanceStadiumRenovationDay();
+            press("stadium-topic-ARQUIBANCADAS");
+            require(!club.isStadiumRenovationInProgress() && !view.getScene().hasProject(), "Obra entregue continuou na maquete");
+            view.setNight(true);
+            view.reset();
+            for (int i = 0; i < 40; i++) stage().act(.05f);
+        } else if ("dentro".equals(scene)) {
+            view.lookInside();
+            for (int i = 0; i < 40; i++) stage().act(.05f);
+        }
+    }
+
+    private void press(String name) {
+        Actor actor = stage().getRoot().findActor(name);
+        require(actor != null, "Botão ausente: " + name);
+        for (com.badlogic.gdx.scenes.scene2d.EventListener listener : actor.getListeners())
+            if (listener.getClass().getName().contains(".screens."))
+                ((com.badlogic.gdx.scenes.scene2d.utils.ClickListener) listener).clicked(new com.badlogic.gdx.scenes.scene2d.InputEvent(), 1f, 1f);
     }
 
     private void tab(String field, String[] names, String prefix, int index, int phase) throws Exception {

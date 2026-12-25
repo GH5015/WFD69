@@ -400,6 +400,12 @@ public final class CareerScreensRegression extends Main {
         add("off-tabela", () -> setScreen(new StandingsScreen(this, playerClub)));
         add("off-calendario", () -> setScreen(new CalendarScreen(this, playerClub)));
         add("staff-off", () -> setScreen(new StaffScreen(this, playerClub)));
+        add("staff-off-obra", () -> {
+            press("staff-role-DOCTOR");
+            press("facility-preview");
+            require(((io.github.some_example_name.world.SceneView) stage().getRoot().findActor("campus-view")).getScene().hasProject(), "Prévia da estrutura não apareceu na maquete");
+        });
+        add("staff-off-mercado", () -> { press("staff-role-COACH"); press("staff-replace"); });
         add("staff-off-mesa", () -> {
             for (Actor actor : ((com.badlogic.gdx.scenes.scene2d.ui.Table) ((com.badlogic.gdx.scenes.scene2d.ui.ScrollPane) stage().getRoot().findActor("staff-market-scroll")).getActor()).getChildren()) {
                 press(((com.badlogic.gdx.scenes.scene2d.ui.Table) actor).getChildren().peek().getName());

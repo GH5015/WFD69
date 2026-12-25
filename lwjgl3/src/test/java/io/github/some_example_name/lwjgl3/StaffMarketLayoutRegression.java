@@ -42,7 +42,11 @@ public final class StaffMarketLayoutRegression extends ApplicationAdapter {
     }
     @Override public void render() {
         screen.render(1f / 30f);
-        if (++frames == 10) {
+        if (++frames == 5) {
+            snapshot("-campus");
+            click(stage.getRoot().findActor("staff-mode-market"));
+        }
+        if (frames == 10) {
             ScrollPane scroll = stage.getRoot().findActor("staff-market-scroll");
             Table rows = (Table) scroll.getActor();
             if (rows.getChildren().size != 15 || scroll.getMaxY() <= 0) throw new AssertionError("Market list not scrollable/complete");
@@ -70,6 +74,7 @@ public final class StaffMarketLayoutRegression extends ApplicationAdapter {
             club.setUserControlled(true);
             club.getFinance().setBalance(40_000_000L);
             selectRole(StaffRole.DOCTOR);
+            click(stage.getRoot().findActor("staff-mode-campus"));
         }
         if (frames == 35) {
             snapshot("-facility");
