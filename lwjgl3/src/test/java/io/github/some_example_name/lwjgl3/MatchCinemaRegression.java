@@ -73,9 +73,14 @@ public final class MatchCinemaRegression extends Main {
             for (Match candidate : league.getSchedule()) {
                 if (match == null && candidate.getHomeTeam() == playerClub) match = candidate;
             }
+            // Sem placa de vídeo o jogo desligaria os efeitos por lentidão; aqui eles precisam aparecer.
+            Field pinned = io.github.some_example_name.world.PitchView.class.getDeclaredField("pinned");
+            pinned.setAccessible(true);
+            pinned.set(null, true);
             long before = System.nanoTime();
             setScreen(new MatchScreen(this, match, playerClub));
             System.out.println("Abertura da partida: " + (System.nanoTime() - before) / 1_000_000 + " ms");
+            quality(0f);
             field = get(getScreen(), "tacticalField");
             cinema = get(getScreen(), "cinema");
             require((Boolean) invoke(cinema, "isAvailable"), "A cena 3D não funciona nesta placa");
@@ -329,10 +334,21 @@ public final class MatchCinemaRegression extends Main {
 
     private void shoot(String name, float after) throws Exception {
         settle(after);
+        // tudo ligado só no quadro da foto: sem placa de vídeo, cada passo assim levaria segundos
+        quality(1.5f);
+        stage().act(STEP);
+        quality(0f);
         Object view = get(cinema, "view"), mesh = get(view, "moving");
         com.badlogic.gdx.graphics.Mesh limit = (com.badlogic.gdx.graphics.Mesh) get(view, "actors");
         require((Integer) invoke(mesh, "vertices") <= limit.getMaxVertices(), "Faltou espaço para desenhar todo mundo em " + name);
         capture(name);
+    }
+
+    private void quality(float value) throws Exception {
+        Object view = get(get(getScreen(), "cinema"), "view");
+        Field field = view.getClass().getDeclaredField("quality");
+        field.setAccessible(true);
+        field.set(view, value);
     }
 
     private Stage stage() {

@@ -22,6 +22,8 @@ public final class PitchCast {
     /** Uniforme já pronto para pintar. */
     public static final class Kit {
         final Color shirt, trim, shorts, socks, number, gloves;
+        /** Desenho da camisa do clube; nulo deixa a camisa lisa. */
+        public String print;
         public Kit(Color shirt, Color trim, Color shorts, Color socks, Color number, Color gloves) {
             this.shirt = shirt; this.trim = trim; this.shorts = shorts; this.socks = socks; this.number = number; this.gloves = gloves;
         }
@@ -34,6 +36,8 @@ public final class PitchCast {
         public Color skin = Color.TAN, hair = Color.BLACK, card;
         /** 0 careca, 1 curto, 2 comprido, 3 volumoso. */
         public int hairStyle = 1, number;
+        /** Semente do rosto e do porte físico. */
+        public int look;
         public float height = 1f;
         public Mood mood = Mood.PLAY;
         /** Para onde olha parado; nulo acompanha a bola. */
@@ -62,6 +66,7 @@ public final class PitchCast {
     public PitchCast() {
         for (int i = 0; i < figures.length; i++) {
             figures[i] = new Figure();
+            figures[i].look = i;
             figures[i].seed = SceneParts.random(i * 7 + 3) * 6f;
         }
     }

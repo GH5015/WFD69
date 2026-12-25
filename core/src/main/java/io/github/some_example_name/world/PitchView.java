@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Mesh;
+import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
@@ -27,17 +28,21 @@ import io.github.some_example_name.utils.StyleFactory;
  * Só desenha: onde cada um está e para onde a câmera olha vem de quem dirige a cena.
  */
 public final class PitchView extends Actor implements Disposable {
-    static final int MOVING_VERTICES = 135_000;
+    static final int MOVING_VERTICES = 24_000;
     private static final int CAST_SIZE = 1024, MAX_WIDTH = 1920;
     private static final float CAST_REACH = 21f;
-    /** Refletores usados nas quatro sombras de cada atleta à noite. */
-    private static final float[][] LAMPS = {{88f, 46f, 66f}, {-88f, 46f, 66f}, {-88f, 46f, -66f}, {88f, 46f, -66f}};
+    private static final int NEAR_SIZE = 2048;
+    /** Refletores usados nas quatro sombras de cada atleta à noite; o primeiro é o foco principal. */
+    private static final Vector3[] LAMPS = {new Vector3(88f, 46f, 66f), new Vector3(-88f, 46f, 66f), new Vector3(-88f, 46f, -66f), new Vector3(88f, 46f, -66f)};
+    private static final Vector3 SUN = new Vector3(SceneCanvas.SUN).scl(4000f);
+    /** Máquina de teste sem placa de vídeo: mantém todos os efeitos por mais lento que fique. */
+    static boolean pinned;
 
     private final PitchCast cast;
     private final Drawable glow = StyleFactory.createGlow();
     private final PerspectiveCamera camera = new PerspectiveCamera(48f, 16f, 9f);
     private final SceneMesh moving = new SceneMesh();
-    private final AthleteMesh athletes = new AthleteMesh(moving);
+    private final OrthographicCamera keyLight = new OrthographicCamera();
     private final Vector3 focus = new Vector3(), projected = new Vector3();
     private final Color shirt = new Color(), trim = new Color();
     private final float fill;
@@ -46,7 +51,8 @@ public final class PitchView extends Actor implements Disposable {
     private StadiumScene scene;
     private SceneCanvas canvas;
     private ShaderProgram castShader;
-    private FrameBuffer castTarget, boards;
+    private AthleteCrew crew;
+    private FrameBuffer castTarget, boards, digits, nearTarget, mirrorTarget;
     private Mesh solid, actors;
     private boolean broken, shadowReady, drawn;
     private float time, party, quality = 1.5f;
@@ -59,12 +65,17 @@ public final class PitchView extends Actor implements Disposable {
         this.night = night;
         shirt.set(spec.shirt);
         trim.set(spec.trim);
+        AthleteModel.prepare();
         try {
             canvas = new SceneCanvas();
+            canvas.inside = true;
             castShader = SceneCanvas.compile(SceneShaders.CAST_VERTEX, SceneShaders.CAST_FRAGMENT);
             castTarget = new FrameBuffer(Pixmap.Format.RGBA8888, CAST_SIZE, CAST_SIZE, false);
             castTarget.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            nearTarget = new FrameBuffer(Pixmap.Format.RGBA8888, NEAR_SIZE, NEAR_SIZE, true);
+            nearTarget.getColorBufferTexture().setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
             paintBoards(font, spec, ads);
+            paintDigits(font);
             scene = new StadiumScene(spec);
             solid = scene.solid.build();
             scene.solid.clear();
@@ -81,6 +92,13 @@ public final class PitchView extends Actor implements Disposable {
     public boolean isBroken() { return broken; }
     public boolean hasPicture() { return drawn; }
 
+    /** Veste os atletas assim que o modelo fica pronto, para o primeiro lance não engasgar. */
+    @Override public void act(float delta) {
+        super.act(delta);
+        if (broken || crew != null || !AthleteModel.isReady()) return;
+        try { crew = new AthleteCrew(digits.getColorBufferTexture()); } catch (RuntimeException problem) { fail(problem); }
+    }
+
     /** Festa na arquibancada, de 0 a 1. */
     public void setParty(float party) { this.party = MathUtils.clamp(party, 0f, 1f); }
 
@@ -96,7 +114,7 @@ public final class PitchView extends Actor implements Disposable {
         if (broken || getStage() == null) return;
         time += delta;
         slowFrames = Gdx.graphics.getDeltaTime() > .030f ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-        if (slowFrames > 24 && quality > .75f) { quality -= .25f; slowFrames = 0; }
+        if (slowFrames > 24 && quality > .75f && !pinned) { quality -= .25f; slowFrames = 0; }
         try { draw(); drawn = true; } catch (RuntimeException problem) { fail(problem); }
     }
 
@@ -114,10 +132,17 @@ public final class PitchView extends Actor implements Disposable {
         camera.direction.set(focus).sub(camera.position).nor();
         camera.update();
 
+        if (crew == null) crew = new AthleteCrew(digits.getColorBufferTexture());
+        crew.clear();
         moving.clear();
         for (PitchCast.Figure figure : cast.figures) {
-            if (figure.visible && inSight(figure)) athletes.draw(figure, camera.position.x, camera.position.z);
+            if (!figure.visible) continue;
+            float away = distance(figure);
+            boolean seen = away < 3f || camera.frustum.sphereInFrustum(projected.set(figure.x, 1f + figure.lift, figure.z), 1.7f);
+            // fora do quadro, mas a sombra ainda pode entrar nele
+            if (seen || away < 8f) crew.add(figure, away, seen);
         }
+        crew.cards(moving);
         if (cast.ballVisible) ball();
         int bodies = moving.vertices();
         for (int side = -1; side <= 1; side += 2) goal(side);
@@ -132,69 +157,117 @@ public final class PitchView extends Actor implements Disposable {
         centerX = camera.position.x + dx * keep;
         centerZ = camera.position.z + dz * keep;
         drawCast(centerX, centerZ, bodies);
+        drawNear(centerX, centerZ, MathUtils.clamp(away * .75f, 2.6f, 15f), bodies);
 
         SceneCanvas.solidState();
-        canvas.begin(camera, night ? 1f : 0f, time, fill, shirt, trim, scene.flood, boards.getColorBufferTexture());
-        ShaderProgram shader = canvas.shader;
-        castTarget.getColorBufferTexture().bind(2);
-        Gdx.gl20.glActiveTexture(GL20.GL_TEXTURE0);
-        shader.setUniformf("u_castArea", centerX, centerZ, 1f / CAST_REACH, 1.1f / CAST_SIZE);
-        if (night) shader.setUniformf("u_castWeight", .24f, .24f, .24f, .24f);
-        else shader.setUniformf("u_castWeight", 1f, 0f, 0f, 0f);
-        shader.setUniformf("u_party", party);
-        solid.render(shader, GL20.GL_TRIANGLES);
-        actors.render(shader, GL20.GL_TRIANGLES);
+        canvas.frame(camera, night ? 1f : 0f, time, fill, shirt, trim, scene.flood, boards.getColorBufferTexture());
+        canvas.castX = centerX;
+        canvas.castZ = centerZ;
+        canvas.castReach = CAST_REACH;
+        canvas.castWeight = night ? .24f : .96f;
+        canvas.castWeights = night ? .24f : 0f;
+        canvas.cast = castTarget.getColorBufferTexture();
+        canvas.near = nearTarget.getColorBufferTexture();
+        canvas.party = party;
+        canvas.reach = quality > .8f ? .85f : 0f;
+        canvas.wet = night ? .85f : .55f;
+        canvas.ball.set(cast.ball);
+        canvas.ballSpin = cast.ballSpin * MathUtils.degreesToRadians;
+        // reflexo só vale a pena com a câmera baixa e uma placa que dê conta
+        boolean reflective = quality > 1.1f && camera.position.y < 14f;
+        canvas.mirror = null;
+        if (reflective) {
+            int w = Math.max(8, width / 2), h = Math.max(8, height / 2);
+            if (mirrorTarget == null || mirrorTarget.getWidth() != w || mirrorTarget.getHeight() != h) {
+                if (mirrorTarget != null) mirrorTarget.dispose();
+                mirrorTarget = new FrameBuffer(Pixmap.Format.RGBA8888, w, h, true);
+                mirrorTarget.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            }
+            canvas.beginMirror(mirrorTarget, PitchCast.GROUND);
+            paint(true);
+            mirrorTarget.end();
+            canvas.mirror = mirrorTarget.getColorBufferTexture();
+        }
+        canvas.begin();
+        paint(false);
         canvas.end(getStage());
     }
 
-    private boolean inSight(PitchCast.Figure figure) {
-        float dx = figure.x - camera.position.x, dz = figure.z - camera.position.z;
-        if (dx * dx + dz * dz < 9f) return true;
-        projected.set(figure.x, 1f, figure.z);
-        if (camera.frustum.sphereInFrustum(projected, 1.6f)) return true;
-        // fora do quadro, mas a sombra ainda pode entrar nele
-        return dx * dx + dz * dz < 64f;
+    private void paint(boolean mirrored) {
+        solid.render(canvas.shader, GL20.GL_TRIANGLES);
+        actors.render(canvas.shader, GL20.GL_TRIANGLES);
+        crew.draw(canvas, mirrored);
     }
 
-    /** Uma passada por refletor, cada uma num canal de cor da mesma textura. */
+    private float distance(PitchCast.Figure figure) {
+        float dx = figure.x - camera.position.x, dy = camera.position.y - 1.2f - figure.lift, dz = figure.z - camera.position.z;
+        return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** Uma passada por refletor, cada uma num canal de cor da mesma textura; vale sempre o ponto mais alto. */
     private void drawCast(float centerX, float centerZ, int bodies) {
         GL20 gl = Gdx.gl20;
         castTarget.begin();
         gl.glDisable(GL20.GL_DEPTH_TEST);
         gl.glClearColor(0f, 0f, 0f, 0f);
         gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
-        castShader.bind();
-        castShader.setUniformf("u_castArea", centerX, centerZ, 1f / CAST_REACH, 0f);
+        gl.glEnable(GL20.GL_BLEND);
+        gl.glBlendFunc(GL20.GL_ONE, GL20.GL_ONE);
+        gl.glBlendEquation(0x8008 /* GL_MAX */);
         for (int lamp = 0; lamp < (night ? 4 : 1); lamp++) {
+            Vector3 from = night ? LAMPS[lamp] : SUN;
             gl.glColorMask(lamp == 0, lamp == 1, lamp == 2, lamp == 3);
-            if (night) castShader.setUniformf("u_lamp", LAMPS[lamp][0], LAMPS[lamp][1], LAMPS[lamp][2]);
-            else castShader.setUniformf("u_lamp", SceneCanvas.SUN.x * 4000f, SceneCanvas.SUN.y * 4000f, SceneCanvas.SUN.z * 4000f);
+            crew.cast(from, centerX, centerZ, CAST_REACH);
+            castShader.bind();
+            castShader.setUniformf("u_castArea", centerX, centerZ, 1f / CAST_REACH, 0f);
+            castShader.setUniformf("u_lamp", from);
             actors.render(castShader, GL20.GL_TRIANGLES, 0, bodies);
         }
+        gl.glBlendEquation(GL20.GL_FUNC_ADD);
+        gl.glDisable(GL20.GL_BLEND);
         gl.glColorMask(true, true, true, true);
         castTarget.end();
     }
 
+    /** Mapa de sombra em volta do que a câmera olha: quanto mais perto, mais fino. */
+    private void drawNear(float centerX, float centerZ, float reach, int bodies) {
+        GL20 gl = Gdx.gl20;
+        keyLight.viewportWidth = keyLight.viewportHeight = reach * 2f;
+        keyLight.direction.set(night ? LAMPS[0] : SceneCanvas.SUN).scl(-1f).nor();
+        keyLight.position.set(centerX, Math.max(PitchCast.GROUND + 1f, focus.y * .6f), centerZ).mulAdd(keyLight.direction, -40f);
+        keyLight.up.set(0f, 1f, 0f);
+        keyLight.near = 40f - reach - 4f;
+        keyLight.far = 40f + reach + 4f;
+        keyLight.update();
+        canvas.nearLight.set(keyLight.combined);
+        canvas.nearSize = reach * 2f;
+        SceneCanvas.solidState();
+        nearTarget.begin();
+        gl.glClearColor(1f, 1f, 1f, 1f);
+        gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
+        crew.shadow(keyLight.combined, 40f);
+        if (bodies > 0) canvas.solid(actors, keyLight.combined);
+        nearTarget.end();
+    }
+
     // ---------------------------------------------------------------- bola e traves
 
-    private static final Color LEATHER = Color.valueOf("F4F2EA"), PATCH = Color.valueOf("1C1D20"), NET = Color.valueOf("EDEFEA");
+    private static final Color NET = Color.valueOf("EDEFEA");
 
+    /** Esfera lisa: os gomos e as costuras são desenhados pelo material. */
     private void ball() {
-        moving.home();
-        float r = PitchCast.BALL * 1.12f, spin = cast.ballSpin, cos = MathUtils.cosDeg(spin), sin = MathUtils.sinDeg(spin);
-        int rings = 8, around = 12;
+        moving.home().paint(Color.WHITE, SceneMesh.BALL, 0f);
+        int rings = 18, around = 28;
         for (int i = 0; i < rings; i++) for (int s = 0; s < around; s++) {
-            moving.paint((i + s) % 3 == 0 && i % 2 == 1 ? PATCH : LEATHER, SceneMesh.CLOTH, 0f);
-            corner(r, i, s, rings, around, cos, sin); corner(r, i, s + 1, rings, around, cos, sin); corner(r, i + 1, s + 1, rings, around, cos, sin);
-            corner(r, i, s, rings, around, cos, sin); corner(r, i + 1, s + 1, rings, around, cos, sin); corner(r, i + 1, s, rings, around, cos, sin);
+            corner(i, s, rings, around); corner(i, s + 1, rings, around); corner(i + 1, s + 1, rings, around);
+            corner(i, s, rings, around); corner(i + 1, s + 1, rings, around); corner(i + 1, s, rings, around);
         }
     }
 
-    private void corner(float r, int ring, int step, int rings, int around, float cos, float sin) {
-        float a = -MathUtils.HALF_PI + MathUtils.PI * ring / rings, p = MathUtils.PI2 * step / around;
+    private void corner(int ring, int step, int rings, int around) {
+        float a = -MathUtils.HALF_PI + MathUtils.PI * ring / rings, p = MathUtils.PI2 * step / around, r = PitchCast.BALL;
         float x = MathUtils.cos(p) * MathUtils.cos(a), y = MathUtils.sin(a), z = MathUtils.sin(p) * MathUtils.cos(a);
-        float ty = y * cos - x * sin, tx = y * sin + x * cos;
-        moving.vertex(cast.ball.x + tx * r, cast.ball.y + ty * r, cast.ball.z + z * r, tx, ty, z, 0f, 0f);
+        moving.vertex(cast.ball.x + x * r, cast.ball.y + y * r, cast.ball.z + z * r, x, y, z, 0f, 0f);
     }
 
     /** Trave redonda e rede que estica onde a bola bate. */
@@ -278,6 +351,37 @@ public final class PitchView extends Actor implements Disposable {
         boards.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
     }
 
+    /** Algarismos lado a lado, em branco: a cor do número vem de cada uniforme. */
+    private void paintDigits(BitmapFont font) {
+        int cell = 128, height = 192;
+        digits = new FrameBuffer(Pixmap.Format.RGBA8888, cell * 10, height, false);
+        SpriteBatch batch = new SpriteBatch(20);
+        GlyphLayout layout = new GlyphLayout();
+        float scaleX = font.getData().scaleX, scaleY = font.getData().scaleY;
+        digits.begin();
+        Gdx.gl20.glDisable(GL20.GL_SCISSOR_TEST);
+        Gdx.gl20.glClearColor(0f, 0f, 0f, 1f);
+        Gdx.gl20.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        font.getData().setScale(1f);
+        layout.setText(font, "0");
+        float tall = height * .84f / Math.max(1f, layout.height), wide = Math.min(tall, cell * .80f / Math.max(1f, layout.width));
+        batch.getProjectionMatrix().setToOrtho2D(0f, 0f, cell * 10, height);
+        batch.begin();
+        for (int i = 0; i < 10; i++) {
+            // letra com contorno próprio: engrossa um pouco para ler de longe
+            for (int bold = -1; bold <= 1; bold++) {
+                font.getData().setScale(wide, tall);
+                layout.setText(font, String.valueOf(i), Color.WHITE, 0f, com.badlogic.gdx.utils.Align.left, false);
+                font.draw(batch, layout, i * cell + (cell - layout.width) / 2f + bold * 3f, (height + layout.height) / 2f);
+            }
+        }
+        batch.end();
+        digits.end();
+        font.getData().setScale(scaleX, scaleY);
+        batch.dispose();
+        digits.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+    }
+
     // ---------------------------------------------------------------- na tela
 
     @Override public void draw(Batch batch, float parentAlpha) {
@@ -310,12 +414,17 @@ public final class PitchView extends Actor implements Disposable {
         if (canvas != null) canvas.dispose();
         if (castShader != null) castShader.dispose();
         if (castTarget != null) castTarget.dispose();
+        if (crew != null) crew.dispose();
         if (boards != null) boards.dispose();
+        if (digits != null) digits.dispose();
+        if (nearTarget != null) nearTarget.dispose();
+        if (mirrorTarget != null) mirrorTarget.dispose();
         if (solid != null) solid.dispose();
         if (actors != null) actors.dispose();
         canvas = null;
         castShader = null;
-        castTarget = boards = null;
+        crew = null;
+        castTarget = boards = digits = nearTarget = mirrorTarget = null;
         solid = actors = null;
         broken = true;
     }

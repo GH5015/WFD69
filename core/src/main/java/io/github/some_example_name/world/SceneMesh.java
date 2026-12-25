@@ -13,7 +13,7 @@ import com.badlogic.gdx.utils.FloatArray;
  */
 final class SceneMesh {
     static final int PLAIN = 0, CROWD = 1, GRASS = 2, FACADE = 3, LIGHT = 4, WINDOWS = 5, GROUND = 6, MOVING = 7,
-        CREST = 8, ROOF = 9, WATER = 10, NET = 11, FOLIAGE = 12, TURF = 13, CLOTH = 14, BLADES = 15;
+        CREST = 8, ROOF = 9, WATER = 10, NET = 11, FOLIAGE = 12, TURF = 13, CLOTH = 14, BLADES = 15, BALL = 16;
     private static final int FLOATS = 11;
 
     private final FloatArray data = new FloatArray(1 << 16);
@@ -140,14 +140,6 @@ final class SceneMesh {
     }
 
     boolean isEmpty() { return data.size == 0; }
-    /** Extremos do que já foi desenhado, medidos a partir de um ponto do chão. */
-    void bounds(float x, float z, float[] low, float[] high) {
-        for (int i = 0; i < data.size; i += FLOATS) for (int axis = 0; axis < 3; axis++) {
-            float value = data.items[i + axis] - (axis == 0 ? x : axis == 2 ? z : 0f);
-            low[axis] = Math.min(low[axis], value);
-            high[axis] = Math.max(high[axis], value);
-        }
-    }
 
     int vertices() { return data.size / FLOATS; }
 

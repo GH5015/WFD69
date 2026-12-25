@@ -22,6 +22,7 @@ import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.utils.ClubColors;
+import io.github.some_example_name.utils.ClubUniformAssets;
 import io.github.some_example_name.utils.GameSettings;
 import io.github.some_example_name.utils.KeyboardShortcuts;
 import io.github.some_example_name.utils.Motion;
@@ -173,6 +174,12 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         Color shorts = !ClubColors.similar(shirt, trim) ? trim : ClubColors.luminance(shirt) > .5f ? dark : white;
         Color number = Math.abs(ClubColors.luminance(shirt) - ClubColors.luminance(trim)) > .30f ? trim : ClubColors.textOn(shirt);
         outfield[side] = new PitchCast.Kit(shirt, trim, shorts, shirt, number, null);
+        // a camisa desenhada do clube só vale quando o time joga com as cores dele
+        Club club = side == 0 ? match.getHomeTeam() : match.getAwayTeam();
+        if (ClubColors.similar(shirt, ClubColors.of(club).shirt)) {
+            String print = ClubUniformAssets.forClub(club);
+            if (print.startsWith("uniforme_")) outfield[side].print = print;
+        }
         goalkeeper[side] = new PitchCast.Kit(keeper, dark, dark, keeper, ClubColors.textOn(keeper), white);
     }
 

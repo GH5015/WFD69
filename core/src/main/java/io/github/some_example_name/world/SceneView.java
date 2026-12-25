@@ -297,7 +297,9 @@ public final class SceneView extends WidgetGroup implements Disposable {
         canvas.resize(width, height);
         SceneCanvas.solidState();
         if (shadowDirty) { canvas.drawShadow(solid, scene.radius); shadowDirty = false; }
-        canvas.begin(camera, nightLevel, time, fill, shirt, trim, scene.flood, crest);
+        canvas.reach = quality > 1.1f ? 3.2f : 0f;
+        canvas.frame(camera, nightLevel, time, fill, shirt, trim, scene.flood, crest);
+        canvas.begin();
         ShaderProgram shader = canvas.shader;
         mark(shader);
         solid.render(shader, GL20.GL_TRIANGLES);

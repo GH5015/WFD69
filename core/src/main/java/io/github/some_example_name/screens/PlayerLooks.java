@@ -35,6 +35,7 @@ final class PlayerLooks {
         String name = player == null || player.getName() == null ? "" : player.getName().toLowerCase(Locale.ROOT);
         int seed = Math.abs((name.isEmpty() ? fallback * 7919 : name.hashCode() * 31) ^ 0x5F3759DF);
         int roll = seed % 100, tone = tone(player, name, roll);
+        figure.look = seed % 997;
         figure.skin = SKINS[tone];
         figure.hair = tone >= 3 ? HAIR[0] : HAIR[Math.min(HAIR.length - 1, tone == 2 ? seed / 100 % 2 : seed / 100 % 4)];
         int style = seed / 1000 % 20;
