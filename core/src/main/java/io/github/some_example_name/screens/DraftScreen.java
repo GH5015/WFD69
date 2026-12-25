@@ -112,7 +112,6 @@ public class DraftScreen implements Screen {
             return;
         }
         boolean yours = current.getCurrentOwner() == club;
-        if (yours) IncomingTradeOfferService.processDraftPickOffer(game.league, club, current);
 
         ScrollPositionMemory.capture(stage, getClass().getName());
         stage.clear();
@@ -134,9 +133,20 @@ public class DraftScreen implements Screen {
         ScrollPositionMemory.restore(stage, getClass().getName());
         page.validate();
         showCurrentPick(order);
+        if (yours) searchOffer(current);
         // Depois da restauração da rolagem, que também vale para esta lista.
         order.addAction(Actions.run(() -> showCurrentPick(order)));
         if (!yours && !paused) page.addAction(Actions.delay(PICK_INTERVAL, Actions.run(() -> { advanceAiPicks(1); refresh(); })));
+    }
+
+    /** Quando a escolha entra no relógio, os outros clubes ligam uma única vez. */
+    private void searchOffer(DraftPick current) {
+        java.util.function.Supplier<TradeOffer> search = IncomingTradeOfferService.draftPickSearch(game.league, club, current);
+        if (search == null) return;
+        TradeSearchDialog.run(stage, game, club, "SUA ESCOLHA ESTÁ NO RELÓGIO", true, search, offer -> {
+            IncomingTradeOfferService.queueDraftPickOffer(game.league, current, offer);
+            refresh();
+        });
     }
 
     private void skipToTurn() {

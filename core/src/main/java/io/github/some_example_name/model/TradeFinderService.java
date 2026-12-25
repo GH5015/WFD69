@@ -24,7 +24,8 @@ public final class TradeFinderService {
         Player player
     ) {
         if (player == null) return new ArrayList<>();
-        return find(league, userClub, player, null, DEFAULT_LIMIT);
+        if (league == null) return new ArrayList<>();
+        return TradeValueCache.during(league.getCurrentSeason(), () -> find(league, userClub, player, null, DEFAULT_LIMIT));
     }
 
     public static List<Result> findForPick(
@@ -33,7 +34,8 @@ public final class TradeFinderService {
         DraftPick pick
     ) {
         if (pick == null) return new ArrayList<>();
-        return find(league, userClub, null, pick, DEFAULT_LIMIT);
+        if (league == null) return new ArrayList<>();
+        return TradeValueCache.during(league.getCurrentSeason(), () -> find(league, userClub, null, pick, DEFAULT_LIMIT));
     }
 
     /**
@@ -53,6 +55,10 @@ public final class TradeFinderService {
         if (players.size() + picks.size() == 1) {
             return players.isEmpty() ? findForPick(league, userClub, picks.get(0)) : findForPlayer(league, userClub, players.get(0));
         }
+        return TradeValueCache.during(league.getCurrentSeason(), () -> findPackage(league, userClub, players, picks));
+    }
+
+    private static List<Result> findPackage(League league, Club userClub, List<Player> players, List<DraftPick> picks) {
         List<Asset> sent = new ArrayList<>(), wanted = new ArrayList<>();
         Club target = null;
         List<Asset> chosen = new ArrayList<>();

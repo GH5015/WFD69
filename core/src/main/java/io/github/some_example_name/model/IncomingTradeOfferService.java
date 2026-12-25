@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Random;
+import java.util.function.Supplier;
 
 /** Gera propostas espontâneas da IA pelo avanço semanal da carreira. */
 public final class IncomingTradeOfferService {
@@ -18,20 +19,33 @@ public final class IncomingTradeOfferService {
 
     private IncomingTradeOfferService() { }
 
+    /** Procura e já coloca a proposta da semana na mesa. */
     public static boolean processWeeklyOffer(League league, Club userClub) {
+        Supplier<TradeOffer> search = weeklySearch(league, userClub);
+        return search != null && league.queueIncomingTradeOffer(search.get());
+    }
+
+    /**
+     * A busca da semana, pronta para rodar; null quando ninguém vai ligar. Ela só lê a liga, por isso
+     * pode correr fora da thread do jogo enquanto a tela de espera segue animada.
+     */
+    public static Supplier<TradeOffer> weeklySearch(League league, Club userClub) {
         if (league == null || userClub == null
             || league.getPendingIncomingTradeOffer() != null
             || !SeasonCalendar.isTradeWindowOpen(league, userClub)
             || !incomingOffersAreAvailable(league)) {
-            return false;
+            return null;
         }
 
         Random random = new Random(buildWeeklySeed(league, userClub));
         List<Player> listed = league.getTradeDesk().listedPlayers(userClub);
         // Quem anuncia que quer negociar recebe mais telefonemas.
         double chance = Math.min(MAXIMUM_OFFER_CHANCE, WEEKLY_OFFER_CHANCE + listed.size() * LISTED_PLAYER_BONUS);
-        if (random.nextDouble() > chance) return false;
+        if (random.nextDouble() > chance) return null;
+        return () -> TradeValueCache.during(league.getCurrentSeason(), () -> findWeeklyOffer(league, userClub, random, listed));
+    }
 
+    private static TradeOffer findWeeklyOffer(League league, Club userClub, Random random, List<Player> listed) {
         int season = league.getCurrentSeason();
         List<Player> players = new ArrayList<>();
         for (Player player : userClub.getSquad()) {
@@ -64,16 +78,22 @@ public final class IncomingTradeOfferService {
             addBestResults(possibilities, TradeFinderService.findForPick(league, userClub, pick));
         }
 
-        if (possibilities.isEmpty()) return false;
+        if (possibilities.isEmpty()) return null;
         possibilities.sort(Comparator.comparingDouble(TradeFinderService.Result::getScore).reversed());
         TradeFinderService.Result selected = possibilities.get(
             random.nextInt(Math.min(3, possibilities.size()))
         );
-        return league.queueIncomingTradeOffer(selected.getOffer());
+        return selected.getOffer();
     }
 
     /** Gera uma proposta específica pela escolha do usuário quando ela entra no relógio. */
     public static boolean processDraftPickOffer(League league, Club userClub, DraftPick currentPick) {
+        Supplier<TradeOffer> search = draftPickSearch(league, userClub, currentPick);
+        return search != null && queueDraftPickOffer(league, currentPick, search.get());
+    }
+
+    /** A busca pela escolha no relógio; null quando ela não se aplica ou já foi feita. Também só lê a liga. */
+    public static Supplier<TradeOffer> draftPickSearch(League league, Club userClub, DraftPick currentPick) {
         if (league == null || userClub == null || currentPick == null
             || league.getPendingIncomingTradeOffer() != null
             || !"OFFSEASON".equals(league.getCurrentStage())
@@ -82,23 +102,20 @@ public final class IncomingTradeOfferService {
             || league.hasGeneratedDraftTradeOffer(currentPick)
             || currentPick.getCurrentOwner() != userClub
             || !currentPick.isAvailableForTrade(league)) {
-            return false;
+            return null;
         }
+        return () -> {
+            List<TradeFinderService.Result> possibilities = TradeFinderService.findForPick(league, userClub, currentPick);
+            if (possibilities.isEmpty()) return null;
+            Random random = new Random(buildWeeklySeed(league, userClub)
+                + currentPick.getProjectedOverallPosition() * 997L);
+            return possibilities.get(random.nextInt(Math.min(3, possibilities.size()))).getOffer();
+        };
+    }
 
-        List<TradeFinderService.Result> possibilities =
-            TradeFinderService.findForPick(league, userClub, currentPick);
-        if (possibilities.isEmpty()) {
-            league.markDraftTradeOfferGenerated(currentPick);
-            return false;
-        }
-        if (!league.markDraftTradeOfferGenerated(currentPick)) return false;
-
-        Random random = new Random(buildWeeklySeed(league, userClub)
-            + currentPick.getProjectedOverallPosition() * 997L);
-        TradeFinderService.Result selected = possibilities.get(
-            random.nextInt(Math.min(3, possibilities.size()))
-        );
-        return league.queueIncomingTradeOffer(selected.getOffer());
+    /** Cada escolha recebe uma única rodada de telefonemas, com ou sem proposta. */
+    public static boolean queueDraftPickOffer(League league, DraftPick currentPick, TradeOffer offer) {
+        return league.markDraftTradeOfferGenerated(currentPick) && league.queueIncomingTradeOffer(offer);
     }
 
     private static void addBestResults(

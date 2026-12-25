@@ -337,6 +337,7 @@ public class MatchScreen implements Screen {
             } else {
                 sound.kickoff();
                 tacticalField.kickOff(false, true);
+                tacticalField.changeEnds();
                 scheduleNextMinute(RESTART_INTERVAL / timeScale);
             }
         } else if (awaitingInjurySubstitution || awaitingRedCardTactics) {

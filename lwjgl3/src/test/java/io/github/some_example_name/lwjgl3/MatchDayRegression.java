@@ -116,31 +116,51 @@ public final class MatchDayRegression extends Main {
         } else if (current == 16) {
             audit("partida-intervalo");
             ((Dialog) actor("match-halftime-dialog")).hide(null);
+            Object pitch = field("tacticalField");
+            require(!changedEnds(pitch), "Os lados mudaram antes do segundo tempo");
+            call(getScreen(), "closeTactics", new Class<?>[0]);
+            call(getScreen(), "cancelTimer", new Class<?>[0]);
+            require(changedEnds(pitch), "O segundo tempo começou sem inverter os lados");
+            settle(.5f);
+        } else if (current == 17) {
+            audit("partida-segundo-tempo");
             simulate(84);
             call(getScreen(), "setPaused", new Class<?>[] {boolean.class}, false);
             settle(1.2f);
-        } else if (current == 18) {
+        } else if (current == 19) {
             audit("partida-reta-final");
             call(getScreen(), "finishMatch", new Class<?>[0]);
             settle(1.6f);
-        } else if (current == 20) {
+        } else if (current == 21) {
             audit("pos-jogo-resumo");
             require(actor("match-result-star") != null, "Sem melhor em campo");
             click((TextButton) actor("match-result-tab-1"));
             settle(1f);
-        } else if (current == 21) {
+        } else if (current == 22) {
             audit("pos-jogo-notas");
             click((TextButton) actor("match-result-tab-2"));
             settle(1f);
-        } else if (current == 22) {
+        } else if (current == 23) {
             audit("pos-jogo-tatica");
             click((TextButton) actor("match-result-continue"));
             settle(.6f);
-        } else if (current == 24) {
+        } else if (current == 25) {
             require(getScreen() instanceof io.github.some_example_name.screens.ClubManagementScreen, "O relatório não voltou ao elenco");
             finished = true;
             Gdx.app.exit();
         }
+    }
+
+    private Object field(String name) throws Exception {
+        Field field = getScreen().getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(getScreen());
+    }
+
+    private static boolean changedEnds(Object pitch) throws Exception {
+        Field field = pitch.getClass().getDeclaredField("endsChanged");
+        field.setAccessible(true);
+        return field.getBoolean(pitch);
     }
 
     private boolean home() { return match.getHomeTeam() == playerClub; }

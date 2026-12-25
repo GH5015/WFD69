@@ -197,6 +197,14 @@ public class League implements java.io.Serializable {
         pendingIncomingTradeOffer = offer;
         return true;
     }
+    /** Virou a semana: na próxima parada, alguém pode ligar com uma proposta. */
+    private transient boolean incomingOfferSearch;
+    public void requestIncomingOfferSearch() { incomingOfferSearch = true; }
+    public boolean takeIncomingOfferSearch() {
+        boolean due = incomingOfferSearch;
+        incomingOfferSearch = false;
+        return due;
+    }
     public void clearPendingIncomingTradeOffer(TradeOffer offer) {
         if (offer == null || pendingIncomingTradeOffer == offer) pendingIncomingTradeOffer = null;
     }
@@ -957,7 +965,7 @@ public class League implements java.io.Serializable {
     }
 
     /** Classificação só com os jogos anteriores ao dia informado; null usa todos. */
-    List<StandingsRow> getStandingsBefore(String conferenceName, Date day) {
+    public List<StandingsRow> getStandingsBefore(String conferenceName, Date day) {
         Map<Club, StandingsRow> map = new HashMap<>();
         for (Club club : clubs) {
             if (club.getStartYear() <= currentSeason

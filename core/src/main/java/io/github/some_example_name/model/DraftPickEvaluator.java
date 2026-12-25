@@ -47,6 +47,10 @@ public class DraftPickEvaluator {
      * Retorna o valor percebido da Pick considerando a fase da franquia alvo.
      */
     public static long getPerceivedPickValue(Club targetClub, DraftPick pick, int currentYear) {
+        return TradeValueCache.value(targetClub, pick, currentYear, () -> perceivedPickValue(targetClub, pick, currentYear));
+    }
+
+    private static long perceivedPickValue(Club targetClub, DraftPick pick, int currentYear) {
         long rawValue = calculatePickValue(pick, currentYear);
         ClubNeedEvaluator.TeamPhase phase = ClubNeedEvaluator.getTeamPhase(targetClub);
 

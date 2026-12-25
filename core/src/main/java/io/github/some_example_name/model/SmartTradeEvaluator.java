@@ -16,8 +16,8 @@ public class SmartTradeEvaluator {
     }
 
     public static long getPerceivedPlayerValue(Club receivingClub, Player player, int currentSeasonYear) {
-        long baseTradeValue = TradeValueCalculator.calculateMarketPoints(player, currentSeasonYear);
-        return getPerceivedPlayerValue(receivingClub, player, baseTradeValue, currentSeasonYear);
+        return TradeValueCache.value(receivingClub, player, currentSeasonYear, () -> getPerceivedPlayerValue(
+            receivingClub, player, TradeValueCalculator.calculateMarketPoints(player, currentSeasonYear), currentSeasonYear));
     }
 
     private static long getPerceivedPlayerValue(Club receivingClub, Player player, long baseTradeValue, int currentSeasonYear) {

@@ -111,11 +111,13 @@ public final class TradeRosterImpactEvaluator {
 
     static String positionGroup(String position) {
         if (position == null) return "";
-        if (position.matches("GK")) return "GK";
-        if (position.matches("CB|SW|LB|RB|LWB|RWB")) return "DEF";
-        if (position.matches("CDM|CM|CAM|LM|RM")) return "MID";
-        if (position.matches("LW|RW|CF|ST")) return "ATT";
-        return position;
+        switch (position) {
+            case "GK": return "GK";
+            case "CB": case "SW": case "LB": case "RB": case "LWB": case "RWB": return "DEF";
+            case "CDM": case "CM": case "CAM": case "LM": case "RM": return "MID";
+            case "LW": case "RW": case "CF": case "ST": return "ATT";
+            default: return position;
+        }
     }
 
     private static double getIdentityPremium(Club club, Player player) {

@@ -84,6 +84,12 @@ public class FreeAgencyScreen implements Screen {
         }
     }
 
+    private void reviewDay() {
+        game.collectFreeAgencyDecisions();
+        if (game.league.getUnreadInboxCount() > 0)
+            game.setScreen(new InboxScreen(game, club));
+    }
+
     private void refreshUI() {
         io.github.some_example_name.utils.ScrollPositionMemory.capture(stage, getClass().getName());
         if (selected == null || !game.freeAgencyService.getFreeAgents().contains(selected)) {
@@ -109,11 +115,7 @@ public class FreeAgencyScreen implements Screen {
 
                         tab = "JOGADORES";
                         refreshUI();
-                        if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
-                            game.collectFreeAgencyDecisions();
-                            if (game.league.getUnreadInboxCount() > 0)
-                                game.setScreen(new InboxScreen(game, club));
-                        }
+                        if (!TradeSearchDialog.receiveOffer(stage, game, club, FreeAgencyScreen.this::reviewDay)) reviewDay();
                     }
                 });
             }

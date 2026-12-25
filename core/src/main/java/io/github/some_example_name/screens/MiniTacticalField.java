@@ -107,6 +107,8 @@ public class MiniTacticalField extends Actor {
     private int fallenSlot = -1, cardSlot = -1, sentOffSlot = -1, sentOffNumber;
     private float sentOffAlpha;
 
+    /** A simulação segue com o mandante atacando para a direita; só o desenho troca de lado. */
+    private boolean endsChanged;
     private boolean isGoalFrozen = false;
     private float goalAnimationTimer = 0f;
     private float shakeIntensity = 0f;
@@ -349,6 +351,14 @@ public class MiniTacticalField extends Actor {
         }
         cancelCurrentActionSequence();
         startPlay(PitchPlay.kickOff(this, home, opening), 1f);
+    }
+
+    /** Segundo tempo: cada time passa a defender o gol que atacava. */
+    void changeEnds() {
+        endsChanged = true;
+        java.util.Arrays.fill(trailX, .5f);
+        java.util.Arrays.fill(trailY, .5f);
+        announce("OS TIMES TROCAM DE LADO", COLOR_HIGHLIGHT);
     }
 
     void goalKick(boolean home) {
@@ -1286,6 +1296,9 @@ public class MiniTacticalField extends Actor {
         }
     }
 
+    /** Do campo da simulação para a tela: no segundo tempo tudo aparece girado meia volta. */
+    private float side(float coordinate) { return endsChanged ? 1f - coordinate : coordinate; }
+
     @Override
     public void draw(Batch batch, float parentAlpha) {
         ensurePitch();
@@ -1310,8 +1323,8 @@ public class MiniTacticalField extends Actor {
         float shakeY = shakeIntensity > 0f ? MathUtils.random(-shakeIntensity, shakeIntensity) : 0f;
         float scale = 1f + dangerFocusAmount * 0.18f;
         float fullWidth = getWidth() * scale, fullHeight = getHeight() * scale;
-        float left = getX() + shakeX - (fullWidth - getWidth()) * camera.x;
-        float bottom = getY() + shakeY - (fullHeight - getHeight()) * camera.y;
+        float left = getX() + shakeX - (fullWidth - getWidth()) * side(camera.x);
+        float bottom = getY() + shakeY - (fullHeight - getHeight()) * side(camera.y);
 
         // O campo ocupa a área interna; a margem guarda as redes e o recuo da linha lateral.
         float x = left + MARGIN_X * scale, y = bottom + MARGIN_Y * scale;
@@ -1330,13 +1343,13 @@ public class MiniTacticalField extends Actor {
         if (isGoalFrozen) {
             for (int wave = 0; wave < 3; wave++) {
                 float progress = (goalAnimationTimer * 0.9f + wave / 3f) % 1f;
-                glow(batch, scoringAccent(), x + ballPos.x * w, y + ballPos.y * h, 30f + progress * 190f, 0.75f * (1f - progress), parentAlpha);
+                glow(batch, scoringAccent(), x + side(ballPos.x) * w, y + side(ballPos.y) * h, 30f + progress * 190f, 0.75f * (1f - progress), parentAlpha);
             }
         }
         for (Impact impact : impacts) {
             float progress = impact.age / IMPACT_TIME;
             if (progress >= 1f) continue;
-            float impactX = x + impact.x * w, impactY = y + impact.y * h;
+            float impactX = x + side(impact.x) * w, impactY = y + side(impact.y) * h;
             glow(batch, impact.color, impactX, impactY, radius * (1.6f + progress * 2.6f), .8f * (1f - progress), parentAlpha);
             ring(batch, impact.color, impactX, impactY, radius * (1f + progress * 3.4f), 1f - progress, parentAlpha);
         }
@@ -1360,7 +1373,7 @@ public class MiniTacticalField extends Actor {
         float strength = Math.abs(displayedMomentum);
         if (strength < 0.08f) return;
         Color color = displayedMomentum > 0f ? colors[0].accent : colors[1].accent;
-        float centerX = displayedMomentum > 0f ? x + w : x;
+        float centerX = displayedMomentum > 0f != endsChanged ? x + w : x;
         float width = w * 0.55f;
         tint(batch, color, Math.min(0.42f, strength * 0.5f), parentAlpha);
         // Metade do clarão fica fora do campo; o recorte evita que ele cubra o painel.
@@ -1378,14 +1391,14 @@ public class MiniTacticalField extends Actor {
         solid.draw(batch, goalX, goalY, width, height);
         tint(batch, Color.WHITE, 0.30f, parentAlpha);
         for (float line = 0f; line <= height; line += 7f) solid.draw(batch, goalX, goalY + line, width, 0.8f);
-        float bulge = netTimer < NET_TIME && right == netRight
+        float bulge = netTimer < NET_TIME && right == (netRight != endsChanged)
             ? (1f - netTimer / NET_TIME) * MathUtils.cos(netTimer * 13f) * width * .55f : 0f;
         if (bulge == 0f) {
             for (float line = 0f; line <= width; line += 5f) solid.draw(batch, goalX + line, goalY, 0.8f, height);
         } else {
             // A malha estufa em volta do ponto em que a bola entrou.
             tint(batch, Color.WHITE, 0.75f, parentAlpha);
-            float hitY = fieldY + netY * fieldHeight;
+            float hitY = fieldY + side(netY) * fieldHeight;
             for (float line = 0f; line <= width; line += 5f) {
                 float depth = right ? line / width : 1f - line / width;
                 for (float segment = 0f; segment < height; segment += 4f) {
@@ -1411,21 +1424,21 @@ public class MiniTacticalField extends Actor {
             // O chute só deixa rastro: mostrar o alvo entregaria o desfecho.
             if (shot && !travelled) break;
             evaluateTrajectory(dot / (float) dots, curveSampleA);
-            glow(batch, shot ? COLOR_HIGHLIGHT : color, x + curveSampleA.x * w, y + curveSampleA.y * h,
+            glow(batch, shot ? COLOR_HIGHLIGHT : color, x + side(curveSampleA.x) * w, y + side(curveSampleA.y) * h,
                 shot ? 7f : 5f, travelled ? 0.95f : 0.45f, parentAlpha);
         }
         if (shot) return;
-        ring(batch, Color.WHITE, x + passTargetPos.x * w, y + passTargetPos.y * h,
+        ring(batch, Color.WHITE, x + side(passTargetPos.x) * w, y + side(passTargetPos.y) * h,
             radius * (1.35f + 0.18f * MathUtils.sin(organicTimer * 9f)), 0.85f, parentAlpha);
     }
 
     private void drawPlayers(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
         for (int slot = 0; slot < 11; slot++) {
-            shadow(batch, x + homePlayers[slot].x * w, y + homePlayers[slot].y * h, radius, parentAlpha);
-            shadow(batch, x + awayPlayers[slot].x * w, y + awayPlayers[slot].y * h, radius, parentAlpha);
+            shadow(batch, x + side(homePlayers[slot].x) * w, y + side(homePlayers[slot].y) * h, radius, parentAlpha);
+            shadow(batch, x + side(awayPlayers[slot].x) * w, y + side(awayPlayers[slot].y) * h, radius, parentAlpha);
         }
         Vector2 carrier = carrierPosition();
-        float carrierX = x + carrier.x * w, carrierY = y + carrier.y * h;
+        float carrierX = x + side(carrier.x) * w, carrierY = y + side(carrier.y) * h;
         glow(batch, COLOR_HIGHLIGHT, carrierX, carrierY, radius * 2.6f, 0.75f, parentAlpha);
 
         for (int slot = 0; slot < 11; slot++) {
@@ -1438,7 +1451,7 @@ public class MiniTacticalField extends Actor {
         }
         if (duelOpponentSlot >= 0) {
             Vector2 rival = (duelOpponentIsHome ? homePlayers : awayPlayers)[validSlot(duelOpponentSlot)];
-            ring(batch, StyleFactory.WARNING, x + rival.x * w, y + rival.y * h,
+            ring(batch, StyleFactory.WARNING, x + side(rival.x) * w, y + side(rival.y) * h,
                 radius * 1.6f + MathUtils.sin(organicTimer * 6f) * 1.5f, 0.95f, parentAlpha);
         }
         ring(batch, COLOR_HIGHLIGHT, carrierX, carrierY, radius * 1.55f + MathUtils.sin(organicTimer * 5f) * 1.5f, 1f, parentAlpha);
@@ -1451,7 +1464,7 @@ public class MiniTacticalField extends Actor {
         if (!sentOff && !isAvailable(home, slot)) return;
         float alpha = sentOff ? parentAlpha * sentOffAlpha : parentAlpha;
         float lift = lifts[home ? 0 : 1][slot];
-        float centerX = x + position.x * w, centerY = y + position.y * h + lift * radius * .62f;
+        float centerX = x + side(position.x) * w, centerY = y + side(position.y) * h + lift * radius * .62f;
         float size = radius * (1f + lift * .13f);
         // Aro externo claro separa camisas escuras do gramado; o interno traz o detalhe do uniforme.
         Color rim = ClubColors.luminance(shirt) > 0.62f ? StyleFactory.SURFACE_DEEP : Color.WHITE;
@@ -1477,7 +1490,7 @@ public class MiniTacticalField extends Actor {
     /** Árbitro no local da falta e o cartão erguido sobre quem a cometeu. */
     private void drawIncident(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
         if (refereeVisible) {
-            float centerX = x + refereePos.x * w, centerY = y + refereePos.y * h;
+            float centerX = x + side(refereePos.x) * w, centerY = y + side(refereePos.y) * h;
             shadow(batch, centerX, centerY, radius * .8f, parentAlpha);
             disc(batch, plainDisc, StyleFactory.SOFT_YELLOW, centerX, centerY, radius * .88f, parentAlpha);
             disc(batch, plainDisc, StyleFactory.SURFACE_DEEP, centerX, centerY, radius * .70f, parentAlpha);
@@ -1486,7 +1499,7 @@ public class MiniTacticalField extends Actor {
         Vector2 player = team(cardHome)[validSlot(cardSlot)];
         float pop = Interpolation.swingOut.apply(MathUtils.clamp(incidentAge / .25f, 0f, 1f));
         float width = radius * 1.15f * pop, height = radius * 1.65f * pop;
-        float left = x + player.x * w - width * .5f, bottom = y + player.y * h + radius * 1.5f;
+        float left = x + side(player.x) * w - width * .5f, bottom = y + side(player.y) * h + radius * 1.5f;
         tint(batch, StyleFactory.SURFACE_DEEP, .9f, parentAlpha);
         solid.draw(batch, left - 2f, bottom - 2f, width + 4f, height + 4f);
         tint(batch, cardRed ? StyleFactory.DANGER : StyleFactory.SOFT_YELLOW, 1f, parentAlpha);
@@ -1494,12 +1507,12 @@ public class MiniTacticalField extends Actor {
     }
 
     private void drawBall(Batch batch, float x, float y, float w, float h, float radius, float parentAlpha) {
-        float ballX = x + ballPos.x * w, ballY = y + ballPos.y * h, lift = ballHeight * radius * .85f;
+        float ballX = x + side(ballPos.x) * w, ballY = y + side(ballPos.y) * h, lift = ballHeight * radius * .85f;
         for (int age = TRAIL - 1; age > 0; age--) {
             int index = Math.floorMod(trailHead - age, TRAIL);
             float fade = 1f - age / (float) TRAIL;
             glow(batch, flyingShot ? COLOR_HIGHLIGHT : Color.WHITE,
-                x + trailX[index] * w, y + trailY[index] * h, radius * (0.35f + 0.5f * fade), 0.55f * fade, parentAlpha);
+                x + side(trailX[index]) * w, y + side(trailY[index]) * h, radius * (0.35f + 0.5f * fade), 0.55f * fade, parentAlpha);
         }
         // A sombra fica no gramado; a distância até ela mostra a altura.
         shadow(batch, ballX + lift * 0.25f, ballY, radius * (0.5f + ballHeight * .05f), parentAlpha);
@@ -1515,11 +1528,11 @@ public class MiniTacticalField extends Actor {
             int slot = validSlot(duelOpponentSlot);
             Vector2 rival = (duelOpponentIsHome ? homePlayers : awayPlayers)[slot];
             drawName(batch, duelOpponentIsHome ? homeClub : awayClub, slot, duelOpponentIsHome ? 0 : 1,
-                x + rival.x * w, y + rival.y * h - radius * 2.2f, radius, 0.8f * parentAlpha);
+                x + side(rival.x) * w, y + side(rival.y) * h - radius * 2.2f, radius, 0.8f * parentAlpha);
         }
         Vector2 carrier = carrierPosition();
         drawName(batch, isHomeBallPossession ? homeClub : awayClub, currentCarrierIndex, isHomeBallPossession ? 0 : 1,
-            x + carrier.x * w, y + carrier.y * h + radius * 2.3f, radius, parentAlpha);
+            x + side(carrier.x) * w, y + side(carrier.y) * h + radius * 2.3f, radius, parentAlpha);
     }
 
     private void drawName(Batch batch, Club club, int slot, int side, float centerX, float centerY, float radius, float alpha) {
@@ -1613,7 +1626,7 @@ public class MiniTacticalField extends Actor {
         announcement = text;
         announcementColor = color;
         announcementAge = 0f;
-        announcementBelow = ballPos.y > .5f;
+        announcementBelow = side(ballPos.y) > .5f;
     }
 
     /** De -1 (visitante) a 1 (mandante); muda a luz do gramado. */

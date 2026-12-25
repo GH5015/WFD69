@@ -133,7 +133,68 @@ public final class PopupRegression extends Main {
             click(actor("tactics-best"));
             require(playerClub.getStartingXI().size() == 11 && stage().getRoot().findActor("tactics-notice") != null, "O melhor time não explicou a escolha");
         });
+        add("rodada", () -> {
+            Match match;
+            for (int count = 0; count < 45 && (match = league.getNextMatch()) != null; count++) {
+                while (league.getCurrentDate().before(match.getDate())) league.advanceDateOneDay();
+                matchEngine.simulate(match);
+                league.advanceMatch();
+            }
+            setScreen(new StaffScreen(this, playerClub));
+            require(RoundSummaryDialog.showPending(stage(), this, playerClub), "A rodada terminou sem resumo");
+            require(stage().getRoot().findActor("round-table") != null, "O resumo veio sem a tabela");
+        });
+        add("proposta-espera", () -> {
+            setScreen(new StaffScreen(this, playerClub));
+            search();
+            waitingShown = actor("trade-search") != null && league.getPendingIncomingTradeOffer() == null;
+            int before = resumed;
+            require(!search() && resumed == before, "Abriu duas buscas ao mesmo tempo");
+        });
+        add("proposta-recebida", () -> {
+            require(waitingShown, "A espera não apareceu antes da proposta");
+            await();
+            // Semana sem proposta: o avanço precisa continuar, uma única vez por busca.
+            for (int week = 0; week < 40 && league.getPendingIncomingTradeOffer() == null; week++) {
+                int before = resumed;
+                for (int day = 0; day < 7; day++) league.advanceDateOneDay();
+                if (!search()) continue;
+                await();
+                require(resumed - before == (league.getPendingIncomingTradeOffer() == null ? 1 : 0), "O avanço não retomou certo depois da busca");
+            }
+            require(league.getPendingIncomingTradeOffer() != null, "Nenhuma proposta em quarenta semanas");
+        });
         add("comissao", () -> setScreen(new StaffScreen(this, playerClub)));
+    }
+
+    private int resumed;
+    private boolean waitingShown;
+
+    /** Vira a semana até alguém ligar; devolve se a janela de espera abriu. */
+    private boolean search() {
+        try {
+            java.lang.reflect.Method receive = Class.forName("io.github.some_example_name.screens.TradeSearchDialog").getDeclaredMethod("receiveOffer",
+                Stage.class, io.github.some_example_name.Main.class, io.github.some_example_name.model.Club.class, Runnable.class);
+            receive.setAccessible(true);
+            Runnable resume = () -> resumed++;
+            boolean open = stage().getRoot().findActor("trade-search") != null;
+            for (int week = 0; week < 12; week++) {
+                league.requestIncomingOfferSearch();
+                boolean opened = (boolean) receive.invoke(null, stage(), this, playerClub, resume);
+                if (open) return false;
+                if (opened) return true;
+                for (int day = 0; day < 7; day++) league.advanceDateOneDay();
+            }
+            throw new AssertionError("Doze semanas sem nenhum telefonema");
+        } catch (ReflectiveOperationException problem) { throw new AssertionError(problem); }
+    }
+
+    private void await() {
+        for (int wait = 0; stage().getRoot().findActor("trade-search") != null; wait++) {
+            require(wait < 400, "A busca de trocas não terminou");
+            try { Thread.sleep(20L); } catch (InterruptedException stopped) { throw new AssertionError(stopped); }
+            stage().act(.05f);
+        }
     }
 
     private MatchEvent injury() {

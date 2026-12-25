@@ -235,6 +235,10 @@ public final class TradeTable {
      * jogador e pedir menos. Cada um é o mais barato do seu tipo para o usuário.
      */
     public static List<Idea> ideas(League league, TradeOffer offer) {
+        return TradeValueCache.during(league.getCurrentSeason(), () -> findIdeas(league, offer));
+    }
+
+    private static List<Idea> findIdeas(League league, TradeOffer offer) {
         List<Idea> ideas = new ArrayList<>();
         if (offer.getTargetAssetCount() == 0) return ideas;
         Search search = new Search(league, offer);

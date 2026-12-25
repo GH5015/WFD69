@@ -537,11 +537,7 @@ public class OffSeasonScreen implements Screen {
                         CareerOverlay.advanceOneDay(game, club);
                         if ("OFFSEASON".equals(game.league.getCurrentStage())) {
                             refreshUI();
-                            if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
-                                game.collectFreeAgencyDecisions();
-                                if (game.league.getUnreadInboxCount() > 0)
-                                    game.setScreen(new InboxScreen(game, club));
-                            }
+                            if (!TradeSearchDialog.receiveOffer(stage, game, club, OffSeasonScreen.this::reviewDay)) reviewDay();
                         } else {
                             game.setScreen(new ClubManagementScreen(game, club));
                         }
@@ -594,6 +590,12 @@ public class OffSeasonScreen implements Screen {
         if (phase == OffseasonPhase.DRAFT) return game.league.isDraftLotteryCompleted() && !game.league.isDraftFinalized();
         if (phase == OffseasonPhase.FINAL_HOST) return game.league.isDraftFinalized();
         return true;
+    }
+
+    private void reviewDay() {
+        game.collectFreeAgencyDecisions();
+        if (game.league.getUnreadInboxCount() > 0)
+            game.setScreen(new InboxScreen(game, club));
     }
 
     /** Usado pelo botão de continuar do menu lateral, a partir de qualquer tela. */
@@ -666,11 +668,7 @@ public class OffSeasonScreen implements Screen {
         }
         if ("OFFSEASON".equals(game.league.getCurrentStage())) {
             refreshUI();
-            if (!IncomingTradeOfferDialog.showPending(stage, game, club)) {
-                game.collectFreeAgencyDecisions();
-                if (game.league.getUnreadInboxCount() > 0)
-                    game.setScreen(new InboxScreen(game, club));
-            }
+            if (!TradeSearchDialog.receiveOffer(stage, game, club, this::reviewDay)) reviewDay();
         } else {
             game.setScreen(new ClubManagementScreen(game, club));
         }

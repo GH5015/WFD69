@@ -231,6 +231,7 @@ public final class CareerScreensRegression extends Main {
                 tab(finder, "selected", asset);
                 setScreen(finder);
                 call(finder, "showTradeFinderResults");
+                awaitSearch();
             });
         }
         for (boolean results : new boolean[] {false, true}) {
@@ -250,6 +251,7 @@ public final class CareerScreensRegression extends Main {
                 require(((List<?>) chosen.get(finder)).size() == (results ? 4 : 5), "O pacote passou do limite ou perdeu ativos");
                 if (results) {
                     call(finder, "showPackageResults");
+                    awaitSearch();
                     return;
                 }
                 Player target = league.getClubs().get(2).getSquad().get(9);
@@ -268,6 +270,7 @@ public final class CareerScreensRegression extends Main {
             setScreen(finder);
             tab(finder, "selected", null);
             call(finder, "showTradeFinderResults");
+            awaitSearch();
         });
         add("scouting", () -> setScreen(new DraftScoutingScreen(this, playerClub, draftScoutManager)));
         add("scouting-filtros", () -> {
@@ -523,7 +526,17 @@ public final class CareerScreensRegression extends Main {
         return null;
     }
 
+    /** A busca de trocas corre em outra thread: espera ela terminar e abrir o resultado. */
+    private void awaitSearch() {
+        for (int wait = 0; stage().getRoot().findActor("trade-search") != null; wait++) {
+            require(wait < 400, "A busca de trocas não terminou");
+            try { Thread.sleep(20L); } catch (InterruptedException stopped) { throw new AssertionError(stopped); }
+            stage().act(.05f);
+        }
+    }
+
     private void press(String name) {
+        awaitSearch();
         com.badlogic.gdx.scenes.scene2d.Actor actor = stage().getRoot().findActor(name);
         require(actor != null, "Botão ausente: " + name);
         for (com.badlogic.gdx.scenes.scene2d.EventListener listener : actor.getListeners()) {

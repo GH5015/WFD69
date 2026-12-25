@@ -23,7 +23,6 @@ import io.github.some_example_name.model.ClubFacility;
 import io.github.some_example_name.model.AiFacilityService;
 import io.github.some_example_name.model.AiTradeService;
 import io.github.some_example_name.model.AiStadiumRenovationService;
-import io.github.some_example_name.model.IncomingTradeOfferService;
 import io.github.some_example_name.model.LockerRoomService;
 import io.github.some_example_name.model.Match;
 import io.github.some_example_name.model.OffseasonPhase;
@@ -244,7 +243,8 @@ public final class CareerOverlay
             String previousStage = game.league.getCurrentStage();
             int unreadBefore = game.league.getUnreadInboxCount();
             boolean dialogShown = advanceOneDayAndShowRoundSummary(game, club, stage);
-            if (dialogShown && game.league.getPendingIncomingTradeOffer() != null) return true;
+            if (TradeSearchDialog.isRunning(stage)
+                || dialogShown && game.league.getPendingIncomingTradeOffer() != null) return true;
             if (game.league.getUnreadInboxCount() > unreadBefore) {
                 game.setScreen(new InboxScreen(game, club));
                 return false;
@@ -840,10 +840,15 @@ public final class CareerOverlay
             club
         );
 
-        if (IncomingTradeOfferDialog.showPending(stage, game, club)) {
-            return true;
-        }
+        // Sem proposta, o avanço retoma de onde parou para esperar a busca.
+        if (TradeSearchDialog.receiveOffer(stage, game, club, () -> {
+            if (!finishDay(game, club, stage)) advanceFrom(game, club, stage);
+        })) return true;
 
+        return finishDay(game, club, stage);
+    }
+
+    private static boolean finishDay(Main game, Club club, Stage stage) {
         if (game.freeAgencyService != null) game.collectFreeAgencyDecisions();
 
         /*
@@ -951,7 +956,8 @@ public final class CareerOverlay
             }
             LockerRoomService.processWeekly(game.league, club);
             AiTradeService.processWeeklyTrade(game.league, club);
-            IncomingTradeOfferService.processWeeklyOffer(game.league, club);
+            // A busca em si fica para depois do dia processado, com a tela de espera à vista.
+            game.league.requestIncomingOfferSearch();
             game.league.generateWeeklyNewsIfNeeded();
         }
         if (game.freeAgencyService != null) {
