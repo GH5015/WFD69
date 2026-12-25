@@ -53,6 +53,7 @@ public final class SceneRegressionTest {
         require(MotionClips.get() != null, "Arquivo de movimentos ausente ou estragado");
         athletes();
         steps();
+        dives();
         System.out.println("Scenes: seats follow capacity, tiers, previews, works, facility levels and athletes OK.");
     }
 
@@ -123,6 +124,30 @@ public final class SceneRegressionTest {
             }
             require(steps >= 4, "Quase não dá passos a " + speed + " m/s: " + steps);
             require(planted > 0 && slip / planted < speed * .35f, "O pé patina a " + speed + " m/s: " + slip / Math.max(1, planted));
+        }
+    }
+
+    /** O goleiro voa para onde vai, mesmo que antes tenha dado um passo para o outro lado. */
+    private static void dives() {
+        com.badlogic.gdx.math.Vector3 head = new com.badlogic.gdx.math.Vector3();
+        for (int way = -1; way <= 1; way += 2) {
+            PitchCast cast = new PitchCast();
+            PitchCast.Figure keeper = cast.figures[0];
+            com.badlogic.gdx.graphics.Color white = com.badlogic.gdx.graphics.Color.WHITE;
+            keeper.kit = new PitchCast.Kit(white, white, white, white, white, null);
+            keeper.visible = true;
+            keeper.mood = PitchCast.Mood.KEEPER;
+            cast.ball.set(0f, .21f, 12f);
+            float x = 0f;
+            for (int i = 0; i < 90; i++) {
+                x += i < 40 ? 0f : i < 60 ? -way * 1.4f / 60f : way * 3.6f / 60f;
+                keeper.at(x, 0f);
+                keeper.lift = i < 60 ? 0f : Math.min(.4f, .06f + (i - 60) * .02f);
+                cast.update(1f / 60f);
+            }
+            keeper.motion.body.head(0f, 1.65f, 0f, head);
+            float across = head.x * com.badlogic.gdx.math.MathUtils.cosDeg(keeper.yaw) + head.z * com.badlogic.gdx.math.MathUtils.sinDeg(keeper.yaw);
+            require(across * way > .4f, "O goleiro caiu de costas para a bola: " + across);
         }
     }
 

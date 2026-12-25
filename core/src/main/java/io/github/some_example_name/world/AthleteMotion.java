@@ -87,6 +87,7 @@ final class AthleteMotion {
     // =========================================================
 
     void update(Figure who, PitchCast cast, float delta, boolean first) {
+        fall(who, delta, first);
         settle(who, delta, first);
         float ballX = cast.ball.x - x(who), ballZ = cast.ball.z - z(who), far = (float) Math.sqrt(ballX * ballX + ballZ * ballZ);
         track(who, delta, first);
@@ -151,6 +152,16 @@ final class AthleteMotion {
         if (held) { who.pace = 0f; return; }
         who.pace = who.speed;
     }
+
+    /** Quando o roteiro para no meio de um salto, o corpo termina de cair sozinho. */
+    private void fall(Figure who, float delta, boolean first) {
+        boolean same = !first && who.lift > 0f && Math.abs(who.lift - lastLift) < .0001f;
+        lastLift = who.lift;
+        hung = same ? hung + delta : 0f;
+        float drop = Math.max(0f, hung - .08f);
+        who.lift = Math.max(0f, who.lift - 4.9f * drop * drop);
+    }
+    private float lastLift, hung;
 
     /** Aceleração, curva e a direção das pernas em relação ao tronco. */
     private void track(Figure who, float delta, boolean first) {
@@ -230,7 +241,7 @@ final class AthleteMotion {
             case KICK: swing(who, cast, clips, delta); break;
             case AIR: leap(who, cast, clips, t); break;
             case SET: guard(who, delta, t); break;
-            case DIVE: dive(who); break;
+            case DIVE: dive(who, delta); break;
             case DOWN:
                 if (clips != null) {
                     clips.seated.read(clips.seated.length * (.5f - .5f * MathUtils.cos(t * 1.1f)), raw);
@@ -445,24 +456,26 @@ final class AthleteMotion {
         }
     }
 
-    private void dive(Figure who) {
-        if (time == 0f) way = Math.signum(side) == 0f ? 1f : Math.signum(side);
+    private void dive(Figure who, float delta) {
+        // o passo de ajuste antes do voo pode ser para o outro lado: o rumo só se firma quando o corpo já partiu
+        if (time == 0f || time < .22f && side * way < -.3f) way = side < 0f ? -1f : 1f;
+        tilt = time == 0f ? 0f : MathUtils.lerp(tilt, way, 1f - (float) Math.exp(-delta * 16f));
         float up = MathUtils.clamp(time / .24f, 0f, 1f), down = MathUtils.clamp(landed / .14f, 0f, 1f);
         up = up * up * (3f - 2f * up);
         boolean left = way > 0f;
         // a perna de baixo empurra e estica; a de cima sobe dobrada
         float low = MathUtils.lerp(46f, 4f, up), lowKnee = MathUtils.lerp(78f, 8f, up), high = MathUtils.lerp(40f, 52f, up), highKnee = MathUtils.lerp(56f, 74f, up);
-        raw.stand(MathUtils.lerp(20f, 2f, up), left ? low : high, left ? lowKnee : highKnee, left ? high : low, left ? highKnee : lowKnee, 10f, -8f);
+        raw.stand(MathUtils.lerp(20f, 2f, up), left ? low : high, left ? lowKnee : highKnee, left ? high : low, left ? highKnee : lowKnee, MathUtils.lerp(10f, 0f, down), -8f);
         raw.arm(1, MathUtils.lerp(60f, 166f, up), left ? 4f : 10f, 14f).arm(-1, MathUtils.lerp(60f, 166f, up), left ? 10f : 4f, 14f);
-        float roll = way * MathUtils.lerp(24f, 80f, up) + way * 7f * down;
+        float roll = tilt * MathUtils.lerp(24f, 80f, up) + way * 7f * down;
         float stood = raw.hipY;
         raw.rotate(0f, 0f, 1f, -roll, 0, AthletePose.PARTS - 1);
-        raw.rotate(0f, 1f, 0f, way * 10f * up, AthletePose.CHEST, AthletePose.FOREARM_R);
-        raw.hipX = way * .22f * up;
+        raw.rotate(0f, 1f, 0f, tilt * 10f * up, AthletePose.CHEST, AthletePose.FOREARM_R);
+        raw.hipX = tilt * .22f * up;
         raw.hipY = MathUtils.lerp(stood * .92f, .165f, up);
         air = who.lift * MathUtils.lerp(.35f, 1f, up);
     }
-    private float way = 1f;
+    private float way = 1f, tilt;
 
     /** As mãos procuram a bola enquanto ela passa perto. */
     private void gloves(Figure who, PitchCast cast, float far) {
