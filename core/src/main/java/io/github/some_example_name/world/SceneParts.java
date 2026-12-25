@@ -2,6 +2,7 @@ package io.github.some_example_name.world;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.utils.Array;
 
 /** Peças usadas pelas duas maquetes. */
 final class SceneParts {
@@ -130,6 +131,7 @@ final class SceneParts {
 
     /** @param detail 0 para o horizonte, 1 para as ruas, 2 para perto da câmera */
     static void plant(SceneMesh mesh, float x, float y, float z, float size, int seed, int kind, int detail) {
+        if (photographed(mesh, x, y, z, size, seed, kind)) return;
         mesh.at(x, y, z, random(seed + 5) * 360f);
         Color leaf = LEAVES[Math.floorMod(seed, LEAVES.length)];
         int sides = detail == 0 ? 5 : detail == 1 ? 6 : 8;
@@ -173,6 +175,26 @@ final class SceneParts {
             }
         }
         mesh.home();
+    }
+
+    /** Altura de cada espécie com tamanho 1, em metros, na ordem dos tipos. */
+    private static final float[] HEIGHTS = {8.8f, 10.5f, 8.8f, 9.6f, 12.2f};
+    private static final Color SHADE = new Color();
+
+    /** Planta uma das árvores fotografadas da espécie; falso quando não há nenhuma e a copa precisa ser modelada. */
+    private static boolean photographed(SceneMesh mesh, float x, float y, float z, float size, int seed, int kind) {
+        Array<PhotoLibrary.Tree> trees = PhotoLibrary.trees();
+        int fit = 0;
+        for (PhotoLibrary.Tree tree : trees) if (tree.kind == kind) fit++;
+        if (fit == 0) return false;
+        int pick = Math.min(fit - 1, (int) (random(seed * 11 + 29) * fit));
+        for (PhotoLibrary.Tree tree : trees) {
+            if (tree.kind != kind || pick-- > 0) continue;
+            float tall = HEIGHTS[kind] * size, light = .43f + .13f * random(seed + 41), warm = (random(seed * 5 + 3) - .5f) * .07f;
+            mesh.sprout(x, y, z, tall * tree.side, tall * tree.center, random(seed + 5) * MathUtils.PI2, tree.row, SHADE.set(light + warm, light, light - warm * .6f, 1f));
+            return true;
+        }
+        return false;
     }
 
     private static final Color[] PALMS = {Color.valueOf("5C8436"), Color.valueOf("6B8F3E"), Color.valueOf("4F7A34")};

@@ -101,7 +101,8 @@ public final class CampusScene extends Scene {
     }
 
     private void trees() {
-        for (int i = 0; i < 210; i++) {
+        int many = PhotoLibrary.trees().size > 0 ? 480 : 210; // as fotografadas pesam bem menos que as modeladas
+        for (int i = 0; i < many; i++) {
             float angle = SceneParts.random(i + 60) * 360f, r = radius * (.30f + .66f * (float) Math.sqrt(SceneParts.random(i + 900)));
             float x = MathUtils.cosDeg(angle) * r, z = MathUtils.sinDeg(angle) * r;
             // o bosque recua conforme as estruturas chegam

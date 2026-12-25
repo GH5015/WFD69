@@ -1,4 +1,4 @@
-WORLD FOOTBALL LEAGUE '69 - CRÉDITOS DOS ESCUDOS, UNIFORMES, TROFÉUS E MOVIMENTOS
+WORLD FOOTBALL LEAGUE '69 - CRÉDITOS DOS ESCUDOS, UNIFORMES, TROFÉUS, MOVIMENTOS E MATERIAIS
 
 Parte dos símbolos dos escudos, das estampas e dos troféus vem do Game-icons.net
 (https://game-icons.net), de Lorc, Delapouite e demais colaboradores,
@@ -19,3 +19,14 @@ Os movimentos dos jogadores em campo partem da CMU Graphics Lab Motion Capture
 Database, adaptados ao atleta do jogo:
 The data used in this project was obtained from mocap.cs.cmu.edu.
 The database was created with funding from NSF EIA-0196217.
+
+Superfícies, árvores, gramado e céus (pasta materiais) partem de fotografias e
+escaneamentos em domínio público (CC0 1.0), recortados e ajustados para o jogo:
+https://creativecommons.org/publicdomain/zero/1.0/
+Poly Haven (https://polyhaven.com): forrest_ground_01, concrete_wall_007,
+red_brick_03, asphalt_02, brown_mud_03, rock_face_03, painted_plaster_wall,
+roof_tiles_14, palm_tree_bark, jacaranda_tree, tree_small_02, island_tree_01,
+fir_tree_01, fir_sapling_medium, fern_02, grass_bermuda_01,
+kloofendal_43d_clear_puresky, kloofendal_48d_partly_cloudy_puresky,
+aristea_wreck_puresky, kloppenheim_07_puresky
+ambientCG (https://ambientcg.com): Fabric070, Leather037

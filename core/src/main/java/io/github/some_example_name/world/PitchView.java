@@ -56,6 +56,8 @@ public final class PitchView extends Actor implements Disposable {
     private Mesh solid;
     Mesh actors;
     private boolean broken, shadowReady, drawn;
+    /** Fotos de árvores já recebidas quando a sombra foi feita. */
+    private int planted;
     private float time, party;
     /** Pontos desenhados por ponto da tela; zero não desenha nada. */
     float quality = 1.5f;
@@ -72,6 +74,7 @@ public final class PitchView extends Actor implements Disposable {
         try {
             canvas = new SceneCanvas();
             canvas.inside = true;
+            canvas.skySeed = (spec.club == null ? 0 : spec.club.hashCode()) + Float.floatToIntBits(this.fill) % 9973; // cada partida com o seu céu
             castShader = SceneCanvas.compile(SceneShaders.CAST_VERTEX, SceneShaders.CAST_FRAGMENT);
             castTarget = new FrameBuffer(Pixmap.Format.RGBA8888, CAST_SIZE, CAST_SIZE, false);
             castTarget.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
@@ -160,6 +163,7 @@ public final class PitchView extends Actor implements Disposable {
         bodies = Math.min(bodies, actors.getNumVertices());
 
         SceneCanvas.solidState();
+        if (planted != PhotoLibrary.arrivals()) { planted = PhotoLibrary.arrivals(); shadowReady = false; }
         if (!shadowReady) { canvas.drawShadow(solid, scene.radius); shadowReady = true; }
         // a sombra é calculada só no trecho do gramado que a câmera mostra
         float centerX = focus.x, centerZ = focus.z, dx = centerX - camera.position.x, dz = centerZ - camera.position.z;

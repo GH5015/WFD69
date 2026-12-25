@@ -881,6 +881,7 @@ public class Main extends Game {
         CareerOverlay.disposeAssets();
         IconTextButton.dispose();
         io.github.some_example_name.utils.PortraitGallery.dispose();
+        io.github.some_example_name.world.PhotoLibrary.dispose();
 
         if (transitionRenderer != null) {
             transitionRenderer.dispose();

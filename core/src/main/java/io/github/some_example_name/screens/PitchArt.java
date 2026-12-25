@@ -2,12 +2,17 @@ package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import io.github.some_example_name.world.PhotoLibrary;
 
 /** Gramado, torcida e fichas do campo tático, gerados uma vez: corte de grama, desgaste e cal irregular. */
 final class PitchArt {
     private static final int GRASS_DARK = 0x245A2C, GRASS_LIGHT = 0x34743A, SOIL = 0x7A6E42;
     private static final int STRIPES = 14, TILE = 256;
     private static float[] grain;
+    /** Fotos da grama e da terra, vistas de cima; nulas se os arquivos faltarem. */
+    private static final int SHOT = 256;
+    private static float[] lawn, dirt;
+    private static boolean shot;
 
     private PitchArt() { }
 
@@ -19,43 +24,66 @@ final class PitchArt {
         int across = Math.round(width * scale), tall = Math.round(height * scale);
         Pixmap pixels = new Pixmap(across, tall, Pixmap.Format.RGB888);
         java.nio.ByteBuffer out = pixels.getPixels();
-        byte[] row = new byte[across * 3];
         float fieldWidth = width - marginX * 2f, fieldHeight = height - bottom - top;
-        java.util.Random random = new java.util.Random(7L);
-        for (int py = 0; py < tall; py++) {
-            for (int px = 0; px < across; px++) {
-                float x = (px + .5f) / scale - marginX, y = (tall - py - .5f) / scale - bottom;
-                float u = x / fieldWidth, v = y / fieldHeight;
-                boolean inside = u >= 0f && u <= 1f && v >= 0f && v <= 1f;
-
-                // Corte em faixas com borda macia e um cruzado bem leve; a grama não cresce igual em todo canto.
-                float wide = noise(x * .012f, y * .015f), patch = noise(x * .055f + 40f, y * .07f + 9f), leaf = noise(x * .9f, y * .9f + 70f);
-                float stripe = smoothWave(u * STRIPES + (patch - .5f) * .05f), cross = smoothWave(v * 8f);
-                float light = (inside ? stripe * .66f + cross * .16f : .30f) + (wide - .5f) * .34f + (patch - .5f) * .22f;
-                // Refletores nos quatro cantos do estádio e penumbra nas bordas.
-                float cu = Math.abs(u - .5f) * 2f, cv = Math.abs(v - .5f) * 2f;
-                float shade = (inside ? 1.10f : 1.02f) - .16f * cu * cu - .12f * cv * cv;
-                shade += (leaf - .5f) * .16f + (random.nextFloat() - .5f) * .05f;
-
-                float worn = Math.max(0f, wear(x, y, fieldWidth, fieldHeight) - (1f - patch) * .55f - (1f - leaf) * .22f);
-                float line = inside || near(x, y, fieldWidth, fieldHeight) ? lineCoverage(x, y, fieldWidth, fieldHeight) * (.70f + .22f * leaf + .10f * patch) : 0f;
-                for (int channel = 0; channel < 3; channel++) {
-                    int shift = 16 - channel * 8;
-                    float dark = GRASS_DARK >> shift & 0xff, bright = GRASS_LIGHT >> shift & 0xff, soil = SOIL >> shift & 0xff;
-                    float grass = dark + (bright - dark) * light;
-                    grass = (grass + (soil - grass) * Math.min(.42f, worn * .8f)) * shade;
-                    float painted = grass + ((channel == 1 ? 242f : 235f) - grass) * Math.min(1f, line);
-                    row[px * 3 + channel] = (byte) Math.max(0, Math.min(255, Math.round(painted)));
-                }
-            }
-            out.position(py * across * 3);
-            out.put(row);
+        if (!shot) {
+            shot = true;
+            lawn = PhotoLibrary.shade("gramado", SHOT);
+            dirt = PhotoLibrary.shade("terra", SHOT);
         }
-        out.position(0);
+        noise(0f, 0f); // monta a grade de ruído antes de dividir as linhas entre os núcleos
+        java.util.stream.IntStream.range(0, tall).parallel().forEach(py -> {
+            byte[] row = new byte[across * 3];
+            java.util.Random random = new java.util.Random(7L + py * 7919L);
+            for (int px = 0; px < across; px++) {
+                point(row, px, py, (px + .5f) / scale - marginX, (tall - py - .5f) / scale - bottom, fieldWidth, fieldHeight, random.nextFloat());
+            }
+            java.nio.ByteBuffer into = out.duplicate();
+            into.position(py * row.length);
+            into.put(row);
+        });
         Texture texture = new Texture(pixels);
         texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         pixels.dispose();
         return texture;
+    }
+
+    /** Um ponto do gramado. Fica fora do laço para a máquina virtual compilá-lo logo nas primeiras linhas. */
+    private static void point(byte[] row, int px, int py, float x, float y, float fieldWidth, float fieldHeight, float chance) {
+        float u = x / fieldWidth, v = y / fieldHeight;
+        boolean inside = u >= 0f && u <= 1f && v >= 0f && v <= 1f;
+
+        // Corte em faixas com borda macia e um cruzado bem leve; a grama não cresce igual em todo canto.
+        float wide = noise(x * .012f, y * .015f), patch = noise(x * .055f + 40f, y * .07f + 9f), leaf = noise(x * .9f, y * .9f + 70f);
+        float stripe = smoothWave(u * STRIPES + (patch - .5f) * .05f), cross = smoothWave(v * 8f);
+        float light = (inside ? stripe * .66f + cross * .16f : .30f) + (wide - .5f) * .34f + (patch - .5f) * .22f;
+        // Refletores nos quatro cantos do estádio e penumbra nas bordas.
+        float cu = Math.abs(u - .5f) * 2f, cv = Math.abs(v - .5f) * 2f;
+        float shade = (inside ? 1.10f : 1.02f) - .16f * cu * cu - .12f * cv * cv;
+        float blades = photo(lawn, px * .976f - py * .858f, px * .858f + py * .976f) * .6f + photo(lawn, px * .55f + py * .24f + 91f, py * .55f - px * .24f) * .4f;
+        if (lawn == null) shade += (leaf - .5f) * .16f + (chance - .5f) * .05f;
+        else shade *= 1f + (blades - 1f) * .42f;
+        float ground = photo(dirt, px * .76f - py * .24f, px * .24f + py * .76f);
+
+        float worn = Math.max(0f, wear(x, y, fieldWidth, fieldHeight) - (1f - patch) * .55f - (1f - leaf) * .22f);
+        float line = inside || near(x, y, fieldWidth, fieldHeight) ? lineCoverage(x, y, fieldWidth, fieldHeight) * (.70f + .22f * leaf + .10f * patch) : 0f;
+        for (int channel = 0; channel < 3; channel++) {
+            int shift = 16 - channel * 8;
+            float dark = GRASS_DARK >> shift & 0xff, bright = GRASS_LIGHT >> shift & 0xff, soil = (SOIL >> shift & 0xff) * ground;
+            float grass = dark + (bright - dark) * light;
+            grass = (grass + (soil - grass) * Math.min(.42f, worn * .8f)) * shade;
+            float painted = grass + ((channel == 1 ? 242f : 235f) - grass) * Math.min(1f, line);
+            row[px * 3 + channel] = (byte) Math.max(0, Math.min(255, Math.round(painted)));
+        }
+    }
+
+    /** Ponto de uma foto que se repete, 1 sem ela; quem chama gira as coordenadas para a emenda não formar quadrados. */
+    private static float photo(float[] shades, float u, float v) {
+        if (shades == null) return 1f;
+        int ix = (int) Math.floor(u), iy = (int) Math.floor(v), mask = SHOT - 1;
+        float fx = u - ix, fy = v - iy;
+        int row = (iy & mask) * SHOT, next = (iy + 1 & mask) * SHOT, left = ix & mask, right = ix + 1 & mask;
+        float low = shades[row + left] * (1f - fx) + shades[row + right] * fx, high = shades[next + left] * (1f - fx) + shades[next + right] * fx;
+        return low + (high - low) * fy;
     }
 
     /** Onde as chuteiras castigam: boca do gol, marca do pênalti, centro e a beirada de quem corre com a bandeira. */

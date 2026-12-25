@@ -165,6 +165,8 @@ final class AthleteCrew implements Disposable {
         SceneCanvas.unit(body, "u_near", SceneCanvas.NEAR);
         SceneCanvas.unit(body, "u_digits", SceneCanvas.DIGITS);
         SceneCanvas.unit(body, "u_kitArt", SceneCanvas.KIT);
+        PhotoLibrary.bind(false);
+        SceneCanvas.unit(body, "u_grain", PhotoLibrary.GRAIN);
         for (String other : new String[]{"u_shadow", "u_crest", "u_cast"}) SceneCanvas.unit(body, other, SceneCanvas.DIGITS);
         SceneCanvas.set(body, "u_nearSize", reach);
         SceneCanvas.set(body, "u_eye", eye.x, eye.y, eye.z);

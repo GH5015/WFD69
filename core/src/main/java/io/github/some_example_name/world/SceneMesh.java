@@ -76,6 +76,17 @@ final class SceneMesh {
         data.add(param);
     }
 
+    /** Árvore fotografada com o pé em (x, y, z); o shader a vira para quem olha. */
+    void sprout(float x, float y, float z, float side, float center, float turn, int row, Color tint) {
+        home().paint(tint, FOLIAGE, 10f + row);
+        vertex(x, y, z, side, center, turn, -1f, -1f);
+        vertex(x, y, z, side, center, turn, 1f, -1f);
+        vertex(x, y, z, side, center, turn, 1f, 1f);
+        vertex(x, y, z, side, center, turn, -1f, -1f);
+        vertex(x, y, z, side, center, turn, 1f, 1f);
+        vertex(x, y, z, side, center, turn, -1f, 1f);
+    }
+
     /** Chão plano com o centro em (x, z). */
     SceneMesh plate(float x, float y, float z, float w, float d) {
         float a = w / 2f, b = d / 2f;

@@ -55,6 +55,8 @@ public final class SceneView extends WidgetGroup implements Disposable {
     private final Color shirt = new Color(Color.WHITE), trim = new Color(Color.GRAY);
 
     private SceneCanvas canvas;
+    /** Fotos de árvores já recebidas quando a sombra foi feita. */
+    private int planted, photos;
     private Mesh solid, ghost;
     private Texture crest;
     private Scene scene;
@@ -257,6 +259,8 @@ public final class SceneView extends WidgetGroup implements Disposable {
         slowFrames = delta > .030f ? slowFrames + 1 : Math.max(0, slowFrames - 2);
         if (slowFrames > 45 && quality > 1f) { quality -= .5f; slowFrames = 0; }
         placeCamera();
+        int received = PhotoLibrary.receive();
+        if (received != photos) { photos = received; dirty = true; }
         // parada, a cena só precisa de metade dos quadros para a torcida se mexer
         if (dirty || changed || motion && ++frames % 2 == 0) {
             try { render(); dirty = false; } catch (RuntimeException problem) { fail(problem); }
@@ -297,6 +301,7 @@ public final class SceneView extends WidgetGroup implements Disposable {
         if (width > MAX_WIDTH) { height = Math.round(height * (float) MAX_WIDTH / width); width = MAX_WIDTH; }
         canvas.resize(width, height);
         SceneCanvas.solidState();
+        if (planted != PhotoLibrary.arrivals()) { planted = PhotoLibrary.arrivals(); shadowDirty = true; }
         if (shadowDirty) { canvas.drawShadow(solid, scene.radius); canvas.drawSurroundings(solid, SceneCanvas.CITY_SHADOW); shadowDirty = false; }
         canvas.hazeStart = distance + scene.radius * .9f;
         canvas.reach = quality > 1.1f ? 3.2f : 0f;

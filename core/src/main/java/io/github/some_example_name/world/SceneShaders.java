@@ -22,7 +22,29 @@ final class SceneShaders {
         + "  }\n"
         + "  return p;\n}\n";
 
-    static final String VERTEX = VERTEX_COMMON
+    /**
+     * Árvore fotografada: um quadro que se vira para quem olha. Os quatro cantos guardam o pé dela em a_position e, em
+     * a_normal, o lado do quadro, a altura do centro e o giro; v_rest leva a vista da folha de recortes mais próxima.
+     */
+    private static final String PLANTED =
+        "bool planted() { return abs(a_data.x - 12.0) < 0.5 && a_data.y > 9.5; }\n"
+        + "vec3 facingUs(out vec3 normal, out vec3 sight) {\n"
+        + "  vec3 c = a_position + vec3(0.0, a_normal.y, 0.0), d = normalize(u_eye - c), r = normalize(vec3(d.z, 0.0, -d.x) + vec3(1e-5, 0.0, 0.0)), up = cross(d, r);\n"
+        + "  normal = normalize(r * a_uv.x + up * a_uv.y + d * 0.55 + vec3(0.0, 0.30, 0.0));\n"
+        + "  sight = vec3((atan(d.x, d.z) + a_normal.z) * 1.2732395 + 16.0, smoothstep(0.26, 0.62, d.y), a_normal.x);\n"
+        + "  return c + (r * a_uv.x + up * a_uv.y) * a_normal.x * 0.5;\n"
+        + "}\n";
+    /** Folha de recortes: uma árvore por linha, oito lados vistos do chão e oito vistos do alto. */
+    private static final String TREES =
+        "uniform sampler2D u_trees;\n"
+        + "vec4 cutout(vec2 at, float row, float column) { return texture2D(u_trees, (vec2(column, row) + clamp(vec2(at.x, 1.0 - at.y), 0.012, 0.988)) / vec2(16.0, 8.0)); }\n"
+        + "vec4 treeAt(vec2 corner, vec3 sight, float row) {\n"
+        + "  vec2 at = corner * 0.5 + 0.5; float a = mod(sight.x, 8.0), i = floor(a), next = mod(i + 1.0, 8.0), f = smoothstep(0.30, 0.70, a - i);\n"
+        + "  vec4 low = mix(cutout(at, row, i), cutout(at, row, next), f), high = mix(cutout(at, row, i + 8.0), cutout(at, row, next + 8.0), f);\n"
+        + "  return mix(low, high, sight.y);\n"
+        + "}\n";
+
+    static final String VERTEX = VERTEX_COMMON + PLANTED
         + "varying vec3 v_world;\n"
         + "varying vec3 v_normal;\n"
         + "varying vec4 v_color;\n"
@@ -32,6 +54,7 @@ final class SceneShaders {
         + "void main() {\n"
         + "  vec3 p = place();\n"
         + "  v_world = p; v_normal = a_normal; v_color = a_color; v_uv = a_uv; v_data = a_data; v_rest = a_position;\n"
+        + "  if (planted()) { p = facingUs(v_normal, v_rest); v_world = p; }\n"
         + "  gl_Position = u_view * vec4(p, 1.0);\n"
         + "}\n";
 
@@ -144,6 +167,7 @@ final class SceneShaders {
         + "uniform mat4 u_wideLight;\n"
         + "uniform sampler2D u_wide;\n"
         + "uniform vec3 u_haze;\n"
+        + "uniform float u_veil;\n"
         + "uniform vec3 u_eye;\n"
         + "uniform vec3 u_sun;\n"
         + "uniform float u_night;\n"
@@ -186,6 +210,7 @@ final class SceneShaders {
         + "uniform vec4 u_brow;\n"
         + "uniform vec4 u_fur;\n"
         + "uniform vec3 u_iris;\n"
+        + "uniform sampler2D u_grain;\n" // fotos em cinza: reboco, telha, tecido e couro
         + "uniform sampler2D u_kitArt;\n"
         + "uniform sampler2D u_digits;\n"
         + "#endif\n"
@@ -202,6 +227,15 @@ final class SceneShaders {
         + "  vec3 dx = dFdx(v_world), dy = dFdy(v_world); vec3 a = cross(dy, n), b = cross(n, dx); float det = dot(dx, a);\n"
         + "  return normalize(max(abs(det), 1e-9) * n - sign(det) * (dFdx(height) * a + dFdy(height) * b));\n"
         + "}\n"
+        // foto de uma superfície: duas escalas giradas se revezam, para o ladrilho não se repetir à vista
+        + "vec4 photo(sampler2D from, vec2 p) {\n"
+        + "  return mix(texture2D(from, p), texture2D(from, mat2(0.6, 0.8, -0.8, 0.6) * p * 0.83 + 0.37), smoothstep(0.36, 0.64, noise(p * 0.31 + 3.7)));\n"
+        + "}\n"
+        + "vec3 tone(vec4 shot, float strength) { return mix(vec3(1.0), shot.rgb * 2.0, strength); }\n"
+        + "#ifndef ATHLETE\n"
+        + "uniform sampler2D u_lawn;\nuniform sampler2D u_meadow;\nuniform sampler2D u_concrete;\nuniform sampler2D u_brick;\n"
+        + "uniform sampler2D u_road;\nuniform sampler2D u_soil;\nuniform sampler2D u_rock;\nuniform sampler2D u_grain;\n" + TREES
+        + "#endif\n"
         + "float unpack(vec4 c) { return dot(c.rgb, vec3(1.0, 1.0 / 255.0, 1.0 / 65025.0)); }\n"
         + "vec2 around(float i, float count, float turn) { float a = i * 2.39996 + turn; return vec2(cos(a), sin(a)) * sqrt((i + 0.5) / count); }\n"
         // sombra suave do sol: quanto mais longe quem a faz, mais larga a penumbra
@@ -347,7 +381,7 @@ final class SceneShaders {
         + "    return;\n"
         + "  }\n"
         + "#ifdef ATHLETE\n"
-        + "  vec3 p = v_rest; float side = abs(p.x);\n"
+        + "  vec3 p = v_rest; float side = abs(p.x), knit = 0.5;\n"
         + "  float along = (side - 0.174 - p.y + 1.386) * 0.70711, out_ = (side - 0.174 + p.y - 1.386) * 0.70711;\n"
         + "  rim = 1.0;\n"
         + "  if (m == 20.0) {\n" // pele: poros, barba, lábios e sobrancelhas; o goleiro usa manga comprida e luvas
@@ -434,6 +468,7 @@ final class SceneShaders {
         + "  } else if (m == 21.0 || m == 22.0 || m == 27.0) {\n" // camisa, calção e gola: trama, dobras e costuras
         + "    float weave = sin(p.x * 3900.0) * sin(p.y * 3900.0) * seen(0.0022, pixel);\n"
         + "    fuzz = 1.0; rough = 0.80 + 0.10 * noise(p.xy * 60.0); relief = 0.00006 * weave;\n"
+        + "    knit = texture2D(u_grain, vec2(atan(p.x, p.z + 0.001) * 0.16, p.y) * 7.5).b;\n"
         + "    float wind = 0.35 * cloudy(vec2(p.x * 9.0 + p.z * 5.0, p.y * 4.5 + u_face.z)) + creases(p, side);\n"
         + "    relief += (m == 27.0 ? 0.0 : 0.0120) * wind;\n"
         + "    if (m == 21.0) {\n"
@@ -519,6 +554,7 @@ final class SceneShaders {
         + "  vec2 flat_ = abs(n.y) > 0.6 ? v_world.xz : abs(n.x) > abs(n.z) ? v_world.zy : v_world.xy;\n"
         + "  if (m == 0.0) {\n"
         + "    float grit = cloudy(flat_ * 1.7); base *= 0.93 + 0.14 * grit; rough = 0.78 + 0.2 * grit; relief = 0.010 * cloudy(flat_ * 5.0) * seen(0.20, pixel);\n"
+        + "    vec4 shot = photo(u_concrete, flat_ / 3.0); base *= tone(shot, 0.70); relief += 0.020 * shot.a * seen(0.25, pixel);\n"
         + "  } else if (m == 1.0) {\n" // torcida: cada célula é um lugar
         + "    float cell = floor(v_uv.x), x = fract(v_uv.x) - 0.5, y = v_uv.y, sector = floor(v_data.y / 131.0), ultra = step(1.5, sector) * step(sector, 3.5) * step(mod(v_data.y, 131.0), 34.0);\n"
         + "    float r = hash(vec2(cell, v_data.y)), q = hash(vec2(v_data.y, cell + 17.0)), w = hash(vec2(cell * 1.7 + 3.0, v_data.y * 0.7));\n"
@@ -561,9 +597,11 @@ final class SceneShaders {
         + "    float spots = max(1.0 - length(v_uv * vec2(2.6, 1.5)), 1.0 - length((abs(v_uv) - vec2(0.80, 0.0)) * vec2(4.2, 2.6)));\n"
         + "    float worn = clamp((max(spots, 0.0) * 1.1 + noise(v_world.xz * 0.22) * 0.75 + noise(v_world.xz * 0.9) * 0.35 - 1.05 + v_data.y * 1.25) * 2.4, 0.0, 1.0) * step(0.02, v_data.y);\n"
         + "    base = mix(base, vec3(0.42, 0.39, 0.22), worn * 0.62); rough = 0.95; relief = 0.05 * cloudy(v_world.xz * 3.0) * seen(0.4, pixel);\n"
+        + "    base *= tone(photo(u_lawn, v_world.xz / 2.2), 0.8) * tone(photo(u_meadow, v_world.xz / 34.0), 0.35);\n"
         + "  } else if (m == 3.0) {\n" // fachada conforme a época: arcos, vidro ou malha
-        + "    vec2 f = v_uv;\n"
+        + "    vec2 f = v_uv; bool bricks = v_data.y > 2.5 && v_data.y < 3.5; vec4 shot = bricks ? texture2D(u_brick, f / 2.4) : photo(u_concrete, f / 3.4);\n"
         + "    if (v_data.y < 0.5) {\n"
+        + "      base *= tone(shot, 0.9);\n"
         + "      vec2 c = vec2(fract(f.x / 6.0) - 0.5, fract(f.y / 5.5));\n"
         + "      float arch = step(abs(c.x), 0.34) * step(c.y, 0.55 + 0.27 * sqrt(max(0.0, 1.0 - c.x * c.x * 8.6))) * step(0.06, c.y);\n"
         + "      vec3 inside = mix(vec3(0.16, 0.15, 0.14), vec3(1.0, 0.72, 0.36), u_night * 0.85);\n"
@@ -575,13 +613,14 @@ final class SceneShaders {
         + "      vec3 glass = mix(vec3(0.22, 0.34, 0.42), vec3(1.0, 0.82, 0.50), u_night * on);\n"
         + "      base = mix(base, glass, band * mull); glow = band * mull * on * u_night * 0.8; coat = band * mull;\n"
         + "    } else if (v_data.y > 2.5 && v_data.y < 3.5) {\n" // tijolo com pilastras, frisos claros e janelas altas
-        + "      vec2 c = vec2(fract(f.x / 4.0) - 0.5, fract(f.y / 6.2)); float course = step(fract(f.y / 0.30), 0.16);\n"
-        + "      base *= mix(1.0, 0.86, course * seen(0.3, pixel)) * (0.84 + 0.30 * noise(vec2(f.x * 1.3, floor(f.y / 0.3)) * 2.0));\n"
+        + "      vec2 c = vec2(fract(f.x / 4.0) - 0.5, fract(f.y / 6.2));\n"
+        + "      base *= tone(shot, 1.0) * (0.88 + 0.22 * cloudy(f * 0.5)); relief = 0.030 * shot.a * seen(0.2, pixel);\n"
         + "      float tall = step(abs(c.x), 0.20) * step(0.20, c.y) * step(c.y, 0.70 + 0.10 * sqrt(max(0.0, 1.0 - c.x * c.x * 25.0))), trim_ = step(abs(c.x), 0.25) * step(0.16, c.y) * step(c.y, 0.86) * (1.0 - tall);\n"
         + "      base = mix(base, vec3(0.80, 0.76, 0.66), max(trim_ * 0.75, step(c.y, 0.07))); float on = step(0.35, hash(vec2(floor(f.x / 4.0), floor(f.y / 6.2))));\n"
         + "      base = mix(base, mix(vec3(0.17, 0.21, 0.24), vec3(1.0, 0.80, 0.48), u_night * on), tall); glow = tall * on * u_night * 0.8; coat = tall * 0.6;\n"
         + "    } else if (v_data.y > 3.5 && v_data.y < 4.5) {\n" // concreto aparente: marcas da forma, juntas e galerias escuras
         + "      float level = fract(f.y / 4.4), slot = step(0.52, level) * step(level, 0.90), streak = noise(vec2(f.x * 1.7, f.y * 0.12));\n"
+        + "      base *= tone(shot, 1.0); relief = 0.020 * shot.a * seen(0.25, pixel);\n"
         + "      base *= 0.74 + 0.26 * streak + 0.14 * cloudy(f * 1.1); base *= mix(1.0, 0.84, step(fract(f.x / 1.5), 0.05) * seen(0.4, pixel));\n"
         + "      float on = 0.5 + 0.5 * step(0.4, hash(vec2(floor(f.x / 6.0), floor(f.y / 4.4)))); base = mix(base, mix(vec3(0.15, 0.15, 0.15), vec3(1.0, 0.74, 0.42), u_night * 0.8), slot); glow = slot * u_night * 0.6 * on; rough = 0.95;\n"
         + "    } else if (v_data.y > 4.5) {\n" // almofadas translúcidas, acesas por dentro à noite
@@ -600,19 +639,22 @@ final class SceneShaders {
         + "    vec2 c = vec2(v_uv.x / 2.6, v_uv.y / 3.4); vec2 q = fract(c);\n"
         + "    float pane = step(0.14, q.x) * step(q.x, 0.86) * step(0.26, q.y) * step(q.y, 0.84);\n"
         + "    float on = step(0.40, hash(floor(c) + v_data.y));\n"
-        + "    base *= 0.93 + 0.14 * cloudy(v_uv * 1.8);\n"
+        + "    base *= (0.93 + 0.14 * cloudy(v_uv * 1.8)) * (0.35 + 1.30 * photo(u_grain, v_uv / 2.6).r);\n"
         + "    base = mix(base, mix(vec3(0.24, 0.38, 0.48), vec3(1.0, 0.84, 0.52), u_night * on), pane);\n"
         + "    glow = pane * on * u_night * 0.85; coat = pane;\n"
         + "  } else if (m == 6.0) {\n"
         + "    float grit = cloudy(v_world.xz * 0.9); base *= 0.88 + 0.16 * noise(v_world.xz * 0.35) + 0.10 * grit;\n"
         + "    rough = 0.75 + 0.22 * grit; relief = 0.014 * cloudy(v_world.xz * 7.0) * seen(0.15, pixel);\n"
+        + "    float green = step(base.r * 1.10, base.g), dark = 1.0 - step(0.42, base.g);\n"
+        + "    vec4 shot = green > 0.5 ? photo(u_meadow, v_world.xz / 4.6) : dark > 0.5 ? photo(u_road, v_world.xz / 3.6) : photo(u_concrete, v_world.xz / 3.0);\n"
+        + "    base *= tone(shot, 0.95); relief += 0.030 * shot.a * seen(0.25, pixel); if (green > 0.5) base *= tone(photo(u_meadow, v_world.xz / 41.0), 0.45);\n"
         + "  } else if (m == 8.0) {\n"
         + "    vec4 t = texture2D(u_crest, vec2(v_uv.x * 0.5 + 0.5, 0.5 - v_uv.y * 0.5));\n"
         + "    if (t.a < 0.4) discard;\n"
         + "    base = t.rgb; glow = v_data.y * mix(0.35, 0.9, u_night); rough = 0.4;\n"
         + "  } else if (m == 9.0) {\n"
         + "    float rib = step(fract(v_uv.x / 4.0), 0.10);\n"
-        + "    base *= mix(1.0, 0.80, rib) * (0.93 + 0.12 * cloudy(v_world.xz * 0.5)); glow = u_night * v_data.y * 0.22; rough = 0.38 + 0.25 * cloudy(v_world.xz * 0.8); f0 = 0.10;\n"
+        + "    base *= mix(1.0, 0.80, rib) * (0.93 + 0.12 * cloudy(v_world.xz * 0.5)) * tone(photo(u_concrete, v_world.xz / 7.0), 0.45); glow = u_night * v_data.y * 0.22; rough = 0.38 + 0.25 * cloudy(v_world.xz * 0.8); f0 = 0.10;\n"
         + "  } else if (m == 10.0) {\n"
         + "    if (v_data.y > 0.5) {\n" // mar e rio: fundo mais claro na beira, espuma e cintilação da cidade à noite
         + "      vec2 w = v_world.xz; float swell = cloudy(w * 0.045 + u_time * 0.05), chop = cloudy(w * 0.42 + vec2(u_time * 0.22, -u_time * 0.15));\n"
@@ -626,6 +668,10 @@ final class SceneShaders {
         + "    }\n"
         + "  } else if (m == 11.0) {\n"
         + "    vec2 q = fract(v_uv * (v_data.y > 0.5 ? 5.0 : 2.4)); float cord = v_data.y > 0.5 ? 0.10 : 0.052; if (q.x > cord + pixel && q.y > cord + pixel) discard; if (hash(gl_FragCoord.xy) > (v_data.y > 0.5 ? 0.55 : 0.9)) discard;\n"
+        + "  } else if (m == 12.0 && v_data.y > 9.5) {\n" // árvore fotografada
+        + "    vec4 t = treeAt(v_uv, v_rest, v_data.y - 10.0); if (t.a < mix(0.46, 0.30, smoothstep(0.05, 0.5, pixel))) discard;\n"
+        + "    float light = dot(t.rgb, vec3(0.3, 0.6, 0.1)); base = t.rgb * base * 1.8; n = normalize(v_normal); face = u_sun * (0.42 * v_rest.z);\n"
+        + "    relief = 0.55 * light * seen(0.6, pixel) * smoothstep(0.025, 0.060, pixel); rough = 0.85; f0 = 0.02; thin = 0.20; open = 0.55 + 0.45 * smoothstep(-0.9, 0.5, v_uv.y);\n"
         + "  } else if (m == 12.0) {\n"
         + "    float leaf = grid(v_world * 2.6), tips = noise(v_world.xy * 5.0 + v_world.z * 4.3) * 0.6 + noise(v_world.zy * 11.0 + v_world.x * 7.0) * 0.4;\n"
         // a copa se desfaz em folhas no contorno e abre buracos para o céu
@@ -655,6 +701,7 @@ final class SceneShaders {
         + "    vec3 lush = vec3(0.222, 0.318, 0.146), pale = vec3(0.284, 0.366, 0.176), deep_ = vec3(0.188, 0.284, 0.136);\n"
         + "    base = mix(lush, pale, clamp(0.30 + 0.9 * (wide - 0.45) + 0.6 * (patch_ - 0.5) + v_data.y * 0.5, 0.0, 1.0)); base = mix(base, deep_, clamp((0.46 - wide) * 1.5, 0.0, 0.5));\n"
         + "    base *= 1.0 + 0.26 * (tuft - 0.5) + 0.16 * (patch_ - 0.5) + close * 0.30 * (fine - 0.5) * seen(0.03, pixel);\n"
+        + "    vec4 shot = photo(u_lawn, g / 1.7); base *= mix(tone(shot, 0.85), vec3(1.0), 0.45 * crisp) * tone(photo(u_meadow, g / 23.0), 0.30);\n"
         + "    base *= 1.0 + brushed; base = mix(base, base * vec3(1.10, 1.04, 0.90), clamp(brushed * 2.6, 0.0, 0.5));\n"
         + "    float turf_ = mix(1.0, 0.46 + 0.86 * tall, crisp); base = mix(base, base * vec3(1.16, 1.06, 0.82), crisp * clamp(leaf - 0.55, 0.0, 0.5));\n"
         // marcas de jogo: pequena área, marca do pênalti e meio de campo gastam primeiro
@@ -663,7 +710,7 @@ final class SceneShaders {
         + "    float worn = clamp((max(spots, 0.0) * 0.95 + noise(g * 0.22) * 0.70 + noise(g * 0.9) * 0.35 - 1.30 + min(v_data.y, 0.55) * 1.90) * 2.0, 0.0, 1.0);\n"
         + "    float torn = smoothstep(0.52, 0.80, noise(g * 2.6 + 4.0) * 0.45 + noise(g * 9.0) * 0.35 + fine * 0.20 + worn * 0.42 - 0.16);\n"
         + "    float studs = smoothstep(0.80, 0.90, noise(g * 7.3 + 31.0)) * smoothstep(0.35, 0.7, patch_) * seen(0.10, pixel);\n"
-        + "    vec3 soil = vec3(0.350, 0.300, 0.205) * (0.80 + 0.4 * fine);\n"
+        + "    vec3 soil = vec3(0.350, 0.300, 0.205) * (0.80 + 0.4 * fine) * tone(photo(u_soil, g / 1.9), 0.9);\n"
         + "    base = mix(base, mix(base, vec3(0.375, 0.385, 0.195), 0.75), worn * 0.55); base = mix(base, soil, clamp(torn * (0.06 + worn) * 0.72 + studs * 0.14, 0.0, 0.8));\n"
         // a cal pinta as folhas, então a borda é irregular e o verde aparece no meio
         + "    vec2 rag = (vec2(noise(g * 38.0), noise(g.yx * 41.0 + 7.0)) - 0.5) * 0.022 * seen(0.03, pixel);\n"
@@ -671,7 +718,7 @@ final class SceneShaders {
         + "    base = mix(base, vec3(0.90, 0.92, 0.86) * (0.90 + 0.10 * fine), lime * 0.90);\n"
         + "    base *= mix(turf_, 1.0, lime * 0.55);\n"
         + "    n = vec3(0.0, 1.0, 0.0); rough = 1.0; f0 = 0.0; dry = 0.0;\n"
-        + "    relief = 0.011 * tuft * seen(0.10, pixel) + 0.030 * noise(g * 1.7) * seen(0.4, pixel);\n"
+        + "    relief = 0.011 * tuft * seen(0.10, pixel) + 0.022 * shot.a * seen(0.05, pixel) + 0.030 * noise(g * 1.7) * seen(0.4, pixel);\n"
         // contra a luz a folha brilha por dentro; rente ao chão só se veem as pontas, mais claras
         + "    thin = 0.22 * low * low + 0.10 * tall * crisp; fuzz = 0.22;\n"
         + "  } else if (m == 16.0) {\n" // bola: doze gomos pretos, vinte brancos e a costura entre eles
@@ -685,14 +732,17 @@ final class SceneShaders {
         + "    float patch_ = smoothstep(0.932, 0.938, a.w), seam = min(abs(dot(d, normalize(cross(a.xyz, b.xyz)))) + patch_, abs(a.w - 0.935) * 2.2);\n"
         + "    base = mix(vec3(0.93, 0.92, 0.88), vec3(0.055, 0.055, 0.062), patch_) * (0.90 + 0.14 * cloudy(d.xy * 7.0 + d.z * 5.0));\n"
         + "    base *= 1.0 - 0.5 * (1.0 - smoothstep(0.004, 0.014, seam)); relief = -0.0018 * (1.0 - smoothstep(0.0, 0.03, seam)) + 0.0002 * grid(d * 90.0);\n"
-        + "    rough = 0.36; f0 = 0.05; rim = 0.6;\n"
+        + "    float hide = texture2D(u_grain, vec2(atan(d.z, d.x), d.y) * 0.9).a; base *= 0.72 + 0.56 * hide; relief += 0.0006 * hide * seen(0.004, pixel);\n"
+        + "    rough = 0.42 - 0.12 * hide; f0 = 0.05; rim = 0.6;\n"
         + "  } else if (m == 15.0) {\n" // chão da cidade: ruas, calçadas, faixas e lotes; ou lavouras e estradas de terra
         + "    vec2 size = vec2(78.0, 60.0), c = v_uv / size, k = floor(c), e = (0.5 - abs(fract(c) - 0.5)) * size;\n"
         + "    float road = min(e.x, e.y), cross_ = max(e.x, e.y), run = e.x < e.y ? v_uv.y : v_uv.x, r = hash(k + 3.0), wide = cloudy(v_world.xz * 0.05), soft = pixel + 0.05;\n"
-        + "    vec3 tar = vec3(0.235, 0.240, 0.248) * (0.88 + 0.24 * cloudy(v_world.xz * 0.6)); rough = 0.92;\n"
+        + "    vec3 tar = vec3(0.235, 0.240, 0.248) * (0.88 + 0.24 * cloudy(v_world.xz * 0.6)) * tone(photo(u_road, v_world.xz / 4.2), 0.9); rough = 0.92;\n"
+        + "    vec3 herb = tone(photo(u_meadow, v_world.xz / 6.0), 0.9) * tone(photo(u_meadow, v_world.xz / 57.0), 0.55), pave = tone(photo(u_concrete, v_world.xz / 3.4), 0.9);\n"
+        + "    vec3 till = tone(photo(u_soil, v_world.xz / 7.0), 0.9) * tone(photo(u_soil, v_world.xz / 63.0), 0.45);\n"
         + "    if (v_data.y < 0.5) {\n"
-        + "      vec3 lot = mix(base * (0.78 + 0.44 * wide), vec3(0.52, 0.50, 0.46) * (0.86 + 0.28 * wide), step(0.42, r)) * (0.88 + 0.24 * cloudy(v_world.xz * 0.9));\n"
-        + "      vec3 walk = vec3(0.60, 0.58, 0.53) * (0.90 + 0.14 * noise(v_world.xz * 0.5)) * mix(1.0, 0.86, step(fract(run / 2.0), 0.06) * seen(0.4, pixel));\n"
+        + "      vec3 lot = mix(base * (0.78 + 0.44 * wide) * herb, vec3(0.52, 0.50, 0.46) * (0.86 + 0.28 * wide) * pave, step(0.42, r)) * (0.88 + 0.24 * cloudy(v_world.xz * 0.9));\n"
+        + "      vec3 walk = vec3(0.60, 0.58, 0.53) * pave * (0.90 + 0.14 * noise(v_world.xz * 0.5)) * mix(1.0, 0.86, step(fract(run / 2.0), 0.06) * seen(0.4, pixel));\n"
         + "      base = mix(walk, lot, smoothstep(8.2 - soft, 8.2 + soft, road)); base = mix(tar, base, smoothstep(5.4 - soft, 5.4 + soft, road));\n"
         + "      float dash = (1.0 - smoothstep(0.10, 0.12 + soft, road)) * step(0.45, fract(run / 7.0)) * step(11.0, cross_);\n"
         + "      float zebra = step(6.6, cross_) * step(cross_, 9.6) * step(road, 4.7) * step(0.5, fract(road / 1.15));\n"
@@ -703,9 +753,9 @@ final class SceneShaders {
         + "      vec2 big = v_uv / (size * vec2(2.0, 1.0)), b = floor(big), g = (0.5 - abs(fract(big) - 0.5)) * size * vec2(2.0, 1.0); float kind = hash(b + 7.0), border = min(g.x, g.y);\n"
         + "      float rows_ = 0.5 + 0.5 * sin((kind > 0.5 ? v_uv.x : v_uv.y) * 2.1);\n"
         + "      vec3 crop = kind < 0.34 ? base * vec3(0.92, 0.94, 0.90) : kind < 0.48 ? vec3(0.58, 0.51, 0.30) : kind < 0.60 ? vec3(0.37, 0.29, 0.21) : kind < 0.82 ? base * vec3(0.74, 0.88, 0.70) : vec3(0.44, 0.46, 0.25);\n"
-        + "      crop *= mix(0.93, 0.84 + 0.20 * rows_, step(0.34, kind) * seen(2.4, pixel)); base = crop * (0.78 + 0.26 * wide + 0.20 * cloudy(v_world.xz * 0.4));\n"
+        + "      crop *= mix(0.93, 0.84 + 0.20 * rows_, step(0.34, kind) * seen(2.4, pixel)); base = crop * (0.78 + 0.26 * wide + 0.20 * cloudy(v_world.xz * 0.4)) * (kind > 0.48 && kind < 0.60 ? till : herb);\n"
         + "      base = mix(vec3(0.17, 0.25, 0.12) * (0.7 + 0.7 * noise(v_world.xz * 0.8)), base, smoothstep(3.6, 5.0, border + 1.6 * noise(v_world.xz * 0.3)));\n"
-        + "      base = mix(vec3(0.50, 0.44, 0.33) * (0.85 + 0.3 * cloudy(v_world.xz * 0.7)), base, smoothstep(2.2, 2.7, min(g.x + step(0.55, hash(vec2(b.y, 3.0))) * 9.0, g.y + step(0.55, hash(vec2(b.x, 5.0))) * 9.0)));\n"
+        + "      base = mix(vec3(0.50, 0.44, 0.33) * till * (0.85 + 0.3 * cloudy(v_world.xz * 0.7)), base, smoothstep(2.2, 2.7, min(g.x + step(0.55, hash(vec2(b.y, 3.0))) * 9.0, g.y + step(0.55, hash(vec2(b.x, 5.0))) * 9.0)));\n"
         + "    }\n"
         + "    base = mix(base, vec3(dot(base, vec3(0.33))) * vec3(1.00, 1.01, 0.96), smoothstep(700.0, 1300.0, length(v_world.xz)) * 0.35);\n"
         + "  } else if (m == 17.0) {\n"
@@ -715,25 +765,25 @@ final class SceneShaders {
         + "    base = mix(base * vec3(0.46, 0.56, 0.46) * (0.60 + 0.80 * leaf), base * 0.86, smoothstep(0.52, 0.66, noise(v_world.xz * 0.012 + 5.0)) * 0.50);\n"
         + "    base = mix(base, vec3(0.46, 0.44, 0.41) * (0.75 + 0.5 * cloudy(v_world.xy * 0.09)), rock * smoothstep(20.0, 60.0, v_world.y));\n"
         + "    if (v_data.y > 0.5) base = mix(base, vec3(0.90, 0.93, 0.97), smoothstep(118.0, 152.0, v_world.y + 34.0 * (noise(v_world.xz * 0.02) - 0.5) - 26.0 * rock));\n"
+        + "    base *= mix(tone(photo(u_meadow, v_world.xz / 38.0), 0.8), tone(photo(u_rock, (abs(n.x) > abs(n.z) ? v_world.zy : v_world.xy) / 26.0), 1.0), rock);\n"
         + "    relief = 1.6 * leaf * seen(6.0, pixel); rough = 0.95;\n"
         + "  } else if (m == 19.0) {\n" // prédios: 0 janelas, 1 sacadas, 2 vidro, 3 tijolo, 4 laje, 5 telha
         + "    float style = floor(v_data.y / 100.0 + 0.001), id = v_data.y - style * 100.0; vec2 f = v_uv;\n"
         + "    if (style > 4.5) {\n"
-        + "      base *= (0.80 + 0.34 * noise(v_world.xz * 0.9 + v_world.y)) * mix(1.0, 0.78, step(fract(f.y / 0.42), 0.22) * seen(0.42, pixel)); rough = 0.88;\n"
+        + "      base *= (0.80 + 0.34 * noise(v_world.xz * 0.9 + v_world.y)) * (0.20 + 1.60 * texture2D(u_grain, f / 2.6).g); rough = 0.88;\n"
         + "    } else if (style > 3.5) {\n"
-        + "      base *= 0.80 + 0.32 * cloudy(v_world.xz * 0.45); rough = 0.95;\n"
+        + "      base *= (0.80 + 0.32 * cloudy(v_world.xz * 0.45)) * tone(photo(u_concrete, v_world.xz / 5.0), 1.0); rough = 0.95;\n"
         + "    } else {\n"
         + "      vec2 size = style > 1.5 && style < 2.5 ? vec2(1.7, 3.5) : style > 0.5 && style < 1.5 ? vec2(4.4, 3.2) : vec2(2.5 + 0.9 * fract(id * 0.37), 3.2);\n"
         + "      vec2 c = f / size, q = fract(c), k = floor(c); float crisp = seen(1.8, pixel), on = mix(0.10 + 0.50 * hash(floor(c / vec2(3.0, 2.0)) + id), step(0.58, hash(k + id)), crisp);\n"
         + "      vec3 dark = mix(vec3(0.15, 0.19, 0.23), vec3(0.33, 0.41, 0.46), mix(0.5, hash(k * 1.7 + id), crisp)); float pane, frame_ = 0.0;\n"
-        + "      base *= 0.88 + 0.22 * cloudy(f * 0.7 + id);\n"
+        + "      base *= (0.88 + 0.22 * cloudy(f * 0.7 + id)) * (style > 2.5 ? tone(texture2D(u_brick, f / 2.4 + id * 0.37), 1.0) : vec3(0.30 + 1.40 * photo(u_grain, f / 3.0 + id * 0.37).r));\n"
         + "      if (style > 1.5 && style < 2.5) {\n"
         + "        pane = step(0.10, q.x) * step(0.16, q.y); pane = mix(0.76, pane, crisp); dark = mix(dark, base * 0.75 + 0.05, 0.55); coat = pane * 0.9;\n"
         + "      } else if (style > 0.5 && style < 1.5) {\n"
         + "        float slab = step(q.y, 0.30); pane = (1.0 - slab) * step(0.12, q.x) * step(q.x, 0.88) * step(q.y, 0.90); base *= mix(0.80, 1.08, slab);\n"
         + "        base = mix(base, vec3(0.86, 0.85, 0.82), slab * step(0.5, fract(id * 0.13)) * 0.6); pane = mix(0.42, pane, crisp); coat = pane * 0.5;\n"
         + "      } else {\n"
-        + "        if (style > 2.5) { float course = step(fract(f.y / 0.30), 0.18); base *= mix(1.0, 0.86, course * seen(0.3, pixel)) * (0.88 + 0.24 * noise(vec2(f.x * 1.6, floor(f.y / 0.3)) * 3.0)); }\n"
         + "        vec2 w = abs(q - vec2(0.5, 0.52)); float open_ = 0.20 + 0.06 * fract(id * 0.71);\n"
         + "        pane = step(w.x, open_) * step(w.y, 0.25); frame_ = step(w.x, open_ + 0.05) * step(w.y, 0.29) * (1.0 - pane);\n"
         + "        pane *= 1.0 - 0.7 * step(abs(w.x), 0.018); float floor_ = step(q.y, 0.05);\n"
@@ -752,10 +802,14 @@ final class SceneShaders {
         + "      base = mix(base, mix(dark, mix(vec3(1.0, 0.80, 0.48), vec3(0.86, 0.90, 1.0), step(0.86, hash(k * 2.3 + id))), u_night * on), pane);\n"
         + "      glow = pane * on * u_night * mix(0.55, 0.80, crisp); rough = 0.80; open = mix(0.60, 1.0, smoothstep(-0.5, 7.0, f.y));\n"
         + "    }\n"
-        + "  } else if (m == 14.0) { rough = 0.72; relief = 0.012 * sin(v_uv.x * 34.0 + 2.0 * noise(v_uv * 6.0)) * seen(0.15, pixel); rim = 0.2; }\n"
+        + "  } else if (m == 14.0) { base *= 0.50 + texture2D(u_grain, v_uv * 3.0).b; rough = 0.72; relief = 0.012 * sin(v_uv.x * 34.0 + 2.0 * noise(v_uv * 6.0)) * seen(0.15, pixel); rim = 0.2; }\n"
         + "#endif\n"
         + "  if (u_mark > 0.0 && all(greaterThan(v_world, u_markMin)) && all(lessThan(v_world, u_markMax)))\n"
         + "    base = mix(base, vec3(1.0, 0.80, 0.30), u_mark);\n"
+        + "#ifdef ATHLETE\n" // trama do tecido e grão do couro, fotografados
+        + "  if (m == 24.0) { float hide = texture2D(u_grain, p.zy * vec2(6.0, 6.0) + p.x * 3.0).a; base *= 0.70 + 0.60 * hide; relief += 0.0007 * hide * seen(0.003, pixel); }\n"
+        + "  base *= 0.64 + 0.72 * knit; relief += 0.0011 * knit * seen(0.004, pixel);\n"
+        + "#endif\n"
         + "  if (relief != 0.0) n = bump(n, relief);\n"
         + "  if (m >= 20.0) open *= mix(0.22, 1.0, clamp(v_data.y * 1.02, 0.0, 1.0));\n"
         + "  rough = mix(clamp(rough, 0.08, 1.0), 0.12, coat); f0 = mix(f0, 0.08, coat);\n"
@@ -771,9 +825,11 @@ final class SceneShaders {
         + "  vec3 tint = mix(vec3(1.0), vec3(0.75, 1.0, 1.06), bleed);\n"
         + "  float ndv = clamp(dot(n, view), 0.0, 1.0);\n"
         + "  vec3 up = mix(vec3(0.40, 0.50, 0.66), vec3(0.055, 0.075, 0.12), u_night), down = mix(vec3(0.20, 0.22, 0.13), vec3(0.035, 0.045, 0.035), u_night);\n"
+        + "  up = mix(up, vec3(1.02, 1.05, 1.10), u_veil); down *= 1.0 + 0.6 * u_veil;\n"
         + "  if (body) down = mix(vec3(0.21, 0.205, 0.165), vec3(0.045, 0.045, 0.040), u_night);\n"
         + "  vec3 soft_ = mix(down, up, n.y * 0.5 + 0.5) * open, spark = vec3(0.0), back = vec3(0.0);\n"
-        + "  vec3 sunlight = mix(vec3(2.05, 1.82, 1.46), vec3(0.03, 0.045, 0.08), u_night);\n"
+        // nuvens na frente do sol: a luz direta cai, esfria e passa a vir do céu inteiro
+        + "  vec3 sunlight = mix(mix(vec3(2.05, 1.82, 1.46), vec3(0.62, 0.61, 0.58), u_veil), vec3(0.03, 0.045, 0.08), u_night);\n"
         + "  float d = dot(n, u_sun);\n"
         + "  vec3 direct = sunlight * pow(clamp((d + wrap) / (1.0 + wrap), 0.0, 1.0), 1.0 + wrap) * pow(vec3(sunny), tint);\n"
         + "  spark += sunlight * gloss(n, view, u_sun, rough, f0) * sunny;\n"
@@ -836,16 +892,21 @@ final class SceneShaders {
     static final String STUDIO_FRAGMENT = "#define STUDIO\n" + BODY_FRAGMENT;
 
     static final String SHADOW_VERTEX = VERTEX_COMMON
-        + "varying float v_depth;\nvarying float v_skip;\n"
+        + PLANTED
+        + "varying float v_depth;\nvarying float v_skip;\nvarying vec2 v_uv;\nvarying vec3 v_rest;\nvarying float v_row;\n"
         + "void main() {\n"
-        + "  gl_Position = u_view * vec4(a_position, 1.0);\n"
+        + "  vec3 p = a_position, unused; v_uv = a_uv; v_rest = vec3(0.0); v_row = -1.0;\n"
+        + "  if (planted()) { p = facingUs(unused, v_rest); v_row = a_data.y - 10.0; }\n"
+        + "  gl_Position = u_view * vec4(p, 1.0);\n"
         + "  v_depth = gl_Position.z * 0.5 + 0.5;\n"
         + "  v_skip = (abs(a_data.x - 1.0) < 0.5 || abs(a_data.x - 7.0) < 0.5 || abs(a_data.x - 11.0) < 0.5 || abs(a_data.x - 15.0) < 0.5 || abs(a_data.x - 17.0) < 0.5) ? 1.0 : 0.0;\n}\n";
 
     static final String SHADOW_FRAGMENT = PRECISION
         + "varying float v_depth;\nvarying float v_skip;\n"
+        + "#ifdef PLANTS\nvarying vec2 v_uv;\nvarying vec3 v_rest;\nvarying float v_row;\n" + TREES + "#endif\n"
         + "void main() {\n"
         + "  if (v_skip > 0.5) discard;\n"
+        + "#ifdef PLANTS\n  if (v_row > -0.5 && treeAt(v_uv, v_rest, floor(v_row + 0.5)).a < 0.42) discard;\n#endif\n"
         + "  vec3 e = fract(clamp(v_depth, 0.0, 0.99999) * vec3(1.0, 255.0, 65025.0));\n"
         + "  gl_FragColor = vec4(e.x - e.y / 255.0, e.y - e.z / 255.0, e.z, 1.0);\n}\n";
 
@@ -854,6 +915,8 @@ final class SceneShaders {
 
     static final String SKY_FRAGMENT = PRECISION
         + "varying vec2 v_at;\n"
+        + "uniform sampler2D u_photo;\n"
+        + "uniform float u_real;\n"
         + "uniform float u_night;\n"
         + "uniform float u_time;\n"
         + "uniform float u_dome;\n"
@@ -874,6 +937,11 @@ final class SceneShaders {
         + "    cloud = smoothstep(0.46, 0.78, cloud) * smoothstep(0.02, 0.35, h);\n"
         + "    c = mix(mix(day, vec3(0.95, 0.95, 0.94), cloud * 0.85), mix(night, vec3(0.10, 0.13, 0.17), cloud * 0.6), u_night);\n"
         + "    c += (1.0 - u_night) * vec3(1.0, 0.86, 0.62) * (pow(max(dot(d, u_sun), 0.0), 60.0) * 0.35);\n"
+        // céu fotografado, da linha do horizonte (embaixo) até o alto; rente ao chão ele se perde no mesmo ar do entorno
+        + "    if (u_real > 0.5) {\n"
+        + "      vec3 shot = texture2D(u_photo, vec2(atan(d.z, d.x) * 0.15915494 + u_time * 0.00002, 1.0 - asin(clamp(d.y, 0.0, 1.0)) * 0.63661977)).rgb;\n"
+        + "      c = mix(mix(vec3(0.74, 0.82, 0.87), vec3(0.085, 0.125, 0.165), u_night), shot, smoothstep(0.0, 0.16, d.y));\n"
+        + "    }\n"
         + "  } else {\n"
         + "    vec3 day = mix(vec3(0.60, 0.68, 0.66), vec3(0.25, 0.42, 0.50), h);\n"
         + "    vec3 night = mix(vec3(0.075, 0.115, 0.130), vec3(0.020, 0.035, 0.060), h);\n"
