@@ -10,6 +10,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.utils.GameAudio;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.Motion;
@@ -180,6 +181,7 @@ public final class IncomingTradeOfferDialog {
                 game.skin,
                 player.getPosition() + " • " + player.getAge() + " anos"
             )).growX().left();
+            row.add(new PlayerPortrait(player)).size(44f).padLeft(8f);
             row.add(identity).growX().left().padLeft(8f);
             row.add(ScreenUI.createBoldValue(
                 game.skin, "OVR " + player.getOverall(), accent, Align.right

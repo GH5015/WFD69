@@ -3,6 +3,7 @@ package io.github.some_example_name.screens;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.Actor;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.model.ClubNeedEvaluator;
 import io.github.some_example_name.model.Player;
 import io.github.some_example_name.model.TradeDesk;
@@ -278,7 +279,7 @@ public class TradeHubScreen implements Screen {
             Table row = ScreenUI.createRow(index++);
             row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition())))
                 .width(58f).height(25f).padLeft(8f);
-            row.add(ScreenUI.createBoldValue(game.skin, player.getName(), Color.WHITE, Align.left)).left().expandX().padLeft(10f);
+            row.add(PlayerPortrait.beside(player, 40f, ScreenUI.createBoldValue(game.skin, player.getName(), Color.WHITE, Align.left))).left().expandX().padLeft(10f);
             row.add(ScreenUI.createSubtitle(game.skin, player.getAge() + " anos  •  impacto "
                 + TradeRosterImpactEvaluator.getLineupImpactLabel(userClub, player).toLowerCase(Locale.ROOT))).padRight(14f);
             row.add(ScreenUI.createBoldValue(game.skin, "OVR " + player.getOverall(), StyleFactory.SOFT_YELLOW, Align.right)).width(80f).padRight(12f);

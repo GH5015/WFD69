@@ -71,6 +71,8 @@ public final class SetPieceRegression extends Main {
 
     private void step(int current) throws Exception {
         if (current == 2) {
+            // Centenas de lances seguidos no campo tático; as cenas 3D têm teste próprio.
+            io.github.some_example_name.utils.GameSettings.setMatchScenesEnabled(false);
             initializeNewCareer();
             selectPlayerClub(league.getClubs().get(0));
             for (Match candidate : league.getSchedule()) {

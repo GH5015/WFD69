@@ -18,6 +18,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.engine.TacticalPerformanceReport;
 import io.github.some_example_name.model.Club;
@@ -329,12 +330,13 @@ public class MatchResultDialog extends GameDialog {
         card.background(StyleFactory.createRoundedPanel(new Color(StyleFactory.SURFACE).lerp(StyleFactory.GOLD, .12f), StyleFactory.DARK_GOLD));
         card.pad(12f, 18f, 14f, 18f);
         Label title = ScreenUI.createSectionTitle(game.skin, "★ MELHOR EM CAMPO");
-        card.add(title).left().colspan(2).padBottom(8f).row();
+        card.add(title).left().colspan(3).padBottom(8f).row();
         if (best == null) {
             card.add(ScreenUI.createSubtitle(game.skin, "Notas indisponíveis para esta partida.")).left();
             return card;
         }
         boolean home = plays(best, true);
+        card.add(new PlayerPortrait(best, home ? match.getHomeTeam() : match.getAwayTeam())).size(84f).padRight(14f);
         Table texts = new Table();
         Label name = new Label(best.getName(), game.skin, "font-title");
         name.setFontScale(Math.max(.42f, Math.min(ScreenUI.TEXT_HEADING, ScreenUI.TEXT_HEADING * 250f / Math.max(1f, name.getPrefWidth() * ScreenUI.TEXT_HEADING))));

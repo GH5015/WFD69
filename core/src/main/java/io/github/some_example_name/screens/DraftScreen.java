@@ -19,6 +19,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Scaling;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.DraftOrderService;
@@ -229,7 +230,8 @@ public class DraftScreen implements Screen {
         }
         DraftSelection choice = selections.get(selections.size() - 1);
         Player player = choice.getPlayer();
-        panel.add(crest(choice.getPick().getCurrentOwner())).size(78f).padRight(14f);
+        panel.add(new PlayerPortrait(player, choice.getPick().getCurrentOwner())).size(92f).padRight(10f);
+        panel.add(crest(choice.getPick().getCurrentOwner())).size(62f).padRight(14f);
         Table copy = new Table();
         copy.left();
         copy.add(text("ÚLTIMA ESCOLHA  •  #" + overall(choice.getPick()), "font-bold", ScreenUI.TEXT_CAPTION, StyleFactory.TEXT_MUTED, Align.left)).left().row();
@@ -341,7 +343,7 @@ public class DraftScreen implements Screen {
             Label name = text((scout != null && scout.isFavorite(player) ? "★ " : "") + player.getName(), "font-bold", ScreenUI.TEXT_BODY,
                 active ? StyleFactory.SOFT_YELLOW : StyleFactory.TEXT_PRIMARY, Align.left);
             name.setEllipsis(true);
-            row.add(name).width(widths[1]).left();
+            row.add(PlayerPortrait.beside(player, 34f, name)).width(widths[1]).left();
             Table badge = new Table();
             badge.add(position(player)).width(50f).height(25f);
             row.add(badge).width(widths[2]);
@@ -376,9 +378,8 @@ public class DraftScreen implements Screen {
         }
         ScoutTarget target = target(selected);
         Table identity = new Table();
-        Image shirt = new Image(ClubUniformAssets.drawable(texture(ClubUniformAssets.forClub(club))));
-        shirt.setScaling(Scaling.fit);
-        identity.add(shirt).size(120f, 124f).padRight(12f);
+        // o prospecto já com a camisa do seu clube
+        identity.add(new PlayerPortrait(selected, club).large()).size(124f).padRight(12f);
         Table copy = new Table();
         copy.left();
         Label name = text(selected.getName().toUpperCase(Locale.ROOT), "font-title", .7f, StyleFactory.SOFT_YELLOW, Align.left);

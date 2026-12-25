@@ -68,8 +68,22 @@ public final class MatchDayRegression extends Main {
         try { step(++frame); } catch (Throwable problem) { failure = problem; Gdx.app.exit(); }
     }
 
+    private static io.github.some_example_name.utils.PlayerPortrait portrait(com.badlogic.gdx.scenes.scene2d.Actor actor) {
+        if (actor instanceof io.github.some_example_name.utils.PlayerPortrait) return (io.github.some_example_name.utils.PlayerPortrait) actor;
+        if (actor instanceof com.badlogic.gdx.scenes.scene2d.Group)
+            for (com.badlogic.gdx.scenes.scene2d.Actor child : ((com.badlogic.gdx.scenes.scene2d.Group) actor).getChildren()) {
+                io.github.some_example_name.utils.PlayerPortrait found = portrait(child);
+                if (found != null) return found;
+            }
+        return null;
+    }
+
+    private MatchEvent goal;
+
     private void step(int current) throws Exception {
         if (current == 2) {
+            // As cenas 3D têm teste próprio; aqui, até o intervalo, interessa a tela que fica embaixo delas.
+            io.github.some_example_name.utils.GameSettings.setMatchScenesEnabled(false);
             initializeNewCareer();
             selectPlayerClub(league.getClubs().get(0));
             for (Match candidate : league.getSchedule()) {
@@ -78,6 +92,9 @@ public final class MatchDayRegression extends Main {
             setScreen(new MatchScreen(this, match, playerClub));
         } else if (current == 6) {
             settle(2f);
+            // uma lesão ou expulsão sorteada no primeiro minuto abre uma janela sobre os controles
+            for (com.badlogic.gdx.scenes.scene2d.Actor child : stage().getRoot().getChildren().toArray())
+                if (child instanceof com.badlogic.gdx.scenes.scene2d.ui.Dialog) ((com.badlogic.gdx.scenes.scene2d.ui.Dialog) child).hide(null);
             audit("partida-inicio");
             TextButton shout = (TextButton) actor("match-shout-PRESS");
             int left = match.getFlow().remainingShouts(home());
@@ -96,17 +113,30 @@ public final class MatchDayRegression extends Main {
             // Uma expulsão sorteada antes daqui deixa o time com menos de onze.
             Player scorer = playerClub.getStartingXI().get(playerClub.getStartingXI().size() - 1);
             if (home()) match.setHomeGoals(match.getHomeGoals() + 1); else match.setAwayGoals(match.getAwayGoals() + 1);
-            MatchEvent goal = new MatchEvent(39, "Gol de teste", "GOL", home())
+            goal = new MatchEvent(39, "Gol de teste", "GOL", home())
                 .withGoalDetails(scorer, playerClub.getStartingXI().get(8), 3, 50);
             call(getScreen(), "triggerGoalFreeze", new Class<?>[] {MatchEvent.class}, goal);
             settle(1.4f);
         } else if (current == 12) {
+            // o rosto de quem marcou é fotografado nos primeiros quadros da faixa
+            io.github.some_example_name.utils.PlayerPortrait face = portrait(stage().getRoot());
+            require(face != null, "A faixa do gol saiu antes do retrato");
+            if (!face.isDeveloped()) { frame--; return; }
+            // sem placa de vídeo a foto demora mais que a faixa: mostra de novo, agora com ela pronta
+            call(getScreen(), "triggerGoalFreeze", new Class<?>[] {MatchEvent.class}, goal);
+            settle(.6f);
+        } else if (current == 13) {
+            settle(.6f);
+            io.github.some_example_name.utils.PlayerPortrait face = portrait(stage().getRoot());
+            require(face != null && face.isDeveloped(), "O gol saiu sem o rosto de quem marcou");
+            stage().draw();
             capture("partida-gol");
             settle(3f);
             call(getScreen(), "cancelTimer", new Class<?>[0]);
         } else if (current == 14) {
+            io.github.some_example_name.utils.GameSettings.setMatchScenesEnabled(true);
             call(getScreen(), "showHalftime", new Class<?>[0]);
-            settle(.6f);
+            settle(7f); // a cena no campo vem antes do relatório
         } else if (current == 15) {
             float before = match.getFlow().getMomentum(home());
             Table talk = (Table) actor("match-team-talk");
@@ -130,7 +160,7 @@ public final class MatchDayRegression extends Main {
         } else if (current == 19) {
             audit("partida-reta-final");
             call(getScreen(), "finishMatch", new Class<?>[0]);
-            settle(1.6f);
+            settle(9f);
         } else if (current == 21) {
             audit("pos-jogo-resumo");
             require(actor("match-result-star") != null, "Sem melhor em campo");

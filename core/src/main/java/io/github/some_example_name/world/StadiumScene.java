@@ -17,9 +17,11 @@ public final class StadiumScene extends Scene {
         public int capacity, projectCapacity, condition = 100, season = 1969, seed;
         /** Avanço da obra de 0 a 1; negativo quando o projeto é só uma prévia. */
         public float progress = -1f;
+        /** Dia de jogo visto de dentro: sem entorno nem gente fixa, com placas, túnel e gramado de perto. */
+        public boolean matchday;
         public Color shirt = Color.WHITE, trim = Color.DARK_GRAY;
 
-        String signature() { return capacity + "/" + projectCapacity + "/" + condition + "/" + season + "/" + Math.round(progress * 50f) + "/" + seed; }
+        String signature() { return capacity + "/" + projectCapacity + "/" + condition + "/" + season + "/" + Math.round(progress * 50f) + "/" + seed + "/" + matchday; }
         @Override public boolean equals(Object other) { return other instanceof Spec && signature().equals(((Spec) other).signature()); }
         @Override public int hashCode() { return signature().hashCode(); }
     }
@@ -64,13 +66,16 @@ public final class StadiumScene extends Scene {
         insideDistance = 62f;
         insidePitch = 9f;
         nearest = 40f;
-        SceneParts.base(solid, radius);
-        surroundings(reach);
-        field();
+        if (spec.matchday) matchField();
+        else {
+            SceneParts.base(solid, radius);
+            surroundings(reach);
+            field();
+        }
         for (int sector = 0; sector < SECTORS; sector++) stand(sector);
         lights();
         cranes();
-        hotspots(reach, top);
+        if (!spec.matchday) hotspots(reach, top);
     }
 
     // ---------------------------------------------------------------- capacidade
@@ -395,6 +400,65 @@ public final class StadiumScene extends Scene {
         mesh.paint(Color.WHITE, SceneMesh.MOVING, 0f);
         mesh.quad(-.4f, .2f, .4f, .4f, .2f, .4f, .4f, 1f, .4f, -.4f, 1f, .4f, 1.7f, 4f, 1.7f, 4f);
         mesh.quad(-.4f, 1f, .4f, .4f, 1f, .4f, .4f, 1f, -.4f, -.4f, 1f, -.4f, 1.7f, 4f, 1.7f, 4f);
+    }
+
+    /** Placas numeradas de baixo para cima na textura de anúncios. */
+    static final int BOARDS = 8;
+
+    private void matchField() {
+        SceneMesh mesh = solid.home();
+        mesh.paint(Color.valueOf("8F4F3A"), SceneMesh.GROUND, 0f).plate(0f, .02f, 0f, (HALF_X + 10f) * 2f, (HALF_Z + 10f) * 2f);
+        mesh.paint(SceneParts.GRASS, SceneMesh.TURF, (100 - spec.condition) / 100f).plate(0f, PitchCast.GROUND, 0f, 117f, 79f);
+        float shine = spec.season >= 2005 ? .85f : 0f;
+        for (int i = 0; i < 13; i++) {
+            float x = -54f + i * 9f;
+            board(mesh, x + 4.3f, 39.4f, x - 4.3f, 39.4f, i * 3 + 1, shine);
+            if (Math.abs(x) > 23f) board(mesh, x - 4.3f, -39.4f, x + 4.3f, -39.4f, i * 5 + 2, shine);
+        }
+        for (int i = 0; i < 8; i++) {
+            float z = -31.5f + i * 9f;
+            board(mesh, 58f, z - 4.3f, 58f, z + 4.3f, i * 3, shine);
+            board(mesh, -58f, z + 4.3f, -58f, z - 4.3f, i * 5 + 3, shine);
+        }
+        for (int s = -1; s <= 1; s += 2) {
+            // bancos de reservas cobertos
+            mesh.paint(spec.shirt).box(s * 14f, .06f, -40.6f, 10f, 2.2f, .2f).box(s * 14f, 2.2f, -39.9f, 10.2f, .14f, 1.8f);
+            for (int e = -1; e <= 1; e += 2) mesh.box(s * 14f + e * 5f, .06f, -39.9f, .14f, 2.2f, 1.6f);
+            for (int i = 0; i < 9; i++) mesh.paint(spec.trim).box(s * 14f - 4.2f + i * 1.05f, .5f, -40.1f, .7f, .5f, .6f);
+            for (int t = -1; t <= 1; t += 2) {
+                mesh.paint(SceneParts.WHITE).box(s * 52.5f, .06f, t * 34f, .035f, 1.6f, .035f);
+                mesh.paint(Color.valueOf("E2502B")).quad(s * 52.5f, 1.40f, t * 34f, s * 52.16f, 1.38f, t * 34.08f, s * 52.16f, 1.62f, t * 34.08f, s * 52.5f, 1.64f, t * 34f, 0f, 0f, 1f, 1f);
+            }
+        }
+        // boca do túnel, sob a tribuna principal
+        mesh.paint(Color.valueOf("0B0D0C")).box(0f, .06f, -42.1f, 5.6f, 2.9f, .7f);
+        for (int s = -1; s <= 1; s += 2) mesh.paint(s < 0 ? spec.shirt : spec.trim).box(s * 3.0f, .06f, -40.6f, .5f, 3.1f, 3.4f);
+        mesh.paint(spec.shirt).box(0f, 3.0f, -40.6f, 6.5f, .7f, 3.4f);
+        mesh.paint(SceneParts.LAMP, SceneMesh.LIGHT, 0f).box(0f, 2.78f, -40.8f, 4.6f, .08f, .3f);
+        // gramado alto o bastante para aparecer perto da câmera
+        for (int i = 0; i < 20000; i++) {
+            float x = (SceneParts.random(i * 3 + 1) - .5f) * 10f, z = (SceneParts.random(i * 3 + 2) - .5f) * 10f;
+            float angle = SceneParts.random(i * 3 + 3) * MathUtils.PI2, tall = .026f + SceneParts.random(i + 71) * .034f;
+            blade(mesh, x, z, MathUtils.cos(angle), MathUtils.sin(angle), tall, .82f + SceneParts.random(i + 913) * .40f);
+        }
+    }
+
+    /** Anúncio lido de dentro do campo, da esquerda (0) para a direita (1). */
+    private void board(SceneMesh mesh, float x0, float z0, float x1, float z1, int ad, float glow) {
+        int cell = Math.floorMod(ad, BOARDS);
+        float bottom = 1f - 2f * cell / BOARDS, top = 1f - 2f * (cell + 1f) / BOARDS;
+        mesh.paint(Color.WHITE, SceneMesh.CREST, glow).quad(x0, .10f, z0, x1, .10f, z1, x1, 1.12f, z1, x0, 1.12f, z0, -1f, bottom, 1f, top);
+        float ox = Math.signum(x0) * (z0 == z1 ? 0f : .12f), oz = Math.signum(z0) * (z0 == z1 ? .12f : 0f);
+        mesh.paint(SceneParts.DARK_CONCRETE).box((x0 + x1) / 2f + ox, .06f, (z0 + z1) / 2f + oz, Math.abs(x1 - x0) + .16f, 1.08f, Math.abs(z1 - z0) + .16f);
+    }
+
+    private static void blade(SceneMesh mesh, float x, float z, float cos, float sin, float tall, float tone) {
+        Color root = SceneParts.GRASS.cpy().mul(tone, tone, tone * .9f, 1f), tip = root.cpy();
+        root.a = 0f;
+        float half = .0045f, bend = tall * .45f;
+        mesh.paint(root, SceneMesh.BLADES, 0f).vertex(-cos * half, 0f, -sin * half, 0f, 1f, 0f, x, z);
+        mesh.vertex(cos * half, 0f, sin * half, 0f, 1f, 0f, x, z);
+        mesh.paint(tip, SceneMesh.BLADES, 0f).vertex(-sin * bend, tall, cos * bend, 0f, 1f, 0f, x, z);
     }
 
     private void surroundings(float reach) {

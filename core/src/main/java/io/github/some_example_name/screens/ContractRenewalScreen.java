@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Screen;
@@ -250,6 +251,7 @@ public class ContractRenewalScreen implements Screen {
             .growX().left().row();
         identity.add(ScreenUI.createSubtitle(game.skin, ContractRenewalService.getPerformanceSummary(player)))
             .growX().left();
+        playerInfo.add(new PlayerPortrait(player)).size(44f).padRight(4f);
         playerInfo.add(identity).growX().minWidth(0f).left().padLeft(4f);
 
         row.add(playerInfo).width(310f).left().padLeft(7f);
@@ -380,7 +382,7 @@ public class ContractRenewalScreen implements Screen {
         deal.eyebrow = "RENOVAÇÃO DE CONTRATO";
         deal.badge = remaining == 0 ? "CONTRATO ENCERRADO" : remaining == 1 ? "ÚLTIMO ANO" : "MAIS " + remaining + " ANOS DE CONTRATO";
         deal.badgeColor = remaining == 0 ? ScreenUI.DANGER : remaining == 1 ? ScreenUI.WARNING : StyleFactory.BORDER_STRONG;
-        deal.portrait = NegotiationDesk.shirt(game, club, player.getSquadNumber());
+        deal.portrait = new PlayerPortrait(player, club).large();
         deal.facts.add(new String[] {"Salário atual", formatMoney(player.getAnnualSalary())});
         deal.facts.add(new String[] {"Moral", String.valueOf(player.getMorale())});
         deal.facts.add(new String[] {"Temporada", demand.performanceSummary});

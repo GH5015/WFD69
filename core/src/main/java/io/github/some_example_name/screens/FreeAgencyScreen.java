@@ -1,5 +1,6 @@
 package io.github.some_example_name.screens;
 
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.model.Money;
 import com.badlogic.gdx.Input;
 import io.github.some_example_name.utils.GameDialog;
@@ -377,7 +378,7 @@ public class FreeAgencyScreen implements Screen {
             }
         });
         row.add(favourite).width(34f).height(29f);
-        row.add(value(ScreenUI.shorten(player.getName(), 20), Color.WHITE, Align.left)).width(180f).padLeft(5f);
+        row.add(PlayerPortrait.beside(player, 34f, value(player.getName(), Color.WHITE, Align.left))).width(180f).padLeft(5f);
         row.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition()))).width(52f).height(25f);
         row.add(value(String.valueOf(player.getAge()), Color.WHITE, Align.center)).width(48f);
         row.add(value(String.valueOf(player.getOverall()), StyleFactory.SOFT_YELLOW, Align.center)).width(48f);
@@ -417,6 +418,7 @@ public class FreeAgencyScreen implements Screen {
 
         Label name = ScreenUI.createBoldValue(game.skin, player.getName().toUpperCase(), StyleFactory.SOFT_YELLOW, Align.left);
         name.setFontScale(ScreenUI.TEXT_HEADING);
+        panel.add(new PlayerPortrait(player, null).large()).size(190f).padTop(8f).row();
         panel.add(name).left().padTop(10f).row();
         panel.add(ScreenUI.createSubtitle(game.skin, player.getPosition() + " • " + player.getAge() + " anos • " + player.getNationality())).left().padTop(2f).row();
         panel.add(ScreenUI.createSubtitle(game.skin, "Agente livre • negociações podem alterar a pedida")).left().padTop(3f).row();
@@ -516,7 +518,7 @@ public class FreeAgencyScreen implements Screen {
         NegotiationDesk.describe(deal, player, club);
         deal.eyebrow = "CONTRATAÇÃO DE JOGADOR LIVRE";
         deal.badge = "SEM CONTRATO";
-        deal.portrait = NegotiationDesk.shirt(game, club, 0);
+        deal.portrait = new PlayerPortrait(player, club).large();
         deal.facts.add(new String[] {"Pedida", money(asked)});
         deal.facts.add(new String[] {"Chance de ser titular", market.getStarterChance(player, club) + "%"});
         deal.interest = createInterestMeter(player);

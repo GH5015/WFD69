@@ -52,7 +52,7 @@ public final class Moments {
         String detail = (best != null ? best.getPosition() + "  •  " + best.getAge() + " anos  •  " : "")
             + "vindo de " + partner.getName();
         MomentDialog moment = new MomentDialog(game, "MERCADO DA WFL  •  TROCA OFICIALIZADA", "TROCA CONCLUÍDA")
-            .subject(offer.getUserClub(), name, detail);
+            .subject(offer.getUserClub(), name, detail).face(best, offer.getUserClub());
         if (best != null) moment.stat("OVERALL", best.getOverall(), StyleFactory.SOFT_YELLOW);
         moment.stat("CHEGAM", offer.getTargetAssetCount(), StyleFactory.SUCCESS)
             .stat("SAEM", offer.getUserAssetCount(), StyleFactory.WARNING)
@@ -67,6 +67,7 @@ public final class Moments {
             "COM A ESCOLHA Nº " + overallPick + "…")
             .subject(club, player.getName(), player.getPrimaryPosition() + "  •  " + player.getNationality()
                 + "  •  " + player.getAge() + " anos")
+            .face(player, club)
             .stat("ESCOLHA", overallPick, StyleFactory.SOFT_YELLOW)
             .stat("BIG BOARD", bigBoardRank, StyleFactory.TEXT_PRIMARY)
             .stat("AVALIAÇÃO", value, StyleFactory.SUCCESS)
@@ -79,6 +80,7 @@ public final class Moments {
         return new MomentDialog(game, eyebrow, title)
             .subject(club, player.getName(), player.getPosition() + "  •  " + player.getAge() + " anos  •  "
                 + club.getName())
+            .face(player, club)
             .stat("OVERALL", player.getOverall(), StyleFactory.SOFT_YELLOW)
             .stat("SALÁRIO ANUAL", money(annualSalary), StyleFactory.TEXT_PRIMARY)
             .stat("VÍNCULO", years + (years == 1 ? " ano" : " anos"), StyleFactory.TEXT_PRIMARY);

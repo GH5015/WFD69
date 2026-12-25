@@ -276,7 +276,7 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
         game.render();
         try { exerciseFrameInteractions(stage()); }
         catch (Exception failure) { throw new RuntimeException(failure); }
-        if (++frames < 35) return;
+        if (++frames < ("penaltis".equals(names.get(index)) ? 70 : 35)) return;
         try {
             Stage stage = stage();
             inspect(stage.getRoot(), stage, false);
@@ -574,6 +574,7 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
                 }
             }
             if (frames > 4) {
+                skipScene(stage);
                 // Cada cobrança possui quatro fases próprias; avança todas
                 // sem remover a passagem de um quadro entre dois cobradores.
                 for (int step = 0; step < 8; step++) stage.act(.18f);
@@ -584,10 +585,19 @@ public final class ReleaseUiSmoke extends ApplicationAdapter {
                 Method finish = MatchScreen.class.getDeclaredMethod("finishMatch");
                 finish.setAccessible(true);
                 finish.invoke(game.getScreen());
+                stage.act(.1f);
+                skipScene(stage);
             } catch (Exception failure) {
                 throw new RuntimeException(failure);
             }
         }
+    }
+
+    /** Pula a cena 3D da partida, se houver uma aberta, como faria quem está jogando. */
+    private void skipScene(Stage stage) {
+        Actor cinema = stage.getRoot().findActor("match-cinema");
+        Actor skip = stage.getRoot().findActor("match-cinema-skip");
+        if (cinema != null && cinema.isVisible() && skip.isVisible()) click(stage, skip);
     }
 
     private void click(Stage stage, Actor actor) {

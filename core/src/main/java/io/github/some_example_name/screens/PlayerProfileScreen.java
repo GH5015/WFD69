@@ -1,12 +1,9 @@
 package io.github.some_example_name.screens;
 
 import com.badlogic.gdx.graphics.Color;
-import com.badlogic.gdx.graphics.Texture;
-import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
-import com.badlogic.gdx.utils.Scaling;
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.model.TradeValueCalculator;
 import io.github.some_example_name.utils.ClubColors;
-import io.github.some_example_name.utils.ClubUniformAssets;
 import io.github.some_example_name.utils.LineChart;
 import io.github.some_example_name.utils.RadarChart;
 import java.util.ArrayList;
@@ -54,8 +51,6 @@ public final class PlayerProfileScreen implements Screen {
     private final Player player;
     private final Stage stage;
     private final boolean fromDevelopment;
-    private final Texture uniform;
-    private final Drawable shirt;
     private final Color accent;
     private String activeTab = TABS[0];
 
@@ -70,8 +65,6 @@ public final class PlayerProfileScreen implements Screen {
         this.fromDevelopment = fromDevelopment;
         this.stage = new Stage(new ResponsiveViewport());
         Club owner = player.getCurrentClub() == null ? club : player.getCurrentClub();
-        uniform = ClubUniformAssets.load(ClubUniformAssets.forClub(owner));
-        shirt = ClubUniformAssets.drawable(uniform);
         accent = ClubColors.of(owner).accent;
     }
 
@@ -133,17 +126,26 @@ public final class PlayerProfileScreen implements Screen {
         Table card = ScreenUI.createPanel();
         card.top().pad(16f);
         Stack jersey = new Stack();
-        Image image = new Image(shirt);
-        image.setScaling(Scaling.fit);
-        jersey.add(image);
+        PlayerPortrait portrait = new PlayerPortrait(player, player.getCurrentClub() == null ? club : player.getCurrentClub()).large();
+        portrait.setName("player-portrait");
+        jersey.add(portrait);
         Label number = new Label(String.valueOf(player.getSquadNumber()), game.skin, "font-title");
         number.setFontScale(1.15f);
         number.setColor(Color.WHITE);
         Table chest = new Table();
-        // Abaixo do patrocinador, para um não cobrir o outro.
-        chest.bottom().add(number).padBottom(34f);
+        chest.top().right().add(number).pad(10f, 0f, 0f, 14f);
         jersey.add(chest);
-        card.add(jersey).size(250f, 262f).row();
+        jersey.setTouchable(com.badlogic.gdx.scenes.scene2d.Touchable.enabled);
+        jersey.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { editAppearance(); }
+        });
+        card.add(jersey).size(262f).row();
+        TextButton appearance = ScreenUI.createSecondaryButton(game.skin, "EDITAR APARÊNCIA");
+        appearance.setName("edit-appearance");
+        appearance.addListener(new ClickListener() {
+            @Override public void clicked(InputEvent event, float x, float y) { editAppearance(); }
+        });
+        card.add(appearance).width(262f).height(38f).padTop(6f).row();
 
         Table identity = new Table();
         identity.add(ScreenUI.createBadge(game.skin, player.getPosition(), StyleFactory.getPositionColor(player.getPosition())))
@@ -502,6 +504,10 @@ public final class PlayerProfileScreen implements Screen {
         return value <= 0 ? ScreenUI.MUTED_TEXT : value >= 7.2 ? ScreenUI.SUCCESS : value >= 6 ? StyleFactory.SOFT_YELLOW : ScreenUI.DANGER;
     }
 
+    private void editAppearance() {
+        new io.github.some_example_name.utils.AppearanceEditorDialog(game.skin, player, this::refresh).show(stage);
+    }
+
     private void showNumberEditor() {
         Dialog dialog = new GameDialog("NÚMERO DA CAMISA", game.skin);
         dialog.setModal(true);
@@ -581,5 +587,5 @@ public final class PlayerProfileScreen implements Screen {
     @Override public void pause() { }
     @Override public void resume() { }
     @Override public void hide() { }
-    @Override public void dispose() { stage.dispose(); uniform.dispose(); }
+    @Override public void dispose() { stage.dispose(); }
 }

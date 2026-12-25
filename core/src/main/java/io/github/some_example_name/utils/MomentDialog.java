@@ -86,7 +86,7 @@ public final class MomentDialog extends GameDialog {
             Image image = new Image(new TextureRegionDrawable(crest));
             image.setScaling(Scaling.fit);
             if (Motion.isEnabled()) {
-                image.setOrigin(70f, 70f);
+                image.setOrigin(Align.center);
                 image.setScale(0.3f);
                 image.getColor().a = 0f;
                 image.addAction(Actions.delay(0.22f, Actions.parallel(
@@ -105,6 +105,21 @@ public final class MomentDialog extends GameDialog {
         copy.add(line).growX().padTop(6f);
         Motion.reveal(title, NAME_AT);
         Motion.reveal(line, NAME_AT + 0.18f);
+        identity.add(copy).growX().minWidth(0f);
+        return this;
+    }
+
+    /** Põe o retrato do protagonista no lugar do escudo, já com a camisa do clube. */
+    public MomentDialog face(io.github.some_example_name.model.Player player, Club club) {
+        if (player == null || identity.getCells().isEmpty()) return this;
+        PlayerPortrait portrait = new PlayerPortrait(player, club).large();
+        portrait.getColor().a = 0f;
+        portrait.addAction(Actions.delay(Motion.isEnabled() ? .16f : 0f, Actions.fadeIn(.25f)));
+        com.badlogic.gdx.scenes.scene2d.Actor crestImage = crest == null ? null : identity.getCells().first().getActor();
+        com.badlogic.gdx.scenes.scene2d.Actor copy = identity.getCells().peek().getActor();
+        identity.clearChildren();
+        identity.add(portrait).size(190f).padRight(20f);
+        if (crestImage != null) identity.add(crestImage).size(96f).padRight(20f);
         identity.add(copy).growX().minWidth(0f);
         return this;
     }

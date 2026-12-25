@@ -23,6 +23,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
 
+import io.github.some_example_name.utils.PlayerPortrait;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.BoardObjectiveService;
 import io.github.some_example_name.model.Club;
@@ -359,7 +360,7 @@ public class ClubManagementScreen implements Screen {
         Label name = ScreenUI.createBoldValue(game.skin, player.getName() + (club.getCaptain() == player ? "  (C)" : ""),
             player.canPlay() ? Color.WHITE : ScreenUI.DANGER, Align.left);
         name.setEllipsis(true);
-        row.add(name).width(200f).padLeft(10f);
+        row.add(PlayerPortrait.beside(player, 38f, name)).width(200f).padLeft(10f);
         for (String column : COLUMNS[view]) row.add(cell(player, column)).width(columnWidth(column));
         opens(row, () -> new PlayerProfileScreen(game, club, player));
         return row;

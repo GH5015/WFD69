@@ -5,10 +5,8 @@ import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
-import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Slider;
-import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.ui.Widget;
@@ -16,13 +14,11 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.utils.Align;
-import com.badlogic.gdx.utils.Scaling;
 import io.github.some_example_name.Main;
 import io.github.some_example_name.model.Club;
 import io.github.some_example_name.model.ClubFinance;
 import io.github.some_example_name.model.Money;
 import io.github.some_example_name.model.Player;
-import io.github.some_example_name.utils.ClubUniformAssets;
 import io.github.some_example_name.utils.GameAudio;
 import io.github.some_example_name.utils.GameDialog;
 import io.github.some_example_name.utils.Motion;
@@ -348,31 +344,6 @@ final class NegotiationDesk extends GameDialog {
         shown.setEllipsis(true);
         row.add(shown).growX().minWidth(0f);
         panel.add(row).growX().padTop(8f).row();
-    }
-
-    /** Camisa do clube com o número do atleta; sem número para quem ainda não chegou. */
-    static Actor shirt(Main game, Club club, int number) {
-        final com.badlogic.gdx.graphics.Texture texture = ClubUniformAssets.load(ClubUniformAssets.forClub(club));
-        Image image = new Image(ClubUniformAssets.drawable(texture));
-        image.setScaling(Scaling.fit);
-        // A textura vive com a janela: sai da memória quando ela é retirada do palco.
-        Stack jersey = new Stack() {
-            private boolean attached;
-            @Override protected void setStage(Stage stage) {
-                super.setStage(stage);
-                if (stage != null) attached = true;
-                else if (attached) { attached = false; texture.dispose(); }
-            }
-        };
-        jersey.add(image);
-        if (number > 0) {
-            Label label = new Label(String.valueOf(number), game.skin, "font-title");
-            label.setFontScale(.92f);
-            Table chest = new Table();
-            chest.bottom().add(label).padBottom(28f);
-            jersey.add(chest);
-        }
-        return jersey;
     }
 
     /** Folha de antes e depois contra os limites da liga, igual para renovação e contratação. */

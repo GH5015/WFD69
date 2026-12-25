@@ -99,6 +99,11 @@ final class MatchScoreboard {
 
     void setMinute(String text) { minute.setText(text); }
 
+    /** O que está escrito agora: durante um gol, ainda o placar de antes dele. */
+    String displayedScore() { return score.getText().toString(); }
+    String displayedMinute() { return minute.getText().toString(); }
+    String displayedState() { return state.getText().toString(); }
+
     void setState(String text, Color color) {
         state.setText(text);
         state.setColor(color);

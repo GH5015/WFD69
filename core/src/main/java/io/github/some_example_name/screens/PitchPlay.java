@@ -20,6 +20,9 @@ import java.util.List;
 final class PitchPlay {
     private interface Update { void at(float progress); }
 
+    /** Momento em que a cobrança ou o cartão merece ser visto de dentro do campo. */
+    enum Cue { CORNER, FREE_KICK, CARD, PENALTY, OVER }
+
     private static final class Beat {
         private final float duration;
         private final Runnable start;
@@ -354,14 +357,17 @@ final class PitchPlay {
         }, progress -> field.ball().lerp(new Vector2(x(play, .992f), flagY), progress));
 
         // Empurra-empurra na área enquanto o batedor toma distância.
-        play.then(.40f, () -> play.run(play.home, taker, 1.008f, flagY - inward * .030f, .35f), null);
+        play.then(.40f, () -> {
+            field.cue(Cue.CORNER, taker, play.home);
+            play.run(play.home, taker, 1.008f, flagY - inward * .030f, .35f);
+        }, null);
         play.then(.24f, () -> play.run(play.home, taker, .992f, flagY, .24f), null);
 
         final boolean claimed = MathUtils.randomBoolean(.35f);
         final float dropX = claimed ? .957f : .930f, dropY = y(MathUtils.random(.44f, .55f), inward);
         final int[] header = new int[2];
         play.then(.95f, () -> {
-            field.fly(x(play, dropX), dropY, inward * (play.home ? 1f : -1f) * .10f, 3.4f, claimed ? 1.6f : 1.1f, false);
+            field.fly(x(play, dropX), dropY, inward * (play.home ? 1f : -1f) * .10f, 3.4f, claimed ? 2.5f : 2.2f, false);
             for (int slot = 1; slot < PLAYERS; slot++) {
                 if (slot != taker && Math.abs(field.team(play.home)[slot].x - x(play, .91f)) < .07f) {
                     play.run(play.home, slot, dropX - .024f, dropY + (slot % 3 - 1) * .075f, .90f);
@@ -386,7 +392,7 @@ final class PitchPlay {
             }, progress -> {
                 field.lift(!play.home, 0, 1.3f * (1f - Math.min(1f, progress * 3f)));
                 field.lift(play.home, header[1], 1f - Math.min(1f, progress * 3f));
-                field.ballHeight(1.6f * (1f - progress));
+                field.ballHeight(2.5f * (1f - progress));
                 field.ball().set(field.team(!play.home)[0]).add(play.home ? -.008f : .008f, 0f);
             });
             return play;
@@ -459,7 +465,10 @@ final class PitchPlay {
             play.keeper(.976f, .5f - Math.signum(.5f - spotY) * .030f, 1f);
         }, progress -> field.ball().lerp(new Vector2(play.x(spotX), spotY), Math.min(1f, progress * 1.6f)));
 
-        play.then(.60f, null, progress -> field.team(!play.home)[0].y += MathUtils.sin(progress * MathUtils.PI * 5f) * .012f);
+        play.then(.60f, () -> {
+            field.setWall(!play.home, inWall);
+            field.cue(Cue.FREE_KICK, taker, play.home);
+        }, progress -> field.team(!play.home)[0].y += MathUtils.sin(progress * MathUtils.PI * 5f) * .012f);
         // O outro passa por cima da bola antes de o cobrador bater.
         play.then(.30f, () -> { if (decoy > 0) play.run(play.home, decoy, spotX + .030f, spotY - Math.signum(.5f - spotY) * .030f, .42f); }, null);
         play.then(.26f, () -> play.run(play.home, taker, spotX - .006f, spotY, .26f), null);
@@ -536,6 +545,7 @@ final class PitchPlay {
         if (card) {
             play.then(.95f, () -> {
                 field.showCard(!play.home, offender, red);
+                field.cue(Cue.CARD, offender, !play.home);
                 field.announce(red ? "EXPULSO!" : "CARTÃO AMARELO", red ? StyleFactory.DANGER : StyleFactory.SOFT_YELLOW);
             }, null);
         }
@@ -546,7 +556,11 @@ final class PitchPlay {
         }
 
         final int mate = Math.max(1, play.nearest(play.home, play.x(spotX - .10f), spotY > .5f ? spotY - .25f : spotY + .25f, used(victim)));
-        play.then(.30f, () -> { field.hideIncident(); field.setCarrier(play.home, victim); }, progress -> play.carry(victim, progress));
+        play.then(.30f, () -> {
+            if (card) field.cue(Cue.OVER, victim, play.home);
+            field.hideIncident();
+            field.setCarrier(play.home, victim);
+        }, progress -> play.carry(victim, progress));
         play.then(.45f, () -> {
             Vector2 target = field.team(play.home)[mate];
             field.fly(target.x, target.y, .03f, .2f, 0f, false);
@@ -579,7 +593,10 @@ final class PitchPlay {
             play.run(home, kicker, .842f, .5f + side * .035f, .78f);
         }, progress -> field.ball().lerp(new Vector2(play.x(.890f), .5f), Math.min(1f, progress * 2f)));
 
-        play.then(.62f, () -> play.run(home, kicker, .866f, .5f + side * .018f, .30f), progress -> {
+        play.then(.62f, () -> {
+            field.cue(Cue.PENALTY, kicker, home);
+            play.run(home, kicker, .866f, .5f + side * .018f, .30f);
+        }, progress -> {
             // Paradinha no meio da corrida; o goleiro balança sobre a linha.
             if (progress > .62f && play.to[home ? 0 : 1][kicker].x != play.x(.884f)) play.run(home, kicker, .884f, .5f, .22f);
             field.team(!home)[0].y = .5f + MathUtils.sin(progress * MathUtils.PI * 3f) * .022f;

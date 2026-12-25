@@ -44,7 +44,48 @@ public final class SceneRegressionTest {
             require(size > before, "Nível " + level + " não acrescentou nada");
             before = size;
         }
-        System.out.println("Scenes: seats follow capacity, tiers, previews, works and every facility level OK.");
+        athletes();
+        System.out.println("Scenes: seats follow capacity, tiers, previews, works, facility levels and athletes OK.");
+    }
+
+    /** Em qualquer pose e a qualquer velocidade, o atleta fica inteiro, no chão e com medidas de gente. */
+    private static void athletes() {
+        StadiumScene.Spec spec = new StadiumScene.Spec();
+        StadiumScene normal = new StadiumScene(spec);
+        spec.matchday = true;
+        require(new StadiumScene(spec).hotspot(StadiumScene.PITCH) == null && normal.hotspot(StadiumScene.PITCH) != null, "Dia de jogo não pode ter pontos da maquete");
+        PitchCast cast = new PitchCast();
+        com.badlogic.gdx.graphics.Color white = com.badlogic.gdx.graphics.Color.WHITE;
+        AthleteModel.Level[] levels = AthleteModel.levels();
+        for (AthleteModel.Level level : levels) {
+            require(level.vertices.length / AthleteModel.FLOATS <= 65535, "Vértices demais para índices de 16 bits");
+            for (int i = 0; i < level.vertices.length; i++) require(!Float.isNaN(level.vertices[i]), "Vértice sem posição");
+        }
+        require(levels[0].vertices.length > levels[1].vertices.length * 2 && levels[1].vertices.length > levels[2].vertices.length * 2, "Níveis de detalhe sem diferença");
+        AthleteModel.Level far = levels[2];
+        AthleteRig rig = new AthleteRig();
+        com.badlogic.gdx.math.Vector3 a = new com.badlogic.gdx.math.Vector3(), b = new com.badlogic.gdx.math.Vector3();
+        PitchCast.Figure one = cast.figures[9];
+        one.kit = new PitchCast.Kit(white, white, white, white, white, null);
+        one.visible = true;
+        one.number = 10;
+        for (PitchCast.Mood mood : PitchCast.Mood.values()) for (float speed : new float[]{0f, 3f, 8f}) {
+            cast.cut();
+            one.mood = mood;
+            for (int i = 0; i < 90; i++) { one.at(i * speed / 60f, 5f); cast.update(1f / 60f); }
+            rig.pose(one);
+            float[] low = {9f, 9f, 9f}, high = {-9f, -9f, -9f};
+            for (int i = 0; i < far.vertices.length; i += AthleteModel.FLOATS) {
+                float[] v = far.vertices;
+                rig.place((int) v[i + 6], v[i], v[i + 1], v[i + 2], a);
+                rig.place((int) v[i + 7], v[i], v[i + 1], v[i + 2], b);
+                a.lerp(b, v[i + 8]).sub(one.x, 0f, one.z);
+                low[0] = Math.min(low[0], a.x); low[1] = Math.min(low[1], a.y); low[2] = Math.min(low[2], a.z);
+                high[0] = Math.max(high[0], a.x); high[1] = Math.max(high[1], a.y); high[2] = Math.max(high[2], a.z);
+            }
+            require(low[1] > PitchCast.GROUND - (mood == PitchCast.Mood.KNEEL ? .16f : .12f) && low[1] < PitchCast.GROUND + 1f, mood + " a " + speed + " m/s com o pé em " + low[1]);
+            require(high[1] < 3.6f && high[0] - low[0] < 2.6f && high[2] - low[2] < 2.6f, mood + " fora de proporção");
+        }
     }
 
     private static void require(boolean ok, String message) { if (!ok) throw new AssertionError(message); }

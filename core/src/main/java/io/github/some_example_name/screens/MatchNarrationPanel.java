@@ -41,6 +41,7 @@ final class MatchNarrationPanel {
 
         scroll = new ScrollPane(events, skin);
         scroll.setFadeScrollBars(false);
+        scroll.setScrollingDisabled(true, false);
         view.add(scroll).grow();
     }
 
@@ -109,7 +110,8 @@ final class MatchNarrationPanel {
         text.setColor(decisive ? StyleFactory.CREME_AGED : Color.WHITE);
 
         Table narration = new Table();
-        narration.add(context).growX().left().padBottom(decisive ? 3f : 1f).row();
+        context.setEllipsis(true);
+        narration.add(context).growX().minWidth(0f).left().padBottom(decisive ? 3f : 1f).row();
         narration.add(text).growX().left();
         block.add(narration).growX().left();
         if (decisive) pulse(block, 1.012f, .10f, .14f);
