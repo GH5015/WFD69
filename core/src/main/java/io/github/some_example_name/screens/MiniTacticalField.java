@@ -930,9 +930,14 @@ public class MiniTacticalField extends Actor {
         }
     }
 
-    private void startShot(int shooter, PossessionSequence.VisualCue cue, String outcome, Runnable onComplete) {
+    /** Quanto mais clara a chance, mais provável que ela chegue à pequena área; na média, um chute em 25. */
+    private static boolean isCloseRange(float xG) { return MathUtils.random() < xG * xG * xG * CLOSE_RANGE_SHARE; }
+
+    private static final float CLOSE_RANGE_SHARE = 1.5f;
+
+    private void startShot(int shooter, PossessionSequence.VisualCue cue, String outcome, boolean closeRange, Runnable onComplete) {
         currentCarrierIndex = shooter;
-        startPlay(PitchPlay.shot(this, isHomeBallPossession, shooter, cue, PitchPlay.Ending.of(outcome), onComplete), 1f);
+        startPlay(PitchPlay.shot(this, isHomeBallPossession, shooter, cue, PitchPlay.Ending.of(outcome), closeRange, onComplete), 1f);
     }
 
     /**
@@ -1088,7 +1093,8 @@ public class MiniTacticalField extends Actor {
                 startSequenceCarry(step, sequenceId, next);
                 break;
             case SHOT:
-                startShot(validSlot(step.getFromSlot()), step.getVisualCue(), sequence.getOutcome(), next);
+                startShot(validSlot(step.getFromSlot()), step.getVisualCue(), sequence.getOutcome(),
+                    isCloseRange(sequence.getXG()), next);
                 break;
             case RESULT:
                 scheduleSequenceBeat(sequenceId, 0.18f, next);
@@ -1280,7 +1286,7 @@ public class MiniTacticalField extends Actor {
             eventSequenceRunning = true;
             int builder = MathUtils.random(5, 7), shooter = MathUtils.random(8, 10);
             bringBallTo(builder, () -> startPass(builder, shooter, 0.80f, () ->
-                startShot(shooter, PossessionSequence.VisualCue.POWER_SHOT, isGoalEvent ? "gol" : "defesa do goleiro", () -> {
+                startShot(shooter, PossessionSequence.VisualCue.POWER_SHOT, isGoalEvent ? "gol" : "defesa do goleiro", false, () -> {
                     eventSequenceRunning = false;
                     if (onGoalNetHitCallback != null) onGoalNetHitCallback.run();
                 })));

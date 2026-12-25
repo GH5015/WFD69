@@ -118,6 +118,13 @@ public final class SetPieceRegression extends Main {
         Track track = play(event, round == 0 && home ? "escanteio" : null, 1.6f, 2.7f, 3.3f, 3.9f);
         require(!track.goal, "Escanteio sem gol terminou na rede");
         require(track.nearFlag, "A cobrança não saiu da bandeirinha");
+        for (SetPiece.Finish finish : SetPiece.Finish.values()) {
+            boolean goal = finish == SetPiece.Finish.GOAL;
+            event = new MatchEvent(20, "Cabeçada", goal ? "GOL" : "ESCANTEIO", home)
+                .withSetPiece(piece(SetPiece.Kind.CORNER, home, 10, 3).withFinish(finish, 9, "Cabeçada"));
+            track = play(event, round == 0 && home ? "cabecada-" + finish.name().toLowerCase() : null, 3.3f, 3.6f, 3.9f);
+            require(track.goal == goal, "Cabeçada: a imagem não mostra " + finish);
+        }
     }
 
     private void freeKick(boolean home, boolean goal, int round) throws Exception {
@@ -180,7 +187,9 @@ public final class SetPieceRegression extends Main {
                 method.setAccessible(true);
                 method.invoke(field, event, null, (Runnable) () -> track.done++);
                 run(track, null);
-                require(track.goal == "GOL".equals(event.type), "Finalização: " + event.getPossessionSequence().getOutcome() + " gol=" + track.goal);
+                // Um gol no escanteio que veio da defesa aparece só na cobrança seguinte.
+                boolean scored = "GOL".equals(event.type) && event.getSetPiece() == null;
+                require(track.goal == scored, "Finalização: " + event.getPossessionSequence().getOutcome() + " gol=" + track.goal);
             }
             for (Map.Entry<Club, Map<Integer, Player>> lineup : lineups.entrySet()) {
                 for (Player player : lineup.getKey().getSquad()) {

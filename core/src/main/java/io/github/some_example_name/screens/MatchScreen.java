@@ -538,7 +538,9 @@ public class MatchScreen implements Screen {
     private void finishPossessionSequence(MatchEvent event) {
         scoreboard.setMinute(currentMinute + "'");
         if ("GOL".equals(event.type)) {
-            celebrateGoal(event);
+            // O goleiro defendeu, mas o escanteio que nasceu dali terminou na rede.
+            if (event.getSetPiece() != null) playSetPiece(event);
+            else celebrateGoal(event);
             return;
         }
         pendingEvent = null;
@@ -598,15 +600,20 @@ public class MatchScreen implements Screen {
             return;
         }
         pendingEvent = null;
+        SetPiece piece = event.getSetPiece();
+        if (alreadyNarrated && piece.getFinish() != null) {
+            narration.addEvent(new MatchEvent(event.minute, piece.getFinishText(), "CHUTE", event.isHomeTeam));
+        }
         if (!alreadyNarrated) {
             narration.addEvent(event);
-            if (event.getSetPiece().getKind().isDangerous()) sound.event(event);
+            if (piece.getKind().isDangerous()) sound.event(event);
             if (isCriticalMatchEvent(event)) {
                 showIncident(event);
                 return;
             }
         }
-        boolean wide = "TIRO_LIVRE".equals(event.type) && event.getSetPiece().getTakerName() != null;
+        boolean wide = "TIRO_LIVRE".equals(event.type) && piece.getTakerName() != null
+            || piece.getFinish() == SetPiece.Finish.WIDE;
         if (wide) tacticalField.goalKick(!event.isHomeTeam);
         returnToClock(wide ? RESTART_INTERVAL : BASE_INTERVAL);
     }

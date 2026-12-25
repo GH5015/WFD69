@@ -221,12 +221,18 @@ final class PitchPlay {
     // FINALIZAÇÃO
     // =========================================================
 
+    /** Marca dentro da pequena área, a pouco menos de cinco metros da linha. */
+    private static final float CLOSE_X = .954f, CLOSE_PACE = 4.1f;
+
     static PitchPlay shot(MiniTacticalField field, boolean home, int shooter, PossessionSequence.VisualCue cue,
-                          Ending ending, Runnable onComplete) {
+                          Ending ending, boolean closeRange, Runnable onComplete) {
         final PitchPlay play = new PitchPlay(field, home, onComplete);
         final boolean placed = cue == PossessionSequence.VisualCue.PLACED_SHOT;
         Vector2 now = field.team(home)[shooter];
-        final float startX = home ? now.x : 1f - now.x, startY = now.y;
+        final float carriedX = home ? now.x : 1f - now.x, carriedY = now.y;
+        final boolean closing = closeRange && carriedX < CLOSE_X;
+        final float startX = closing ? CLOSE_X : carriedX;
+        final float startY = closing ? .5f + MathUtils.clamp((carriedY - .5f) * .35f, -.10f, .10f) : carriedY;
         final float side = MathUtils.randomSign();
         final float reach = placed ? MathUtils.random(.060f, .080f) : MathUtils.random(.025f, .060f);
         final boolean over = ending == Ending.WIDE && MathUtils.randomBoolean(.4f);
@@ -236,11 +242,24 @@ final class PitchPlay {
         final float goalX = stopped ? .968f : ending == Ending.WIDE && over ? 1.036f : 1.016f;
         final int marker = play.nearestOf(!home, now.x, now.y);
 
+        if (closing) {
+            // Livre da marcação, ele entra na pequena área antes de bater; o goleiro sai para fechar.
+            float travel = field.distance(carriedX, carriedY, startX, startY) * CLOSE_PACE;
+            float duration = MathUtils.clamp(travel, .30f, 1.10f);
+            play.then(duration, () -> {
+                field.setCarrier(home, shooter);
+                field.landBall();
+                play.run(home, shooter, startX, startY, duration);
+                play.run(!home, marker, startX - .022f, startY + (startY > .5f ? .035f : -.035f), duration);
+                play.keeper(.972f, .5f + (startY - .5f) * .5f, duration);
+            }, progress -> play.carry(shooter, progress));
+        }
+
         play.then(.16f, () -> {
             field.setCarrier(home, shooter);
             field.landBall();
-            play.run(home, shooter, startX + .012f, startY, .16f);
-            play.run(!home, marker, startX + .040f, startY + (.5f - startY) * .12f, .55f);
+            play.run(home, shooter, startX + (closing ? .002f : .012f), startY, .16f);
+            if (!closing) play.run(!home, marker, startX + .040f, startY + (.5f - startY) * .12f, .55f);
             play.keeper(.968f, .5f + (startY - .5f) * .16f, .16f);
         }, progress -> play.carry(shooter, progress));
 
@@ -347,7 +366,7 @@ final class PitchPlay {
     // ESCANTEIO
     // =========================================================
 
-    /** O motor registra o escanteio sem finalização; a defesa afasta ou o goleiro fica com a bola. */
+    /** Com finalização, alguém cabeceia e o lance termina como o motor decidiu; sem ela, a defesa afasta ou o goleiro fica com a bola. */
     static PitchPlay corner(MiniTacticalField field, SetPiece piece, boolean showWinning, Runnable onComplete) {
         final PitchPlay play = new PitchPlay(field, piece.isHomeTaking(), onComplete);
         final int taker = play.taker(piece.getTakerSlot(), 10);
@@ -398,8 +417,10 @@ final class PitchPlay {
         }, null);
         play.then(.24f, () -> play.run(play.home, taker, .992f, flagY, .24f), null);
 
-        final boolean claimed = MathUtils.randomBoolean(.35f);
-        final float dropX = claimed ? .957f : .930f, dropY = y(MathUtils.random(.44f, .55f), inward);
+        final SetPiece.Finish finish = piece.getFinish();
+        final boolean claimed = finish == null && MathUtils.randomBoolean(.35f);
+        final float dropX = finish != null ? MathUtils.random(.915f, .955f) : claimed ? .957f : .930f;
+        final float dropY = y(finish != null ? MathUtils.random(.42f, .58f) : MathUtils.random(.44f, .55f), inward);
         final int[] header = new int[2];
         play.then(.95f, () -> {
             field.fly(x(play, dropX), dropY, inward * (play.home ? 1f : -1f) * .10f, 3.4f, claimed ? 2.5f : 2.2f, false);
@@ -410,15 +431,21 @@ final class PitchPlay {
             }
             header[0] = play.nearestOf(!play.home, x(play, dropX), dropY);
             header[1] = play.nearestOf(play.home, x(play, dropX), dropY);
+            if (finish != null) {
+                int chosen = piece.getFinisherSlot();
+                if (chosen > 0 && chosen != taker && field.isAvailable(play.home, chosen)) header[1] = chosen;
+                play.run(play.home, header[1], dropX - .006f, dropY, .90f);
+            }
             play.run(!play.home, header[0], dropX + .012f, dropY + .012f, .88f);
             if (claimed) play.keeper(dropX, dropY, .85f);
         }, progress -> {
             field.flight(progress);
             float jump = MathUtils.sin(MathUtils.clamp((progress - .68f) / .32f, 0f, 1f) * MathUtils.PI * .5f);
-            field.lift(!play.home, claimed ? 0 : header[0], jump * 1.3f);
-            field.lift(play.home, header[1], jump);
+            field.lift(!play.home, claimed ? 0 : header[0], jump * (finish == null ? 1.3f : .8f));
+            field.lift(play.home, header[1], jump * (finish == null ? 1f : 1.3f));
         }).struckBy(play.home, taker, true, dropX, dropY);
 
+        if (finish != null) return play.headed(finish, dropX, dropY, header);
         if (claimed) {
             play.then(.80f, () -> {
                 field.setCarrier(!play.home, 0);
@@ -446,6 +473,38 @@ final class PitchPlay {
             field.lift(play.home, header[1], 1f - Math.min(1f, progress * 3f));
         });
         return play.then(.10f, () -> { field.landBall(); field.setCarrier(!play.home, receiver[0]); }, null);
+    }
+
+    /** A cabeçada depois da cobrança: rede, defesa ou para fora. */
+    private PitchPlay headed(SetPiece.Finish finish, float fromX, float fromY, int[] header) {
+        final float side = MathUtils.randomSign();
+        final boolean goal = finish == SetPiece.Finish.GOAL, saved = finish == SetPiece.Finish.SAVE;
+        final float goalX = goal ? 1.016f : saved ? .970f : 1.036f;
+        final float goalY = goal ? .5f + side * MathUtils.random(.050f, .075f)
+            : saved ? .5f + side * MathUtils.random(.020f, .050f) : pastPost(fromX, fromY, .5f + side * MathUtils.random(.135f, .19f));
+        then(.44f, () -> {
+            field.fly(x(goalX), goalY, 0f, .15f, goal ? .7f : 1.1f, true);
+            keeper(.974f, goal ? goalY - side * .050f : saved ? goalY : .5f + side * .055f, .42f);
+        }, progress -> {
+            field.flight(progress);
+            field.lift(!home, 0, MathUtils.sin(progress * MathUtils.PI * .5f) * .8f);
+            field.lift(home, header[1], 1.3f * (1f - Math.min(1f, progress * 1.6f)));
+            field.lift(!home, header[0], .8f * (1f - Math.min(1f, progress * 1.6f)));
+        });
+        if (goal) return then(.12f, field::hitNet, null);
+        return then(.85f, () -> {
+            if (saved) {
+                field.impact(x(goalX), goalY, StyleFactory.INFO);
+                field.announce("DEFENDEU!", StyleFactory.INFO);
+                field.setCarrier(!home, 0);
+            } else field.announce("PRA FORA!", StyleFactory.CREME_AGED);
+        }, progress -> {
+            float fall = 1f - Math.min(1f, progress * 3f);
+            field.lift(!home, 0, .8f * fall);
+            if (!saved) return;
+            field.ballHeight(1.1f * fall);
+            field.ball().set(field.team(!home)[0]).add(home ? -.008f : .008f, 0f);
+        });
     }
 
     /** Espelha a marca para o lado de onde vem a cobrança. */

@@ -48,6 +48,11 @@ public class MatchEngine {
     private static final double BROKEN_PRESS_WEIGHT = 40d;
     /** Taxa de acerto de referência, calibrada para os gols da liga acompanharem o xG. */
     static final double REFERENCE_ON_TARGET_RATE = .60d;
+    /** De cada cem escanteios, perto de 36 viram finalização e quatro acabam na rede. */
+    private static final double CORNER_SHOT_CHANCE = .36d;
+    private static final double CORNER_ON_TARGET_RATE = .38d;
+    /** No mata-mata os dois lados se expõem menos: pontos tirados do ataque em cada duelo. */
+    private static final double KNOCKOUT_CAUTION = 9d;
 
     /** Chance de uma disputa virar falta dura, a única que rende lance e cartão. */
     private static final double SERIOUS_FOUL_CHANCE = .40d;
@@ -376,13 +381,13 @@ public class MatchEngine {
                 Player crosser = bestSequencePlayer(attStarters, "WIDE");
                 Player marker = bestSequencePlayer(defStarters, "DEFEND");
 
-                return new MatchEvent(
+                return takeCorner(match, crosser, attacker, defender, attStarters, defStarters, attMods, new MatchEvent(
                     minute,
                     narrateCrossingDuel(crosser, marker, attacker, defender),
                     "ESCANTEIO",
                     homeAttacking
                 ).withNarrativeCategory(NarrativeCategory.DUELO)
-                    .withSetPiece(cornerKick(homeAttacking, attacker, crosser, defender, marker));
+                    .withSetPiece(cornerKick(homeAttacking, attacker, crosser, defender, marker)));
             }
         }
 
@@ -468,6 +473,99 @@ public class MatchEngine {
     private SetPiece cornerKick(boolean homeAttacking, Club attacker, Player taker, Club defender, Player marker) {
         return new SetPiece(SetPiece.Kind.CORNER, homeAttacking, occupiedSlot(attacker, taker), taker,
             marker == null ? -1 : occupiedSlot(defender, marker), marker);
+    }
+
+    /**
+     * A cobrança pode virar cabeçada. O desfecho fica na bola parada, porque o
+     * escanteio também nasce de uma defesa cuja jogada já tem o próprio final.
+     */
+    private MatchEvent takeCorner(Match match, Player taker, Club attacker, Club defender,
+                                  List<Player> attStarters, List<Player> defStarters,
+                                  TacticalModifiers attMods, MatchEvent event) {
+        double chance = clamp(CORNER_SHOT_CHANCE * attMods.boxPresenceMultiplier, .22d, .50d);
+        if (random.nextDouble() >= chance) return event;
+        Player header = drawWeighted(attStarters, taker, player ->
+            aerialWeight(tacticalPositionOf(attacker, player)) * Math.exp((aerialSkill(player) - 75d) / 14d));
+        if (header == null) return event;
+
+        double spread = random.nextDouble();
+        double duel = clamp(1d + (bestAerial(attStarters) - bestAerial(defStarters)) / 60d, .75d, 1.30d);
+        double xG = clamp((.035d + .22d * spread * spread) * duel, .03d, .33d);
+        Player goalkeeper = getGoalkeeper(defStarters);
+        int reflexes = goalkeeper != null ? goalkeeper.getTechnicalAttributes().getGoleiro() : 60;
+        double goalkeeperFactor = Math.max(.72d, 1.12d - (reflexes - 60) / 180d);
+        boolean onTarget = random.nextDouble() < CORNER_ON_TARGET_RATE;
+        boolean goal = onTarget
+            && random.nextDouble() < Math.min(.92d, xG * goalkeeperFactor / CORNER_ON_TARGET_RATE);
+
+        boolean home = event.isHomeTeam;
+        if (home) { match.addHomeShot(onTarget); match.addHomeXG((float) xG); }
+        else { match.addAwayShot(onTarget); match.addAwayXG((float) xG); }
+        SetPiece.Finish finish = goal ? SetPiece.Finish.GOAL : onTarget ? SetPiece.Finish.SAVE : SetPiece.Finish.WIDE;
+        String text = narrateCornerHeader(header, taker, goalkeeper, attacker, finish);
+        event.getSetPiece().withFinish(finish, occupiedSlot(attacker, header), text);
+        if (!goal) {
+            // Depois de uma defesa, a jogada já foi narrada: a cabeçada entra como lance à parte.
+            if (event.getPossessionSequence() == null) event.description += " " + text;
+            return event;
+        }
+
+        if (home) match.setHomeGoals(match.getHomeGoals() + 1);
+        else match.setAwayGoals(match.getAwayGoals() + 1);
+        match.addGoalScorer(header);
+        header.addGoal();
+        Player assister = taker != null && taker != header && random.nextDouble() < .70d ? taker : null;
+        if (assister != null) {
+            match.addAssister(assister);
+            assister.addAssist();
+        }
+        event.type = "GOL";
+        event.description = text;
+        return event.withNarrativeCategory(NarrativeCategory.GOL)
+            .withGoalDetails(header, assister, header.getSeasonGoals(), getWflCareerGoals(header));
+    }
+
+    private String narrateCornerHeader(Player header, Player taker, Player goalkeeper, Club attacker, SetPiece.Finish finish) {
+        String name = header.getName(), from = taker == null ? "Na cobrança" : "Na cobrança de " + taker.getName();
+        int variant = random.nextInt(3);
+        switch (finish) {
+            case GOAL:
+                return variant == 0 ? "GOL DE CABEÇA! " + from + ", " + name + " (" + attacker.getName() + ") sobe mais que a zaga e testa para a rede!"
+                    : variant == 1 ? "GOOOL! " + from + ", " + name + " (" + attacker.getName() + ") se antecipa na pequena área e desvia de cabeça!"
+                    : "É GOL! O escanteio encontra " + name + " (" + attacker.getName() + ") livre, e a cabeçada morre no canto!";
+            case SAVE:
+                String keeper = goalkeeper == null ? "o goleiro" : goalkeeper.getName();
+                return variant == 0 ? name + " cabeceia firme, e " + keeper + " segura."
+                    : variant == 1 ? from + ", " + name + " testa no canto, mas " + keeper + " chega nela."
+                    : name + " ganha pelo alto e para em " + keeper + ".";
+            default:
+                return variant == 0 ? name + " sobe bem e cabeceia para fora."
+                    : variant == 1 ? from + ", " + name + " testa por cima do gol."
+                    : name + " cabeceia pressionado, e a bola sai pela linha de fundo.";
+        }
+    }
+
+    /** Jogo aéreo: corpo e altura pesam mais que a técnica de finalização. */
+    private static double aerialSkill(Player player) {
+        TechnicalAttributes skills = player.getTechnicalAttributes();
+        return skills.getFisico() * .6d + Math.max(skills.getAtaque(), skills.getDefesa()) * .4d;
+    }
+
+    private static double bestAerial(List<Player> players) {
+        return players.stream()
+            .filter(player -> player.getMatchRedCards() == 0 && !player.isInjured() && !player.getPrimaryPosition().isGoalkeeper())
+            .mapToDouble(MatchEngine::aerialSkill).boxed().sorted(java.util.Comparator.reverseOrder())
+            .limit(4).mapToDouble(Double::doubleValue).average().orElse(75d);
+    }
+
+    private static double aerialWeight(String position) {
+        switch (position == null ? "CM" : position.toUpperCase()) {
+            case "CB": case "ST": return 1d;
+            case "CF": return .8d;
+            case "CDM": return .5d;
+            case "CM": case "CAM": return .35d;
+            default: return .25d;
+        }
     }
 
     private String narrateCrossingDuel(Player crosser, Player marker, Club attacker, Club defender) {
@@ -972,13 +1070,13 @@ public class MatchEngine {
                 }
                 if (random.nextDouble() < 0.35) {
                     if (homeAttacking) match.addHomeCorner(); else match.addAwayCorner();
-                    return createSequencedShotEvent(
+                    Player cornerTaker = bestSequencePlayer(attStarters, "WIDE", shooter);
+                    return takeCorner(match, cornerTaker, attacker, defender, attStarters, defStarters, attMods, createSequencedShotEvent(
                         minute, transitionPrefix + narrateSaveToCorner(shooter, goalkeeper),
                         "ESCANTEIO", "defesa para escanteio", homeAttacking,
                         attacker, defender, attStarters, defStarters, shooter, goalkeeper, attMods,
                         counterAttack, highRegain, xGValue, possession
-                    ).withSetPiece(cornerKick(homeAttacking, attacker,
-                        bestSequencePlayer(attStarters, "WIDE", shooter), defender, null));
+                    ).withSetPiece(cornerKick(homeAttacking, attacker, cornerTaker, defender, null)));
                 }
                 return createSequencedShotEvent(
                     minute, transitionPrefix + narrateHandledShot(shooter, goalkeeper),
@@ -1023,6 +1121,7 @@ public class MatchEngine {
             edge += (defenseModifiers.counterVulnerabilityMultiplier - 1d) * COUNTER_EXPOSURE_WEIGHT;
         }
         if (pressBroken) edge += defenseModifiers.pressBreakDefensePenalty * BROKEN_PRESS_WEIGHT;
+        if (match.isPlayoffs()) edge -= KNOCKOUT_CAUTION;
         // Arredondamento sorteado: preserva diferenças menores que um ponto.
         return (int) Math.floor(edge + random.nextDouble());
     }

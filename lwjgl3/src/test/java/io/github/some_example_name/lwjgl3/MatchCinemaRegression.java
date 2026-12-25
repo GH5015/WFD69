@@ -123,6 +123,22 @@ public final class MatchCinemaRegression extends Main {
         shoot("escanteio-3", 1f);
         shoot("escanteio-4", .6f);
         closed("O escanteio não terminou");
+        // Cabeçada que termina na rede: a mesma cena vai até a comemoração.
+        int score = match.getHomeGoals();
+        match.setHomeGoals(score + 1);
+        call(getScreen(), "playSetPiece", new MatchEvent(12, "Gol de cabeça", "GOL", true)
+            .withGoalDetails(match.getHomeTeam().getTacticsMap().get(9), null, 1, 1)
+            .withSetPiece(piece(SetPiece.Kind.CORNER, true, 10, 3).withFinish(SetPiece.Finish.GOAL, 9, "Gol de cabeça")));
+        reach("CORNER", 6f);
+        shoot("cabecada-1", 2.35f);
+        shoot("cabecada-2", .25f);
+        shoot("cabecada-3", .25f);
+        shoot("cabecada-4", .3f);
+        reach("CELEBRATION", 8f);
+        settle(9f);
+        call(getScreen(), "cancelTimer");
+        closed("A cena do gol de cabeça não terminou");
+        match.setHomeGoals(score);
         // Pular fecha só a imagem: a cobrança continua no campo tático até o fim.
         call(getScreen(), "playSetPiece", new MatchEvent(13, "Escanteio", "ESCANTEIO", false).withSetPiece(piece(SetPiece.Kind.CORNER, false, 10, 3)));
         reach("CORNER", 6f);
