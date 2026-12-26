@@ -128,6 +128,7 @@ final class StadiumTab {
     private void updateView() {
         ClubColors colors = ClubColors.of(club);
         final StadiumScene.Spec spec = new StadiumScene.Spec();
+        spec.club = club.getName();
         spec.capacity = club.getStadiumCapacity();
         spec.condition = club.getStadiumCondition();
         spec.season = game.league.getCurrentSeason();

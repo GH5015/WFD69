@@ -44,6 +44,7 @@ public final class SceneRegressionTest {
             require(size > before, "Nível " + level + " não acrescentou nada");
             before = size;
         }
+        architecture();
         // primeiro sem o arquivo de movimentos: as poses escritas à mão precisam bastar
         require(MotionClips.get() == null, "Movimentos sem acesso a arquivos");
         athletes();
@@ -54,6 +55,7 @@ public final class SceneRegressionTest {
         athletes();
         steps();
         dives();
+        keepers();
         System.out.println("Scenes: seats follow capacity, tiers, previews, works, facility levels and athletes OK.");
     }
 
@@ -149,6 +151,75 @@ public final class SceneRegressionTest {
             float across = head.x * com.badlogic.gdx.math.MathUtils.cosDeg(keeper.yaw) + head.z * com.badlogic.gdx.math.MathUtils.sinDeg(keeper.yaw);
             require(across * way > .4f, "O goleiro caiu de costas para a bola: " + across);
         }
+    }
+
+    /** O goleiro nunca dá as costas ao campo, esteja a bola onde estiver e corra ele para onde for. */
+    private static void keepers() {
+        for (int end = -1; end <= 1; end += 2) for (int run = 0; run < 24; run++) {
+            java.util.Random luck = new java.util.Random(run * 31L + end);
+            PitchCast cast = new PitchCast();
+            PitchCast.Figure keeper = cast.figures[0];
+            com.badlogic.gdx.graphics.Color white = com.badlogic.gdx.graphics.Color.WHITE;
+            keeper.kit = new PitchCast.Kit(white, white, white, white, white, null);
+            keeper.visible = true;
+            keeper.guards = end;
+            float x = end * 46f, z = 0f, toX = x, toZ = 0f, ballX = 0f, ballZ = 0f, aimX = 0f, aimZ = 0f, pace = 1f;
+            for (int i = 0; i < 900; i++) {
+                if (i % 45 == 0) { // a bola pode estar em qualquer lugar, até dentro do gol
+                    aimX = end * (luck.nextInt(4) == 0 ? 54f : luck.nextFloat() * 52f); aimZ = (luck.nextFloat() - .5f) * 50f;
+                    toX = end * (34f + luck.nextFloat() * 18f); toZ = (luck.nextFloat() - .5f) * 22f; pace = 1f + luck.nextFloat() * 6f;
+                    keeper.mood = luck.nextInt(3) == 0 ? PitchCast.Mood.PLAY : PitchCast.Mood.KEEPER;
+                }
+                ballX += (aimX - ballX) * .06f; ballZ += (aimZ - ballZ) * .06f;
+                float dx = toX - x, dz = toZ - z, far = (float) Math.sqrt(dx * dx + dz * dz), step = Math.min(far, pace / 60f);
+                if (far > .01f) { x += dx / far * step; z += dz / far * step; }
+                cast.ball.set(ballX, .21f, ballZ);
+                keeper.at(x, z);
+                cast.update(1f / 60f);
+                float field = end > 0 ? -90f : 90f, off = Math.abs(((keeper.yaw - field) % 360f + 540f) % 360f - 180f);
+                require(off < 90f, "O goleiro deu as costas ao campo: " + off + " graus");
+            }
+        }
+    }
+
+    /** Cada tipo de estádio e cada estilo de centro existe em qualquer tamanho e época, e nenhum é igual ao outro. */
+    private static void architecture() {
+        java.util.Set<Integer> shapes = new java.util.HashSet<>();
+        for (StadiumScene.Architecture type : StadiumScene.Architecture.values()) {
+            for (int season : new int[]{1969, 2012}) for (int capacity : new int[]{5_000, 36_000, 100_000}) {
+                StadiumScene.Spec spec = new StadiumScene.Spec();
+                spec.type = type; spec.season = season; spec.capacity = capacity; spec.club = "Clube";
+                StadiumScene scene = new StadiumScene(spec);
+                require(scene.getVertexCount() > 10_000 && !scene.hasProject() && scene.hotspot(StadiumScene.STANDS) != null, type + " vazio com " + capacity);
+                if (season == 2012 && capacity == 36_000) shapes.add(scene.getVertexCount());
+                if (capacity > 75_000) continue;
+                spec.projectCapacity = capacity + 20_000; spec.progress = .5f;
+                require(new StadiumScene(spec).hasProject(), type + " não consegue crescer");
+            }
+            require(blocks(type.order).equals(blocks(StadiumScene.order(0))), type + " perdeu ou repetiu um bloco de arquibancada");
+        }
+        require(shapes.size() == StadiumScene.Architecture.values().length, "Tipos de estádio iguais entre si");
+        shapes.clear();
+        for (CampusScene.Look look : CampusScene.Look.values()) {
+            int before = 0;
+            for (int level = 1; level <= 5; level++) {
+                CampusScene.Spec spec = new CampusScene.Spec();
+                spec.look = look; spec.season = 2012;
+                for (int i = 0; i < 3; i++) spec.levels[i] = level;
+                int size = new CampusScene(spec).structures;
+                require(size > before, look + ": nível " + level + " não acrescentou nada");
+                before = size;
+            }
+            shapes.add(before);
+        }
+        require(shapes.size() == CampusScene.Look.values().length, "Estilos de centro iguais entre si");
+        require(CampusScene.Look.of("Madrid", 1969) == CampusScene.Look.MODERNIST && CampusScene.Look.of("Madrid", 2005) == CampusScene.Look.WAVE, "Centro fora de época");
+    }
+
+    private static java.util.Set<String> blocks(int[][] order) {
+        java.util.Set<String> all = new java.util.HashSet<>();
+        for (int[] block : order) require(all.add(java.util.Arrays.toString(block)), "Bloco repetido");
+        return all;
     }
 
     private static void require(boolean ok, String message) { if (!ok) throw new AssertionError(message); }

@@ -28,6 +28,8 @@ public abstract class Scene {
     final SceneMesh solid = new SceneMesh();
     final SceneMesh ghost = new SceneMesh();
     final Array<Vector3> lamps = new Array<>();
+    /** Onde a torcida organizada segura as bandeiras. */
+    final Array<Vector3> poles = new Array<>();
     final Array<Hotspot> hotspots = new Array<>();
     /** Raio da base, alcance dos refletores e enquadramento inicial. */
     float radius = 150f, flood = 90f, homeDistance = 380f, homeYaw = 28f, homePitch = 33f, nearest = 45f;

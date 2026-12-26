@@ -13,7 +13,7 @@ import com.badlogic.gdx.utils.FloatArray;
  */
 final class SceneMesh {
     static final int PLAIN = 0, CROWD = 1, GRASS = 2, FACADE = 3, LIGHT = 4, WINDOWS = 5, GROUND = 6, MOVING = 7,
-        CREST = 8, ROOF = 9, WATER = 10, NET = 11, FOLIAGE = 12, TURF = 13, CLOTH = 14, BALL = 16;
+        CREST = 8, ROOF = 9, WATER = 10, NET = 11, FOLIAGE = 12, TURF = 13, CLOTH = 14, CITY = 15, BALL = 16, DRIVE = 17, TERRAIN = 18, BUILDING = 19;
     private static final int FLOATS = 11;
 
     private final FloatArray data = new FloatArray(1 << 16);
@@ -21,6 +21,8 @@ final class SceneMesh {
     private int material = PLAIN;
     private float param;
     private float color;
+    private boolean pinned;
+    private float pinU, pinV;
 
     /** As próximas formas usam este ponto como origem, giradas em torno do eixo vertical. */
     SceneMesh at(float x, float y, float z, float yaw) {
@@ -39,6 +41,10 @@ final class SceneMesh {
         this.param = param;
         return this;
     }
+
+    /** Quem se move guarda na textura a fase e o trajeto: até {@link #loose()} todos os vértices levam o mesmo par. */
+    SceneMesh pin(float u, float v) { pinned = true; pinU = u; pinV = v; return this; }
+    SceneMesh loose() { pinned = false; return this; }
 
     /** Quatro cantos em volta; (u0,v0) no primeiro e (u1,v1) no terceiro. */
     SceneMesh quad(float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz,
@@ -66,8 +72,19 @@ final class SceneMesh {
     void vertex(float x, float y, float z, float nx, float ny, float nz, float u, float v) {
         data.add(originX + x * cos + z * sin, originY + y, originZ - x * sin + z * cos);
         data.add(nx * cos + nz * sin, ny, -nx * sin + nz * cos, color);
-        data.add(u, v, material);
+        data.add(pinned ? pinU : u, pinned ? pinV : v, material);
         data.add(param);
+    }
+
+    /** Árvore fotografada com o pé em (x, y, z); o shader a vira para quem olha. */
+    void sprout(float x, float y, float z, float side, float center, float turn, int row, Color tint) {
+        home().paint(tint, FOLIAGE, 10f + row);
+        vertex(x, y, z, side, center, turn, -1f, -1f);
+        vertex(x, y, z, side, center, turn, 1f, -1f);
+        vertex(x, y, z, side, center, turn, 1f, 1f);
+        vertex(x, y, z, side, center, turn, -1f, -1f);
+        vertex(x, y, z, side, center, turn, 1f, 1f);
+        vertex(x, y, z, side, center, turn, -1f, 1f);
     }
 
     /** Chão plano com o centro em (x, z). */

@@ -1,0 +1,9 @@
+# linha tipo lado centro modelo: medidas em relação à altura da árvore; gerado por tools/materiais/importar_materiais.py
+0 0 1.3761 0.5165 jacaranda_tree
+1 0 1.3224 0.5644 tree_small_02
+2 0 1.1978 0.5718 island_tree_01
+3 2 1.0026 0.4879 fern_02
+4 1 1.0358 0.5000 fir_tree_01
+5 1 1.0473 0.5000 fir_sapling_medium
+6 3 1.0414 0.4948 fir_sapling_medium
+7 4 1.0474 0.5053 island_tree_01

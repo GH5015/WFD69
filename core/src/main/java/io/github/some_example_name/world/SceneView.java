@@ -55,6 +55,8 @@ public final class SceneView extends WidgetGroup implements Disposable {
     private final Color shirt = new Color(Color.WHITE), trim = new Color(Color.GRAY);
 
     private SceneCanvas canvas;
+    /** Fotos de árvores já recebidas quando a sombra foi feita. */
+    private int planted, photos;
     private Mesh solid, ghost;
     private Texture crest;
     private Scene scene;
@@ -257,6 +259,8 @@ public final class SceneView extends WidgetGroup implements Disposable {
         slowFrames = delta > .030f ? slowFrames + 1 : Math.max(0, slowFrames - 2);
         if (slowFrames > 45 && quality > 1f) { quality -= .5f; slowFrames = 0; }
         placeCamera();
+        int received = PhotoLibrary.receive();
+        if (received != photos) { photos = received; dirty = true; }
         // parada, a cena só precisa de metade dos quadros para a torcida se mexer
         if (dirty || changed || motion && ++frames % 2 == 0) {
             try { render(); dirty = false; } catch (RuntimeException problem) { fail(problem); }
@@ -280,8 +284,9 @@ public final class SceneView extends WidgetGroup implements Disposable {
         float aspect = camera.viewportWidth / camera.viewportHeight;
         camera.fieldOfView = aspect >= 1.6f ? FIELD_OF_VIEW
             : 2f * MathUtils.atan2(MathUtils.sinDeg(FIELD_OF_VIEW / 2f) / MathUtils.cosDeg(FIELD_OF_VIEW / 2f) * 1.6f / aspect, 1f) * MathUtils.radiansToDegrees;
-        camera.near = MathUtils.clamp(distance - scene.radius * 1.6f, 2f, 200f);
-        camera.far = distance + scene.radius * 2.4f + 60f;
+        // o entorno chega ao horizonte; de perto do chão, os prédios da frente não podem ser cortados
+        camera.near = MathUtils.clamp(Math.min(distance - scene.radius * 1.6f, (camera.position.y - SceneSurroundings.CLEARANCE) * .9f), 2f, 200f);
+        camera.far = SceneSurroundings.FAR;
         camera.update();
     }
 
@@ -296,7 +301,9 @@ public final class SceneView extends WidgetGroup implements Disposable {
         if (width > MAX_WIDTH) { height = Math.round(height * (float) MAX_WIDTH / width); width = MAX_WIDTH; }
         canvas.resize(width, height);
         SceneCanvas.solidState();
-        if (shadowDirty) { canvas.drawShadow(solid, scene.radius); shadowDirty = false; }
+        if (planted != PhotoLibrary.arrivals()) { planted = PhotoLibrary.arrivals(); shadowDirty = true; }
+        if (shadowDirty) { canvas.drawShadow(solid, scene.radius); canvas.drawSurroundings(solid, SceneCanvas.CITY_SHADOW); shadowDirty = false; }
+        canvas.hazeStart = distance + scene.radius * .9f;
         canvas.reach = quality > 1.1f ? 3.2f : 0f;
         canvas.frame(camera, nightLevel, time, fill, shirt, trim, scene.flood, crest);
         canvas.begin();

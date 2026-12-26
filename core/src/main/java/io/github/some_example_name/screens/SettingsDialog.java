@@ -45,7 +45,7 @@ final class SettingsDialog extends GameDialog {
     private final Choice vsync;
     private final Choice fps;
     private final Choice animations;
-    private final Choice scenes;
+    private final Choice scenes, athletes;
     private final Slider volume;
     private final Slider music;
 
@@ -79,6 +79,8 @@ final class SettingsDialog extends GameDialog {
         animations.select(GameSettings.areAnimationsEnabled() ? ON : OFF);
         scenes = new Choice("settings-match-scenes", new int[] {ON, OFF}, "LIGADAS", "DESLIGADAS");
         scenes.select(GameSettings.areMatchScenesEnabled() ? ON : OFF);
+        athletes = new Choice("settings-pitch-athletes", new int[] {ON, OFF}, "ATLETAS", "FICHAS");
+        athletes.select(GameSettings.arePitchAthletesEnabled() ? ON : OFF);
         volume = volumeSlider("settings-volume", GameSettings.getVolumePercent());
         music = volumeSlider("settings-music", GameSettings.getMusicVolumePercent());
 
@@ -121,6 +123,7 @@ final class SettingsDialog extends GameDialog {
         addRow(video, "Resolução da janela", resolutionHint, resolution);
         addRow(video, "Sincronização vertical", hint("Evita cortes na imagem em movimento"), vsync);
         addRow(video, "Limite de quadros", hint("Por segundo. Menos poupa energia"), fps);
+        addRow(video, "Campo tático", hint("Atletas em movimento ou só os números"), athletes);
 
         Table sound = section("SOM");
         addRow(sound, "Volume geral", hint("Todos os sons do jogo"), withPercent(volume));
@@ -224,7 +227,7 @@ final class SettingsDialog extends GameDialog {
     /** Resumo do que está escolhido, para saber se algo mudou. */
     private String state() {
         return displayMode.value() + "|" + resolution.getSelected() + "|" + vsync.value() + "|" + fps.value()
-            + "|" + animations.value() + "|" + scenes.value() + "|" + value(volume) + "|" + value(music);
+            + "|" + animations.value() + "|" + scenes.value() + "|" + athletes.value() + "|" + value(volume) + "|" + value(music);
     }
 
     private void restoreDefaults() {
@@ -234,6 +237,7 @@ final class SettingsDialog extends GameDialog {
         fps.select(120);
         animations.select(ON);
         scenes.select(ON);
+        athletes.select(ON);
         volume.setValue(100f);
         music.setValue(50f);
         refresh();
@@ -246,6 +250,7 @@ final class SettingsDialog extends GameDialog {
         if (applied) {
             GameSettings.setAnimationsEnabled(animations.value() == ON);
             GameSettings.setMatchScenesEnabled(scenes.value() == ON);
+            GameSettings.setPitchAthletesEnabled(athletes.value() == ON);
             hide();
             return;
         }

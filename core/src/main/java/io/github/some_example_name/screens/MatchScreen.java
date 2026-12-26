@@ -180,6 +180,7 @@ public class MatchScreen implements Screen {
         cinema = new MatchCinema(game.skin, stage, match, colors, tacticalField.keeperColors(), tacticalField, scoreboard, game.league.getCurrentSeason());
         cinema.setLiveBottom(14f + 68f + 8f);
         tacticalField.setAudience(cinema);
+        tacticalField.setMen(cinema.men());
         goalOverlay = new MatchGoalOverlay(game.skin, match, colors, stage, this::requestTactics, this::toggleManualPause);
         controls.bindKeys(stage);
         if (playerClub == null) controls.hideShouts();

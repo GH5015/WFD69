@@ -68,7 +68,7 @@ final class MotionClips {
     private static MotionClips loaded;
     private static boolean broken;
     private final Map<String, Clip> clips = new HashMap<>();
-    final Clip walk, jog, run, trudge, strut, idle, hips, shot, strike, pass, jump, party, seated, rise;
+    final Clip walk, jog, run, trudge, strut, idle, hips, shot, strike, pass, jump, party, seated, rise, back, flip, cartwheel, dance, wave, hurl, brake, push, stretch, tap, blast, drive;
 
     /** @return nulo quando o arquivo não existe ou não pode ser lido */
     static MotionClips get() {
@@ -91,6 +91,8 @@ final class MotionClips {
         walk = clip("andar"); jog = clip("trotar"); run = clip("correr"); trudge = clip("arrastar"); strut = clip("euforico");
         idle = clip("parado"); hips = clip("cintura"); shot = clip("chute"); strike = clip("batida"); pass = clip("passe");
         jump = clip("salto"); party = clip("festa"); seated = clip("sentado"); rise = clip("levantar");
+        back = clip("recuar"); flip = clip("mortal"); cartwheel = clip("estrela"); dance = clip("danca"); wave = clip("acenar"); hurl = clip("arremesso");
+        brake = clip("frear"); push = clip("erguer"); stretch = clip("alongar"); tap = clip("chapa"); blast = clip("bomba"); drive = clip("peito");
     }
 
     private Clip clip(String name) throws IOException {

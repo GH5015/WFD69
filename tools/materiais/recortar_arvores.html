@@ -1,0 +1,121 @@
+<!doctype html><meta charset="utf-8"><canvas id="tela"></canvas>
+<script type="importmap">{"imports": {"three": "/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '/three/examples/jsm/loaders/GLTFLoader.js';
+
+const LADO = 1024, desenho = new THREE.WebGLRenderer({ canvas: document.getElementById('tela'), alpha: true, preserveDrawingBuffer: true, antialias: true });
+desenho.setSize(LADO, LADO, false);
+desenho.outputColorSpace = THREE.LinearSRGBColorSpace;
+const foto = url => new Promise((pronto, falha) => new THREE.TextureLoader().load(url, t => { t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; pronto(t); }, undefined, falha));
+
+// só a cor da foto, sem luz: a do jogo é calculada na hora. O miolo da copa fica mais escuro porque o céu não chega lá.
+const material = (cor, recorte, meio, raio) => new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  uniforms: { cor: { value: cor }, recorte: { value: recorte }, meio: { value: meio }, raio: { value: raio } },
+  vertexShader: 'varying vec2 u; varying vec3 w; void main() { u = uv; vec4 p = modelMatrix * vec4(position, 1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+  fragmentShader: `uniform sampler2D cor; uniform sampler2D recorte; uniform vec3 meio; uniform vec3 raio; varying vec2 u; varying vec3 w;
+    void main() { ${recorte ? 'if (texture2D(recorte, u).r < 0.4) discard;' : ''}
+      vec3 q = (w - meio) / raio; float fora = clamp(length(q), 0.0, 1.0), alto = clamp(q.y * 0.5 + 0.5, 0.0, 1.0);
+      gl_FragColor = vec4(texture2D(cor, u).rgb * mix(0.42, 1.0, smoothstep(0.25, 0.95, fora)) * mix(0.72, 1.05, alto), 1.0); }`
+});
+
+// Não há palmeira escaneada de uso livre: tronco com casca de palmeira e copa de samambaias, as duas escaneadas.
+const palmeira = async (dados, arvore) => {
+  const toda = new THREE.Group(), curva = new THREE.CatmullRomCurve3([[0, 0, 0], [0.10, 2.2, 0], [0.32, 4.6, 0.05], [0.42, 7, 0.08]].map(p => new THREE.Vector3(...p)));
+  const casca = await foto('/m/palm_tree_bark.jpg'), tronco = new THREE.Mesh(new THREE.TubeGeometry(curva, 40, 0.115, 14), new THREE.MeshBasicMaterial({ map: casca }));
+  const uv = tronco.geometry.attributes.uv, ponto = tronco.geometry.attributes.position;
+  for (let i = 0; i < uv.count; i++) {
+    const s = uv.getX(i), c = curva.getPointAt(s), grosso = 1.35 - 0.55 * s + 0.5 * Math.pow(1 - s, 8);
+    ponto.setXYZ(i, c.x + (ponto.getX(i) - c.x) * grosso, ponto.getY(i), c.z + (ponto.getZ(i) - c.z) * grosso);
+    uv.setXY(i, uv.getY(i), s * 7);
+  }
+  toda.add(tronco);
+  const tufos = dados.scene.children.filter(p => arvore.palmeira.includes(p.name));
+  for (let i = 0; i < 7; i++) {
+    const copa = tufos[i % tufos.length].clone(), porte = 4.3 - 0.26 * i;
+    copa.position.set(0.42, 7 - 0.12 * i, 0.08);
+    copa.rotation.set((i % 3 - 1) * 0.16, i * 2.4, (i % 2 - 0.5) * 0.22);
+    copa.scale.set(porte * 1.15, porte * (i < 4 ? 0.62 : -0.40), porte * 1.15);
+    toda.add(copa);
+  }
+  return toda;
+};
+
+window.fotografar = async (arvore, lados, alturas) => {
+  const pasta = '/m/' + arvore.modelo + '/', dados = await new GLTFLoader().loadAsync(pasta + arvore.modelo + '.gltf');
+  const planta = arvore.palmeira ? await palmeira(dados, arvore) : dados.scene.children[arvore.objeto || 0], cena = new THREE.Scene();
+  planta.position.set(0, 0, 0);
+  const suporte = new THREE.Group();
+  suporte.add(planta);
+  suporte.scale.set(arvore.fino || 1, 1, arvore.fino || 1);
+  cena.add(suporte);
+  suporte.updateMatrixWorld(true);
+  const caixa = new THREE.Box3().setFromObject(planta), altura = caixa.max.y, copa = caixa.min.y;
+  const largo = Math.max(caixa.max.x, -caixa.min.x, caixa.max.z, -caixa.min.z), meio = new THREE.Vector3(0, altura / 2, 0);
+  const foco = new THREE.Vector3((caixa.max.x + caixa.min.x) / 2, altura * 0.58, (caixa.max.z + caixa.min.z) / 2), raio = new THREE.Vector3((caixa.max.x - caixa.min.x) / 2, altura * 0.45, (caixa.max.z - caixa.min.z) / 2);
+  const pecas = [];
+  planta.traverse(p => { if (p.isMesh) pecas.push(p); });
+  for (const peca of pecas) {
+    const antigo = peca.material, folha = antigo.transparent || !!arvore.palmeira && peca.geometry.type !== 'TubeGeometry';
+    antigo.map.colorSpace = THREE.NoColorSpace; antigo.map.needsUpdate = true; // a cor sai como está no arquivo
+    peca.material = material(antigo.map, folha ? await foto(pasta + 'textures/' + arvore.recorte) : null, foco, raio);
+  }
+  let lado = 0;
+  for (const e of alturas) lado = Math.max(lado, 2 * largo, altura * Math.cos(e * Math.PI / 180) + 2 * largo * Math.sin(e * Math.PI / 180));
+  lado = Math.min(lado, (arvore.folga || 1) * lado);
+  const camera = new THREE.OrthographicCamera(-lado / 2, lado / 2, lado / 2, -lado / 2, 0.1, 400), quadros = [];
+  for (const e of alturas) for (let i = 0; i < lados; i++) {
+    const a = i * 2 * Math.PI / lados, r = e * Math.PI / 180;
+    camera.position.set(Math.sin(a) * Math.cos(r), Math.sin(r), Math.cos(a) * Math.cos(r)).multiplyScalar(100).add(meio);
+    camera.lookAt(meio);
+    desenho.setClearColor(0, 0);
+    desenho.clear();
+    desenho.render(cena, camera);
+    quadros.push(desenho.domElement.toDataURL('image/png'));
+  }
+  console.log(arvore.modelo, 'altura', altura.toFixed(1), 'largura', (2 * largo).toFixed(1), 'copa', copa.toFixed(1), 'lado', lado.toFixed(1));
+  return { quadros, lado: lado / altura, centro: 0.5 };
+};
+
+// Gramado aparado: milhares de tufos escaneados de grama bermuda num ladrilho de um metro que se repete sem emenda, visto de cima.
+window.semear = async quantos => {
+  const pasta = '/m/grass_bermuda_01/', dados = await new GLTFLoader().loadAsync(pasta + 'grass_bermuda_01.gltf'), recorte = await foto(pasta + 'textures/Alpha.png');
+  let semente = 7;
+  const sorte = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
+  const tufos = dados.scene.children.filter(p => p.isMesh && /small|medium|flattened|dead/.test(p.name)), cor = tufos[0].material.map, cena = new THREE.Scene();
+  cor.colorSpace = THREE.NoColorSpace; cor.needsUpdate = true;
+  const pano = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { cor: { value: cor }, recorte: { value: recorte }, relevo: { value: 0 } },
+    vertexShader: 'varying vec2 u; varying float h; void main() { u = uv; vec4 p = modelMatrix * instanceMatrix * vec4(position, 1.0); h = p.y; gl_Position = projectionMatrix * viewMatrix * p; }',
+    fragmentShader: `uniform sampler2D cor; uniform sampler2D recorte; uniform float relevo; varying vec2 u; varying float h;
+      void main() { if (texture2D(recorte, u).r < 0.35) discard; float alto = clamp(h / 0.045, 0.0, 1.0);
+        gl_FragColor = relevo > 0.5 ? vec4(vec3(alto), 1.0) : vec4(texture2D(cor, u).rgb * mix(0.30, 1.05, alto), 1.0); }` });
+  const lugar = new THREE.Object3D(), porTufo = Math.ceil(quantos / tufos.length);
+  for (const tufo of tufos) {
+    const raro = /dead/.test(tufo.name), n = raro ? Math.ceil(porTufo * 0.35) : porTufo, varios = new THREE.InstancedMesh(tufo.geometry, pano, n * 9);
+    varios.frustumCulled = false;
+    let i = 0;
+    for (let k = 0; k < n; k++) {
+      const x = sorte(), z = sorte(), giro = sorte() * 6.2832, porte = 0.55 + 0.35 * sorte(), deita = (sorte() - 0.5) * 1.1, fundo = -0.012 * sorte();
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        lugar.position.set(x + a, fundo, z + b); lugar.rotation.set(deita, giro, 0); lugar.scale.set(porte * 1.15, porte * 0.8, porte * 1.15); lugar.updateMatrix();
+        varios.setMatrixAt(i++, lugar.matrix);
+      }
+    }
+    cena.add(varios);
+  }
+  const camera = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, 0.1, 10), saida = [];
+  camera.position.set(0.5, 5, 0.5); camera.up.set(0, 0, -1); camera.lookAt(0.5, 0, 0.5);
+  desenho.setSize(2048, 2048, false);
+  for (const relevo of [0, 1]) {
+    pano.uniforms.relevo.value = relevo;
+    desenho.setClearColor(relevo ? 0 : 0x15180a, 1);
+    desenho.clear();
+    desenho.render(cena, camera);
+    saida.push(desenho.domElement.toDataURL('image/png'));
+  }
+  desenho.setSize(LADO, LADO, false);
+  return saida;
+};
+window.pronto = true;
+</script>

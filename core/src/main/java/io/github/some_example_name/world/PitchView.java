@@ -41,7 +41,7 @@ public final class PitchView extends Actor implements Disposable {
     private final PitchCast cast;
     private final Drawable glow = StyleFactory.createGlow();
     private final PerspectiveCamera camera = new PerspectiveCamera(48f, 16f, 9f);
-    private final SceneMesh moving = new SceneMesh();
+    final SceneMesh moving = new SceneMesh();
     private final OrthographicCamera keyLight = new OrthographicCamera();
     private final Vector3 focus = new Vector3(), projected = new Vector3();
     private final Color shirt = new Color(), trim = new Color();
@@ -49,13 +49,18 @@ public final class PitchView extends Actor implements Disposable {
     private final boolean night;
 
     private StadiumScene scene;
-    private SceneCanvas canvas;
+    SceneCanvas canvas;
     private ShaderProgram castShader;
-    private AthleteCrew crew;
+    AthleteCrew crew;
     private FrameBuffer castTarget, boards, digits, nearTarget;
-    private Mesh solid, actors;
+    private Mesh solid;
+    Mesh actors;
     private boolean broken, shadowReady, drawn;
-    private float time, party, quality = 1.5f;
+    /** Fotos de árvores já recebidas quando a sombra foi feita. */
+    private int planted;
+    private float time, party;
+    /** Pontos desenhados por ponto da tela; zero não desenha nada. */
+    float quality = 1.5f;
     private int slowFrames;
 
     /** @param font usada nas placas de publicidade à beira do campo */
@@ -69,6 +74,7 @@ public final class PitchView extends Actor implements Disposable {
         try {
             canvas = new SceneCanvas();
             canvas.inside = true;
+            canvas.skySeed = (spec.club == null ? 0 : spec.club.hashCode()) + Float.floatToIntBits(this.fill) % 9973; // cada partida com o seu céu
             castShader = SceneCanvas.compile(SceneShaders.CAST_VERTEX, SceneShaders.CAST_FRAGMENT);
             castTarget = new FrameBuffer(Pixmap.Format.RGBA8888, CAST_SIZE, CAST_SIZE, false);
             castTarget.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
@@ -127,7 +133,7 @@ public final class PitchView extends Actor implements Disposable {
         camera.viewportWidth = getWidth();
         camera.viewportHeight = getHeight();
         camera.near = .18f;
-        camera.far = 420f;
+        camera.far = SceneSurroundings.FAR;
         camera.up.set(0f, 1f, 0f);
         camera.direction.set(focus).sub(camera.position).nor();
         camera.update();
@@ -142,14 +148,22 @@ public final class PitchView extends Actor implements Disposable {
             // fora do quadro, mas a sombra ainda pode entrar nele
             if (seen || away < 8f) crew.add(figure, away, seen);
         }
-        crew.cards(moving);
+        // bandeirinhas, bancos e fotógrafos são os primeiros a sair quando a placa não dá conta
+        if (quality > .7f || quality <= 0f) for (PitchCast.Figure figure : cast.extras) {
+            if (!figure.visible) continue;
+            float away = distance(figure);
+            if (away < 95f && camera.frustum.sphereInFrustum(projected.set(figure.motion.x(figure), 1f, figure.motion.z(figure)), 1.5f)) crew.add(figure, away, true);
+        }
+        crew.props(moving, time);
         if (cast.ballVisible) ball();
         int bodies = moving.vertices();
         for (int side = -1; side <= 1; side += 2) goal(side);
+        if (quality > .7f || quality <= 0f) flags();
         moving.upload(actors);
         bodies = Math.min(bodies, actors.getNumVertices());
 
         SceneCanvas.solidState();
+        if (planted != PhotoLibrary.arrivals()) { planted = PhotoLibrary.arrivals(); shadowReady = false; }
         if (!shadowReady) { canvas.drawShadow(solid, scene.radius); shadowReady = true; }
         // a sombra é calculada só no trecho do gramado que a câmera mostra
         float centerX = focus.x, centerZ = focus.z, dx = centerX - camera.position.x, dz = centerZ - camera.position.z;
@@ -228,6 +242,34 @@ public final class PitchView extends Actor implements Disposable {
         crew.shadow(keyLight.combined, 40f);
         if (bodies > 0) canvas.solid(actors, keyLight.combined);
         nearTarget.end();
+    }
+
+    /** Bandeiras da torcida atrás dos gols: balançam devagar e enlouquecem no gol. */
+    private void flags() {
+        moving.home();
+        for (int i = 0; i < scene.poles.size; i++) {
+            Vector3 at = scene.poles.get(i);
+            projected.set(at).sub(camera.position);
+            if (projected.dot(camera.direction) < 4f || projected.len2() > 130f * 130f) continue;
+            if (SceneParts.random(i * 3 + 1) > .30f + .70f * party + fill * .15f) continue;
+            float seed = SceneParts.random(i + 50) * 6.28f, pace = 1.6f + 2.6f * party, swing = MathUtils.sin(time * pace + seed), size = .8f + .5f * SceneParts.random(i + 9);
+            // o mastro vai e volta de lado; o pano ondula atrás dele
+            float tall = 2.5f + size, ax = 0f, az = Math.signum(at.x) * -1f, lean = swing * .55f, top = at.y + 1.1f + tall * MathUtils.cos(lean), topZ = at.z + az * tall * MathUtils.sin(lean);
+            moving.paint(SceneParts.STEEL, SceneMesh.PLAIN, 0f).beam(at.x, at.y + 1.0f, at.z, at.x - Math.signum(at.x) * .35f, top, topZ, .05f);
+            float way = MathUtils.cos(time * pace + seed) >= 0f ? -1f : 1f, wide = 2.1f * size, high = 1.4f * size, px = at.x - Math.signum(at.x) * .35f;
+            way = MathUtils.lerp(way, -MathUtils.cos(time * pace + seed) * 1.6f, .7f);
+            for (int s = 0; s < 6; s++) {
+                float u = s / 6f, v = (s + 1) / 6f;
+                boolean stripes = i % 3 == 0;
+                for (int row = 0; row < 2; row++) {
+                    moving.paint((stripes ? s % 2 : (i % 3 == 1 ? row : s / 3)) == 0 ? shirt : trim, SceneMesh.CLOTH, 0f);
+                    float lowA = top - high * (row + 1) / 2f, highA = top - high * row / 2f;
+                    float xu = px + u * .5f * MathUtils.sin(time * 6f - u * 5f + seed), xv = px + v * .5f * MathUtils.sin(time * 6f - v * 5f + seed);
+                    float zu = topZ + az * way * wide * u, zv = topZ + az * way * wide * v, su = u * u * .35f, sv = v * v * .35f;
+                    moving.quad(xu, lowA - su, zu, xv, lowA - sv, zv, xv, highA - sv, zv, xu, highA - su, zu, u, row * .5f, v, row * .5f + .5f);
+                }
+            }
+        }
     }
 
     // ---------------------------------------------------------------- bola e traves

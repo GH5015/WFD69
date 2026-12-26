@@ -84,6 +84,8 @@ public final class MatchDayRegression extends Main {
         if (current == 2) {
             // As cenas 3D têm teste próprio; aqui, até o intervalo, interessa a tela que fica embaixo delas.
             io.github.some_example_name.utils.GameSettings.setMatchScenesEnabled(false);
+            // Os atletas em miniatura também são da cena 3D; aqui o campo mostra as fichas, que precisam continuar funcionando.
+            io.github.some_example_name.utils.GameSettings.setPitchAthletesEnabled(false);
             initializeNewCareer();
             selectPlayerClub(league.getClubs().get(0));
             for (Match candidate : league.getSchedule()) {
@@ -121,6 +123,8 @@ public final class MatchDayRegression extends Main {
             // o rosto de quem marcou é fotografado nos primeiros quadros da faixa
             io.github.some_example_name.utils.PlayerPortrait face = portrait(stage().getRoot());
             require(face != null, "A faixa do gol saiu antes do retrato");
+            // a primeira faixa pode acabar antes da foto; o relógio não pode sortear outro lance por cima dela
+            call(getScreen(), "cancelTimer", new Class<?>[0]);
             if (!face.isDeveloped()) { frame--; return; }
             // sem placa de vídeo a foto demora mais que a faixa: mostra de novo, agora com ela pronta
             call(getScreen(), "triggerGoalFreeze", new Class<?>[] {MatchEvent.class}, goal);

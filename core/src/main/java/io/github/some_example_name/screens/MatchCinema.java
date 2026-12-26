@@ -46,7 +46,7 @@ import java.util.Locale;
 final class MatchCinema extends Group implements Disposable, MiniTacticalField.Audience {
     private enum Shot { NONE, CORNER, FREE_KICK, CARD, PENALTY, REPLAY, CELEBRATION, HALFTIME, FULL_TIME }
 
-    private static final float LIVE_TEMPO = .48f, REPLAY_RATE = .40f, REPLAY_LENGTH = 1.25f, REPLAY_TAIL = 1.15f;
+    private static final float LIVE_TEMPO = .48f, REPLAY_RATE = .40f, REPLAY_LENGTH = 1.25f, REPLAY_TAIL = 1.05f, SECOND_LENGTH = .52f, SECOND_TAIL = .85f;
     private static final float WHISTLE_TIME = 1.5f, HALFTIME_LENGTH = 5.4f, FULL_TIME_LENGTH = 6.2f, BAR = 46f;
     private static final float LENGTH = PitchCast.HALF_LENGTH * 2f, WIDTH = PitchCast.HALF_WIDTH * 2f, FOOT = PitchCast.GROUND + PitchCast.BALL;
 
@@ -57,8 +57,12 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
     private final MatchScoreboard board;
     private final PitchCast cast = new PitchCast();
     private final PitchView view;
+    /** Os mesmos atletas, pequenos, no campo tático. */
+    private final PitchMen men;
     private final PitchCast.Kit[] outfield = new PitchCast.Kit[2], goalkeeper = new PitchCast.Kit[2];
     private final PitchCast.Kit official;
+    private final int season;
+    private final boolean cold;
 
     // Interface por cima da cena
     private final Image topBar = new Image(StyleFactory.createSolid(Color.BLACK)), bottomBar = new Image(StyleFactory.createSolid(Color.BLACK));
@@ -84,6 +88,12 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         this.colors = colors;
         this.field = field;
         this.board = board;
+        this.season = season;
+        Calendar calendar = Calendar.getInstance();
+        if (match.getDate() != null) calendar.setTime(match.getDate());
+        int month = calendar.get(Calendar.MONTH);
+        Club host = match.getHomeTeam();
+        cold = !StadiumScene.Spec.isWarm(host.getName(), Math.abs(host.getName().hashCode() % 97)) && (month <= Calendar.FEBRUARY || month >= Calendar.NOVEMBER);
         setName("match-cinema");
         setVisible(false);
         setTouchable(Touchable.enabled);
@@ -93,9 +103,12 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         boolean dark = ClubColors.similar(black, colors[0].shirt) || ClubColors.similar(black, colors[1].shirt);
         official = new PitchCast.Kit(dark ? yellow : black, Color.WHITE, black, black, Color.WHITE, null);
 
+        crew(dark);
+
         Club home = match.getHomeTeam();
         StadiumScene.Spec spec = new StadiumScene.Spec();
         ClubColors kit = ClubColors.of(home);
+        spec.club = home.getName();
         spec.capacity = home.getStadiumCapacity();
         spec.condition = home.getStadiumCondition();
         spec.season = season;
@@ -109,6 +122,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
             home.getName().toUpperCase(Locale.ROOT), "CAFÉ MARUJO", "VELARDI MOTORI", "WORLD FOOTBALL LEAGUE",
             "ALCAZABA SEGUROS", "ARPOADOR MATE GELADO", "DUNAVOLT", "WFL " + season);
 
+        men = new PitchMen(field, new io.github.some_example_name.world.PitchMiniature(view), official, isNight(match), this::dress);
         addActor(view);
         topBar.setTouchable(Touchable.disabled);
         bottomBar.setTouchable(Touchable.disabled);
@@ -209,6 +223,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
     /** Intervalo e apito final ocupam a tela inteira e seguram o que vem depois. */
     boolean isInterlude() { return shot == Shot.HALFTIME || shot == Shot.FULL_TIME; }
 
+    PitchMen men() { return men; }
     void setPaused(boolean paused) { this.paused = paused; }
     private void refreshScore() {
         String text = board.displayedScore(), clock = shot == Shot.PENALTY ? board.displayedState() : board.displayedMinute();
@@ -235,7 +250,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         insideBox = false;
         party = 0f;
         cast.cut();
-        for (Figure figure : cast.figures) { figure.gaze = null; figure.card = null; figure.mood = Mood.PLAY; }
+        for (Figure figure : cast.figures) { figure.gaze = null; figure.card = null; figure.mood = Mood.PLAY; figure.guards = 0f; figure.run = figure.party = -1; }
         Stage stage = getStage();
         setBounds(0f, bottom, stage.getWidth(), stage.getHeight() - bottom);
         arrange();
@@ -391,6 +406,9 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         tapeEnd = tape.end();
         tapeTime = Math.max(tape.start(), tapeEnd - REPLAY_LENGTH);
         onFinished = party;
+        again = false;
+        angle = Math.floorMod(match.getHomeGoals() * 3 + match.getAwayGoals() * 5 + scorerSlot, 4);
+        second = false;
         copyTape();
         return true;
     }
@@ -475,6 +493,11 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         figure.lift = lift * (slot == 0 ? .42f : .50f);
         boolean keeper = slot == 0;
         figure.mood = field.isFallen(home, slot) ? Mood.FALLEN : field.isInWall(home, slot) ? Mood.WALL : keeper ? Mood.KEEPER : Mood.PLAY;
+        figure.guards = keeper ? field.guardedEnd(home) : 0f;
+        figure.flair = match.getHomeGoals() * 3 + match.getAwayGoals() * 5;
+        figure.run = figure.party = -1;
+        Mood posed = shot == Shot.REPLAY ? null : field.posed(home, slot);
+        if (posed != null) figure.mood = posed;
     }
 
     /** Segundos de cena que o corpo precisa para armar um chute. */
@@ -522,13 +545,167 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
     /** Veste o atleta que ocupa a posição; vaga vazia é gente a menos em campo. */
     private Figure person(boolean home, int slot) {
         Figure figure = cast.team(home, slot);
+        dress(figure, home, slot);
+        return figure;
+    }
+
+    private void dress(Figure figure, boolean home, int slot) {
         Club club = home ? match.getHomeTeam() : match.getAwayTeam();
         boolean sentOff = field.isSentOff(home, slot);
         figure.visible = sentOff || field.isAvailable(home, slot);
         figure.kit = (slot == 0 ? goalkeeper : outfield)[home ? 0 : 1];
         figure.number = sentOff && field.sentOffNumber() > 0 ? field.sentOffNumber() : field.squadNumberForSlot(club, slot);
-        PlayerAppearance.apply(figure, club.getTacticsMap() == null ? null : club.getTacticsMap().get(slot), club.getName().hashCode() + slot);
-        return figure;
+        Player player = club.getTacticsMap() == null ? null : club.getTacticsMap().get(slot);
+        PlayerAppearance.apply(figure, player, club.getName().hashCode() + slot);
+        // jeito de cada um se vestir: chuteira da época, manga comprida no frio, meião arriado de antigamente
+        int taste = Math.abs((player == null ? club.getName() + slot : player.getName()).hashCode() % 9973);
+        figure.boots = boots(taste);
+        figure.longSleeves = slot > 0 && SceneNoise.at(taste + 3) < (cold ? .55f : season < 1990 ? .14f : .05f);
+        figure.socksDown = slot > 0 && season < 1996 && SceneNoise.at(taste + 5) < .16f ? .55f + .45f * SceneNoise.at(taste + 6) : 0f;
+        figure.armband = player != null && club.getCaptain() == player ? ARMBANDS[side(home)] : null;
+    }
+
+    private static int side(boolean home) { return home ? 0 : 1; }
+    private static final Color[] ARMBANDS = {Color.valueOf("F2D230"), Color.valueOf("F4F2EA")};
+    private static final Color[] BOOTS = {Color.valueOf("141416"), Color.valueOf("ECEBE6"), Color.valueOf("C9252B"), Color.valueOf("D7E021"), Color.valueOf("1E6FD0"), Color.valueOf("F07A1C"), Color.valueOf("B9BDC4")};
+
+    /** Couro preto até meados dos anos 1990; as brancas chegam primeiro, as coloridas depois. */
+    private Color boots(int taste) {
+        float luck = SceneNoise.at(taste + 11);
+        if (season < 1995) return luck < .015f ? BOOTS[1] : BOOTS[0];
+        if (season < 2003) return luck < .16f ? BOOTS[1] : luck < .22f ? BOOTS[2] : BOOTS[0];
+        return luck < .34f ? BOOTS[0] : BOOTS[1 + taste % (BOOTS.length - 1)];
+    }
+
+    // =========================================================
+    // EM VOLTA DO CAMPO
+    // =========================================================
+
+    private final PitchCast.Kit[] tracksuit = new PitchCast.Kit[2], coaching = new PitchCast.Kit[2];
+    private final Vector3[] lineAt = {new Vector3(), new Vector3()};
+    private final Vector3 refereeAt = new Vector3(), wish = new Vector3();
+    private static final float LINE = PitchCast.HALF_WIDTH + 1.1f, BENCH_X = 14f, BENCH_Z = -39.98f;
+
+    /** Veste bandeirinhas, técnicos, reservas e fotógrafos; eles ficam os mesmos a partida inteira. */
+    private void crew(boolean darkShirts) {
+        Color night = Color.valueOf("23262D"), vest = Color.valueOf("C9D63A"), jeans = Color.valueOf("36425A");
+        for (int side = 0; side < 2; side++) {
+            Color shirt = colors[side].shirt, trim = colors[side].trim, bottom = ClubColors.luminance(shirt) > .55f ? night : shirt;
+            tracksuit[side] = new PitchCast.Kit(shirt, ClubColors.similar(shirt, trim) ? Color.WHITE : trim, bottom, bottom, trim, null);
+            tracksuit[side].dress = PitchCast.Dress.TRACKSUIT;
+            Club club = side == 0 ? match.getHomeTeam() : match.getAwayTeam();
+            boolean elegant = Math.floorMod(club.getName().hashCode(), 3) != 0;
+            Color[] cloth = {night, Color.valueOf("4A4038"), Color.valueOf("5B6068"), Color.valueOf("1F2A44")};
+            Color suit = cloth[Math.floorMod(club.getName().hashCode() / 3, cloth.length)];
+            coaching[side] = elegant ? new PitchCast.Kit(suit, ClubColors.luminance(shirt) > .8f ? trim : shirt, suit, suit, Color.WHITE, null) : tracksuit[side];
+            if (elegant) coaching[side].dress = PitchCast.Dress.SUIT;
+            Figure coach = cast.coach(side == 0);
+            extra(coach, coaching[side], club.getName().hashCode() + 700, Mood.COACH);
+            coach.at((side == 0 ? -1f : 1f) * (BENCH_X - 3.5f), -36.4f);
+            coach.age = .75f;
+            if (coach.look % 2 == 0) coach.hair = PlayerAppearance.HAIRS[7];
+            for (int seat = 0; seat < PitchCast.BENCH / 2; seat++) {
+                Figure figure = cast.bench(side * PitchCast.BENCH / 2 + seat);
+                extra(figure, tracksuit[side], club.getName().hashCode() + 800 + seat, Mood.SIT);
+                figure.at(benchX(side, seat), BENCH_Z);
+            }
+        }
+        for (int i = 0; i < PitchCast.LINESMEN; i++) {
+            extra(cast.linesman(i), official, 9000 + i * 7, Mood.PLAY);
+            cast.linesman(i).flag = Color.valueOf("F2D230");
+        }
+        PitchCast.Kit press = new PitchCast.Kit(vest, Color.valueOf("8A9120"), jeans, jeans, night, null);
+        press.dress = PitchCast.Dress.TRACKSUIT;
+        PitchCast.Kit guard = new PitchCast.Kit(Color.valueOf("F08A24"), Color.valueOf("EDEFE8"), night, night, night, null);
+        guard.dress = PitchCast.Dress.TRACKSUIT;
+        for (int i = 0; i < PitchCast.AROUND; i++) {
+            Figure figure = cast.around(i);
+            boolean photo = i < 6;
+            extra(figure, photo ? press : guard, 9500 + i * 11, photo ? Mood.SHOOT_PHOTO : Mood.GUARD);
+        }
+    }
+
+    private void extra(Figure figure, PitchCast.Kit kit, int seed, Mood mood) {
+        PlayerAppearance.apply(figure, null, seed);
+        figure.visible = true;
+        figure.kit = kit;
+        figure.number = 0;
+        figure.mood = mood;
+    }
+
+    private static float benchX(int side, int seat) { return (side == 0 ? -1f : 1f) * BENCH_X - 4.2f + (seat * 2 + (seat > 2 ? 0 : 1)) * 1.05f; }
+
+    /** Põe em volta do campo quem trabalha nele. No corte cada um já está no lugar; depois, só anda o que dá tempo. */
+    private void sidelines(float step) {
+        // bandeirinhas na linha do penúltimo defensor ou da bola, o que estiver mais perto do gol
+        for (int i = 0; i < 2; i++) {
+            float end = i == 0 ? 1f : -1f, last = 0f, second = 0f;
+            for (int slot = 0; slot < 22; slot++) {
+                Figure figure = cast.figures[slot];
+                if (!figure.visible) continue;
+                boolean defends = attackOf(slot < 11) != end;
+                if (!defends) continue;
+                float deep = figure.x * end;
+                if (deep > last) { second = last; last = deep; } else if (deep > second) second = deep;
+            }
+            wish.set(MathUtils.clamp(Math.max(second, cast.ball.x * end), 0f, PitchCast.HALF_LENGTH) * end, 0f, i == 0 ? LINE : -LINE);
+            Figure linesman = cast.linesman(i);
+            walk(lineAt[i], wish, 6.6f, step);
+            linesman.at(lineAt[i].x, lineAt[i].z);
+            linesman.visible = !isInterlude();
+            boolean corner = shot == Shot.CORNER && time < 2.2f && cast.ball.x * end > 0f;
+            linesman.mood = corner && Math.signum(spot.z) == Math.signum(lineAt[i].z) ? Mood.SIGNAL : Mood.PLAY;
+        }
+        // fotógrafos dos dois lados de cada trave e fiscais de frente para a torcida
+        for (int i = 0; i < PitchCast.AROUND; i++) {
+            Figure figure = cast.around(i);
+            figure.visible = !isInterlude();
+            if (i < 6) {
+                float end = i < 3 ? 1f : -1f, z = (i % 3 == 0 ? -8.4f : i % 3 == 1 ? 9.2f : 10.7f) * end;
+                figure.at(end * (PitchCast.HALF_LENGTH + 3.9f), z);
+            } else {
+                float end = i == 6 ? 1f : -1f;
+                figure.at(end * 20f, 38.1f);
+                figure.gaze = new Vector3(end * 21f, 4f, 60f);
+            }
+        }
+        boolean goal = shot == Shot.CELEBRATION, over = shot == Shot.FULL_TIME && time > WHISTLE_TIME;
+        for (int side = 0; side < 2; side++) {
+            boolean happy = goal && side == 0 == takingHome || over && match.getWinningClub() == (side == 0 ? match.getHomeTeam() : match.getAwayTeam()), sad = (goal || over && match.getWinningClub() != null) && !happy;
+            Figure coach = cast.coach(side == 0);
+            coach.visible = shot != Shot.HALFTIME;
+            coach.mood = happy ? Mood.CELEBRATE : sad ? Mood.DEJECTED : Mood.COACH;
+            for (int seat = 0; seat < PitchCast.BENCH / 2; seat++) {
+                Figure figure = cast.bench(side * PitchCast.BENCH / 2 + seat);
+                figure.visible = shot != Shot.HALFTIME;
+                boolean up = happy && time > .15f + .12f * seat;
+                float x = benchX(side, seat);
+                if (cut) figure.at(x, up ? -37.4f - seat % 2 * .8f : BENCH_Z);
+                else if (up) figure.at(x, Math.min(figure.z + 3.2f * step, -37.4f - seat % 2 * .8f));
+                else if (!happy && figure.mood != Mood.SIT) figure.at(x, BENCH_Z);
+                figure.mood = up ? Mood.CELEBRATE : Mood.SIT;
+            }
+        }
+    }
+
+    private float attackOf(boolean home) { return (home ? 1f : -1f) * (field.hasChangedEnds() ? -1f : 1f); }
+
+    /** Leva alguém até o lugar sem passar da velocidade de uma pessoa. */
+    private void walk(Vector3 from, Vector3 to, float speed, float step) {
+        if (cut) { from.set(to); return; }
+        point.set(to).sub(from);
+        float far = point.len(), most = Math.min(speed, far * 1.6f) * step;
+        if (far > .05f) from.mulAdd(point, Math.min(1f, most / far));
+    }
+
+    /** O árbitro acompanha o lance de um lugar de onde se vê tudo e que não tapa a câmera. */
+    private void follow(float x, float z, float step) {
+        Figure referee = referee();
+        referee.mood = Mood.PLAY;
+        referee.card = null;
+        referee.gaze = null;
+        walk(refereeAt, wish.set(MathUtils.clamp(x, -50f, 50f), 0f, MathUtils.clamp(z, -31f, 31f)), 6.4f, step);
+        referee.at(refereeAt.x, refereeAt.z);
     }
 
     private Figure referee() {
@@ -539,6 +716,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         referee.skin = PlayerAppearance.SKINS[2];
         referee.hair = PlayerAppearance.HAIRS[1];
         referee.hairStyle = 2;
+        referee.armband = null;
         referee.lift = 0f;
         return referee;
     }
@@ -571,6 +749,9 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
     @Override public void act(float delta) {
         boolean frozen = paused && isOpen() && !isInterlude();
         super.act(frozen ? 0f : delta);
+        // com a cena cobrindo tudo o campo tático não aparece, e a placa fica só com ela
+        boolean covered = isOpen() && getColor().a > .99f;
+        if (!covered && getStage() != null && Motion.isEnabled()) men.act(field.isResting() ? 0f : delta * field.pace(), getStage());
         if (shot == Shot.NONE || getStage() == null) return;
         if (view.isBroken()) { abandon(); return; }
         refreshScore();
@@ -592,9 +773,17 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         eye.x = MathUtils.clamp(eye.x, -57.4f, 57.4f);
         eye.z = MathUtils.clamp(eye.z, -38.8f, 38.8f);
         view.setParty(party);
-        view.look(eye, look, zoom);
+        // cinegrafista de verdade respira: a imagem flutua um pouco, mais quando ele corre junto
+        float hand = shot == Shot.CELEBRATION || shot == Shot.HALFTIME ? 1f : shot == Shot.REPLAY || shot == Shot.PENALTY ? .30f : .55f;
+        tremor += step;
+        from.set(eye).add(drift(0) * .035f * hand, drift(1) * .025f * hand, drift(2) * .035f * hand);
+        point.set(look).add(drift(3) * .060f * hand, drift(4) * .045f * hand, drift(5) * .060f * hand);
+        view.look(from, point, zoom);
         view.render(step);
     }
+
+    private float tremor;
+    private float drift(int which) { return MathUtils.sin(tremor * (1.3f + which * .17f) + which * 2.1f) * .6f + MathUtils.sin(tremor * (3.1f + which * .29f) + which) * .4f; }
 
     /** A placa de vídeo desistiu no meio da cena: a partida continua de onde estava. */
     private void abandon() {
@@ -612,22 +801,23 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         }
         copyField();
         if (shot == Shot.CORNER || shot == Shot.FREE_KICK || shot == Shot.PENALTY) expectLiveStrike();
-        cast.referee().visible = false;
         if (!struck && cast.getBallSpeed() > 6f && time > .12f) struck = true;
         if (struck) sinceStrike += step;
+        sidelines(step);
         switch (shot) {
-            case CORNER: directCorner(); break;
-            case FREE_KICK: directFreeKick(); break;
+            case CORNER: directCorner(step); break;
+            case FREE_KICK: directFreeKick(step); break;
             case CARD: directCard(); break;
-            case PENALTY: directPenalty(); break;
-            default: directCelebration(); break;
+            case PENALTY: directPenalty(step); break;
+            default: directCelebration(step); break;
         }
         cast.update(step);
     }
 
     /** Atrás de quem cobra até a batida; depois, dentro da área, com a bola chegando. */
-    private void directCorner() {
+    private void directCorner(float step) {
         float goal = attack(), side = Math.signum(spot.z);
+        follow(goal * 40.5f, -side * 14.5f, step);
         party = .35f;
         if (sinceStrike < .32f) {
             wantedEye.set(goal * (PitchCast.HALF_LENGTH + 4.2f - time * .25f), 1.45f, side * (PitchCast.HALF_WIDTH + 3.7f - time * .2f));
@@ -644,7 +834,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
     private boolean insideBox;
 
     /** Rente ao gramado, por trás da bola: barreira, goleiro e gol no mesmo quadro. */
-    private void directFreeKick() {
+    private void directFreeKick(float step) {
         float goal = attack();
         heading.set(spot.x - goal * PitchCast.HALF_LENGTH, 0f, spot.z).nor();
         Figure kicker = cast.team(takingHome, taker);
@@ -652,6 +842,8 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         runUp = cut ? behind : Math.max(runUp, behind);
         // do lado contrário ao de quem corre para a bola, para a barreira aparecer
         if (cut) aside = (kicker.z - spot.z) * heading.x - (kicker.x - spot.x) * heading.z > 0f ? -1.9f : 1.9f;
+        float out = aside > 0f ? -9.5f : 9.5f;
+        follow(spot.x - heading.x * 4f - heading.z * out, spot.z - heading.z * 4f + heading.x * out, step);
         float back = Math.max(6.2f, runUp + 3.6f) - Math.min(1f, time * .5f) * .5f;
         closeWall();
         wantedEye.set(spot.x + heading.x * back - heading.z * aside, 1.05f, spot.z + heading.z * back + heading.x * aside);
@@ -713,17 +905,18 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         if (leaving) wantedLook.lerp(point.set(offender.x, 1.35f, offender.z), .45f);
     }
 
-    /** Alterna: atrás do cobrador e atrás da rede. */
-    private void directPenalty() {
+    /** Alterna: atrás do cobrador e, de dentro da área, ao lado dele; o goleiro aparece sempre de frente. */
+    private void directPenalty(float step) {
         float goal = attack();
+        follow(goal * 42.5f, goal * 11.5f, step);
         if (kicks % 2 == 1) {
             wantedEye.set(goal * (32.4f + Math.min(1.6f, time * .5f)), 1.15f, 2.7f * goal);
             wantedLook.set(goal * 51f, 1.15f, struck ? cast.ball.z * .5f : 0f);
             wantedZoom = struck ? 26f : 33f;
         } else {
-            wantedEye.set(goal * 57.2f, 1.75f, -3.4f * goal);
-            wantedLook.set(goal * (struck ? 49f : 44f), 1.05f, struck ? cast.ball.z * .6f : 0f);
-            wantedZoom = 42f;
+            wantedEye.set(goal * (37.6f + Math.min(2.4f, time * .55f)), 1.55f, -8.8f * goal);
+            wantedLook.set(goal * (struck ? 50.5f : 47f), 1.05f, struck ? cast.ball.z * .6f : 0f);
+            wantedZoom = struck ? 34f : 42f;
         }
         cast.team(takingHome, 0).mood = Mood.PLAY;
         party = struck ? .7f : .1f;
@@ -736,10 +929,17 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
 
     /** A jogada gravada, em câmera lenta, ao lado da trave; no fim a bola estufa a rede. */
     private void directReplay(float step) {
-        float rate = REPLAY_RATE * MathUtils.lerp(1f, tempo, .6f);
+        float rate = REPLAY_RATE * MathUtils.lerp(1f, tempo, .6f) * (second ? .85f : 1f);
+        if (again) { // a mesma bola vista de outro lugar
+            again = false;
+            second = true;
+            angle = (angle + 1 + taker % 2) % 4;
+            tapeTime = Math.max(field.tape().start(), tapeEnd - SECOND_LENGTH);
+            cut = true;
+            cast.cut();
+        }
         tapeTime += step * rate;
         float goal = attack(), over = (tapeTime - tapeEnd) / rate;
-        cast.referee().visible = false;
         if (over <= 0f) { copyTape(); expectTapeStrike(rate); }
         else {
             if (over - step <= 0f) {
@@ -752,22 +952,47 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         party = MathUtils.clamp(.25f + Math.max(0f, over) * 3f, 0f, 1f);
         float side = cast.ball.z >= 0f ? 1f : -1f;
         if (cut) replaySide = side;
-        wantedEye.set(goal * (PitchCast.HALF_LENGTH + .9f), 1.0f + Math.max(0f, over) * .25f, replaySide * 6.9f);
+        float after = Math.max(0f, over);
+        switch (angle) {
+            case 1: // da entrada da área, por onde o goleiro vê a bola chegar
+                wantedEye.set(goal * (38.5f + Math.min(2f, time * .35f)), 1.9f, -replaySide * 7.4f);
+                break;
+            case 2: // do alto, atrás de quem ataca, descendo devagar
+                wantedEye.set(goal * 23f, 7.8f - Math.min(2.4f, time * .7f), -replaySide * 14f);
+                break;
+            case 3: // carrinho na lateral, correndo junto com a bola
+                wantedEye.set(MathUtils.clamp(cast.ball.x - goal * 5f, -45f, 45f), 1.35f, MathUtils.clamp(cast.ball.z + replaySide * 12f, -36.5f, 36.5f));
+                break;
+            default:
+                wantedEye.set(goal * (PitchCast.HALF_LENGTH - 7f), 1.0f + after * .25f, replaySide * 8.6f);
+                break;
+        }
         wantedLook.set(cast.ball.x * .8f + goal * 50f * .2f, Math.max(.95f, cast.ball.y * .8f + .15f), cast.ball.z * .85f);
         point.set(cast.ball).sub(wantedEye);
-        wantedZoom = MathUtils.clamp(56f - point.len() * .95f, 24f, 46f);
+        wantedZoom = MathUtils.clamp((angle == 2 ? 48f : 56f) - point.len() * .95f, angle == 2 ? 20f : 24f, 46f);
+        sidelines(step);
+        follow(cast.ball.x - goal * 13f, cast.ball.z * .4f - replaySide * 9f, step);
         cast.update(step);
-        if (over > REPLAY_TAIL) finish();
+        if (over <= (second ? SECOND_TAIL : REPLAY_TAIL)) return;
+        // com o jogo acelerado uma repetição basta
+        if (second || tempo > 1.3f) finish(); else again = true;
     }
+
+    private boolean again, second;
+    private int angle;
 
     private float replaySide = 1f;
 
     /** Corre de costas à frente do autor do gol, com os companheiros chegando atrás dele. */
-    private void directCelebration() {
+    private void directCelebration(float step) {
+        follow(0f, attack() * 3f, step * .6f);
         for (int side = 0; side < 2; side++) for (int slot = 0; slot < 11; slot++) {
             Figure figure = cast.team(side == 0, slot);
             boolean scoring = side == 0 == takingHome;
-            figure.mood = !scoring ? Mood.DEJECTED : slot == 0 ? Mood.PLAY : slot == taker && figure.getSpeed() > 2f ? Mood.FLY : Mood.CELEBRATE;
+            figure.mood = !scoring ? Mood.DEJECTED : slot == 0 ? Mood.PLAY : slot == taker && figure.getSpeed() > 2f ? Mood.FLY : field.cheerMood(slot);
+            if (!scoring || slot == 0) continue;
+            figure.run = field.cheerRun(slot);
+            figure.party = field.cheerParty(slot);
         }
         party = 1f;
         Figure scorer = cast.team(takingHome, taker);
@@ -823,6 +1048,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
             wantedLook.set(-.7f, 1.30f, -26f);
             wantedZoom = 50f;
         }
+        sidelines(step);
         cast.update(step);
         if (time > HALFTIME_LENGTH) finish();
     }
@@ -873,6 +1099,7 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
                 wantedZoom = 40f;
             }
         }
+        sidelines(step);
         cast.update(step);
         if (time > FULL_TIME_LENGTH) finish();
     }
@@ -903,7 +1130,10 @@ final class MatchCinema extends Group implements Disposable, MiniTacticalField.A
         figure.mood = near > .5f ? Mood.PLAY : slot % 3 == 0 ? Mood.CLAP : Mood.HUG;
     }
 
-    @Override public void dispose() { view.dispose(); }
+    @Override public void dispose() {
+        men.dispose();
+        view.dispose();
+    }
 
     /** Sorteio fixo por índice, para a mesma cena sair igual. */
     private static final class SceneNoise {

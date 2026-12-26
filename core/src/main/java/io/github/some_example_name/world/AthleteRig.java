@@ -94,6 +94,14 @@ final class AthleteRig {
             palette[i + 8] * x + palette[i + 9] * y + palette[i + 10] * z + palette[i + 11]);
     }
 
+    /** Direção do mundo trazida para o corpo em repouso. */
+    Vector3 back(int bone, Vector3 way) {
+        int i = bone * 12;
+        float x = way.x, y = way.y, z = way.z, scale = 1f / size;
+        return way.set((palette[i] * x + palette[i + 4] * y + palette[i + 8] * z) * scale, (palette[i + 1] * x + palette[i + 5] * y + palette[i + 9] * z) * scale,
+            (palette[i + 2] * x + palette[i + 6] * y + palette[i + 10] * z) * scale);
+    }
+
     /** Direção do corpo em repouso levada pelo osso, sem o tamanho. */
     Vector3 aim(int bone, float x, float y, float z, Vector3 out) {
         int i = bone * 12;

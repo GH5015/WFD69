@@ -30,7 +30,7 @@ public final class PortraitStudio implements Disposable {
 
     /** Começa a esculpir o busto em segundo plano. */
     public static void prepare() { AthleteModel.prepareBust(); }
-    public static boolean isReady() { return AthleteModel.isBustReady(); }
+    public static boolean isReady() { return AthleteModel.isBustReady() && PhotoLibrary.isClothReady(); }
 
     public PortraitStudio() {
         Pixmap pixel = new Pixmap(1, 1, Pixmap.Format.RGBA8888);

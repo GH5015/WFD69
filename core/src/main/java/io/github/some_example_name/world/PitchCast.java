@@ -14,13 +14,17 @@ public final class PitchCast {
     public static final float GROUND = .10f;
     public static final float HALF_LENGTH = 52.5f, HALF_WIDTH = 34f, GOAL_HALF = 3.66f, GOAL_HEIGHT = 2.44f, BALL = .11f;
 
-    public enum Mood { PLAY, KEEPER, WALL, CELEBRATE, FLY, DEJECTED, KNEEL, FALLEN, CARD, WHISTLE, CLAP, HUG }
+    public enum Mood { PLAY, KEEPER, WALL, CELEBRATE, FLY, DEJECTED, KNEEL, FALLEN, CARD, WHISTLE, CLAP, HUG, SIT, SIGNAL, COACH, SHOOT_PHOTO, GUARD, TACKLE, THROW }
+
+    /** O que a pessoa veste: uniforme de jogo, agasalho ou terno. */
+    public enum Dress { MATCH, TRACKSUIT, SUIT }
 
     /** Uniforme já pronto para pintar. */
     public static final class Kit {
         final Color shirt, trim, shorts, socks, number, gloves;
         /** Desenho da camisa do clube; nulo deixa a camisa lisa. */
         public String print;
+        public Dress dress = Dress.MATCH;
         public Kit(Color shirt, Color trim, Color shorts, Color socks, Color number, Color gloves) {
             this.shirt = shirt; this.trim = trim; this.shorts = shorts; this.socks = socks; this.number = number; this.gloves = gloves;
         }
@@ -31,6 +35,11 @@ public final class PitchCast {
         public float x, z, lift, yaw;
         public Kit kit;
         public Color skin = Color.TAN, hair = Color.BLACK, eyes = Color.BROWN, card;
+        /** Chuteira ou sapato; a braçadeira nula é de quem não é capitão e a bandeira, de quem não é assistente. */
+        public Color boots = BLACK_BOOTS, armband, flag;
+        public boolean longSleeves;
+        /** Meião arriado, de 0 a 1. */
+        public float socksDown;
         /** Corte de cabelo, um dos {@code AthleteModel.STYLES}. */
         public int hairStyle = 2, number;
         /** 0 sem barba, 1 por fazer, 2 bigode, 3 cavanhaque, 4 cheia, 5 comprida, 6 costeletas. */
@@ -49,6 +58,12 @@ public final class PitchCast {
         public int look;
         public float height = 1f;
         public Mood mood = Mood.PLAY;
+        /** Lado do gol que ele defende, -1 ou 1; zero para quem não é goleiro. O goleiro nunca dá as costas ao campo. */
+        public float guards;
+        /** Muda a cada gol, para a mesma pessoa não comemorar sempre igual. */
+        public int flair;
+        /** Comemoração combinada pelo roteiro: como corre e o que faz ao parar; -1 deixa cada um com a sua. */
+        public int run = -1, party = -1;
         /** Para onde olha parado; nulo acompanha a bola. */
         public Vector3 gaze;
 
@@ -59,11 +74,17 @@ public final class PitchCast {
         final Vector3 strikeAt = new Vector3();
         /** Velocidade lida do movimento e a que as pernas mostram, zero para quem só balança no lugar. */
         float seed, speed, pace, moveX, moveZ;
-        private float lastX, lastZ;
+        /** Tecido solto: quanto a camisa e o cabelo ficam para trás do corpo, em metros. */
+        final Vector3 sway = new Vector3();
+        private final Vector3 swing = new Vector3();
+        private float lastX, lastZ, lastHip;
         private boolean placed;
 
         public void at(float x, float z) { this.x = x; this.z = z; }
         public float getSpeed() { return speed; }
+        /** Onde o corpo está de fato: num salto ou carrinho ele se afasta da marca. */
+        public float bodyX() { return motion.x(this); }
+        public float bodyZ() { return motion.z(this); }
         public boolean isKicking() { return motion.isKicking(); }
 
         /**
@@ -80,7 +101,10 @@ public final class PitchCast {
         }
     }
 
-    public final Figure[] figures = new Figure[23];
+    private static final Color BLACK_BOOTS = Color.valueOf("141416");
+    /** Quem trabalha em volta do campo; não disputa a bola nem entra nas contas do jogo. */
+    public static final int LINESMEN = 2, COACHES = 2, BENCH = 10, AROUND = 8;
+    public final Figure[] figures = new Figure[23], extras = new Figure[LINESMEN + COACHES + BENCH + AROUND];
     public final Vector3 ball = new Vector3(0f, GROUND + BALL, 0f);
     public boolean ballVisible = true;
     private final Vector3 lastBall = new Vector3();
@@ -96,10 +120,21 @@ public final class PitchCast {
             figures[i].look = i;
             figures[i].seed = SceneParts.random(i * 7 + 3) * 6f;
         }
+        for (int i = 0; i < extras.length; i++) {
+            extras[i] = new Figure();
+            extras[i].look = 400 + i * 3;
+            extras[i].seed = SceneParts.random(i * 11 + 90) * 6f;
+        }
     }
 
     public Figure team(boolean home, int slot) { return figures[(home ? 0 : 11) + slot]; }
     public Figure referee() { return figures[22]; }
+    public Figure linesman(int side) { return extras[side]; }
+    public Figure coach(boolean home) { return extras[LINESMEN + (home ? 0 : 1)]; }
+    /** Reservas sentados: os primeiros são da casa. */
+    public Figure bench(int seat) { return extras[LINESMEN + COACHES + seat]; }
+    /** Fotógrafos atrás do gol e fiscais virados para a torcida. */
+    public Figure around(int index) { return extras[LINESMEN + COACHES + BENCH + index]; }
     public float getBallSpeed() { return ballSpeed; }
 
     /** Corte de cena: ninguém corre do lugar antigo para o novo. */
@@ -107,6 +142,7 @@ public final class PitchCast {
         fresh = true;
         netAge = 99f;
         for (Figure figure : figures) { figure.placed = false; figure.strikeIn = 9f; figure.motion.cut(); }
+        for (Figure figure : extras) { figure.placed = false; figure.motion.cut(); }
     }
 
     public void shakeNet(float side, float y, float z) { netSide = side; netY = y; netZ = z; netAge = 0f; }
@@ -127,7 +163,7 @@ public final class PitchCast {
             float nearest = 2.4f * 2.4f;
             for (Figure figure : figures) {
                 float dx = figure.x - lastBall.x, dz = figure.z - lastBall.z, d = dx * dx + dz * dz;
-                if (figure.visible && figure != referee() && figure.mood != Mood.FALLEN && !(figure.mood == Mood.KEEPER && figure.lift > .05f) && d < nearest) { nearest = d; striker = figure; }
+                if (figure.visible && figure != referee() && figure.mood != Mood.FALLEN && figure.mood != Mood.THROW && !blocks(figure, before) && d < nearest) { nearest = d; striker = figure; }
             }
         }
         if (striker != null) {
@@ -136,9 +172,19 @@ public final class PitchCast {
         }
         for (int i = 0; i < figures.length; i++) for (int k = i + 1; k < figures.length; k++) apart(figures[i], figures[k]);
         for (Figure figure : figures) if (figure.visible) move(figure, delta);
+        for (Figure figure : extras) if (figure.visible) move(figure, delta);
         lastBall.set(ball);
         fresh = false;
     }
+
+    /** Bola que bate no goleiro e volta, ou que passa por ele, não é chute dele. */
+    private boolean blocks(Figure who, float before) {
+        if (who.mood != Mood.KEEPER || who.strikeIn < 1f) return false;
+        return who.lift > .05f || before > 3f || who.motion.isSaving() || (ball.x - lastBall.x) * who.guards > 0f;
+    }
+
+    /** Quanto o goleiro pode se virar para os lados: menos ainda com a bola vindo. */
+    private float swivel() { return ballSpeed > 9f ? 34f : 50f; }
 
     /** Dois corpos não ocupam o mesmo lugar: quem se encosta cede meio passo para cada lado. */
     private static void apart(Figure one, Figure two) {
@@ -153,7 +199,7 @@ public final class PitchCast {
     }
 
     private static boolean solid(Figure who) {
-        return who.visible && who.lift < .05f && who.mood != Mood.WALL && who.mood != Mood.FALLEN && who.mood != Mood.KEEPER && who.strikeIn > .9f && !who.motion.isKicking();
+        return who.visible && who.lift < .05f && who.mood != Mood.WALL && who.mood != Mood.FALLEN && who.mood != Mood.KEEPER && who.mood != Mood.TACKLE && who.mood != Mood.THROW && who.strikeIn > .9f && !who.motion.isKicking();
     }
 
     private void move(Figure who, float delta) {
@@ -180,10 +226,35 @@ public final class PitchCast {
         }
         if ((first || !who.motion.holdsDirection()) && lookX * lookX + lookZ * lookZ > .02f) {
             float wanted = MathUtils.atan2(lookX, lookZ) * MathUtils.radiansToDegrees;
+            if (who.guards != 0f && (keeper || who.mood == Mood.PLAY || who.mood == Mood.DEJECTED || who.mood == Mood.THROW)) {
+                // de frente para o campo sempre: para trás ele recua sem se virar, e a bola na rede ele só acompanha com a cabeça
+                float field = who.guards > 0f ? -90f : 90f, off = ((wanted - field) % 360f + 540f) % 360f - 180f, most = kicking ? 78f : swivel();
+                boolean beaten = (ball.x - who.x) * who.guards > .4f;
+                wanted = field + (Math.abs(off) > 125f || beaten && !kicking ? MathUtils.clamp(off, -most, most) * .35f : MathUtils.clamp(off, -most, most));
+            }
             float turn = ((wanted - who.yaw) % 360f + 540f) % 360f - 180f;
             float rate = kicking ? 11f : running ? 8f : 4.5f;
             who.yaw += first ? turn : MathUtils.clamp(turn * Math.min(1f, delta * rate), -640f * delta, 640f * delta);
         }
         who.motion.update(who, this, delta, first);
+        billow(who, delta, first);
+    }
+
+    /** A camisa, o calção e o cabelo comprido atrasam em relação ao corpo e passam do ponto quando ele freia. */
+    private static void billow(Figure who, float delta, boolean first) {
+        float hip = who.motion.body.hipY + who.motion.air;
+        if (first) { who.lastHip = hip; who.swing.setZero(); who.sway.setZero(); }
+        float rise = MathUtils.clamp((hip - who.lastHip) / delta, -3f, 3f), wind = Math.min(1f, 7.5f / Math.max(.1f, who.speed)) * -.0072f;
+        who.lastHip = hip;
+        float left = Math.min(delta, .10f);
+        while (left > 0f) { // passos curtos: a mola não explode quando o quadro demora
+            float step = Math.min(left, .012f);
+            left -= step;
+            who.swing.x += ((who.moveX * wind - who.sway.x) * 190f - who.swing.x * 13f) * step;
+            who.swing.y += ((-rise * .012f - who.sway.y) * 190f - who.swing.y * 13f) * step;
+            who.swing.z += ((who.moveZ * wind - who.sway.z) * 190f - who.swing.z * 13f) * step;
+            who.sway.mulAdd(who.swing, step);
+        }
+        who.sway.limit(.075f);
     }
 }
